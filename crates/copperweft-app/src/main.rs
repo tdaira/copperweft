@@ -1891,6 +1891,9 @@ impl App {
     }
 
     fn set_layer(&mut self, layer: CopperLayer) {
+        // A via placed by the layer change has the rules' size, as the router's has
+        self.editor
+            .set_via_size(self.rules.via_diameter, self.rules.via_drill);
         self.editor.set_layer(&mut self.board, layer);
         if let Some(why) = self.editor.take_refusal() {
             self.status = why;

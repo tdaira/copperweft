@@ -472,14 +472,15 @@ impl App {
         let unwanted = |net: Option<copperweft_model::NetId>| {
             net.is_some_and(|net| stale.contains_key(&net) || gone.contains(&net))
         };
+        // Locked machine copper is kept like a person's (`board lock`)
         self.board.tracks.retain(|_, track| {
-            !(track.provenance.author == copperweft_edit::Author::AutoRoute && unwanted(track.net))
+            !(crate::layout::droppable(&track.provenance) && unwanted(track.net))
         });
-        self.board.vias.retain(|_, via| {
-            !(via.provenance.author == copperweft_edit::Author::AutoRoute && unwanted(via.net))
-        });
+        self.board
+            .vias
+            .retain(|_, via| !(crate::layout::droppable(&via.provenance) && unwanted(via.net)));
         let dropped_copper = copper_before - self.board.tracks.len() - self.board.vias.len();
-        // A person's copper on a net that no longer exists. Kept, with no net
+        // A person's copper (and locked copper) on a net that no longer exists. Kept, with no net
         let orphaned = |net: &mut Option<copperweft_model::NetId>| {
             if net.is_some_and(|net| gone.contains(&net)) {
                 *net = None;

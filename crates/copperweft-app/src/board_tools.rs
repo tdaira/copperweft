@@ -906,6 +906,14 @@ mod tests {
         // the placement check gives the same answer
         assert_eq!(reply["components_outside"], json!(["B", "C"]));
         assert_eq!(app.placement_report()["outside_board"], json!(["B", "C"]));
+        // …and both are still to place: what is reported outside is offered to auto-placement
+        let waiting: Vec<&str> = app
+            .unplaced_parts()
+            .iter()
+            .filter_map(|id| app.board.components.get(*id))
+            .map(|component| component.reference.as_str())
+            .collect();
+        assert_eq!(waiting, ["B", "C"]);
         // A plane is cut to the outline
         app.add_zone("GND", &[2]).expect("a plane");
         let plane = app.board.zones.values().next().expect("the plane").clone();

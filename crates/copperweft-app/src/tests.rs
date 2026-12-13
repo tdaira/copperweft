@@ -990,6 +990,40 @@ mod proposals {
         );
     }
 
+    /// **So do the vias a person places** by changing layer while routing by hand, and
+    /// they go through the whole board as the autorouter's do. **What was drawn by hand
+    /// is the person's**: `board remove` leaves it.
+    #[test]
+    fn hand_placed_vias_follow_the_via_rule() {
+        let (board, netlist) = two_pads();
+        let mut app = App::with(board, None, String::new());
+        app.board.netlist = netlist;
+        app.rules.via_diameter = mmv("0.8");
+        app.rules.via_drill = mmv("0.4");
+        app.editor.set_tool(Tool::Route);
+        for at in [pt("0", "8"), pt("2", "8")] {
+            app.editor.click(&mut app.board, at, Modifiers::default());
+        }
+        app.set_layer(CopperLayer(1));
+        app.editor.finish(&mut app.board);
+        let via = app.board.vias.values().next().expect(&app.status);
+        assert_eq!((via.diameter, via.drill), (mmv("0.8"), mmv("0.4")));
+        assert_eq!(
+            (via.from, via.to),
+            (app.board.stackup.top(), app.board.stackup.bottom())
+        );
+        let (track, via) = (
+            *app.board.tracks.iter().next().expect("a track").0,
+            *app.board.vias.iter().next().expect("a via").0,
+        );
+        let names = [format!("track#{track}"), format!("via#{via}")];
+        let why = app
+            .remove_copper(&[&names[0], &names[1]])
+            .expect_err("removed a person's copper");
+        assert_eq!(why.len(), 2, "{why:?}");
+        assert_eq!((app.board.tracks.len(), app.board.vias.len()), (1, 1));
+    }
+
     /// **Existing copper of the same net is not an obstacle.** As with an antenna feed line,
     /// the machine connects to a pad right beside a track the person has routed part of the
     /// way: the surroundings of the pad are not closed off by its own net's track.

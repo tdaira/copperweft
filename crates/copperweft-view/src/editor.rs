@@ -220,6 +220,12 @@ impl Editor {
         self.track_width = width;
     }
 
+    /// The pad diameter and the drill of the vias placed from now on (the rules' default
+    /// dimensions). Vias that are already placed do not change.
+    pub fn set_via_size(&mut self, diameter: Nm, drill: Nm) {
+        self.via = (diameter, drill);
+    }
+
     pub fn snap_settings(&mut self) -> &mut SnapSettings {
         &mut self.snap
     }
@@ -312,6 +318,10 @@ impl Editor {
     }
 
     /// Changes the layer. In the middle of a route, it **places a via there** and continues.
+    ///
+    /// **The via goes through the whole board**, whichever two layers the track changes
+    /// between: the drill file drills every via through, so one recorded as spanning two
+    /// layers only would be made without its pads on the others.
     pub fn set_layer(&mut self, board: &mut Board, layer: CopperLayer) {
         if layer == self.active_layer {
             return;
@@ -322,7 +332,8 @@ impl Editor {
             // **A via that cannot be placed is not placed. The layer does not change either**:
             // changing it would make the person route, on another layer, the
             // continuation of a track that does not connect.
-            if let Some(name) = self.via_keepout(board, at, self.active_layer, layer) {
+            let (top, bottom) = (board.stackup.top(), board.stackup.bottom());
+            if let Some(name) = self.via_keepout(board, at, top, bottom) {
                 self.refusal = Some(tr!(
                     "A via cannot be placed inside keepout \"{name}\"",
                     name = name
@@ -330,8 +341,9 @@ impl Editor {
                 return;
             }
             let mut set = ChangeSet::new(tr!("Change layer"), Author::Human);
-            let mut via = Via::new(at, self.via.0, self.via.1, self.active_layer, layer);
+            let mut via = Via::through(at, self.via.0, self.via.1, &board.stackup);
             via.net = self.active_net;
+            via.provenance = copperweft_model::Provenance::human();
             set.push(Change::add_via(via));
             // Commit the copper so far. If it is cut under the via, it does not connect.
             self.commit_run(board, &mut set);
@@ -1350,6 +1362,8 @@ impl Editor {
         }
         let mut track = Track::new(points.clone(), *width, *layer);
         track.net = self.active_net;
+        // **Drawn by a person, and recorded so**: the machine neither moves nor removes it
+        track.provenance = copperweft_model::Provenance::human();
         set.push(Change::add_track(track));
     }
 
@@ -1833,6 +1847,58 @@ mod tests {
 
         let layers: Vec<CopperLayer> = board.tracks.iter().map(|(_, t)| t.layer).collect();
         assert!(layers.contains(&L1) && layers.contains(&L4), "{layers:?}");
+    }
+
+    /// ★ **The via goes through the whole board**, also when the track only moves to
+    /// the next layer: every via is drilled through, so a via between two layers
+    /// only would come back without pads on the others. Its size is the one given.
+    #[test]
+    fn a_layer_change_places_a_through_via_of_the_given_size() {
+        let mut board = Board::new();
+        board.stackup = copperweft_model::Stackup::standard(6);
+        let mut editor = editor();
+        editor.set_via_size(mm("0.8").unwrap(), mm("0.4").unwrap());
+        editor.set_tool(Tool::Route);
+        editor.click(&mut board, p("0", "0"), Modifiers::default());
+        editor.click(&mut board, p("5", "0"), Modifiers::default());
+        editor.set_layer(&mut board, CopperLayer(1));
+        editor.finish(&mut board);
+
+        let via = board.vias.iter().next().expect("a via").1;
+        assert_eq!((via.from, via.to), (CopperLayer(0), CopperLayer(5)));
+        assert_eq!(
+            (via.diameter, via.drill),
+            (mm("0.8").unwrap(), mm("0.4").unwrap())
+        );
+    }
+
+    /// ★ **Copper drawn by hand is recorded as a person's**, the track and the via:
+    /// the commands that remove or redo the machine's copper tell by the author.
+    #[test]
+    fn hand_drawn_copper_is_recorded_as_a_persons() {
+        use copperweft_model::Author;
+        let mut board = Board::new();
+        let mut editor = editor();
+        editor.set_tool(Tool::Route);
+        editor.click(&mut board, p("0", "0"), Modifiers::default());
+        editor.click(&mut board, p("5", "0"), Modifiers::default());
+        editor.set_layer(&mut board, L4);
+        editor.click(&mut board, p("5", "5"), Modifiers::default());
+        editor.finish(&mut board);
+
+        assert_eq!(board.tracks.len(), 2);
+        assert!(
+            board
+                .tracks
+                .values()
+                .all(|track| track.provenance.author == Author::Human)
+        );
+        assert!(
+            board
+                .vias
+                .values()
+                .all(|via| via.provenance.author == Author::Human)
+        );
     }
 
     #[test]

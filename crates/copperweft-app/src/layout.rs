@@ -96,7 +96,7 @@ pub(crate) struct RulesSpec {
 
 /// Whether re-routing may throw this copper away: the machine drew it and
 /// nobody locked it (`board lock` keeps a good track through `board unroute`).
-fn droppable(provenance: &Provenance) -> bool {
+pub(crate) fn droppable(provenance: &Provenance) -> bool {
     provenance.author == Author::AutoRoute && !provenance.locked
 }
 
@@ -547,6 +547,10 @@ impl App {
     /// origin or elsewhere, and those outside the board.
     pub(crate) fn unplaced_parts(&self) -> BTreeSet<copperweft_model::ComponentId> {
         let board = self.board_box();
+        // **The outline itself is asked, not only its bounding box**, as in
+        // [`Self::placement_report`]: a component in the cut-away corner of an
+        // L-shaped board is outside
+        let edge = self.board.outline.first();
         // **On the same face.** A component put on the back exactly under one on the front
         // (a battery holder under the IC) is placed, not piled
         let spot = |component: &copperweft_model::Component| {
@@ -577,7 +581,13 @@ impl App {
                     .iter()
                     .map(|pad| pad.bounds_in_board(placement))
                     .fold(Aabb::EMPTY, Aabb::union);
-                !(board.contains(extent.min()) && board.contains(extent.max()))
+                let (min, max) = (extent.min(), extent.max());
+                !(board.contains(min) && board.contains(max))
+                    || edge.is_some_and(|edge| {
+                        [min, max, Point::new(min.x, max.y), Point::new(max.x, min.y)]
+                            .into_iter()
+                            .any(|corner| !edge.contains_point(corner).is_inside_or_boundary())
+                    })
             })
             .map(|(id, _)| *id)
             .collect()

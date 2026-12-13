@@ -25,7 +25,7 @@
 mod from_board;
 mod item;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use copperweft_geom::{Aabb, Contour, Point};
 use copperweft_i18n::tr;
@@ -743,7 +743,25 @@ pub fn islands(items: &[DrcItem]) -> BTreeMap<usize, usize> {
 /// shortest lines** is built. Joining every pin to every other would draw lines even
 /// where copper already connects them, and the result would be unreadable.
 /// Once the islands become one, the lines of that net disappear -- **progress is visible as it is**.
+///
+/// **What the connectivity check would not report gets no line.** Items with
+/// [`ConnectivityOwnership::Manual`] are left out as in `check_connectivity`: an island
+/// counts only if it holds an item that must be connected. Otherwise the count of
+/// unrouted connections would stay above zero on a board the check calls connected.
 pub fn ratsnest(items: &[DrcItem]) -> Vec<(Point, Point)> {
+    lines_between_islands(items, false)
+}
+
+/// [`ratsnest`] over every island of copper, those a person connects by hand included.
+///
+/// **For judging whether copper may be removed or reshaped**: copper that reaches a
+/// `Manual` item does connect it, and taking it away breaks something although no
+/// check asks for that connection. What is shown and counted as unrouted is [`ratsnest`].
+pub fn ratsnest_of_all_copper(items: &[DrcItem]) -> Vec<(Point, Point)> {
+    lines_between_islands(items, true)
+}
+
+fn lines_between_islands(items: &[DrcItem], by_hand_too: bool) -> Vec<(Point, Point)> {
     let mut by_net: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (index, item) in items.iter().enumerate() {
         if let Some(net) = &item.net
@@ -755,17 +773,26 @@ pub fn ratsnest(items: &[DrcItem]) -> Vec<(Point, Point)> {
 
     let mut lines: Vec<(Point, Point)> = Vec::new();
     for (_, members) in by_net {
-        if members.len() < 2 {
+        // Only items whose connectivity ownership is Auto are ones that "should be connected"
+        let required: Vec<usize> = members
+            .iter()
+            .copied()
+            .filter(|&i| by_hand_too || items[i].connectivity.report_unconnected_as_error())
+            .collect();
+        if required.len() < 2 {
             continue;
         }
         let groups = connected_components(items, &members);
         // The representative point of each island. Any point in the island will do, but pick **the same point from the same input**.
+        let wanted: BTreeSet<usize> = required.iter().map(|index| groups[index]).collect();
         let mut islands: BTreeMap<usize, Point> = BTreeMap::new();
         for &index in &members {
             let root = groups[&index];
-            islands
-                .entry(root)
-                .or_insert_with(|| items[index].location());
+            if wanted.contains(&root) {
+                islands
+                    .entry(root)
+                    .or_insert_with(|| items[index].location());
+            }
         }
         if islands.len() < 2 {
             continue;
@@ -1693,6 +1720,27 @@ mod tests {
         };
         let items = vec![at("0", "1", 1), at("5", "6", 2), at("10", "11", 3)];
         assert_eq!(ratsnest(&items).len(), 2);
+    }
+
+    /// ★ An item a person connects by hand (`Manual`) gets no line, as it gets no
+    /// "unconnected" finding: the ratsnest and the check agree on what is left.
+    #[test]
+    fn a_manually_connected_item_gets_no_ratsnest_line() {
+        let at = |x0: &str, x1: &str, id: u64| {
+            DrcItem::new(ItemRef::Track(id), ItemKind::Track, vec![CopperLayer(0)])
+                .with_shape(vec![square(x0, "0", x1, "0.5")])
+                .with_net("N1", "Default")
+        };
+        let mut by_hand = at("10", "11", 3);
+        by_hand.connectivity = ConnectivityOwnership::Manual;
+        // One island that must be connected and one by hand: nothing is left
+        let items = vec![at("0", "1", 1), by_hand.clone()];
+        assert!(ratsnest(&items).is_empty());
+        assert!(unconnected(&items).is_empty());
+        // Two that must be connected: one line between them, none to the third
+        let items = vec![at("0", "1", 1), at("5", "6", 2), by_hand];
+        assert_eq!(ratsnest(&items).len(), 1);
+        assert_eq!(unconnected(&items).len(), 1);
     }
 
     /// Copper without a net is not joined.

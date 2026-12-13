@@ -221,7 +221,7 @@ fn machine_tracks_that_meet_end_to_end_become_one() {
 
 /// ★ Needless bends in machine tracks (a 45° right after a 90°, a small jog) are
 /// rejoined as straight + one 45°. **Not fixed where it would collide. Named
-/// tracks are not touched.**
+/// tracks and locked tracks are not touched.**
 #[test]
 fn needless_bends_in_machine_routing_are_removed() {
     use copperweft_model::{Author, CopperLayer, Provenance, Track};
@@ -283,6 +283,15 @@ fn needless_bends_in_machine_routing_are_removed() {
         .board
         .tracks
         .insert(line(&app, "FLASH_CS", Author::Agent, named.clone()));
+    // 5. Nor is a machine track somebody locked (`board lock`)
+    let locked: Vec<Point> = free
+        .iter()
+        .map(|point| Point::new(point.x - Nm::new(4_000_000), point.y))
+        .collect();
+    let locked_id = app.board.tracks.insert(
+        line(&app, "FLASH_SCK", Author::AutoRoute, locked.clone())
+            .with_provenance(Provenance::generated(Author::AutoRoute).locked()),
+    );
 
     let before = app.board_check();
     // Look only at the bend-removing stage (the tracks placed here connect to
@@ -309,6 +318,7 @@ fn needless_bends_in_machine_routing_are_removed() {
         "took a rejoin that collides"
     );
     assert_eq!(points(&app, named_id), named, "touched a named track");
+    assert_eq!(points(&app, locked_id), locked, "touched a locked track");
 
     // The checks have not got worse
     let after = app.board_check();
