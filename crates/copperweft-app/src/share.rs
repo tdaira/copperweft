@@ -204,6 +204,8 @@ impl crate::App {
         self.settings = fresh.settings;
         self.rules = fresh.rules;
         self.rule_text = fresh.rule_text;
+        self.fab_text = fresh.fab_text;
+        self.role_text = fresh.role_text;
         self.symbols = fresh.symbols;
         self.schematic = fresh.schematic;
         // The positions themselves were replaced. Undoing an earlier move has nowhere to go back to

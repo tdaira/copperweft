@@ -529,6 +529,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "Os valores para redes sem papel. As dimensões para RF e alimentação decorrem do papel da rede.",
     ),
+    ("Fabrication limits (mm)", "Limites de fabricação (mm)"),
+    ("Minimum track width", "Largura mínima de trilha"),
+    ("Minimum clearance", "Folga mínima"),
+    ("Minimum drill", "Furo mínimo"),
+    ("Minimum annular ring", "Anel anular mínimo"),
+    ("Edge clearance", "Folga até a borda"),
+    ("Hole-to-hole spacing", "Espaçamento entre furos"),
+    ("Back to the standard limits", "Voltar aos limites padrão"),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "O que o fabricante da placa consegue produzir. Cobre abaixo destes valores impede os arquivos de fabricação. Use os valores da tabela de capacidades do fabricante.",
+    ),
+    ("Dimensions by role", "Dimensões por papel"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "Passo fino (CIs com passo abaixo de 0,5 mm)",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "A folga e a largura de trilha próprias de cada papel. Um campo vazio usa a dimensão padrão acima. Ligar ou desligar o passo fino faz todos os papéis voltarem aos valores dessa configuração.",
+    ),
     (
         "Nets that may be joined (net ties)",
         "Redes que podem ser unidas (net ties)",

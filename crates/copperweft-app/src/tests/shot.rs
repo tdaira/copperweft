@@ -131,6 +131,20 @@ impl Window {
             .map(|(at, _)| *at)
     }
 
+    /// The text containing `shown` on the row of `label`, to its right: the field beside a
+    /// name.
+    ///
+    /// **Two fields can show the same value** (both fabrication minimums are 0.127mm), and
+    /// [`Self::find`] would give the first whichever was meant.
+    pub(crate) fn find_beside(&self, label: &str, shown: &str) -> Option<egui::Pos2> {
+        let name = self.find(label)?;
+        self.find_all(shown)
+            .into_iter()
+            .map(|(at, _)| at)
+            .filter(|at| (at.y - name.y).abs() < 8.0 && at.x > name.x)
+            .min_by(|a, b| a.x.total_cmp(&b.x))
+    }
+
     /// The centre of everything that contains the text, and whether it matches exactly. In
     /// drawing order.
     fn find_all(&self, text: &str) -> Vec<(egui::Pos2, bool)> {

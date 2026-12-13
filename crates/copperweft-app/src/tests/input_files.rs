@@ -460,3 +460,168 @@ fn the_fine_pitch_caps_follow_a_new_clearance() {
     rules(json!({ "clearance": "0.5mm" }));
     assert_eq!(power(), default);
 }
+
+/// ★ The fabrication limits belong to the project: `board rules` sets the ones
+/// it writes and leaves the rest, they are saved and read back, and they —
+/// not a fixed profile — decide what stops `fab`.
+#[test]
+fn the_fab_limits_are_set_saved_and_decide_what_stops_the_files() {
+    let project = scratch("fab-limits");
+    tool(&project, &["page", "go", "layout"]);
+    tool(&project, &["board", "outline", "30", "30"]);
+    // A thin track alone on the board, drawn as in the window
+    let mut drawn = App::open(Some(project.clone()), false);
+    drawn.board.tracks.insert(copperweft_model::Track::new(
+        vec![pt("5", "5"), pt("10", "5")],
+        mmv("0.1"),
+        CopperLayer(0),
+    ));
+    drawn.save();
+    assert!(!drawn.save_failed, "{}", drawn.status);
+    let rules = |value: Value| {
+        let path = written(&project, "rules.json", &value);
+        tool(&project, &["board", "rules", &path])
+    };
+    let check = || tool(&project, &["board", "check"]);
+    let out = project.with_file_name("fab");
+    let fab = || try_tool(&project, &["fab", &out.display().to_string()]);
+
+    // The standard limits: a 0.1mm track cannot be made
+    let before = check();
+    assert_eq!(before["fab"]["min_track_width"], "0.127mm", "{before}");
+    assert_eq!(
+        before["fab_blocked_by"],
+        json!([{ "rule": "fab_track_width", "count": 1 }])
+    );
+    let why = fab().expect_err("below the standard minimum");
+    assert!(why[0].contains("fab_track_width violations"), "{why:?}");
+
+    // A board house that makes 0.09mm: only what is written changes
+    let standard = copperweft_rules::FabProfile::default();
+    let reply = rules(json!({ "fab": { "min_track_width": "0.09mm" } }));
+    assert_eq!(reply["fab"]["min_track_width"], "0.09mm", "{reply}");
+    assert_eq!(
+        reply["fab"]["min_clearance"],
+        standard.min_clearance.to_string()
+    );
+    assert_eq!(
+        reply["fab"]["name"], "Custom",
+        "limits that are not the standard ones still carry its name"
+    );
+
+    // Saved, and read back by the window and by the next command
+    let reopened = App::open(Some(project.clone()), false);
+    assert_eq!(reopened.rules.fab.min_track_width, mmv("0.09"));
+    assert_eq!(reopened.rules.fab.min_drill, standard.min_drill);
+    assert_eq!(reopened.fab_text[0], "0.09mm");
+    let after = check();
+    assert_eq!(after["fab"]["min_track_width"], "0.09mm", "{after}");
+    assert_eq!(after["fab_blocked_by"], json!([]));
+    fab().expect("the files are written");
+
+    // A file that does not write `fab` leaves the limits as they are
+    let reply = rules(json!({ "track_width": "0.2mm" }));
+    assert_eq!(reply["fab"]["min_track_width"], "0.09mm", "{reply}");
+
+    // A name of one's own is kept; a length is a string with its unit
+    let reply = rules(json!({ "fab": { "name": "Thin-line service", "min_drill": "0.15mm" } }));
+    assert_eq!(reply["fab"]["name"], "Thin-line service", "{reply}");
+    assert_eq!(reply["fab"]["min_drill"], "0.15mm", "{reply}");
+    let path = written(
+        &project,
+        "rules.json",
+        &json!({ "fab": { "min_track_width": 0.09 } }),
+    );
+    try_tool(&project, &["board", "rules", &path]).expect_err("a bare number has no unit");
+    let path = written(
+        &project,
+        "rules.json",
+        &json!({ "fab": { "min_trace": "0.09mm" } }),
+    );
+    let why = try_tool(&project, &["board", "rules", &path]).expect_err("an unknown limit");
+    assert!(why.join(" ").contains("min_trace"), "{why:?}");
+}
+
+/// ★ A role's own dimensions can be written one role at a time; they survive
+/// a new clearance under fine pitch, and writing `fine_pitch` starts every
+/// role over.
+#[test]
+fn a_roles_own_dimensions_survive_a_new_clearance() {
+    use copperweft_model::NetRole;
+
+    let project = with_circuit("role-dimensions");
+    tool(&project, &["page", "go", "layout"]);
+    let rules = |value: Value| {
+        let path = written(&project, "rules.json", &value);
+        tool(&project, &["board", "rules", &path])
+    };
+    let of = |reply: &Value, role: &str| {
+        reply["roles"]
+            .as_array()
+            .and_then(|roles| roles.iter().find(|one| one["role"] == role))
+            .cloned()
+            .unwrap_or_else(|| panic!("no {role} in {reply}"))
+    };
+
+    let reply = rules(json!({
+        "clearance": "0.15mm", "fine_pitch": true,
+        "roles": [{ "role": "power", "clearance": "0.18mm", "track_width": "0.5mm" }]
+    }));
+    assert_eq!(of(&reply, "power")["clearance"], "0.18mm", "{reply}");
+    assert_eq!(of(&reply, "power")["track_width"], "0.5mm", "{reply}");
+    // (A role that writes none is told with the default dimension it takes)
+    assert_eq!(of(&reply, "clock")["clearance"], "0.15mm", "{reply}");
+
+    let reply = rules(json!({ "clearance": "0.1mm" }));
+    assert_eq!(reply["fine_pitch"], true, "{reply}");
+    assert_eq!(
+        of(&reply, "power")["clearance"],
+        "0.18mm",
+        "the value set by hand was replaced"
+    );
+    assert_eq!(of(&reply, "clock")["clearance"], "0.1mm", "{reply}");
+    let saved = App::open(Some(project.clone()), false).rules;
+    assert!(saved.fine_pitch);
+    assert_eq!(saved.role_dimensions(NetRole::Power).1, mmv("0.5"));
+
+    let reply = rules(json!({ "fine_pitch": true }));
+    assert_eq!(of(&reply, "power")["clearance"], "0.1mm", "{reply}");
+    assert_eq!(
+        App::open(Some(project.clone()), false).rules.roles,
+        crate::layout::fine_pitch_policy(mmv("0.1")),
+    );
+}
+
+/// ★ Rules saved before the fabrication limits and the fine-pitch flag were
+/// written still load: the limits are the standard ones, and fine pitch is
+/// read once from the per-role rules the file holds, as it used to be.
+#[test]
+fn rules_saved_without_the_newer_fields_still_load() {
+    let old = |rules: &crate::Rules| {
+        let mut saved = serde_json::to_value(rules.stored()).expect("it serializes");
+        let fields = saved.as_object_mut().expect("an object");
+        assert!(fields.remove("fine_pitch").is_some(), "{fields:?}");
+        assert!(fields.remove("fab").is_some(), "{fields:?}");
+        let stored: copperweft_rules::StoredRules =
+            serde_json::from_value(saved).expect("the old form is read");
+        crate::Rules::from_stored(&stored)
+    };
+
+    let mut rules = crate::Rules::default();
+    rules.set_clearance(mmv("0.2"));
+    rules.fab.min_track_width = mmv("0.09");
+    let opened = old(&rules);
+    assert_eq!(opened.fab, copperweft_rules::FabProfile::default());
+    assert!(!opened.fine_pitch);
+    assert_eq!(opened.clearance, mmv("0.2"));
+
+    rules.set_fine_pitch(true);
+    let mut opened = old(&rules);
+    assert!(opened.fine_pitch, "not read from the per-role rules");
+    // …and from there on the caps follow the clearance as before
+    opened.set_clearance(mmv("0.1"));
+    assert_eq!(opened.roles, crate::layout::fine_pitch_policy(mmv("0.1")));
+
+    // What is written now reads back as it was
+    assert_eq!(crate::Rules::from_stored(&rules.stored()), rules);
+}

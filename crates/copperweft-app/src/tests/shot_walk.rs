@@ -1,6 +1,6 @@
 //! **A walk through the window for behaviour that only shows there**: what the
-//! route tool's via is, what stops the fabrication files, what the window says
-//! in another language, and what counts as unplaced.
+//! route tool's via is, what stops the fabrication files and where its limits
+//! are set, what the window says in another language, and what counts as unplaced.
 //!
 //! Like [`super::shot`], it feeds raw input to the window and writes pictures;
 //! unlike it, each step also asserts what the board holds afterwards.
@@ -35,6 +35,37 @@ fn retype(window: &mut Window, app: &mut App, shown: &str, text: &str) {
     window.click(app, field);
     window.key(app, egui::Key::A, egui::Modifiers::COMMAND);
     window.type_text(app, text);
+    window.settle(app);
+}
+
+/// [`retype`] for the field beside a name, when another field shows the same.
+fn retype_beside(window: &mut Window, app: &mut App, label: &str, shown: &str, text: &str) {
+    let field = window
+        .find_beside(label, shown)
+        .unwrap_or_else(|| panic!("no field showing {shown} beside {label}"));
+    window.click(app, field);
+    window.key(app, egui::Key::A, egui::Modifiers::COMMAND);
+    window.type_text(app, text);
+    window.settle(app);
+}
+
+/// Scrolls what is under `at`, as the wheel over a panel does: `step` -1 is
+/// one notch down, 1 one notch up.
+fn scroll(window: &mut Window, app: &mut App, at: egui::Pos2, step: f32, notches: usize) {
+    for _ in 0..notches {
+        window.frame(
+            app,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Line,
+                    delta: egui::vec2(0.0, step),
+                    phase: egui::TouchPhase::Move,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+        );
+    }
     window.settle(app);
 }
 
@@ -215,4 +246,84 @@ fn shot_walk() {
             app.status
         );
     }
+
+    // --- 8. The fabrication limits are the project's: a 0.1 mm track stops the
+    // files at the standard limits, and no longer once "Rules" says the board
+    // house makes 0.09 mm
+    let mut app = demo(&mut window);
+    window.key(&mut app, egui::Key::W, none);
+    window.settle(&mut app);
+    retype(&mut window, &mut app, "0.2", "0.1");
+    for (x, y) in [("-8", "-6"), ("3", "-6")] {
+        let point = at(&app, x, y);
+        window.click(&mut app, point);
+    }
+    window.key(&mut app, egui::Key::Enter, none);
+    window.settle(&mut app);
+    assert_eq!(app.board.tracks.len(), 1);
+    assert!(window.click_text(&mut app, "Fabrication files"));
+    window.settle(&mut app);
+    assert!(
+        app.status.contains("Fab minimum track width violations: 1"),
+        "{}",
+        app.status
+    );
+    let rules_broken = |app: &App| {
+        drc_errors(app)
+            .iter()
+            .map(|violation| violation.constraint)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(rules_broken(&app), ["fab_track_width"]);
+    tab(&mut window, &mut app, "Rules");
+    // (The minimum clearance beside it shows the same 0.127)
+    retype_beside(
+        &mut window,
+        &mut app,
+        "Minimum track width",
+        "0.127",
+        "0.09",
+    );
+    assert_eq!(app.rules.fab.min_track_width, mmv("0.09"));
+    assert_eq!(app.rules.fab.min_clearance, mmv("0.127"));
+    assert_eq!(app.rules.fab.name, "Custom");
+    window.save("57-fab-limits");
+    // What is left is the design rule the track was drawn below (the default
+    // 0.2 mm), which the fab's own minimum had spoken over; it does not stop the files
+    assert_eq!(rules_broken(&app), ["track_width"]);
+    assert_eq!(app.drc.marks.len(), 1, "the list was not checked again");
+    assert!(app.drc.marks[0].1.contains("0.2mm"), "{:?}", app.drc.marks);
+    assert!(app.fab_refusal().is_none(), "{:?}", app.fab_refusal());
+    assert!(
+        window.find("Back to the standard limits").is_some(),
+        "{:?}",
+        window.texts()
+    );
+
+    // --- 9. Dimensions by role: the fine-pitch switch caps each role at the
+    // default clearance, and a role's value typed by hand stays when the
+    // default clearance changes
+    use copperweft_model::NetRole;
+    let clearance_of = |app: &App, role| app.rules.role_dimensions(role).0;
+    assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.2"));
+    // (The card is below the fold of the panel)
+    let panel = window.find("Fabrication limits (mm)").expect("the card");
+    scroll(&mut window, &mut app, panel, -1.0, 6);
+    assert!(
+        window.click_text(&mut app, "Fine pitch (ICs below 0.5 mm pitch)"),
+        "{:?}",
+        window.texts()
+    );
+    window.settle(&mut app);
+    assert!(app.rules.fine_pitch);
+    assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.15"));
+    retype_beside(&mut window, &mut app, "Power", "0.15", "0.18");
+    assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.18"));
+    scroll(&mut window, &mut app, panel, 1.0, 6);
+    retype_beside(&mut window, &mut app, "Clearance", "0.15", "0.12");
+    scroll(&mut window, &mut app, panel, -1.0, 14);
+    assert_eq!(app.rules.clearance, mmv("0.12"));
+    assert_eq!(clearance_of(&app, NetRole::Clock), mmv("0.12"));
+    assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.18"));
+    window.save("58-roles");
 }

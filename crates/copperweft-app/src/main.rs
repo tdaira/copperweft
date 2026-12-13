@@ -192,6 +192,11 @@ struct App {
     tie: [Option<copperweft_model::NetId>; 2],
     rules: Rules,
     rule_text: [String; 4],
+    /// The fabrication limits being typed, in the order of [`Rules::fab_limits`].
+    fab_text: [String; 6],
+    /// The per-role clearance and track width being typed. Empty: the role
+    /// has none of its own.
+    role_text: std::collections::BTreeMap<copperweft_model::NetRole, [String; 2]>,
     /// The state of ERC.
     erc: Erc,
     /// The symbols used to check this board. **The project carries them.**
@@ -340,6 +345,14 @@ struct Rules {
     /// **The 4 numbers on screen are only the values for "nets with no role".**
     /// The dimensions for RF and sense lines come from here.
     roles: copperweft_rules::RolePolicy,
+    /// Whether the per-role dimensions started from the fine-pitch ones
+    /// (`layout::fine_pitch_policy`) and not from the defaults.
+    ///
+    /// **Held, not read back out of [`Self::roles`]**: a per-role value can be
+    /// edited by hand, and after that the roles equal neither starting point.
+    fine_pitch: bool,
+    /// What the board house can make. Copper below it stops the fabrication files.
+    fab: copperweft_rules::FabProfile,
     /// Exceptions written by a person. **Not shown on screen, but carried along.**
     ///
     /// Dropping them would delete the exceptions that were in the file at the time of saving.
@@ -357,6 +370,8 @@ impl Default for Rules {
             via_diameter: Nm::new(600_000),
             via_drill: Nm::new(300_000),
             roles: copperweft_rules::RolePolicy::default(),
+            fine_pitch: false,
+            fab: copperweft_rules::FabProfile::default(),
             extra: Vec::new(),
             net_ties: Vec::new(),
         }
@@ -364,14 +379,135 @@ impl Default for Rules {
 }
 
 impl Rules {
+    /// The name a profile carries once its limits are no longer the standard ones.
+    const CUSTOM_FAB: &'static str = "Custom";
+
+    /// The per-role dimensions before anyone edits one: the defaults, or the
+    /// fine-pitch ones computed from the clearance.
+    fn role_baseline(&self) -> copperweft_rules::RolePolicy {
+        if self.fine_pitch {
+            layout::fine_pitch_policy(self.clearance)
+        } else {
+            copperweft_rules::RolePolicy::default()
+        }
+    }
+
     /// Sets the default clearance. **With fine pitch in force, the per-role caps
     /// follow it**: they were computed from the clearance (`fine_pitch_policy`),
     /// and left behind they would keep power and sense lines at the old value —
     /// wider than the gap between the pins the new one was chosen for.
+    ///
+    /// **A per-role clearance set by hand stays**: only a value that still is
+    /// what the old clearance gave moves to what the new one gives.
     fn set_clearance(&mut self, value: Nm) {
+        let before = self.role_baseline();
         self.clearance = value;
-        if self.roles != copperweft_rules::RolePolicy::default() {
-            self.roles = layout::fine_pitch_policy(value);
+        if !self.fine_pitch {
+            return;
+        }
+        let after = self.role_baseline();
+        for profile in &mut self.roles.profiles {
+            let computed = |policy: &copperweft_rules::RolePolicy| {
+                policy.profile(profile.role).map(|found| found.clearance)
+            };
+            if let (Some(old), Some(new)) = (computed(&before), computed(&after))
+                && profile.clearance == old
+            {
+                profile.clearance = new;
+            }
+        }
+    }
+
+    /// Switches the per-role dimensions between the defaults and the fine-pitch
+    /// ones. **They start over from the chosen set**: this is also the way back
+    /// from values set by hand.
+    fn set_fine_pitch(&mut self, on: bool) {
+        self.fine_pitch = on;
+        self.roles = self.role_baseline();
+    }
+
+    /// The clearance and track width a role's nets get: its own where the
+    /// policy writes one, the default dimension where it does not.
+    fn role_dimensions(&self, role: copperweft_model::NetRole) -> (Nm, Nm) {
+        let profile = self.roles.profile(role);
+        (
+            profile
+                .and_then(|profile| profile.clearance)
+                .unwrap_or(self.clearance),
+            profile
+                .and_then(|profile| profile.track_width)
+                .unwrap_or(self.track_width),
+        )
+    }
+
+    /// The roles that carry a clearance or a track width of their own, now or
+    /// in either starting set. **A role does not leave the list when its value
+    /// is cleared**, or there would be no row left to type it back into.
+    fn dimensioned_roles(&self) -> Vec<copperweft_model::NetRole> {
+        let own = |policy: &copperweft_rules::RolePolicy, role| {
+            policy.profile(role).is_some_and(|profile| {
+                profile.class != copperweft_rules::DEFAULT_CLASS
+                    && (profile.clearance.is_some() || profile.track_width.is_some())
+            })
+        };
+        let standard = copperweft_rules::RolePolicy::default();
+        copperweft_model::NetRole::ALL
+            .into_iter()
+            .filter(|role| own(&self.roles, *role) || own(&standard, *role))
+            .collect()
+    }
+
+    /// The fabrication limits as the fields of the "Rules" tab show them, in
+    /// the order of [`Self::fab_limits`].
+    fn fab_text(&self) -> [String; 6] {
+        let mut fab = self.fab.clone();
+        Self::fab_limits(&mut fab).map(|limit| limit.to_string())
+    }
+
+    /// The six limits of a profile, in the order the window lists them.
+    fn fab_limits(fab: &mut copperweft_rules::FabProfile) -> [&mut Nm; 6] {
+        [
+            &mut fab.min_track_width,
+            &mut fab.min_clearance,
+            &mut fab.min_drill,
+            &mut fab.min_annular_ring,
+            &mut fab.min_edge_clearance,
+            &mut fab.min_hole_to_hole,
+        ]
+    }
+
+    /// Each listed role's own clearance and track width as its fields show
+    /// them. Empty where the role has none and takes the default dimension.
+    fn role_text(&self) -> std::collections::BTreeMap<copperweft_model::NetRole, [String; 2]> {
+        let shown = |value: Option<Nm>| value.map_or_else(String::new, |value| value.to_string());
+        self.dimensioned_roles()
+            .into_iter()
+            .map(|role| {
+                let profile = self.roles.profile(role);
+                (
+                    role,
+                    [
+                        shown(profile.and_then(|profile| profile.clearance)),
+                        shown(profile.and_then(|profile| profile.track_width)),
+                    ],
+                )
+            })
+            .collect()
+    }
+
+    /// Names the fabrication limits after what they are: the standard
+    /// profile's name while they equal it, and no longer that name once a
+    /// limit differs. A name someone gave to their own limits is kept.
+    fn name_fab(&mut self) {
+        let standard = copperweft_rules::FabProfile::default();
+        let limits_of = |profile: &copperweft_rules::FabProfile| copperweft_rules::FabProfile {
+            name: String::new(),
+            ..profile.clone()
+        };
+        if limits_of(&self.fab) == limits_of(&standard) {
+            self.fab.name = standard.name;
+        } else if self.fab.name == standard.name || self.fab.name.is_empty() {
+            self.fab.name = Self::CUSTOM_FAB.to_owned();
         }
     }
 
@@ -399,8 +535,9 @@ impl Rules {
                 .with_via(self.via_diameter, self.via_drill),
             roles: self.roles.clone(),
             rules: self.extra.clone(),
+            fine_pitch: Some(self.fine_pitch),
             net_classes: None,
-            fab: copperweft_rules::FabProfile::default(),
+            fab: self.fab.clone(),
             net_ties: self.net_ties.clone(),
         }
     }
@@ -420,6 +557,12 @@ impl Rules {
                 .unwrap_or(fallback.via_diameter),
             via_drill: stored.default_class.via_drill.unwrap_or(fallback.via_drill),
             roles: stored.roles.clone(),
+            // A file from before the flag was written: per-role rules other
+            // than the defaults could only have been the fine-pitch ones
+            fine_pitch: stored
+                .fine_pitch
+                .unwrap_or(stored.roles != copperweft_rules::RolePolicy::default()),
+            fab: stored.fab.clone(),
             extra: stored.rules.clone(),
             net_ties: stored.net_ties.clone(),
         }
@@ -431,17 +574,30 @@ impl Rules {
 /// If the setting broke in the middle of typing (at "0.", say), the screen
 /// would turn into something else while the person is still typing.
 fn length_field(ui: &mut egui::Ui, label: &str, text: &mut String, value: &mut Nm) {
+    length_field_named(ui, label, 84.0, text, value);
+}
+
+/// [`length_field`] with room for a longer name.
+fn length_field_named(
+    ui: &mut egui::Ui,
+    label: &str,
+    name_width: f32,
+    text: &mut String,
+    value: &mut Nm,
+) {
     ui.horizontal(|ui| {
         // Keep the name width the same. **If the left edge of the field shifts from row to row, the numbers are hard to compare**
         ui.add_sized(
-            [84.0, 20.0],
+            [name_width, 20.0],
             egui::Label::new(egui::RichText::new(label).color(theme::TEXT_DIM))
                 .halign(egui::Align::LEFT),
         );
         if ui
             .add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY))
             .changed()
-            && let Ok(parsed) = mm(text)
+            // (With or without the unit: the field shows "0.2mm", and changing
+            // one digit of that must be read like a bare "0.3")
+            && let Ok(parsed) = Nm::parse(text, Unit::Mm)
             && parsed > Nm::ZERO
         {
             *value = parsed;
@@ -671,12 +827,7 @@ impl App {
         if workflow_known {
             app.workflow = workflow;
         }
-        app.rule_text = [
-            app.rules.clearance.to_string(),
-            app.rules.track_width.to_string(),
-            app.rules.via_diameter.to_string(),
-            app.rules.via_drill.to_string(),
-        ];
+        app.sync_rule_text();
         app.settings = settings;
         // **Checks are on from the start.** Routing with them off means neither violations nor
         // unrouted connections are noticed until the end. If it is slow, it can be switched off in the checks tab.
@@ -716,6 +867,8 @@ impl App {
             library_path: String::new(),
             settings: copperweft_project::Settings::default(),
             rule_text: ["0.15".into(), "0.2".into(), "0.6".into(), "0.3".into()],
+            fab_text: Rules::default().fab_text(),
+            role_text: Rules::default().role_text(),
             drc: Drc::default(),
             wheel: 0.0,
             cursor: None,

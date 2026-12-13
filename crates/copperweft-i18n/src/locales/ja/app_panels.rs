@@ -493,6 +493,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "役割を付けていないネットの値。高周波や電源の寸法は、ネットの役割から決まる。",
     ),
+    ("Fabrication limits (mm)", "製造限界 (mm)"),
+    ("Minimum track width", "最小線幅"),
+    ("Minimum clearance", "最小クリアランス"),
+    ("Minimum drill", "最小ドリル径"),
+    ("Minimum annular ring", "最小アニュラリング"),
+    ("Edge clearance", "基板端との間隔"),
+    ("Hole-to-hole spacing", "穴どうしの間隔"),
+    ("Back to the standard limits", "標準の限界に戻す"),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "基板メーカーが作れる下限。これを下回る銅があると発注ファイルは書き出されない。値は基板メーカーの製造基準表から写す。",
+    ),
+    ("Dimensions by role", "役割ごとの寸法"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "ファインピッチ（0.5 mm ピッチ未満の IC）",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "役割ごとのクリアランスと線幅。空欄は上の既定の寸法に従う。ファインピッチを切り替えると、どの役割もその設定の値に戻る。",
+    ),
     (
         "Nets that may be joined (net ties)",
         "繋いでよいネット（ネットタイ）",
