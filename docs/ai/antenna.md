@@ -11,7 +11,11 @@ Antenna (take the dimensions from an application note. Write where they came fro
 ```
 
 - A strip `strip` wide along the `edge` side becomes a band where no copper is placed (everything
-  on the inner layers and the bottom; on the top, everything except the antenna)
+  on the inner layers and the bottom; on the top, no zone fill, and no tracks or vias other than
+  those of GND and RF nets). A component placed in the strip is reported in `in_antenna_strip`
+- Running it again replaces the antenna drawn before. Each run cuts the planes back to the strip
+  (zones made by `board zone add` or drawn by a person keep their shape) and **discards every
+  autorouted track that is not locked**: draw the antenna before routing
 - The shorting stub is at `short_at` (a coordinate along the edge). From there the element runs
   for `length` as **one straight line parallel to the edge of the GND**, and its end is open.
   It is not bent on the way — every widely copied inverted-F antenna has this shape, and there

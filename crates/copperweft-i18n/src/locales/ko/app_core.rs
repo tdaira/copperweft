@@ -207,8 +207,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Page: {page}", "화면: {page}"),
     (
-        "There is no schematic yet. Give an instruction from \"AI\" on the right, or load a circuit",
-        "아직 회로도가 없습니다. 오른쪽의 “AI”에서 지시하거나 회로를 불러오십시오",
+        "There is no schematic yet. Give an instruction in \"AI\" below, or add parts from the \"Components\" tab",
+        "아직 회로도가 없습니다. 아래의 “AI”에서 지시하거나 “부품” 탭에서 부품을 추가하십시오",
     ),
     (
         "Moved {reference} (automatic rearrangement will not move it)",

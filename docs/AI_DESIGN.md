@@ -116,10 +116,12 @@ copperweft-app guide <topic>                           # a file's description: l
 
 The reply is one JSON object. If `ok` is false, `problems` lists the reasons. One command opens,
 changes and saves (the window reloads the saved project). Lengths are written like `"0.4mm"`:
-in a file, a string with its unit (a bare number is refused).
+in a file, a string with its unit (a JSON number is refused); on the command line, millimetres,
+written `6` or `6mm`. A file with a field the command does not know is refused (check the spelling against this guide).
 
 The library is at `--library`; without it, at the environment variable `COPPERWEFT_LIBRARY`;
-without that, at `library/` next to the project. Its contents are in KiCad's formats:
+without that, at `library/` next to the project (`do`) or in the current folder (`lib`).
+`--library` comes after `lib` / `do`, never before. Its contents are in KiCad's formats:
 
 ```text
 library/
@@ -170,8 +172,9 @@ dimensions and the arrangement from them; they are not imported as they are.
 
 #### How to find KiCad parts
 
-Only **`.kicad_sym` and `.kicad_mod` over https** can be downloaded (nothing else can).
-The URL of a "view this file" page on GitHub / GitLab (`/blob/`) may be passed as it is.
+`lib import-…` downloads only **`.kicad_sym` and `.kicad_mod` over https**. For these two
+commands the URL of a "view this file" page on GitHub / GitLab (`/blob/`) may be passed as it is
+(`fetch` does not rewrite it: give `fetch` the raw URL).
 
 - **The official KiCad libraries** (look here first):
   - Symbols: `https://gitlab.com/kicad/libraries/kicad-symbols/-/raw/master/<library>.kicad_symdir/<symbol name>.kicad_sym`
@@ -196,7 +199,7 @@ The URL of a "view this file" page on GitHub / GitLab (`/blob/`) may be passed a
 | `do P status` | Overview (number of components, number of tracks, the work left on the board `board_left`) |
 | `do P ai "<instruction>"` | Does from a terminal what the window's AI bar does (runs the AI with the instruction taken as being about the page that was last looked at). **The AI itself does not run this** |
 | `do P page show` / `do P page go <page>` | The page shown first the next time the window is opened (`schematic` `layout`). **Every command can be run on either page**, so the AI does not need to run this |
-| `do P circuit show` | Prints the current circuit in the form it is written in |
+| `do P circuit show` | Prints the current circuit under `circuit` in the reply. To change it, write **the object inside `circuit`** (`parts` and `nets`) to a file, not the whole reply; `circuit apply` refuses a file with no `parts` |
 | `do P circuit apply <circuit.json>` | Applies a circuit (if there is even one error, nothing is changed). Also returns the ERC result and what happened to the board (`board`) |
 | `do P circuit erc` | ERC |
 | `do P schematic layout` | Lays the schematic out again (components the person moved are not moved) |
@@ -221,7 +224,8 @@ The whole circuit is written in one file. To change it, edit the same file and a
   board, and is left out of what is assembled (an optional pull-up, a footprint for a tuning part)
 - `role` is `ground` `power` `power_switch_node` `analog_reference` `analog_sense`
   `digital` `bus` `clock` `rf` `debug`. It decides the track width, the clearance and how the net is dropped to a zone
-- Pins written in `by_hand` are not connected by the autorouter (connect them with tracks placed by name)
+- Pins written in a net's `by_hand` (`"by_hand": ["U1.5"]`, beside its `pins`, each one also in `pins`) are not connected by the autorouter (connect them with tracks placed by name)
+- `role` may be left out: it is then inferred, and on a later apply the role the net has is kept. A part with no `value` takes its part number as its value
 
 ### Board (the layout page)
 
@@ -235,26 +239,26 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board place <placement.json>` | Places components. Returns overlaps and components outside the outline (whatever its shape), and `followed_copper`: the tracks and vias that are kept (placed by name, locked, the person's) and were reshaped to reach the pads where they now are |
 | `do P board placement` | The current positions (in the form `place` accepts) |
 | `do P board autoplace` | Places the components that are not placed yet (piled on one another, or outside the outline) so as to shorten the connections. Components already on the board and locked ones do not move. Returns `placed`, `overlapping_or_off_board` and `still_unplaced`. It knows wire length only: a position that carries meaning (decoupling next to its pin, the crystal, RF) is still yours to set with `board place`. Nothing is put in a part of the board its outline cuts away |
-| `do P board spread [ring] [gap]` | Clears the space in front of the pins of fine-pitch ICs (locked components are not moved; components on opposite faces of the board are not pushed apart) |
-| `do P board antenna <antenna.json>` | Draws an inverted-F antenna, with its keepouts and its net tie. File and dimensions: `guide antenna` |
-| `do P board keepout <keepouts.json>` | Puts keepouts on the board: areas where tracks, vias, zone fill or components must not be put. The router, zone fill, `board autoplace` and the DRC honour them. One of the same name replaces it. Returns `components_inside` and `pads_cut_off`. File: `guide keepout` |
+| `do P board spread [ring] [gap]` | Clears the space in front of the pins of fine-pitch ICs (locked components are not moved; components on opposite faces of the board are not pushed apart). **Discards every autorouted track that is not locked** (`dropped_tracks`), whether or not a component moved: run it before `board route`, not after |
+| `do P board antenna <antenna.json>` | Draws an inverted-F antenna, with its keepouts and its net tie, and cuts the planes back to the strip. **Discards every autorouted track that is not locked** (`dropped_tracks`): draw the antenna before routing. File and dimensions: `guide antenna` |
+| `do P board keepout <keepouts.json>` | Puts keepouts on the board: areas where tracks, vias, zone fill or components must not be put. The router, zone fill, `board autoplace` and the DRC honour them. One of the same name replaces it. Returns each keepout under `keepouts`, with its `components_inside` and `pads_cut_off`. File: `guide keepout` |
 | `do P board keepout remove <name> [<name>…]` | Takes away keepouts made by `board keepout`. One a person drew, and the antenna's, are refused |
 | `do P board keepouts` | Every keepout on the board: name, extent, layers, what it forbids, who made it (`made_by`: `board keepout`, `person`, `tool` — the antenna's), and why |
 | `do P board zone <net> <layer,layer…>` | A plane: a zone over the whole board on each layer named (layer 1 is the top, the last layer is the bottom). It replaces the plane that was on that layer; zones of their own shape and the person's stay |
-| `do P board zone add <zone.json>` | One zone of any shape, beside whatever is on its layers: a local pour, half of a split plane, an island in a plane. Returns its name (`zone#N`) and `filled_mm2`. File: `guide zone` |
+| `do P board zone add <zone.json>` | One zone of any shape, beside whatever is on its layers: a local pour, half of a split plane, an island in a plane. Returns the zone under `zone` (its `name`, `zone#N`, and `filled_mm2`). File: `guide zone` |
 | `do P board zones` | Every zone: name, net, layers, extent and corners, `priority`, `kind` (`plane` / `shaped`), who made it, the area filled |
 | `do P board zone remove <zone#N>…` | Deletes zones by name (what the person drew is not deleted) |
 | `do P board tie <net> <net> [<x> <y> [radius]]` | Makes two nets a pair that may be joined: copper of one touching copper of the other is no longer a clearance violation. **Give the place** (`<x> <y>`, and a radius, 1mm if not written): the pair may then touch inside that circle only, and a second touch anywhere else is still a short. Without a place they may touch anywhere — use that only when the join has no one place. For a join that is meant: AGND to GND at one point, a net-tie, a Kelvin connection. Tying again replaces the place; `board untie <net> <net>` takes it back; `board ties` lists the pairs and where |
 | `do P board lock <name>…` / `board unlock <name>…` | Locks or unlocks by name: `track#N`, `via#N`, `zone#N`, `net:<net>` (all of a net's tracks and vias), or a reference designator. **Locked tracks and vias survive `board unroute`** and follow a component that `board place` moves; a locked zone is neither removed nor replaced by a new plane |
-| `do P board connect <pin> <pin> [width]` | Joins two pins by name (the router does not touch the result) |
-| `do P board route [passes]` | Autoroutes what is left. Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
+| `do P board connect <pin> <pin> [width]` | Joins two pins by name (on the top layer; the width is the rules' track width if not written. The router does not touch the result) |
+| `do P board route [rounds]` | Autoroutes what is left, then tidies, up to four times over (`rounds`: how many routing attempts each time, 8 if not written). Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
 | `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
 | `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
-| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (the copper involved, by the names `board remove` takes). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_blocked_by` says what stops `fab` (empty: nothing) |
+| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
 | `do P board png <out.png> [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board |
 | `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
 | `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout or board-edge (`edge_clearance`) violation remains.** Unrouted nets do not stop it; the reply counts them |
@@ -269,7 +273,8 @@ name, take the distance from the edge into account as well.
 ```
 
 Set `fine_pitch` when there is an IC with a pitch below 0.5mm (it tightens the per-role clearances
-to values that let tracks escape from the pins).
+to values that let tracks escape from the pins). Values not written stay as they are; `"fine_pitch": false` goes back to the ordinary clearances, and the reply's `fine_pitch` says which are in force. The edge
+clearance of the fab (0.2mm) is not set here.
 
 ```json
 { "parts": [
@@ -277,7 +282,7 @@ to values that let tracks escape from the pins).
       "why": "Turns the ANT pin towards the antenna" } ] }
 ```
 
-- Coordinates have their origin at the centre of the board, with +y up. `rotation` is in degrees (counter-clockwise)
+- Coordinates have their origin at the centre of the board, with +y up. `x` and `y` are required. `rotation` is in whole degrees (counter-clockwise), and 0 if not written
 - `"side": "bottom"` mounts the component on the back of the board (`"top"`, the default, on the
   front). **Components on opposite faces may lie over each other**: a battery holder on the back
   goes under the circuit on the front, in the middle of the board, not beside it. `overlapping`,

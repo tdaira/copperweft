@@ -240,8 +240,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Page: {page}", "Page\u{a0}: {page}"),
     (
-        "There is no schematic yet. Give an instruction from \"AI\" on the right, or load a circuit",
-        "Il n'y a pas encore de schéma. Donnez une instruction depuis «\u{a0}IA\u{a0}» à droite, ou chargez un circuit",
+        "There is no schematic yet. Give an instruction in \"AI\" below, or add parts from the \"Components\" tab",
+        "Il n'y a pas encore de schéma. Donnez une instruction depuis «\u{a0}IA\u{a0}» en bas, ou ajoutez des composants depuis l'onglet «\u{a0}Composants\u{a0}»",
     ),
     (
         "Moved {reference} (automatic rearrangement will not move it)",

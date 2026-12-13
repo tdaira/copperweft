@@ -531,7 +531,7 @@ impl App {
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
                 tr!("There is no schematic yet. \
-                     Give an instruction from \"AI\" on the right, or load a circuit"),
+                     Give an instruction in \"AI\" below, or add parts from the \"Components\" tab"),
                 egui::FontId::proportional(14.0),
                 theme::TEXT_DIM,
             );
