@@ -1,0 +1,19 @@
+[package]
+name = "copperweft-autoroute"
+description = "Multi-layer grid autorouting with PathFinder negotiated congestion for Copperweft"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+copperweft-units = { path = "../copperweft-units", version = "0.1.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.1.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.1.0" }
+rstar = "0.13"
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,153 @@
+# Copperweft's CI.
+#
+# Runs the three commands the README treats as the reference (test / clippy /
+# fmt) exactly as they are, and on top of that looks at **what can only break
+# in this setup**.
+#
+#   - Determinism: the comparison of integer-nanometre coordinates against the
+#     golden data runs on both macOS and Linux. Looking at only one of them
+#     would halve the point of using integers
+#   - Speed: the checks with thresholds only mean something in release
+#     (DESIGN.md, "The window")
+#   - The two licence layers: has a dependency from the permissive layer on the
+#     GPL layer crept in
+#
+# # Do not use too much run time
+#
+#   - **macOS runs only once a week and on demand.** The development machine is
+#     macOS, and all the tests are run locally before a pull request is opened.
+#     Together with Linux on the pull request, both operating systems are
+#     covered. The weekly run is the net for whatever was forgotten locally
+#   - **A push to main runs only when the dependencies changed.** The content of
+#     a squash merge is the same as what was seen in the pull request. The cache
+#     (which holds only the build results of the dependencies) needs rebuilding
+#     only when the dependencies, the toolchain or the CI itself changed
+#   - **The dependency check (cargo-deny) is a separate workflow** (deny.yml).
+#     It runs on pull requests that change the dependencies and once a week
+#   - For the speed checks, only the crate that has them (copperweft-app) is
+#     built optimised
+#
+# Dependencies are fetched with `--locked`. Cargo.lock is committed, so CI does
+# not raise versions on its own and create "passes locally, fails in CI".
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    # Only when the dependencies, the toolchain or the CI itself changed (see
+    # "Do not use too much run time" above)
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - rust-toolchain.toml
+      - .github/**
+  pull_request:
+  workflow_dispatch:
+  # **Keep main's cache alive.** GitHub deletes a cache that has not been used
+  # for 7 days. A pull request can only pull main's cache, so if main is quiet
+  # for a week the next pull request builds everything from scratch.
+  schedule:
+    - cron: "0 18 * * 0" # every Monday 03:00 JST
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep just enough information to trace the cause of a failure. The full
+  # backtrace is not needed.
+  RUST_BACKTRACE: 1
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS only once a week and on demand (one minute counts as ten Linux minutes)
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Linux libraries needed to link the window (copperweft-app) (.github/actions/system-libs)
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/system-libs
+
+      # rust-toolchain.toml decides the version and the components. **Install
+      # only that version** (do not install stable first and then install the
+      # version from the toml on top of it, doing the work twice).
+      #
+      # **Remove the other installed versions.** The rust-cache key is made from
+      # every installed version. The runner image carries a different version
+      # from day to day, so the key would change under the same configuration
+      # and the cache would be missed.
+      - name: Toolchain
+        run: |
+          rustup toolchain install
+          pinned=$(rustup show active-toolchain | cut -d' ' -f1)
+          rustup toolchain list | cut -d' ' -f1 | grep -vx "$pinned" | xargs -r -n1 rustup toolchain uninstall
+      - uses: Swatinem/rust-cache@v2
+
+      - name: build
+        run: cargo build --locked --workspace --all-targets
+      - name: test
+        run: cargo test --locked --workspace
+
+  # The speed checks pass only in release. Measurements in debug are values
+  # from before optimisation, so running this in debug would always be red, and
+  # eventually nobody would look at it.
+  release:
+    name: release (includes the speed checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        uses: ./.github/actions/system-libs
+      - name: Toolchain
+        run: |
+          rustup toolchain install
+          pinned=$(rustup show active-toolchain | cut -d' ' -f1)
+          rustup toolchain list | cut -d' ' -f1 | grep -vx "$pinned" | xargs -r -n1 rustup toolchain uninstall
+      # **Put the profile in the key.** A change to Cargo.toml does not enter
+      # the key, so without this a cache built with another profile is hit as
+      # an exact match and the results of this profile are never saved.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: profile-ci
+      # The CI profile that inherits from release (profile.ci in Cargo.toml).
+      # Optimised, but without LTO or a single codegen unit, which only make
+      # the build slower here
+      #
+      # **Only the crate that has the speed checks.** The tests with thresholds
+      # (ignored in debug) exist only in copperweft-app. The tests of the other
+      # crates are run in debug by the test job
+      - name: test --profile ci
+        run: cargo test --locked --package copperweft-app --profile ci
+
+  lint:
+    name: fmt + clippy + the two licence layers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        uses: ./.github/actions/system-libs
+      - name: Toolchain
+        run: |
+          rustup toolchain install
+          pinned=$(rustup show active-toolchain | cut -d' ' -f1)
+          rustup toolchain list | cut -d' ' -f1 | grep -vx "$pinned" | xargs -r -n1 rustup toolchain uninstall
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Has a dependency from the permissive layer on the GPL layer crept in
+      # (DESIGN.md, "Licence layers").
+      # It finishes in 20 seconds, so it is not a job of its own (one job counts
+      # as at least one minute)
+      - name: The two licence layers (cargo xtask licenses)
+        run: cargo run --locked --package xtask --quiet -- licenses

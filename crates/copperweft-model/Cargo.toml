@@ -1,0 +1,22 @@
+[package]
+name = "copperweft-model"
+description = "Core board/netlist document model for Copperweft, with authorship and connectivity ownership"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+copperweft-i18n = { version = "0.1.0", path = "../copperweft-i18n" }
+copperweft-units = { path = "../copperweft-units", version = "0.1.0", features = ["serde"] }
+copperweft-geom = { path = "../copperweft-geom", version = "0.1.0", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

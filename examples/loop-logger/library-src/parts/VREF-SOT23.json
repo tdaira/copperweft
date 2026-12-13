@@ -1,0 +1,20 @@
+{
+  "mpn": "VREF-SOT23",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Shunt voltage reference, 2.5 V, SOT-23",
+  "category": "reference",
+  "symbol": "VREF_SHUNT",
+  "footprint": "SOT23",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Cathode on 1, anode on 2, 3 not connected"
+    },
+    {
+      "note": "Lands 1.0 x 0.6 mm: 1 and 2 are 1.9 mm apart, 3 opposite"
+    }
+  ]
+}

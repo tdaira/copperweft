@@ -1,0 +1,18 @@
+{
+  "mpn": "MLZ1608M4R7WT000",
+  "manufacturer": "TDK",
+  "description": "4.7uH 0603 shielded multilayer inductor",
+  "category": "inductor",
+  "symbol": "L",
+  "footprint": "L_0603_MLZ1608",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://product.tdk.com/en/search/inductor/inductor/smd/info?part_no=MLZ1608M4R7WT000"
+}

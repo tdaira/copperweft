@@ -1,0 +1,24 @@
+{
+  "mpn": "SWD-EDGECLIP-1X6-P1.27",
+  "manufacturer": "(pads on the board)",
+  "description": "SWD pads 1x6, 1.27mm pitch. For a pogo-pin clip that grips the edge of the board (top and bottom)",
+  "category": "connector",
+  "symbol": "SWD_Pads_1x6",
+  "footprint": "SWD_EdgeClip_1x6_P1.27",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn for this board)"
+  },
+  "evidence": [
+    {
+      "note": "Copper pads, not a component. There is no datasheet. 6 contacts at 1.27mm pitch: ovals of 1.9×0.9mm (0.37mm between neighbours) at the same position on the top and the bottom, each contact joined by a via of 0.45mm diameter with a 0.2mm hole, the board's smallest"
+    },
+    {
+      "note": "Placed at the edge of the board (pad centres about 1.3mm from the edge). The clip grips the edge and makes contact from either the top or the bottom. The URL is a published example of the same idea (1.27mm-pitch pads for a clip that grips the edge of a board), not the same clip. Check how deep the clip you use reaches on the real thing"
+    },
+    {
+      "note": "The order is 1 VTref / 2 SWDIO / 3 SWDCLK / 4 nRESET / 5 GND / 6 SWO. There is no fixed standard, so make the fixture's cable to match this order"
+    }
+  ],
+  "datasheet": "https://hackaday.com/2019/06/13/soicbite-a-program-debug-connector-for-an-soic-test-clip"
+}

@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "mpn": "BLM03AG121SN1D",
+      "manufacturer": "Murata",
+      "description": "120R@100MHz 0201 ferrite bead",
+      "category": "ferrite",
+      "symbol": "FB",
+      "footprint": "FB_0201_BLM03",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=BLM03AG121SN1%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "ECS-.327-9-34QCS-TR9",
+      "manufacturer": "ECS",
+      "description": "32.768kHz 9pF 3.2x1.5mm crystal",
+      "category": "crystal",
+      "symbol": "Y",
+      "footprint": "Crystal_3215_2Pin",
+      "datasheet": "https://ecsxtal.com/store/pdf/ECX-34Q.pdf",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "Land Pattern of the ECX-34Q (1.1 / 1.4 / 1.1mm, height 1.9mm)"
+        }
+      ]
+    },
+    {
+      "mpn": "ECS-320-8-37B2-JTY-TR",
+      "manufacturer": "ECS",
+      "description": "32MHz 8pF 2.0x1.6mm crystal, 4-SMD (2 and 4 are the lid)",
+      "category": "crystal",
+      "symbol": "Crystal_GND24",
+      "footprint": "Crystal_2016_4Pin",
+      "datasheet": "https://ecsxtal.com/store/pdf/ECX-1637B2.pdf",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "Land Pattern of the ECX-1637B2 (0.85×0.75mm, 1.35×1.05mm between centres). 1 and 3 are the crystal, 2 and 4 the lid (GND)"
+        }
+      ]
+    },
+    {
+      "mpn": "GJM0335C1E1R5WB01J",
+      "manufacturer": "Murata",
+      "description": "1.5pF C0G 0201 (RF)",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GJM0335C1E1R5WB01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GJM0335C1E2R0WB01J",
+      "manufacturer": "Murata",
+      "description": "2.0pF C0G 0201 (RF)",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GJM0335C1E2R0WB01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GJM0335C1HR30WB01D",
+      "manufacturer": "Murata",
+      "description": "0.3pF C0G 0201 (RF)",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GJM0335C1HR30WB01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM0335C1H3R9CA01D",
+      "manufacturer": "Murata",
+      "description": "3.9pF C0G 0201",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM0335C1H3R9CA01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM033D80E225ME47D",
+      "manufacturer": "Murata",
+      "description": "2.2uF 2.5V X6T 0201",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM033D80E225ME47%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM033R61C104KE18J",
+      "manufacturer": "Murata",
+      "description": "100nF 16V X5R 0201",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM033R61C104KE18%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM033R70J103KA01D",
+      "manufacturer": "Murata",
+      "description": "10nF 6.3V X7R 0201",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM033R70J103KA01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM033R71A222KA01D",
+      "manufacturer": "Murata",
+      "description": "2.2nF 10V X7R 0201",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0201_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM033R71A222KA01%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "GRM155R60J106ME15J",
+      "manufacturer": "Murata",
+      "description": "10uF 6.3V X5R 0402",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0402_Murata",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM155R60J106ME15%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "LQP03HQ2N7B02D",
+      "manufacturer": "Murata",
+      "description": "2.7nH ±0.1nH 0201 RF inductor",
+      "category": "inductor",
+      "symbol": "L",
+      "footprint": "L_0201_LQP03",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=LQP03HQ2N7B02%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "LQP03HQ3N5B02D",
+      "manufacturer": "Murata",
+      "description": "3.5nH ±0.1nH 0201 RF inductor",
+      "category": "inductor",
+      "symbol": "L",
+      "footprint": "L_0201_LQP03",
+      "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=LQP03HQ3N5B02%23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "MLZ1608M4R7WT000",
+      "manufacturer": "TDK",
+      "description": "4.7uH 0603 shielded multilayer inductor",
+      "category": "inductor",
+      "symbol": "L",
+      "footprint": "L_0603_MLZ1608",
+      "datasheet": "https://product.tdk.com/en/search/inductor/inductor/smd/info?part_no=MLZ1608M4R7WT000",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "MX25R512FZUIL0",
+      "manufacturer": "Macronix",
+      "description": "512Kb SPI NOR flash, 1.65-3.6V, 8-USON 2x3mm",
+      "category": "flash",
+      "symbol": "MX25R512F",
+      "footprint": "USON8_2x3_P0.5_MX25R",
+      "datasheet": "https://www.macronix.com/Lists/Datasheet/Attachments/8655/MX25R512F,%20Wide%20Range,%20512Kb,%20v1.3.pdf",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "page": 8,
+          "note": "PM2189 Rev.1.3 pin description: 1 CS#, 2 SO/SIO1, 3 WP#/SIO2, 4 GND, 5 SI/SIO0, 6 SCLK, 7 RESET#/SIO3, 8 VCC"
+        },
+        {
+          "page": 81,
+          "note": "Outline of the 8-USON 2x3mm (b 0.25, e 0.50, L 0.45, D 2.00, E 3.00, exposed pad 1.60×0.20). No recommended land pattern is given, so the terminals are extended 0.20mm outward and 0.05mm inward to make pads of 0.30×0.70mm"
+        },
+        {
+          "note": "The exposed pad is either left floating or tied to GND (no tracks or vias underneath). Here it is pad 9, connected to GND"
+        }
+      ]
+    },
+    {
+      "mpn": "NRF54L15-QFAA-R",
+      "manufacturer": "Nordic Semiconductor",
+      "description": "Bluetooth LE / 802.15.4 SoC, QFN48 6x6mm",
+      "category": "mcu",
+      "symbol": "nRF54L15_QFAA",
+      "footprint": "QFN48_6x6_P0.4_nRF54L15",
+      "datasheet": "https://docs.nordicsemi.com/r/bundle/ps_nrf54l15/page/chapters/pin.html-qfn48",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "Pin assignment: the QFN48 table in \"Pin assignments\" of the Product Specification"
+        },
+        {
+          "note": "Land pattern: the datasheet has no recommended land pattern, so it is taken from QFAA Reference Layout v0.8 (pads of 0.20×0.65mm at 3.025mm from the centre, exposed pad 4.7mm square) https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/reference-layouts/nrf54l15/nrf54l15-qfaa-reference-layout-0_8.zip"
+        }
+      ]
+    },
+    {
+      "mpn": "RC0201FR-0710KL",
+      "manufacturer": "Yageo",
+      "description": "10k 1% 0201",
+      "category": "resistor",
+      "symbol": "R",
+      "footprint": "R_0201",
+      "datasheet": "https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "RC0201FR-131KL",
+      "manufacturer": "Yageo",
+      "description": "1k 1% 0201",
+      "category": "resistor",
+      "symbol": "R",
+      "footprint": "R_0201",
+      "datasheet": "https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn from the datasheet)"
+      },
+      "evidence": [
+        {
+          "note": "The land pattern is the manufacturer's recommended values"
+        }
+      ]
+    },
+    {
+      "mpn": "SWD-EDGECLIP-1X6-P1.27",
+      "manufacturer": "(pads on the board)",
+      "description": "SWD pads 1x6, 1.27mm pitch. For a pogo-pin clip that grips the edge of the board (top and bottom)",
+      "category": "connector",
+      "symbol": "SWD_Pads_1x6",
+      "footprint": "SWD_EdgeClip_1x6_P1.27",
+      "datasheet": "https://hackaday.com/2019/06/13/soicbite-a-program-debug-connector-for-an-soic-test-clip",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn for this board)"
+      },
+      "evidence": [
+        {
+          "note": "Copper pads, not a component. There is no datasheet. 6 contacts at 1.27mm pitch: ovals of 1.9×0.9mm (0.37mm between neighbours) at the same position on the top and the bottom, each contact joined by a via of 0.45mm diameter with a 0.2mm hole, the board's smallest"
+        },
+        {
+          "note": "Placed at the edge of the board (pad centres about 1.3mm from the edge). The clip grips the edge and makes contact from either the top or the bottom. The URL is a published example of the same idea (1.27mm-pitch pads for a clip that grips the edge of a board), not the same clip. Check how deep the clip you use reaches on the real thing"
+        },
+        {
+          "note": "The order is 1 VTref / 2 SWDIO / 3 SWDCLK / 4 nRESET / 5 GND / 6 SWO. There is no fixed standard, so make the fixture's cable to match this order"
+        }
+      ]
+    },
+    {
+      "mpn": "TESTPAD-1.27X2.54",
+      "manufacturer": "(pads on the board)",
+      "description": "Rectangular pad for connecting the supply, 1.27x2.54mm",
+      "category": "testpoint",
+      "symbol": "TP",
+      "footprint": "TestPad_1.27x2.54",
+      "datasheet": "https://www.adafruit.com/product/5433",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (drawn for this board)"
+      },
+      "evidence": [
+        {
+          "note": "A copper pad, not a component. There is no datasheet. 1.27 x 2.54 mm (50 x 100 mil): large enough to solder a supply wire to, or to land a pogo pin on (the URL is a published example of such pads)"
+        }
+      ]
+    }
+  ]
+}

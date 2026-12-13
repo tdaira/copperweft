@@ -1,0 +1,20 @@
+{
+  "mpn": "ADC4-SOIC14",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Four-channel 12-bit SPI analogue-to-digital converter, SOIC-14",
+  "category": "adc",
+  "symbol": "ADC4_SPI",
+  "footprint": "SOIC14_3.9x8.65_P1.27",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Pin order as on the common four-channel SPI converters in this package: the inputs on 1-4, the serial port on 8-11, the reference on 13"
+    },
+    {
+      "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# Project caches (fill results, route searches, datasheet extraction)
+**/*.cwft/cache/
+
+# API keys live in the OS keychain. Never write them to a settings file.
+.env
+*.local.toml
+
+.DS_Store
+
+# What the examples write out. **All output goes under out/** --
+# adding one ignore line per file means editing this every time one is added.
+/out
+
+# vim swap files
+*.swp
+
+# git worktrees used for work in progress
+/.claude/worktrees/
+
+# Fabrication files written by a run that had no project to put them beside
+/fab/
+/crates/*/fab/

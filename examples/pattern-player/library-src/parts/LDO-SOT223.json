@@ -1,0 +1,20 @@
+{
+  "mpn": "LDO-SOT223",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Linear regulator, 3.3 V, SOT-223",
+  "category": "regulator",
+  "symbol": "LDO_SOT223",
+  "footprint": "SOT223",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin order of the fixed regulators in this package: GND, VOUT, VIN, and the tab on VOUT"
+    },
+    {
+      "note": "Lands 2.0 x 1.2 mm at 2.3 mm pitch, tab 2.0 x 3.3 mm, 6.3 mm apart"
+    }
+  ]
+}

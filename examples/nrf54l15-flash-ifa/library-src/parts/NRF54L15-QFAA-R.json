@@ -1,0 +1,21 @@
+{
+  "mpn": "NRF54L15-QFAA-R",
+  "manufacturer": "Nordic Semiconductor",
+  "description": "Bluetooth LE / 802.15.4 SoC, QFN48 6x6mm",
+  "category": "mcu",
+  "symbol": "nRF54L15_QFAA",
+  "footprint": "QFN48_6x6_P0.4_nRF54L15",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "Pin assignment: the QFN48 table in \"Pin assignments\" of the Product Specification"
+    },
+    {
+      "note": "Land pattern: the datasheet has no recommended land pattern, so it is taken from QFAA Reference Layout v0.8 (pads of 0.20×0.65mm at 3.025mm from the centre, exposed pad 4.7mm square) https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/reference-layouts/nrf54l15/nrf54l15-qfaa-reference-layout-0_8.zip"
+    }
+  ],
+  "datasheet": "https://docs.nordicsemi.com/r/bundle/ps_nrf54l15/page/chapters/pin.html-qfn48"
+}

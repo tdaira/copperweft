@@ -1,0 +1,26 @@
+[package]
+name = "copperweft-circuit"
+description = "Electrical rule checking and circuit-level verification for Copperweft"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+copperweft-i18n = { version = "0.1.0", path = "../copperweft-i18n" }
+# Deriving the schematic (`schematic`) handles coordinates.
+copperweft-units = { path = "../copperweft-units", version = "0.1.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.1.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.1.0" }
+# The severity levels (`Severity`) are shared with DRC. **Defining them
+# separately would make the window list two kinds of "error".**
+copperweft-rules = { path = "../copperweft-rules", version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

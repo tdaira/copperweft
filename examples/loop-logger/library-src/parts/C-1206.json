@@ -1,0 +1,17 @@
+{
+  "mpn": "C-1206",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Ceramic capacitor, 1206",
+  "category": "capacitor",
+  "symbol": "C",
+  "footprint": "C_1206",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The land is the generator's for this chip size; the value is given where the part is used"
+    }
+  ]
+}

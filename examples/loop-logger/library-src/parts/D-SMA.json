@@ -1,0 +1,20 @@
+{
+  "mpn": "D-SMA",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Schottky diode, SMA (DO-214AC)",
+  "category": "diode",
+  "symbol": "D",
+  "footprint": "D_SMA",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Lands of 2.0 x 1.8 mm, 4.0 mm apart, for the DO-214AC outline (body 4.3 x 2.6 mm, terminals 1.5 mm wide)"
+    },
+    {
+      "note": "Pad 1 is the cathode, as in the generic diode symbol"
+    }
+  ]
+}

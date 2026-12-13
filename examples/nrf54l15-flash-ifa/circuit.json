@@ -1,0 +1,440 @@
+{
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "NRF54L15-QFAA-R",
+      "block": "SoC",
+      "why": "Specified by the user"
+    },
+    {
+      "ref": "C3",
+      "part": "GRM155R60J106ME15J",
+      "value": "10uF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): bulk capacitor for VDD (47/48)"
+    },
+    {
+      "ref": "C10",
+      "part": "GRM033R61C104KE18J",
+      "value": "100nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): decoupling capacitor for VDD (47/48)"
+    },
+    {
+      "ref": "C4",
+      "part": "GRM033R61C104KE18J",
+      "value": "100nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): decoupling capacitor for VDD (10)"
+    },
+    {
+      "ref": "C7",
+      "part": "GRM033R61C104KE18J",
+      "value": "100nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): decoupling capacitor for VDD (22)"
+    },
+    {
+      "ref": "C8",
+      "part": "GRM033R61C104KE18J",
+      "value": "100nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): decoupling capacitor for VDD (36)"
+    },
+    {
+      "ref": "L1",
+      "part": "MLZ1608M4R7WT000",
+      "value": "4.7uH",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DC/DC inductor, DCC (46) → DECD (45)"
+    },
+    {
+      "ref": "C1",
+      "part": "GRM033D80E225ME47D",
+      "value": "2.2uF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DECD (45)"
+    },
+    {
+      "ref": "FB1",
+      "part": "BLM03AG121SN1D",
+      "value": "120R",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DECD → DECA/DECRF"
+    },
+    {
+      "ref": "C2",
+      "part": "GRM033D80E225ME47D",
+      "value": "2.2uF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DECA/DECRF (43/33)"
+    },
+    {
+      "ref": "C12",
+      "part": "GRM033R70J103KA01D",
+      "value": "10nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DECA/DECRF (43/33)"
+    },
+    {
+      "ref": "C5",
+      "part": "GRM033R71A222KA01D",
+      "value": "2.2nF",
+      "block": "Power",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): DECA/DECRF (43/33). The value from reference layout v0.8 (changed from 10nF to reduce RF emissions)"
+    },
+    {
+      "ref": "Y1",
+      "part": "ECS-320-8-37B2-JTY-TR",
+      "value": "32MHz",
+      "block": "Clock",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): 32MHz, CL=8pF. The load capacitors are inside the SoC (none external)"
+    },
+    {
+      "ref": "Y2",
+      "part": "ECS-.327-9-34QCS-TR9",
+      "value": "32.768kHz",
+      "block": "Clock",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): 32.768kHz, 9pF (optional). The load capacitors are inside the SoC"
+    },
+    {
+      "ref": "L2",
+      "part": "LQP03HQ2N7B02D",
+      "value": "2.7nH",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): in series from ANT (31)"
+    },
+    {
+      "ref": "C6",
+      "part": "GJM0335C1E1R5WB01J",
+      "value": "1.5pF",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): shunt. The GND side connects only to VSS_PA (32)"
+    },
+    {
+      "ref": "L3",
+      "part": "LQP03HQ3N5B02D",
+      "value": "3.5nH",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): series"
+    },
+    {
+      "ref": "C9",
+      "part": "GJM0335C1E2R0WB01J",
+      "value": "2.0pF",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): shunt"
+    },
+    {
+      "ref": "L4",
+      "part": "LQP03HQ3N5B02D",
+      "value": "3.5nH",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): series. Beyond it is the 50Ω antenna side"
+    },
+    {
+      "ref": "C11",
+      "part": "GJM0335C1HR30WB01D",
+      "value": "0.3pF",
+      "block": "RF",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): shunt. Also used for tuning the antenna"
+    },
+    {
+      "ref": "R1",
+      "part": "RC0201FR-131KL",
+      "value": "1k",
+      "block": "Debug",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): series resistor on nRESET (30)"
+    },
+    {
+      "ref": "C13",
+      "part": "GRM0335C1H3R9CA01D",
+      "value": "3.9pF",
+      "block": "Debug",
+      "why": "Nordic nRF54L15 reference circuit config 1 (DC/DC, no NFC): nRESET (30) to GND"
+    },
+    {
+      "ref": "J1",
+      "part": "SWD-EDGECLIP-1X6-P1.27",
+      "value": "SWD",
+      "block": "Debug",
+      "why": "Specified by the user: pads for a 1.27mm-pitch pogo-pin clip (one that grips the edge of the board)"
+    },
+    {
+      "ref": "U2",
+      "part": "MX25R512FZUIL0",
+      "block": "Flash",
+      "why": "Specified by the user (the 512Kb MX25R). 8-USON 2x3, with RESET#"
+    },
+    {
+      "ref": "C14",
+      "part": "GRM033R61C104KE18J",
+      "value": "100nF",
+      "block": "Flash",
+      "why": "MX25R512F datasheet §12: 0.1uF right next to VCC"
+    },
+    {
+      "ref": "R2",
+      "part": "RC0201FR-0710KL",
+      "value": "10k",
+      "block": "Flash",
+      "why": "MX25R512F datasheet §12: pull-up on CS# (so that it is not selected by mistake at power-up)"
+    },
+    {
+      "ref": "TP1",
+      "part": "TESTPAD-1.27X2.54",
+      "value": "VDD",
+      "block": "Power",
+      "why": "Pad for connecting the supply (1.7 to 3.6V)"
+    },
+    {
+      "ref": "TP2",
+      "part": "TESTPAD-1.27X2.54",
+      "value": "GND",
+      "block": "Power",
+      "why": "Pad for connecting the supply's GND"
+    }
+  ],
+  "nets": [
+    {
+      "name": "VDD",
+      "role": "power",
+      "pins": [
+        "U1.10",
+        "U1.22",
+        "U1.36",
+        "U1.47",
+        "U1.48",
+        "C3.1",
+        "C10.1",
+        "C4.1",
+        "C7.1",
+        "C8.1",
+        "U2.8",
+        "C14.1",
+        "R2.1",
+        "J1.1",
+        "TP1.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "role": "ground",
+      "pins": [
+        "U1.44",
+        "U1.49",
+        "U1.32",
+        "C3.2",
+        "C10.2",
+        "C4.2",
+        "C7.2",
+        "C8.2",
+        "C1.2",
+        "C2.2",
+        "C12.2",
+        "C5.2",
+        "Y1.2",
+        "Y1.4",
+        "C6.2",
+        "C9.2",
+        "C11.2",
+        "C13.2",
+        "J1.5",
+        "U2.4",
+        "U2.9",
+        "C14.2",
+        "TP2.1"
+      ],
+      "by_hand": [
+        "U1.32",
+        "C6.2"
+      ]
+    },
+    {
+      "name": "DCC",
+      "role": "power_switch_node",
+      "pins": [
+        "U1.46",
+        "L1.1"
+      ]
+    },
+    {
+      "name": "DECD",
+      "role": "power",
+      "pins": [
+        "U1.45",
+        "L1.2",
+        "C1.1",
+        "FB1.1"
+      ]
+    },
+    {
+      "name": "DECA",
+      "role": "power",
+      "pins": [
+        "U1.43",
+        "U1.33",
+        "FB1.2",
+        "C2.1",
+        "C12.1",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "XC1",
+      "role": "clock",
+      "pins": [
+        "U1.34",
+        "Y1.1"
+      ]
+    },
+    {
+      "name": "XC2",
+      "role": "clock",
+      "pins": [
+        "U1.35",
+        "Y1.3"
+      ]
+    },
+    {
+      "name": "XL1",
+      "role": "clock",
+      "pins": [
+        "U1.1",
+        "Y2.1"
+      ]
+    },
+    {
+      "name": "XL2",
+      "role": "clock",
+      "pins": [
+        "U1.2",
+        "Y2.2"
+      ]
+    },
+    {
+      "name": "ANT",
+      "role": "rf",
+      "pins": [
+        "U1.31",
+        "L2.1"
+      ]
+    },
+    {
+      "name": "RF_A",
+      "role": "rf",
+      "pins": [
+        "L2.2",
+        "L3.1",
+        "C6.1"
+      ]
+    },
+    {
+      "name": "RF_B",
+      "role": "rf",
+      "pins": [
+        "L3.2",
+        "L4.1",
+        "C9.1"
+      ]
+    },
+    {
+      "name": "RF_OUT",
+      "role": "rf",
+      "pins": [
+        "L4.2",
+        "C11.1"
+      ]
+    },
+    {
+      "name": "NRESET",
+      "role": "debug",
+      "pins": [
+        "U1.30",
+        "R1.1",
+        "C13.1"
+      ]
+    },
+    {
+      "name": "RESET_IN",
+      "role": "debug",
+      "pins": [
+        "R1.2",
+        "J1.4"
+      ]
+    },
+    {
+      "name": "SWDIO",
+      "role": "debug",
+      "pins": [
+        "U1.25",
+        "J1.2"
+      ]
+    },
+    {
+      "name": "SWDCLK",
+      "role": "debug",
+      "pins": [
+        "U1.26",
+        "J1.3"
+      ]
+    },
+    {
+      "name": "SWO",
+      "role": "debug",
+      "pins": [
+        "U1.18",
+        "J1.6"
+      ]
+    },
+    {
+      "name": "FLASH_SCK",
+      "role": "bus",
+      "pins": [
+        "U1.12",
+        "U2.6"
+      ]
+    },
+    {
+      "name": "FLASH_IO0",
+      "role": "bus",
+      "pins": [
+        "U1.13",
+        "U2.5"
+      ]
+    },
+    {
+      "name": "FLASH_IO1",
+      "role": "bus",
+      "pins": [
+        "U1.15",
+        "U2.2"
+      ]
+    },
+    {
+      "name": "FLASH_IO2",
+      "role": "bus",
+      "pins": [
+        "U1.14",
+        "U2.3"
+      ]
+    },
+    {
+      "name": "FLASH_IO3",
+      "role": "bus",
+      "pins": [
+        "U1.11",
+        "U2.7"
+      ]
+    },
+    {
+      "name": "FLASH_CS",
+      "role": "bus",
+      "pins": [
+        "U1.16",
+        "U2.1",
+        "R2.2"
+      ]
+    }
+  ]
+}

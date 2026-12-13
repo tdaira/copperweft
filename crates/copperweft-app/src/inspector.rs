@@ -1,0 +1,1399 @@
+//! The right panel. **Layers are always shown; the rest is switched by tabs.**
+//!
+//! # Why tabs
+//!
+//! Layers, grid, ERC, components, design rules, nets and autorouting stacked in
+//! one tall panel do not fit an 800px window: the bottom half falls outside it
+//! and can be neither touched nor read.
+//!
+//! So the panel is split by kind of work, and only the contents of the open tab go
+//! into the vertical scroll area. What is needed at any time (save, undo, status)
+//! is not in the panel at all: it is in the top and bottom bars.
+
+use copperweft_edit::{Change, ObjectRef};
+use copperweft_i18n::tr;
+use copperweft_model::CopperLayer;
+use copperweft_units::Unit;
+use eframe::egui;
+
+use crate::icons::{self, Icon};
+use crate::library::catalogue;
+use crate::paint::to_egui;
+use crate::theme;
+use crate::{App, length_field};
+
+/// The tabs of the right panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Tab {
+    /// The selected objects. Shows **only what concerns the selection**.
+    #[default]
+    Design,
+    /// The board (schematic) as a whole. Always shows the same thing, whatever is selected.
+    Overview,
+    Parts,
+    Nets,
+    Rules,
+    Checks,
+    Auto,
+}
+
+impl Tab {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Design,
+        Self::Overview,
+        Self::Parts,
+        Self::Nets,
+        Self::Rules,
+        Self::Checks,
+        Self::Auto,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Design => tr!("Selection"),
+            Self::Overview => tr!("Overview"),
+            Self::Parts => tr!("Components"),
+            Self::Nets => tr!("Nets"),
+            Self::Rules => tr!("Rules"),
+            Self::Checks => tr!("Checks"),
+            Self::Auto => tr!("Auto"),
+        }
+    }
+}
+
+/// The gap left between the row of tabs and the "…".
+const MORE_GAP: f32 = 14.0;
+
+/// The indices of the tabs that fit in the width (in their order). **The selected tab is always included.**
+///
+/// Tabs are packed from the front, and if they do not all fit, room for the "…"
+/// is left. If the selected tab falls off, it is swapped with the last tab that
+/// fits (when the selected one is not visible, you cannot tell where you are).
+pub(crate) fn tabs_that_fit(
+    widths: &[f32],
+    selected: Option<usize>,
+    available: f32,
+    more: f32,
+) -> Vec<usize> {
+    if widths.iter().sum::<f32>() <= available {
+        return (0..widths.len()).collect();
+    }
+    let room = available - more;
+    let mut shown = Vec::new();
+    let mut used = 0.0;
+    for (index, width) in widths.iter().enumerate() {
+        if used + width > room {
+            break;
+        }
+        used += width;
+        shown.push(index);
+    }
+    if let Some(selected) = selected
+        && !shown.contains(&selected)
+    {
+        // Drop tabs from the back until the selected tab fits
+        while used + widths[selected] > room {
+            let Some(last) = shown.pop() else { break };
+            used -= widths[last];
+        }
+        shown.push(selected);
+    }
+    shown
+}
+
+/// What a layer is called. With only a number, you would have to count every time which is the front and which the back.
+fn layer_role(layer: CopperLayer, stackup: &copperweft_model::Stackup) -> &'static str {
+    match stackup.side_of(layer) {
+        Some(copperweft_model::Side::Top) => tr!("front"),
+        Some(copperweft_model::Side::Bottom) => tr!("back"),
+        None => tr!("inner"),
+    }
+}
+
+/// One row of a list. Highlighted when selected.
+/// Puts a text field and the button to its right on one row. Returns (field, button).
+///
+/// **The button is placed at the right end first, and the rest becomes the field.**
+/// Fixing the field's width as "the rest − the button's expected width" makes the
+/// row stick out of the panel when the estimate is short by even 1px, and the
+/// panel then grows a little every frame until it reaches its maximum width
+/// (found by using the real thing).
+pub(crate) fn field_and_button(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    hint: &str,
+    button: &str,
+) -> (egui::Response, egui::Response) {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let pressed = ui.button(button);
+            let typed = ui.add(
+                egui::TextEdit::singleline(text)
+                    .hint_text(hint)
+                    .desired_width(ui.available_width()),
+            );
+            (typed, pressed)
+        })
+        .inner
+    })
+    .inner
+}
+
+pub(crate) fn row(ui: &mut egui::Ui, selected: bool, main: &str, sub: &str) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let fill = if selected {
+        theme::ACCENT_SOFT
+    } else if response.hovered() {
+        theme::HOVER
+    } else {
+        egui::Color32::TRANSPARENT
+    };
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, egui::CornerRadius::same(4), fill);
+    // **The name comes first; the description gets only the width that is left.** Drawn
+    // the other way round, a long description cuts the name off and the row is unreadable
+    // (part numbers vanish from the component list).
+    let inner = rect.shrink2(egui::vec2(8.0, 0.0));
+    let color = if selected {
+        egui::Color32::WHITE
+    } else {
+        theme::TEXT
+    };
+    let name = painter.layout_no_wrap(main.to_owned(), egui::FontId::proportional(13.0), color);
+    let name_width = name.size().x.min(inner.width());
+    let name_height = name.size().y;
+    painter.with_clip_rect(inner).galley(
+        egui::pos2(inner.min.x, inner.center().y - name_height / 2.0),
+        name,
+        color,
+    );
+    let room = inner.width() - name_width - 10.0;
+    if !sub.is_empty() && room > 24.0 {
+        let detail = painter.layout_no_wrap(
+            sub.to_owned(),
+            egui::FontId::proportional(11.0),
+            theme::TEXT_DIM,
+        );
+        let size = detail.size();
+        // Right-align it if it fits. If not, draw it right after the name and cut it at the right end
+        let left = if size.x <= room {
+            inner.max.x - size.x
+        } else {
+            inner.max.x - room
+        };
+        painter
+            .with_clip_rect(egui::Rect::from_min_max(
+                egui::pos2(inner.max.x - room, rect.min.y),
+                egui::pos2(inner.max.x, rect.max.y),
+            ))
+            .galley(
+                egui::pos2(left, inner.center().y - size.y / 2.0),
+                detail,
+                theme::TEXT_DIM,
+            );
+    }
+    response
+}
+
+/// The search field.
+fn search(ui: &mut egui::Ui, text: &mut String, hint: &'static str) {
+    ui.add(
+        egui::TextEdit::singleline(text)
+            .hint_text(hint)
+            .desired_width(f32::INFINITY),
+    );
+}
+
+fn matches(name: &str, filter: &str) -> bool {
+    let filter = filter.trim();
+    filter.is_empty() || name.to_lowercase().contains(&filter.to_lowercase())
+}
+
+/// A labelled single-line input (the label widths are aligned).
+fn labelled(ui: &mut egui::Ui, label: &str, text: &mut String) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.add_sized(
+            [44.0, 20.0],
+            egui::Label::new(egui::RichText::new(label).color(theme::TEXT_DIM)),
+        );
+        ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY))
+    })
+    .inner
+}
+
+impl App {
+    /// The whole right panel.
+    pub(crate) fn side_panel(&mut self, ui: &mut egui::Ui) {
+        // **The schematic page shows neither layers nor the board checks.** A list of things
+        // the schematic does not have only makes the viewer think "something is missing".
+        let sheet = self.workflow.page.is_schematic();
+        if !sheet {
+            self.layers_section(ui);
+        }
+        // **Tabs that do not apply to the schematic are not shown** (design rules and autorouting belong to the board)
+        let hidden = |tab: Tab| sheet && matches!(tab, Tab::Rules | Tab::Auto);
+        if hidden(self.tab) {
+            self.tab = Tab::Design;
+        }
+        // **Fit on one row. What does not fit is put away under "…".** When all are laid out,
+        // a count such as "Checks 966" makes the row wider than the panel and pushes the whole
+        // panel wider (found by using the real thing). When wrapped, the underlined tabs become
+        // two rows and the boundary is lost.
+        let size = 12.5;
+        let tabs: Vec<(Tab, String)> = Tab::ALL
+            .into_iter()
+            .filter(|tab| !hidden(*tab))
+            .map(|tab| {
+                let mut label = tab.label().to_string();
+                // **If the checks have something worth looking at, it shows without opening the tab.**
+                if tab == Tab::Checks && !sheet && self.drc.on && !self.drc.marks.is_empty() {
+                    label = format!("{label} {}", self.drc.marks.len());
+                }
+                if tab == Tab::Auto && self.proposal.is_some() {
+                    label.push_str(" •");
+                }
+                (tab, label)
+            })
+            .collect();
+        let widths: Vec<f32> = tabs
+            .iter()
+            .map(|(_, label)| theme::tab_width(ui, label, size))
+            .collect();
+        // The "…" sits at the right end, away from the row of tabs. That gap also counts toward whether things fit
+        let more = theme::tab_width(ui, "… •", size) + MORE_GAP;
+        let shown = tabs_that_fit(
+            &widths,
+            tabs.iter().position(|(tab, _)| *tab == self.tab),
+            ui.available_width(),
+            more,
+        );
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(0.0, 2.0);
+            for index in &shown {
+                let (tab, label) = &tabs[*index];
+                if theme::tab(ui, self.tab == *tab, label, size).clicked() {
+                    self.tab = *tab;
+                }
+            }
+            if shown.len() < tabs.len() {
+                let mut picked = None;
+                // **If a hidden tab has news (a violation count, a proposal), the "…" gets a mark.**
+                // Putting a tab away must not also hide that there is something to look at
+                let news = tabs
+                    .iter()
+                    .enumerate()
+                    .any(|(index, (tab, label))| !shown.contains(&index) && label != tab.label());
+                let face = if news {
+                    egui::RichText::new("… •").size(size).color(theme::WARN)
+                } else {
+                    egui::RichText::new("…").size(size).color(theme::TEXT_DIM)
+                };
+                // **It is set apart at the right end, with a frame, so it does not look like more tabs.** Placed right
+                // beside the tabs at the same text size, it looks like a tab named "…" (someone actually said so)
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    egui::containers::menu::MenuButton::from_button(
+                        egui::Button::new(face).min_size(egui::vec2(26.0, 0.0)),
+                    )
+                    .ui(ui, |ui| {
+                        for (index, (tab, label)) in tabs.iter().enumerate() {
+                            if !shown.contains(&index) && ui.button(label.as_str()).clicked() {
+                                picked = Some(*tab);
+                            }
+                        }
+                    })
+                    .0
+                    .on_hover_text(tr!("Tabs that do not fit"));
+                });
+                if let Some(tab) = picked {
+                    self.tab = tab;
+                }
+            }
+        });
+        // The boundary between the row of tabs and the contents. The underlined tabs sit on this line
+        theme::divider(ui);
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical()
+            .id_salt("inspector")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                // **While the AI is working, things can be looked at but not changed.**
+                // Writing instructions and stopping happen in the bar below the canvas ([`App::ai_dock`])
+                if self.locked() {
+                    ui.disable();
+                }
+                match self.tab {
+                    // "Selection" and "Components" show what belongs to the page being looked at
+                    Tab::Design if sheet => self.sheet_design_tab(ui),
+                    Tab::Overview if sheet => self.sheet_overview_tab(ui),
+                    Tab::Parts if sheet => {
+                        let centre = self.sheet_centre();
+                        self.sheet_parts_tab(ui, centre);
+                    }
+                    Tab::Design => self.design_tab(ui),
+                    Tab::Overview => self.overview_tab(ui),
+                    Tab::Parts => self.parts_tab(ui),
+                    Tab::Nets => self.nets_tab(ui),
+                    Tab::Rules => self.rules_tab(ui),
+                    Tab::Checks => self.checks_tab(ui),
+                    Tab::Auto => self.auto_tab(ui),
+                }
+                ui.add_space(4.0);
+            });
+    }
+
+    /// The list of layers. **Colour, name, contents and the visibility switch** on one row.
+    fn layers_section(&mut self, ui: &mut egui::Ui) {
+        theme::card_noted(
+            ui,
+            tr!("Layers"),
+            &tr!(
+                "{count} copper layers, {thickness}",
+                count = self.board.stackup.copper_count(),
+                thickness = self.board.stackup.total_thickness()
+            ),
+            |ui| self.layer_rows(ui),
+        );
+    }
+
+    fn layer_rows(&mut self, ui: &mut egui::Ui) {
+        let bottom = self.board.stackup.bottom();
+        for layer in self.board.stackup.copper_layers() {
+            let active = self.editor.active_layer() == layer;
+            let hidden = self.hidden_layers.contains(&layer);
+            let width = ui.available_width();
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+            // The digit keys reach the first nine layers
+            let response = response.on_hover_text(if layer.0 < 9 {
+                tr!(
+                    "{summary} (switch with the {key} key)",
+                    summary = self.layer_summary(layer),
+                    key = layer.0 + 1
+                )
+            } else {
+                self.layer_summary(layer)
+            });
+            let painter = ui.painter().with_clip_rect(rect);
+            let fill = if active {
+                theme::ACCENT_SOFT
+            } else if response.hovered() {
+                theme::HOVER
+            } else {
+                egui::Color32::TRANSPARENT
+            };
+            painter.rect_filled(rect, egui::CornerRadius::same(4), fill);
+            let color = to_egui(self.render.palette.layer(layer, bottom));
+            let swatch = egui::Rect::from_center_size(
+                egui::pos2(rect.min.x + 14.0, rect.center().y),
+                egui::vec2(12.0, 12.0),
+            );
+            painter.rect_filled(
+                swatch,
+                egui::CornerRadius::same(3),
+                if hidden {
+                    color.gamma_multiply(0.3)
+                } else {
+                    color
+                },
+            );
+            let name = painter.text(
+                egui::pos2(rect.min.x + 28.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                format!("L{}", layer.0 + 1),
+                egui::FontId::proportional(13.0),
+                if active {
+                    egui::Color32::WHITE
+                } else {
+                    theme::TEXT
+                },
+            );
+            painter.text(
+                egui::pos2(name.max.x + 6.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                layer_role(layer, &self.board.stackup),
+                egui::FontId::proportional(11.0),
+                theme::TEXT_DIM,
+            );
+            let eye = egui::Rect::from_center_size(
+                egui::pos2(rect.max.x - 15.0, rect.center().y),
+                egui::vec2(24.0, 24.0),
+            );
+            painter
+                .with_clip_rect(egui::Rect::from_min_max(
+                    rect.min,
+                    egui::pos2(eye.min.x - 4.0, rect.max.y),
+                ))
+                .text(
+                    egui::pos2(eye.min.x - 6.0, rect.center().y),
+                    egui::Align2::RIGHT_CENTER,
+                    self.layer_contents(layer),
+                    egui::FontId::proportional(11.0),
+                    theme::TEXT_DIM,
+                );
+            if response.clicked() {
+                self.set_layer(layer);
+            }
+            // The eye button is laid over the row (whatever is placed later gets the press).
+            let toggled = ui
+                .scope_builder(egui::UiBuilder::new().max_rect(eye), |ui| {
+                    icons::button(
+                        ui,
+                        if hidden { Icon::EyeOff } else { Icon::Eye },
+                        24.0,
+                        false,
+                        true,
+                    )
+                    .on_hover_text(if hidden {
+                        tr!("Show this layer")
+                    } else {
+                        tr!("Hide this layer")
+                    })
+                    .clicked()
+                })
+                .inner;
+            if toggled {
+                if hidden {
+                    self.hidden_layers.retain(|other| *other != layer);
+                } else {
+                    self.hidden_layers.push(layer);
+                }
+            }
+        }
+    }
+
+    /// The short contents shown at the right of a layer row (the number of tracks and of zones).
+    ///
+    /// The row shows only counts: the zones' net names would overflow it and overlap the layer name.
+    /// The names appear on hover (`layer_summary`).
+    fn layer_contents(&self, layer: CopperLayer) -> String {
+        let tracks = self
+            .board
+            .tracks
+            .values()
+            .filter(|track| track.layer == layer)
+            .count();
+        let zones = self
+            .board
+            .zones
+            .values()
+            .filter(|zone| zone.layers.contains(&layer))
+            .count();
+        if zones == 0 {
+            tr!("Tracks {tracks}", tracks = tracks)
+        } else {
+            tr!(
+                "Tracks {tracks} · Zones {zones}",
+                tracks = tracks,
+                zones = zones
+            )
+        }
+    }
+
+    /// The selected objects. If nothing is selected, it only says so (things about the whole board are in the "Overview" tab).
+    fn design_tab(&mut self, ui: &mut egui::Ui) {
+        let (mut parts, mut tracks, mut vias, mut zones) = (0usize, 0usize, 0usize, 0usize);
+        for object in self.editor.selection().iter() {
+            match object {
+                ObjectRef::Component(_) => parts += 1,
+                ObjectRef::Track(_) => tracks += 1,
+                ObjectRef::Via(_) => vias += 1,
+                ObjectRef::Zone(_) => zones += 1,
+            }
+        }
+        if parts + tracks + vias + zones == 0 {
+            theme::empty(
+                ui,
+                tr!("Nothing selected"),
+                tr!(
+                    "Press something on the board to edit it here. Hold Shift to add more. \
+                     Things about the whole board, such as the outline and zones, are in the \"Overview\" tab."
+                ),
+            );
+            return;
+        }
+        let mut kinds = Vec::new();
+        for (count, name) in [
+            (parts, tr!("Components")),
+            (tracks, tr!("Tracks")),
+            (vias, tr!("Vias")),
+            (zones, tr!("Zones")),
+        ] {
+            if count > 0 {
+                kinds.push(format!("{name} {count}"));
+            }
+        }
+        theme::card_noted(ui, tr!("Selection"), &kinds.join(" · "), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if parts > 0 {
+                    if icons::button(ui, Icon::Rotate, 28.0, false, true)
+                        .on_hover_text(tr!("Rotate 90° (R)"))
+                        .clicked()
+                    {
+                        self.editor.rotate_components(&mut self.board);
+                    }
+                    if icons::button(ui, Icon::Flip, 28.0, false, true)
+                        .on_hover_text(tr!("Flip (B)"))
+                        .clicked()
+                    {
+                        self.editor.flip_components(&mut self.board);
+                    }
+                }
+                if icons::button(ui, Icon::Lock, 28.0, false, true)
+                    .on_hover_text(tr!("Lock (neither the machine nor a person may move it)"))
+                    .clicked()
+                {
+                    self.editor.set_locked(&mut self.board, true);
+                    self.status = tr!("Locked").into();
+                }
+                if icons::button(ui, Icon::Unlock, 28.0, false, true)
+                    .on_hover_text(tr!("Unlock"))
+                    .clicked()
+                {
+                    self.editor.set_locked(&mut self.board, false);
+                    self.status = tr!("Unlocked").into();
+                }
+                if icons::button(ui, Icon::Trash, 28.0, false, true)
+                    .on_hover_text(tr!("Delete (Del)"))
+                    .clicked()
+                {
+                    self.delete_selected();
+                }
+            });
+        });
+
+        // **Without a part number a component is nothing in particular.** Symbols, ERC and the BOM are all looked up by part number.
+        let part = self.selected_part().map(|part| {
+            let footprint = self
+                .board
+                .footprints
+                .get(part.footprint)
+                .map_or_else(String::new, |footprint| footprint.name.clone());
+            let place = tr!(
+                "X {x}  Y {y} mm · {rotation}° · {side}",
+                x = format!("{:.3}", part.at.x.to_f64(Unit::Mm)),
+                y = format!("{:.3}", part.at.y.to_f64(Unit::Mm)),
+                rotation = part.rotation.to_deg_f64(),
+                side = match part.side {
+                    copperweft_model::Side::Top => tr!("front"),
+                    copperweft_model::Side::Bottom => tr!("back"),
+                }
+            );
+            (part.reference.clone(), footprint, place)
+        });
+        if let Some((reference, footprint, place)) = part {
+            theme::card_noted(
+                ui,
+                &tr!("Component {reference}", reference = reference),
+                &footprint,
+                |ui| {
+                    theme::hint(ui, place);
+                    let mut enter = false;
+                    enter |= labelled(ui, tr!("Value"), &mut self.part_value).lost_focus()
+                        && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    enter |= labelled(ui, tr!("Part number"), &mut self.part_mpn).lost_focus()
+                        && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    if ui
+                        .add(theme::primary(tr!("Set value and part number")))
+                        .clicked()
+                        || enter
+                    {
+                        self.apply_part_info();
+                    }
+                },
+            );
+        }
+
+        if zones > 0 {
+            theme::card(ui, tr!("Zone's net"), |ui| {
+                self.net_combo(ui, "zone_net_design");
+                if ui.button(tr!("Connect to this net and refill")).clicked() {
+                    self.connect_zone();
+                }
+            });
+        }
+    }
+
+    /// The board as a whole: the outline, the counts of what is on it, zones and keepouts. **Not affected by the selection.**
+    fn overview_tab(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("Outline"), |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.outline_mm[0]).desired_width(44.0));
+                ui.label("×");
+                ui.add(egui::TextEdit::singleline(&mut self.outline_mm[1]).desired_width(44.0));
+                ui.label("mm");
+            });
+            // **The outline can also be made from numbers.** Making "a 30mm square" by pressing four corners is unreliable.
+            if ui.button(tr!("Make it this rectangle")).clicked() {
+                self.rect_outline_typed();
+            }
+        });
+
+        theme::card(ui, tr!("Board contents"), |ui| {
+            theme::stats(
+                ui,
+                &[
+                    (tr!("Components"), self.board.components.len()),
+                    (tr!("Nets"), self.board.netlist.len()),
+                    (tr!("Tracks"), self.board.tracks.len()),
+                    (tr!("Vias"), self.board.vias.len()),
+                    (tr!("Zones"), self.board.zones.len()),
+                    (tr!("Keepouts"), self.board.keepouts.len()),
+                ],
+            );
+        });
+
+        if !self.board.keepouts.is_empty() {
+            let remove = theme::card_noted(
+                ui,
+                tr!("Keepouts"),
+                &tr!("{count} in total", count = self.board.keepouts.len()),
+                |ui| {
+                    let mut remove = None;
+                    for (number, (id, keepout)) in self.board.keepouts.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            if icons::button(ui, Icon::Trash, 24.0, false, true)
+                                .on_hover_text(tr!("Delete this keepout"))
+                                .clicked()
+                            {
+                                remove = Some(*id);
+                            }
+                            ui.label(format!(
+                                "{}: {}",
+                                number + 1,
+                                keepout
+                                    .name
+                                    .as_deref()
+                                    .unwrap_or(tr!("All layers, no copper"))
+                            ));
+                        });
+                    }
+                    remove
+                },
+            );
+            if let Some(id) = remove {
+                self.editor.remove_keepout(&mut self.board, id);
+                self.refill_zones();
+            }
+        }
+
+        theme::card(ui, tr!("Zones"), |ui| {
+            theme::hint(
+                ui,
+                tr!(
+                    "After moving components or tracks, fit the zones' shape to the board as it is now."
+                ),
+            );
+            if ui.button(tr!("Refill zones")).clicked() {
+                let filled = self.refill_zones();
+                self.status = tr!("Filled {count} zones", count = filled);
+            }
+        });
+
+        // **The number of layers belongs to the board**, so it is changed here, with
+        // the outline, and not in a setting of the program.
+        let has = self.board.stackup.copper_count();
+        let mut wanted = self.layers_typed.unwrap_or(has);
+        let change = theme::card(ui, tr!("Number of layers"), |ui| {
+            theme::hint(
+                ui,
+                tr!("The front and the back stay; inner layers are added or removed between them."),
+            );
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut wanted)
+                        .range(1..=copperweft_model::Stackup::MAX_LAYERS)
+                        .speed(0.05),
+                );
+                ui.add_enabled(
+                    wanted != has,
+                    egui::Button::new(tr!("Change the number of layers")),
+                )
+                .clicked()
+            })
+            .inner
+        });
+        self.layers_typed = (wanted != has).then_some(wanted);
+        if change {
+            self.set_layer_count_told(wanted);
+        }
+    }
+
+    /// The field for choosing a net (the selected net is one, shared by all tabs).
+    pub(crate) fn net_combo(&mut self, ui: &mut egui::Ui, salt: &str) {
+        let nets: Vec<(copperweft_model::NetId, String)> = self
+            .board
+            .netlist
+            .iter()
+            .map(|(id, net)| (id, net.name.clone()))
+            .collect();
+        egui::ComboBox::from_id_salt(salt)
+            .width(ui.available_width().min(220.0))
+            .selected_text(
+                self.zone_net
+                    .and_then(|id| self.board.netlist.get(id))
+                    .map_or_else(|| tr!("None").to_string(), |net| net.name.clone()),
+            )
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.zone_net, None, tr!("None"));
+                for (id, name) in &nets {
+                    ui.selectable_value(&mut self.zone_net, Some(*id), name);
+                }
+            });
+    }
+
+    fn parts_tab(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("Build from the library"), |ui| {
+            theme::hint(ui, tr!("Generic footprints made from dimensions."));
+            for (label, _) in catalogue() {
+                let chosen = self.from_library.as_deref() == Some(label);
+                if row(ui, chosen, label, "").clicked() {
+                    self.from_library = Some(label.to_string());
+                }
+            }
+            if ui
+                .add_enabled(
+                    self.from_library.is_some(),
+                    egui::Button::new(tr!("Build and place at the centre of the view")),
+                )
+                .on_disabled_hover_text(tr!("Choose from the list above"))
+                .clicked()
+                && let Some(label) = self.from_library.clone()
+            {
+                self.place_from_catalogue(&label);
+            }
+        });
+
+        // **Show all of them.** A list cut short would leave the footprints past its end impossible to place.
+        let footprints: Vec<(copperweft_model::FootprintId, String)> = self
+            .board
+            .footprints
+            .iter()
+            .filter(|(_, footprint)| matches(&footprint.name, &self.part_filter))
+            .map(|(id, footprint)| (*id, footprint.name.clone()))
+            .collect();
+        theme::card_noted(
+            ui,
+            tr!("Footprints on this board"),
+            &tr!("{count} kinds", count = self.board.footprints.len()),
+            |ui| {
+                search(ui, &mut self.part_filter, tr!("Filter by name"));
+                if footprints.is_empty() {
+                    theme::hint(ui, tr!("There are none"));
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt("footprints")
+                    .max_height(170.0)
+                    .show_rows(ui, 24.0, footprints.len(), |ui, range| {
+                        for (id, name) in &footprints[range] {
+                            if row(ui, self.footprint == Some(*id), name, "").clicked() {
+                                self.footprint = Some(*id);
+                            }
+                        }
+                    });
+                if ui
+                    .add_enabled(
+                        self.footprint.is_some(),
+                        egui::Button::new(tr!("Place at the centre of the view")),
+                    )
+                    .on_disabled_hover_text(tr!("Choose from the list above"))
+                    .clicked()
+                    && let Some(footprint) = self.footprint
+                {
+                    self.place_footprint(footprint);
+                }
+            },
+        );
+
+        // Each list keeps its own filter. **Text typed in the field above must not shrink the list below as well**
+        let parts: Vec<(copperweft_model::ComponentId, String, String)> = self
+            .board
+            .components
+            .iter()
+            .filter(|(_, part)| {
+                matches(&part.reference, &self.placed_filter)
+                    || matches(&part.value, &self.placed_filter)
+            })
+            .map(|(id, part)| (*id, part.reference.clone(), part.value.clone()))
+            .collect();
+        let go = theme::card_noted(
+            ui,
+            tr!("Placed components"),
+            &tr!("{count} placed", count = self.board.components.len()),
+            |ui| {
+                search(
+                    ui,
+                    &mut self.placed_filter,
+                    tr!("Filter by designator or value"),
+                );
+                if parts.is_empty() {
+                    theme::hint(ui, tr!("None yet"));
+                }
+                let mut go = None;
+                egui::ScrollArea::vertical()
+                    .id_salt("placed")
+                    .max_height(220.0)
+                    .show_rows(ui, 24.0, parts.len(), |ui, range| {
+                        for (id, reference, value) in &parts[range] {
+                            let chosen =
+                                self.editor.selection().contains(ObjectRef::Component(*id));
+                            if row(ui, chosen, reference, value)
+                                .on_hover_text(tr!("Press to select it and move the view there"))
+                                .clicked()
+                            {
+                                go = Some(*id);
+                            }
+                        }
+                    });
+                go
+            },
+        );
+        if let Some(id) = go
+            && let Some(at) = self.board.components.get(id).map(|part| part.at)
+        {
+            self.editor.selection_mut().set(ObjectRef::Component(id));
+            self.look_at(at);
+        }
+    }
+
+    fn nets_tab(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("New net"), |ui| {
+            let (typed, pressed) =
+                field_and_button(ui, &mut self.new_net, tr!("Name (e.g. GND)"), tr!("Create"));
+            let enter = typed.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if pressed.clicked() || enter {
+                let name = self.new_net.trim().to_string();
+                if name.is_empty() {
+                    self.status = tr!("Enter a name for the net").into();
+                } else if let Some(id) = self.editor.add_net(&mut self.board, name.clone()) {
+                    self.zone_net = Some(id);
+                    self.new_net.clear();
+                    self.status = tr!("Created net {name}", name = name);
+                } else {
+                    self.status = tr!(
+                        "Cannot create net {name} (the name is already taken)",
+                        name = name
+                    );
+                }
+            }
+        });
+
+        // **Show all of them.** Only the first 40 could be chosen before.
+        let nets: Vec<(copperweft_model::NetId, String, String)> = self
+            .board
+            .netlist
+            .iter()
+            .filter(|(_, net)| matches(&net.name, &self.net_filter))
+            .map(|(id, net)| {
+                (
+                    id,
+                    net.name.clone(),
+                    tr!(
+                        "{role} · {count} pins",
+                        role = net.role.label(),
+                        count = net.pins.len()
+                    ),
+                )
+            })
+            .collect();
+        theme::card_noted(
+            ui,
+            tr!("Nets"),
+            &tr!("{count} nets", count = self.board.netlist.len()),
+            |ui| {
+                search(ui, &mut self.net_filter, tr!("Filter by name"));
+                if nets.is_empty() {
+                    theme::hint(ui, tr!("There are none"));
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt("nets")
+                    .max_height(230.0)
+                    .show_rows(ui, 24.0, nets.len(), |ui, range| {
+                        for (id, name, detail) in &nets[range] {
+                            if row(ui, self.zone_net == Some(*id), name, detail).clicked() {
+                                self.zone_net = Some(*id);
+                                // Light that net up on the schematic too
+                                self.sheet.net = Some(name.clone());
+                                self.sheet.selected.clear();
+                                self.sheet.pin = None;
+                            }
+                        }
+                    });
+            },
+        );
+
+        // **The design rules follow from the role.** If the role guessed from the name is wrong, change it.
+        //
+        // The field is shown whenever a net is selected, not only in the frame a button is pressed.
+        let Some((name, role)) = self
+            .zone_net
+            .and_then(|id| self.board.netlist.get(id))
+            .map(|net| (net.name.clone(), net.role))
+        else {
+            theme::empty(
+                ui,
+                tr!("No net selected"),
+                tr!("Choose a net from the list above to set its role and assign pads."),
+            );
+            return;
+        };
+        theme::card_noted(
+            ui,
+            &tr!("Selected net {name}", name = name),
+            role.label(),
+            |ui| {
+                theme::step(ui, 1, tr!("Role (the design rules follow from this)"));
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("net_role")
+                        .selected_text(self.role_choice.label())
+                        .show_ui(ui, |ui| {
+                            for role in copperweft_model::NetRole::ALL {
+                                ui.selectable_value(&mut self.role_choice, role, role.label());
+                            }
+                        });
+                    if ui.button(tr!("Set role")).clicked() {
+                        self.apply_net_role();
+                    }
+                });
+                // From here down are board operations (pads, zones). On the schematic, pins are connected with the wire tool
+                if self.workflow.page.is_schematic() {
+                    theme::step(ui, 2, tr!("Connect"));
+                    theme::hint(
+                        ui,
+                        tr!(
+                            "To connect a pin to this net, use the wire tool (W) and press the pin to connect and a pin already in this net."
+                        ),
+                    );
+                    return;
+                }
+                theme::step(ui, 2, tr!("Connect to this net"));
+                let pad = self.last_pad_name();
+                if ui
+                    .add_enabled(
+                        pad.is_some(),
+                        egui::Button::new(match &pad {
+                            Some(pad) => tr!("Connect {pad} to this net", pad = pad),
+                            None => tr!("Connect a pad to this net").to_string(),
+                        }),
+                    )
+                    .on_disabled_hover_text(tr!("With the select tool, press the pad to connect"))
+                    .clicked()
+                {
+                    match self.editor.assign_last_pad(&mut self.board, self.zone_net) {
+                        Some(name) => self.status = tr!("Connected to {name}", name = name),
+                        None => self.status = tr!("No pad or no net is selected").into(),
+                    }
+                }
+                if ui
+                    .button(tr!("Connect the selected zone to this net"))
+                    .clicked()
+                {
+                    self.connect_zone();
+                }
+            },
+        );
+    }
+
+    /// The name of the pad pressed last (`R1.2`).
+    fn last_pad_name(&self) -> Option<String> {
+        let pad = self.editor.last_pad()?;
+        let part = self.board.components.get(pad.component)?;
+        let footprint = self.board.footprints.get(part.footprint)?;
+        let name = &footprint.pads.get(pad.index)?.name;
+        Some(format!("{}.{name}", part.reference))
+    }
+
+    fn rules_tab(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
+            let mut rules = self.rules.clone();
+            let mut text = self.rule_text.clone();
+            length_field(ui, tr!("Clearance"), &mut text[0], &mut rules.clearance);
+            length_field(ui, tr!("Track width"), &mut text[1], &mut rules.track_width);
+            length_field(
+                ui,
+                tr!("Via diameter"),
+                &mut text[2],
+                &mut rules.via_diameter,
+            );
+            length_field(
+                ui,
+                tr!("Drill diameter"),
+                &mut text[3],
+                &mut rules.via_drill,
+            );
+            if rules != self.rules {
+                // When the rules change, the checks are redone. **Never show a stale verdict.**
+                self.invalidate_drc();
+            }
+            self.rules = rules;
+            self.rule_text = text;
+            theme::hint(
+                ui,
+                tr!(
+                    "The values for nets with no role. Dimensions for RF and power follow from the net's role."
+                ),
+            );
+        });
+
+        theme::card(ui, tr!("Nets that may be joined (net ties)"), |ui| {
+            theme::hint(
+                ui,
+                tr!(
+                    "Tells the checks about an intended short, such as the short of an inverted-F antenna."
+                ),
+            );
+            let nets: Vec<(copperweft_model::NetId, String)> = self
+                .board
+                .netlist
+                .iter()
+                .map(|(id, net)| (id, net.name.clone()))
+                .collect();
+            ui.horizontal(|ui| {
+                for (slot, salt) in [(0usize, "tie_a"), (1, "tie_b")] {
+                    egui::ComboBox::from_id_salt(salt)
+                        .width(92.0)
+                        .selected_text(
+                            self.tie[slot]
+                                .and_then(|id| self.board.netlist.get(id))
+                                .map_or_else(|| tr!("Choose").to_string(), |net| net.name.clone()),
+                        )
+                        .show_ui(ui, |ui| {
+                            for (id, name) in &nets {
+                                ui.selectable_value(&mut self.tie[slot], Some(*id), name);
+                            }
+                        });
+                    if slot == 0 {
+                        ui.label("↔");
+                    }
+                }
+            });
+            if ui.button(tr!("Allow these two to be joined")).clicked() {
+                self.tie_selected_nets();
+            }
+            if !self.rules.net_ties.is_empty() {
+                theme::divider(ui);
+            }
+            let mut untie = None;
+            for (index, tie) in self.rules.net_ties.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    if icons::button(ui, Icon::Trash, 24.0, false, true)
+                        .on_hover_text(tr!("Remove this pair"))
+                        .clicked()
+                    {
+                        untie = Some(index);
+                    }
+                    // Where, if the pair is tied in one place (`board tie … <x> <y>`)
+                    let place = tie.place.map_or_else(String::new, |place| {
+                        format!("  @ {}, {} (r {})", place.x, place.y, place.radius)
+                    });
+                    ui.label(format!("{} ↔ {}{place}", tie.a, tie.b));
+                });
+            }
+            if let Some(index) = untie {
+                self.rules.net_ties.remove(index);
+                self.invalidate_drc();
+            }
+        });
+    }
+
+    fn checks_tab(&mut self, ui: &mut egui::Ui) {
+        // While the schematic is shown, only the circuit check (ERC) is shown
+        if !self.workflow.page.is_schematic() {
+            self.drc_section(ui);
+        }
+        self.erc_section(ui);
+        self.symbols_section(ui);
+    }
+
+    fn drc_section(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("DRC (copper check)"), |ui| {
+            theme::switch(
+                ui,
+                &mut self.drc.on,
+                tr!("Check while drawing (live DRC)"),
+                12.5,
+            );
+            if !self.drc.on {
+                theme::hint(
+                    ui,
+                    tr!("Switched off. Neither violations nor unrouted connections are shown."),
+                );
+                return;
+            }
+            ui.horizontal(|ui| {
+                let errors = self.drc.marks.len();
+                theme::chip(
+                    ui,
+                    &tr!("{count} violations", count = errors),
+                    if errors == 0 {
+                        theme::OK
+                    } else {
+                        theme::DANGER
+                    },
+                );
+                let open = self.drc.rats.len();
+                theme::chip(
+                    ui,
+                    &tr!("{count} unrouted", count = open),
+                    if open == 0 { theme::OK } else { theme::WARN },
+                );
+            });
+            // **Where the violation is, and why, can be read** (the red circle on the board
+            // does not say). Pressing one moves the view there.
+            let mut go = None;
+            egui::ScrollArea::vertical()
+                .id_salt("drc")
+                .max_height(200.0)
+                .show(ui, |ui| {
+                    for (index, (at, message)) in self.drc.marks.iter().take(200).enumerate() {
+                        let chosen = self.focus_mark == Some(*at);
+                        let response = ui
+                            .add(
+                                egui::Button::selectable(
+                                    chosen,
+                                    egui::RichText::new(format!("{}. {message}", index + 1))
+                                        .size(12.0),
+                                )
+                                .wrap()
+                                .frame_when_inactive(false),
+                            )
+                            .on_hover_text(tr!("Press to look at that place"));
+                        if response.clicked() {
+                            go = Some(*at);
+                        }
+                    }
+                });
+            if let Some(at) = go {
+                self.focus_mark = Some(at);
+                self.look_at(at);
+            }
+        });
+    }
+
+    fn erc_section(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("ERC (circuit check)"), |ui| {
+            // **It cannot be pressed without symbols.** Pressing it would only line up
+            // "undecided" results, and thinking a check was done is the worst outcome.
+            if ui
+                .add_enabled(!self.symbols.is_empty(), theme::primary(tr!("Run ERC")))
+                .on_disabled_hover_text(tr!("First import them under \"Symbols\" below"))
+                .clicked()
+            {
+                self.run_erc();
+            }
+            let Some(report) = &self.erc.report else {
+                theme::hint(ui, tr!("Not run yet."));
+                return;
+            };
+            ui.horizontal_wrapped(|ui| {
+                let errors = report.errors().count();
+                theme::chip(
+                    ui,
+                    &tr!("Errors {count}", count = errors),
+                    if errors == 0 {
+                        theme::OK
+                    } else {
+                        theme::DANGER
+                    },
+                );
+                let warnings = report.warnings().count();
+                theme::chip(
+                    ui,
+                    &tr!("Warnings {count}", count = warnings),
+                    if warnings == 0 {
+                        theme::OK
+                    } else {
+                        theme::WARN
+                    },
+                );
+                theme::chip(
+                    ui,
+                    &tr!("Notes {count}", count = report.notes().count()),
+                    theme::TEXT_DIM,
+                );
+            });
+            // **Show how much could be looked at.** Hiding the number of undecided nets
+            // makes "ERC passed" be mistaken for having checked everything.
+            theme::hint(
+                ui,
+                tr!(
+                    "Decided {checked} / undecided {skipped}{note}",
+                    checked = report.checked_nets,
+                    skipped = report.skipped_nets,
+                    note = if report.skipped_nets > 0 {
+                        tr!(" (the undecided ones lack symbols)")
+                    } else {
+                        ""
+                    }
+                ),
+            );
+            egui::ScrollArea::vertical()
+                .id_salt("erc")
+                .max_height(160.0)
+                .show(ui, |ui| {
+                    for violation in report.violations.iter().take(40) {
+                        ui.label(egui::RichText::new(violation.to_string()).size(12.0));
+                    }
+                });
+        });
+    }
+
+    /// The symbols ERC reads: importing them, and checking the pin arrangement.
+    fn symbols_section(&mut self, ui: &mut egui::Ui) {
+        theme::card_noted(
+            ui,
+            tr!("Symbols"),
+            &tr!("{count} in total", count = self.symbols.len()),
+            |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.library_path)
+                        .hint_text(tr!(
+                            "Where the symbols are kept (the place with the .kicad_sym files)"
+                        ))
+                        .desired_width(f32::INFINITY),
+                );
+                if ui.button(tr!("Import symbols")).clicked() {
+                    self.import_symbols();
+                }
+                if self.symbols.is_empty() {
+                    return;
+                }
+                let names: Vec<String> = self.symbols.iter().map(|s| s.name.clone()).collect();
+                let shown = self
+                    .symbol_to_show()
+                    .map_or_else(String::new, |s| s.name.clone());
+                egui::ComboBox::from_id_salt("symbol")
+                    .width(ui.available_width().min(220.0))
+                    .selected_text(shown)
+                    .show_ui(ui, |ui| {
+                        for name in &names {
+                            ui.selectable_value(&mut self.shown_symbol, Some(name.clone()), name);
+                        }
+                    });
+                // **The pin arrangement can be checked by eye.**
+                // From a list of numbers alone, a wrong connection goes unnoticed.
+                self.paint_symbol(ui, 180.0);
+            },
+        );
+    }
+
+    fn auto_tab(&mut self, ui: &mut egui::Ui) {
+        // **Placement comes before routing**, on the screen as in the work.
+        theme::card(ui, tr!("Auto-placement"), |ui| {
+            theme::hint(
+                ui,
+                tr!(
+                    "Places the components that are not placed yet, as a proposal. Components already on the board are not moved."
+                ),
+            );
+            if ui.add(theme::primary(tr!("Place the rest"))).clicked() {
+                self.propose_placement();
+            }
+        });
+        theme::card(ui, tr!("Autorouting"), |ui| {
+            theme::hint(
+                ui,
+                tr!(
+                    "The machine routes the remaining nets. The result comes as a proposal, so look at it before accepting. Copper a person drew is not touched."
+                ),
+            );
+            if ui.add(theme::primary(tr!("Route the rest"))).clicked() {
+                self.propose();
+            }
+        });
+        if self.proposal.is_none() {
+            return;
+        }
+        let (accept, discard) = theme::card(ui, tr!("Proposal"), |ui| {
+            let (mut accept, mut discard) = (false, false);
+            if let Some(proposal) = &self.proposal {
+                // **The difference is shown in numbers.** The machine's output must not be
+                // accepted without seeing what increases and what decreases.
+                if proposal.diff.moved_components > 0 {
+                    ui.label(tr!(
+                        "Components moved: {count}",
+                        count = proposal.diff.moved_components
+                    ));
+                } else {
+                    ui.label(tr!(
+                        "Tracks +{tracks} / vias +{vias} / total length +{length} mm",
+                        tracks = proposal.diff.added_tracks,
+                        vias = proposal.diff.added_vias,
+                        length = format!("{:.2}", proposal.diff.added_length.to_f64(Unit::Mm))
+                    ));
+                    theme::hint(
+                        ui,
+                        tr!(
+                            "{count} nets touched",
+                            count = proposal.diff.touched_nets.len()
+                        ),
+                    );
+                }
+                if proposal.failed > 0 {
+                    ui.colored_label(
+                        theme::WARN,
+                        tr!("{count} could not be routed", count = proposal.failed),
+                    );
+                }
+                let kept = proposal.keep.iter().filter(|keep| **keep).count();
+                ui.label(tr!(
+                    "Accept {kept} of {total}",
+                    kept = kept,
+                    total = proposal.keep.len()
+                ));
+            }
+            // Accepting or rejecting one at a time. **It is not a choice between swallowing everything and discarding everything.**
+            if let Some(proposal) = &mut self.proposal {
+                egui::ScrollArea::vertical()
+                    .id_salt("proposal")
+                    .max_height(260.0)
+                    .show(ui, |ui| {
+                        for (index, keep) in proposal.keep.iter_mut().enumerate() {
+                            let label = match proposal.set.changes.get(index) {
+                                Some(Change::AddTrack { track, .. }) => {
+                                    tr!(
+                                        "Track {length} mm",
+                                        length = format!("{:.2}", track.length().to_f64(Unit::Mm))
+                                    )
+                                }
+                                Some(Change::AddVia { .. }) => tr!("Via").to_string(),
+                                Some(Change::MoveComponent { id, at, .. }) => tr!(
+                                    "{reference} to {x}, {y} mm",
+                                    reference = self
+                                        .board
+                                        .components
+                                        .get(*id)
+                                        .map_or("?", |component| component.reference.as_str()),
+                                    x = format!("{:.2}", at.x.to_f64(Unit::Mm)),
+                                    y = format!("{:.2}", at.y.to_f64(Unit::Mm))
+                                ),
+                                Some(_) => tr!("Change").to_string(),
+                                None => continue,
+                            };
+                            ui.checkbox(keep, label);
+                        }
+                    });
+                ui.horizontal(|ui| {
+                    if ui.add(theme::primary(tr!("Accept"))).clicked() {
+                        accept = true;
+                    }
+                    if ui.button(tr!("Discard")).clicked() {
+                        discard = true;
+                    }
+                });
+            }
+            (accept, discard)
+        });
+        if accept {
+            self.accept_proposal();
+        }
+        if discard {
+            self.proposal = None;
+            self.status = tr!("Discarded the proposal").into();
+        }
+    }
+}

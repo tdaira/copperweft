@@ -1,0 +1,8 @@
+{
+  "kind": "pin_header",
+  "pins": 3,
+  "rows": 1,
+  "pitch": "5.08mm",
+  "drill": "1.3mm",
+  "pad": "2.6mm"
+}

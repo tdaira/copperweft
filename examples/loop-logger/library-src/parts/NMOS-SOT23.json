@@ -1,0 +1,20 @@
+{
+  "mpn": "NMOS-SOT23",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "N-channel MOSFET, 60 V, SOT-23",
+  "category": "transistor",
+  "symbol": "NMOS",
+  "footprint": "SOT23",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin order of small-signal MOSFETs in this package: gate, source, drain"
+    },
+    {
+      "note": "Lands 1.0 x 0.6 mm: 1 and 2 are 1.9 mm apart, 3 opposite"
+    }
+  ]
+}

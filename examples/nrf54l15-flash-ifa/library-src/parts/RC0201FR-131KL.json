@@ -1,0 +1,18 @@
+{
+  "mpn": "RC0201FR-131KL",
+  "manufacturer": "Yageo",
+  "description": "1k 1% 0201",
+  "category": "resistor",
+  "symbol": "R",
+  "footprint": "R_0201",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L"
+}

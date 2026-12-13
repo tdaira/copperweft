@@ -1,0 +1,28 @@
+{
+  "kind": "pads",
+  "body": [
+    "1.6mm",
+    "0.8mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "-0.7mm",
+      "y": "0mm",
+      "width": "0.6mm",
+      "height": "0.8mm"
+    },
+    {
+      "name": "2",
+      "x": "0.7mm",
+      "y": "0mm",
+      "width": "0.6mm",
+      "height": "0.8mm"
+    }
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Inductor_SMD.3dshapes/L_0603_1608Metric.step"
+    }
+  ]
+}

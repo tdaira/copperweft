@@ -1,0 +1,30 @@
+{
+  "name": "Crystal_GND24",
+  "reference_prefix": "Y",
+  "pins": [
+    {
+      "number": "1",
+      "name": "1",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "3",
+      "name": "3",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "2",
+      "name": "GND",
+      "role": "passive",
+      "side": "bottom"
+    },
+    {
+      "number": "4",
+      "name": "GND",
+      "role": "passive",
+      "side": "bottom"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "mpn": "HDR-2X20-P2.54",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Pin header, 2 x 20, 2.54 mm pitch",
+  "category": "connector",
+  "symbol": "HDR_2x20",
+  "footprint": "PinHeader_2x20_P2.54",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+    }
+  ]
+}

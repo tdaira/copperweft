@@ -1,0 +1,63 @@
+{
+  "name": "MX25R512F",
+  "reference_prefix": "U",
+  "value": "MX25R512F",
+  "datasheet": "https://www.macronix.com/Lists/Datasheet/Attachments/8655/MX25R512F,%20Wide%20Range,%20512Kb,%20v1.3.pdf",
+  "footprint": "USON8_2x3_P0.5_MX25R",
+  "pins": [
+    {
+      "number": "1",
+      "name": "CS#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "SCLK",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "SI/SIO0",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "2",
+      "name": "SO/SIO1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "3",
+      "name": "WP#/SIO2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "7",
+      "name": "RESET#/SIO3",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "8",
+      "name": "VCC",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "4",
+      "name": "GND",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "9",
+      "name": "EP",
+      "role": "passive",
+      "side": "bottom"
+    }
+  ]
+}

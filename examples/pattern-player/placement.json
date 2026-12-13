@@ -1,0 +1,660 @@
+{
+  "parts": [
+    {
+      "ref": "U1",
+      "x": "0mm",
+      "y": "0mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "In the middle: its bus leaves on all four sides"
+    },
+    {
+      "ref": "U2",
+      "x": "0mm",
+      "y": "20mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Above the controller, its first row of pins towards it"
+    },
+    {
+      "ref": "U3",
+      "x": "0mm",
+      "y": "-17.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Below the controller, the address end on the left as the controller's low address lines are"
+    },
+    {
+      "ref": "C10",
+      "x": "-9.6mm",
+      "y": "7.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (1/2), outside the corner"
+    },
+    {
+      "ref": "C18",
+      "x": "-7.6mm",
+      "y": "9.6mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At VDD/VSS (100/99), outside the corner"
+    },
+    {
+      "ref": "C19",
+      "x": "-9.6mm",
+      "y": "-7.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDDA/VSSA (25/24), outside the corner"
+    },
+    {
+      "ref": "C12",
+      "x": "-7.6mm",
+      "y": "-9.6mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At VDD/VSS (26/27), outside the corner"
+    },
+    {
+      "ref": "C14",
+      "x": "7.6mm",
+      "y": "-9.6mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At VDD/VSS (50/49), outside the corner"
+    },
+    {
+      "ref": "C16",
+      "x": "9.6mm",
+      "y": "7.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (75/74), outside the corner"
+    },
+    {
+      "ref": "C11",
+      "x": "-10.6mm",
+      "y": "-0.25mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At VDD/VSS (14/13)"
+    },
+    {
+      "ref": "C13",
+      "x": "0.25mm",
+      "y": "-10.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (39/38)"
+    },
+    {
+      "ref": "C15",
+      "x": "10.6mm",
+      "y": "-1.75mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At VDD/VSS (60/59)"
+    },
+    {
+      "ref": "C17",
+      "x": "1.75mm",
+      "y": "9.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (85/84), against the controller: the memory's pins above it need their way out"
+    },
+    {
+      "ref": "Y1",
+      "x": "-12mm",
+      "y": "14.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Beside OSC_IN/OSC_OUT (3/4), clear of the address lines"
+    },
+    {
+      "ref": "C20",
+      "x": "-15mm",
+      "y": "15.55mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Load capacitor, against the crystal"
+    },
+    {
+      "ref": "C21",
+      "x": "-10.9mm",
+      "y": "12.3mm",
+      "rotation": 270,
+      "locked": true,
+      "why": "Load capacitor, against the crystal"
+    },
+    {
+      "ref": "C30",
+      "x": "0mm",
+      "y": "12.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under the static memory's supply pins (11/12), clear of the data pins beside them"
+    },
+    {
+      "ref": "C31",
+      "x": "0mm",
+      "y": "27.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the static memory's supply pins (33/34)"
+    },
+    {
+      "ref": "R5",
+      "x": "-11.5mm",
+      "y": "17.4mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Beside the static memory's CE# (6), off the end of the row"
+    },
+    {
+      "ref": "C32",
+      "x": "13.4mm",
+      "y": "-14.9mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Beside the flash memory's supply pin (37), off the line of the data pins around it"
+    },
+    {
+      "ref": "R6",
+      "x": "12.2mm",
+      "y": "-22.75mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "At the flash memory's CE# (26)"
+    },
+    {
+      "ref": "R7",
+      "x": "-12.2mm",
+      "y": "-18.75mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the flash memory's ready output (15)"
+    },
+    {
+      "ref": "C3",
+      "x": "15mm",
+      "y": "-25mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bulk capacitor for the 3.3 V rail, in the corner below the flash memory"
+    },
+    {
+      "ref": "U4",
+      "x": "-18mm",
+      "y": "-12.7mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Between the controller and its pod connector: inputs towards the bus, outputs towards the edge"
+    },
+    {
+      "ref": "C40",
+      "x": "-20.9mm",
+      "y": "-17.4mm",
+      "rotation": 270,
+      "locked": true,
+      "why": "At the supply pin of U4 (20)"
+    },
+    {
+      "ref": "U5",
+      "x": "-18mm",
+      "y": "7.62mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Between the controller and its pod connector: inputs towards the bus, outputs towards the edge"
+    },
+    {
+      "ref": "C41",
+      "x": "-20.9mm",
+      "y": "2.9mm",
+      "rotation": 270,
+      "locked": true,
+      "why": "At the supply pin of U5 (20)"
+    },
+    {
+      "ref": "U6",
+      "x": "18mm",
+      "y": "12.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Between the controller and its pod connector: inputs towards the bus, outputs towards the edge"
+    },
+    {
+      "ref": "C42",
+      "x": "20.9mm",
+      "y": "17.4mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At the supply pin of U6 (20)"
+    },
+    {
+      "ref": "U7",
+      "x": "18mm",
+      "y": "-7.62mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Between the controller and its pod connector: inputs towards the bus, outputs towards the edge"
+    },
+    {
+      "ref": "C43",
+      "x": "20.9mm",
+      "y": "-2.9mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At the supply pin of U7 (20)"
+    },
+    {
+      "ref": "J1",
+      "x": "-31.5mm",
+      "y": "0mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Left edge: pod A, the odd (signal) row towards the board"
+    },
+    {
+      "ref": "J2",
+      "x": "31.5mm",
+      "y": "0mm",
+      "rotation": 270,
+      "locked": true,
+      "why": "Right edge: pod B, the odd (signal) row towards the board"
+    },
+    {
+      "ref": "R100",
+      "x": "-25mm",
+      "y": "-21.59mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 0: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R101",
+      "x": "-25mm",
+      "y": "-19.05mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 1: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R102",
+      "x": "-25mm",
+      "y": "-16.51mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 2: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R103",
+      "x": "-25mm",
+      "y": "-13.97mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 3: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R104",
+      "x": "-25mm",
+      "y": "-11.43mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 4: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R105",
+      "x": "-25mm",
+      "y": "-8.89mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 5: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R106",
+      "x": "-25mm",
+      "y": "-6.35mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 6: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R107",
+      "x": "-25mm",
+      "y": "-3.81mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 7: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R108",
+      "x": "-25mm",
+      "y": "-1.27mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 8: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R109",
+      "x": "-25mm",
+      "y": "1.27mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 9: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R110",
+      "x": "-25mm",
+      "y": "3.81mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 10: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R111",
+      "x": "-25mm",
+      "y": "6.35mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 11: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R112",
+      "x": "-25mm",
+      "y": "8.89mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 12: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R113",
+      "x": "-25mm",
+      "y": "11.43mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 13: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R114",
+      "x": "-25mm",
+      "y": "13.97mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 14: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R115",
+      "x": "-25mm",
+      "y": "16.51mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Output 15: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R116",
+      "x": "25mm",
+      "y": "21.59mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 16: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R117",
+      "x": "25mm",
+      "y": "19.05mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 17: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R118",
+      "x": "25mm",
+      "y": "16.51mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 18: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R119",
+      "x": "25mm",
+      "y": "13.97mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 19: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R120",
+      "x": "25mm",
+      "y": "11.43mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 20: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R121",
+      "x": "25mm",
+      "y": "8.89mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 21: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R122",
+      "x": "25mm",
+      "y": "6.35mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 22: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R123",
+      "x": "25mm",
+      "y": "3.81mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 23: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R124",
+      "x": "25mm",
+      "y": "1.27mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 24: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R125",
+      "x": "25mm",
+      "y": "-1.27mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 25: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R126",
+      "x": "25mm",
+      "y": "-3.81mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 26: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R127",
+      "x": "25mm",
+      "y": "-6.35mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 27: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R128",
+      "x": "25mm",
+      "y": "-8.89mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 28: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R129",
+      "x": "25mm",
+      "y": "-11.43mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 29: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R130",
+      "x": "25mm",
+      "y": "-13.97mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 30: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R131",
+      "x": "25mm",
+      "y": "-16.51mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output 31: in line with its pin of the pod connector"
+    },
+    {
+      "ref": "R9",
+      "x": "-25mm",
+      "y": "19.05mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Trigger input: in line with its pin"
+    },
+    {
+      "ref": "R10",
+      "x": "-25.2mm",
+      "y": "17.75mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Trigger input: pull-down beside the series resistor"
+    },
+    {
+      "ref": "R11",
+      "x": "-25mm",
+      "y": "21.59mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Step clock: in line with its pin"
+    },
+    {
+      "ref": "J3",
+      "x": "25mm",
+      "y": "27mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Top edge, right: 5 V in"
+    },
+    {
+      "ref": "U8",
+      "x": "17.5mm",
+      "y": "23.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "The regulator, beside the 5 V input"
+    },
+    {
+      "ref": "C1",
+      "x": "14.5mm",
+      "y": "19.3mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the regulator's input"
+    },
+    {
+      "ref": "C2",
+      "x": "18.3mm",
+      "y": "19.3mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the regulator's output"
+    },
+    {
+      "ref": "J4",
+      "x": "-18mm",
+      "y": "26.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Top edge, left: the debug header"
+    },
+    {
+      "ref": "R1",
+      "x": "-26mm",
+      "y": "24.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Reset pull-up, beside the debug header"
+    },
+    {
+      "ref": "C22",
+      "x": "-26mm",
+      "y": "25.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Reset capacitor, beside the debug header"
+    },
+    {
+      "ref": "R2",
+      "x": "-26mm",
+      "y": "22.9mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "BOOT0 pull-down"
+    },
+    {
+      "ref": "J5",
+      "x": "-19mm",
+      "y": "-26.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bottom edge, left: the serial link to the rack"
+    },
+    {
+      "ref": "R8",
+      "x": "-13mm",
+      "y": "-23mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Output-enable pull-up"
+    },
+    {
+      "ref": "D1",
+      "x": "20mm",
+      "y": "-26.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Playing lamp"
+    },
+    {
+      "ref": "R3",
+      "x": "20mm",
+      "y": "-24.8mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under its lamp"
+    },
+    {
+      "ref": "D2",
+      "x": "24mm",
+      "y": "-26.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Fault lamp"
+    },
+    {
+      "ref": "R4",
+      "x": "24mm",
+      "y": "-24.8mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under its lamp"
+    }
+  ]
+}

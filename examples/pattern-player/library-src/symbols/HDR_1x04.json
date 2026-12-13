@@ -1,0 +1,32 @@
+{
+  "name": "HDR_1x04",
+  "reference_prefix": "J",
+  "value": "HDR_1x04",
+  "footprint": "PinHeader_1x04_P2.54",
+  "pins": [
+    {
+      "number": "1",
+      "name": "1",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "2",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "3",
+      "name": "3",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "4",
+      "role": "passive",
+      "side": "left"
+    }
+  ]
+}

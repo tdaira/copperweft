@@ -1,0 +1,44 @@
+{
+  "name": "BUCK_SOT23_6",
+  "reference_prefix": "U",
+  "value": "BUCK_SOT23_6",
+  "footprint": "SOT23-6",
+  "pins": [
+    {
+      "number": "1",
+      "name": "BST",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "2",
+      "name": "GND",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "3",
+      "name": "FB",
+      "role": "input",
+      "side": "right"
+    },
+    {
+      "number": "4",
+      "name": "EN",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "VIN",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "6",
+      "name": "SW",
+      "role": "power_out",
+      "side": "right"
+    }
+  ]
+}

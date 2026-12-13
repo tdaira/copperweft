@@ -1,0 +1,248 @@
+{
+  "name": "HDR_2x20",
+  "reference_prefix": "J",
+  "value": "HDR_2x20",
+  "footprint": "PinHeader_2x20_P2.54",
+  "pins": [
+    {
+      "number": "1",
+      "name": "1",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "2",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "3",
+      "name": "3",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "4",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "5",
+      "name": "5",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "6",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "7",
+      "name": "7",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "8",
+      "name": "8",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "9",
+      "name": "9",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "10",
+      "name": "10",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "11",
+      "name": "11",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "12",
+      "name": "12",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "13",
+      "name": "13",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "14",
+      "name": "14",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "15",
+      "name": "15",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "16",
+      "name": "16",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "17",
+      "name": "17",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "18",
+      "name": "18",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "19",
+      "name": "19",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "20",
+      "name": "20",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "21",
+      "name": "21",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "22",
+      "name": "22",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "23",
+      "name": "23",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "24",
+      "name": "24",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "25",
+      "name": "25",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "26",
+      "name": "26",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "27",
+      "name": "27",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "28",
+      "name": "28",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "29",
+      "name": "29",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "30",
+      "name": "30",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "31",
+      "name": "31",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "32",
+      "name": "32",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "33",
+      "name": "33",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "34",
+      "name": "34",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "35",
+      "name": "35",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "36",
+      "name": "36",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "37",
+      "name": "37",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "38",
+      "name": "38",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "39",
+      "name": "39",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "40",
+      "name": "40",
+      "role": "passive",
+      "side": "right"
+    }
+  ]
+}

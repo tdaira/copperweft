@@ -1,0 +1,303 @@
+{
+  "name": "nRF54L15_QFAA",
+  "reference_prefix": "U",
+  "value": "nRF54L15-QFAA",
+  "datasheet": "https://docs.nordicsemi.com/r/bundle/ps_nrf54l15/page/chapters/pin.html-qfn48",
+  "footprint": "QFN48_6x6_P0.4_nRF54L15",
+  "pins": [
+    {
+      "number": "1",
+      "name": "P1.00/XL1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "2",
+      "name": "P1.01/XL2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "3",
+      "name": "P1.02/NFC1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "4",
+      "name": "P1.03/NFC2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "5",
+      "name": "P1.04",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "6",
+      "name": "P1.05",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "7",
+      "name": "P1.06",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "8",
+      "name": "P1.07",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "9",
+      "name": "P1.08",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "10",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "11",
+      "name": "P2.00",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "12",
+      "name": "P2.01",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "13",
+      "name": "P2.02",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "14",
+      "name": "P2.03",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "15",
+      "name": "P2.04",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "16",
+      "name": "P2.05",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "17",
+      "name": "P2.06",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "18",
+      "name": "P2.07",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "19",
+      "name": "P2.08",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "20",
+      "name": "P2.09",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "21",
+      "name": "P2.10",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "22",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "23",
+      "name": "P0.00",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "24",
+      "name": "P0.01",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "25",
+      "name": "SWDIO",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "26",
+      "name": "SWDCLK",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "27",
+      "name": "P0.02",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "28",
+      "name": "P0.03",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "29",
+      "name": "P0.04",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "30",
+      "name": "nRESET",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "31",
+      "name": "ANT",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "32",
+      "name": "VSS_PA",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "33",
+      "name": "DECRF",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "34",
+      "name": "XC1",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "35",
+      "name": "XC2",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "36",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "37",
+      "name": "P1.09",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "38",
+      "name": "P1.10",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "39",
+      "name": "P1.11",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "40",
+      "name": "P1.12",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "41",
+      "name": "P1.13",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "42",
+      "name": "P1.14",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "43",
+      "name": "DECA",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "44",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "45",
+      "name": "DECD",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "46",
+      "name": "DCC",
+      "role": "power_out",
+      "side": "left"
+    },
+    {
+      "number": "47",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "48",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "49",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    }
+  ]
+}

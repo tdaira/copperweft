@@ -1,0 +1,17 @@
+{
+  "mpn": "R-0402",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Thick-film resistor, 0402",
+  "category": "resistor",
+  "symbol": "R",
+  "footprint": "R_0402",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The land is the generator's for this chip size; the value is given where the part is used"
+    }
+  ]
+}

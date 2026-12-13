@@ -1,0 +1,14 @@
+# **CI and your machine use the same version.** When they differ, failures
+# appear that reproduce on only one of them.
+#
+# **Pinned to a specific version.** Left at `stable`, every new release would
+#
+# - miss the whole CI build cache (it is kept per version), so every run builds
+#   from scratch (test 5 minutes, release 8 minutes)
+# - turn code nobody touched red all of a sudden, through new clippy lints
+#
+# To move to a newer version, change it here and get clippy and the tests to
+# pass (raise it on purpose).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

@@ -1,0 +1,18 @@
+{
+  "mpn": "TESTPAD-1.27X2.54",
+  "manufacturer": "(pads on the board)",
+  "description": "Rectangular pad for connecting the supply, 1.27x2.54mm",
+  "category": "testpoint",
+  "symbol": "TP",
+  "footprint": "TestPad_1.27x2.54",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn for this board)"
+  },
+  "evidence": [
+    {
+      "note": "A copper pad, not a component. There is no datasheet. 1.27 x 2.54 mm (50 x 100 mil): large enough to solder a supply wire to, or to land a pogo pin on (the URL is a published example of such pads)"
+    }
+  ],
+  "datasheet": "https://www.adafruit.com/product/5433"
+}

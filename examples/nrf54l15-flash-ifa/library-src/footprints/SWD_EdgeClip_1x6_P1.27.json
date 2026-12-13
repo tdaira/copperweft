@@ -1,0 +1,165 @@
+{
+  "kind": "pads",
+  "courtyard": [
+    "2.4mm",
+    "7.8mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "0mm",
+      "y": "3.175mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "1",
+      "x": "0mm",
+      "y": "3.175mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "1",
+      "x": "0mm",
+      "y": "3.175mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    },
+    {
+      "name": "2",
+      "x": "0mm",
+      "y": "1.905mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "2",
+      "x": "0mm",
+      "y": "1.905mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "2",
+      "x": "0mm",
+      "y": "1.905mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    },
+    {
+      "name": "3",
+      "x": "0mm",
+      "y": "0.635mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "3",
+      "x": "0mm",
+      "y": "0.635mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "3",
+      "x": "0mm",
+      "y": "0.635mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    },
+    {
+      "name": "4",
+      "x": "0mm",
+      "y": "-0.635mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "4",
+      "x": "0mm",
+      "y": "-0.635mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "4",
+      "x": "0mm",
+      "y": "-0.635mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    },
+    {
+      "name": "5",
+      "x": "0mm",
+      "y": "-1.905mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "5",
+      "x": "0mm",
+      "y": "-1.905mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "5",
+      "x": "0mm",
+      "y": "-1.905mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    },
+    {
+      "name": "6",
+      "x": "0mm",
+      "y": "-3.175mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval"
+    },
+    {
+      "name": "6",
+      "x": "0mm",
+      "y": "-3.175mm",
+      "width": "1.9mm",
+      "height": "0.9mm",
+      "shape": "oval",
+      "side": "bottom"
+    },
+    {
+      "name": "6",
+      "x": "0mm",
+      "y": "-3.175mm",
+      "width": "0.45mm",
+      "height": "0.45mm",
+      "shape": "circle",
+      "drill": "0.2mm"
+    }
+  ]
+}

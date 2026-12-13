@@ -1,0 +1,12 @@
+{
+  "kind": "dual_row",
+  "pins": 6,
+  "pitch": "0.95mm",
+  "row_spacing": "2.6mm",
+  "pad_width": "0.6mm",
+  "pad_length": "1.1mm",
+  "body": [
+    "1.6mm",
+    "2.9mm"
+  ]
+}

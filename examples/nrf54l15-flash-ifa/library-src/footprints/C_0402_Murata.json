@@ -1,0 +1,28 @@
+{
+  "kind": "pads",
+  "body": [
+    "1mm",
+    "0.5mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "-0.4mm",
+      "y": "0mm",
+      "width": "0.4mm",
+      "height": "0.5mm"
+    },
+    {
+      "name": "2",
+      "x": "0.4mm",
+      "y": "0mm",
+      "width": "0.4mm",
+      "height": "0.5mm"
+    }
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step"
+    }
+  ]
+}

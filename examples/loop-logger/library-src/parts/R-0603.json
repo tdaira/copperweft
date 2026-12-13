@@ -1,0 +1,17 @@
+{
+  "mpn": "R-0603",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Thick-film resistor, 0603",
+  "category": "resistor",
+  "symbol": "R",
+  "footprint": "R_0603",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The land is the generator's for this chip size; the value is given where the part is used"
+    }
+  ]
+}

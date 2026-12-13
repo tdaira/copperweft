@@ -1,0 +1,128 @@
+{
+  "name": "LATCH_8",
+  "reference_prefix": "U",
+  "value": "LATCH_8",
+  "footprint": "TSSOP20_4.4x6.5_P0.65",
+  "pins": [
+    {
+      "number": "1",
+      "name": "OE#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "D0",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "3",
+      "name": "D1",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "D2",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "D3",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "D4",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "7",
+      "name": "D5",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "8",
+      "name": "D6",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "9",
+      "name": "D7",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "10",
+      "name": "GND",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "11",
+      "name": "LE",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "12",
+      "name": "Q7",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "13",
+      "name": "Q6",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "14",
+      "name": "Q5",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "15",
+      "name": "Q4",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "16",
+      "name": "Q3",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "17",
+      "name": "Q2",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "18",
+      "name": "Q1",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "19",
+      "name": "Q0",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "20",
+      "name": "VCC",
+      "role": "power_in",
+      "side": "top"
+    }
+  ]
+}

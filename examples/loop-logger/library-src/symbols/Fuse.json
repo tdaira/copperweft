@@ -1,0 +1,20 @@
+{
+  "name": "Fuse",
+  "reference_prefix": "F",
+  "value": "Fuse",
+  "footprint": "F_1206",
+  "pins": [
+    {
+      "number": "1",
+      "name": "1",
+      "role": "passive",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "2",
+      "role": "passive",
+      "side": "right"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "kind": "pads",
+  "body": [
+    "3.2mm",
+    "1.5mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "-1.25mm",
+      "y": "0mm",
+      "width": "1.1mm",
+      "height": "1.9mm"
+    },
+    {
+      "name": "2",
+      "x": "1.25mm",
+      "y": "0mm",
+      "width": "1.1mm",
+      "height": "1.9mm"
+    }
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Crystal.3dshapes/Crystal_SMD_3215-2Pin_3.2x1.5mm.step"
+    }
+  ]
+}

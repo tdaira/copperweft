@@ -1,0 +1,20 @@
+{
+  "mpn": "SRAM-256KX16-TSOP44",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Static memory, 256K x 16, 44-pin TSOP II",
+  "category": "memory",
+  "symbol": "SRAM_256Kx16",
+  "footprint": "TSOP2_44_10.16x18.41_P0.8",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin table is this fixture's own, laid out the way memories in this package are: address lines at the ends of each row, data lines in the middle around the supply pins"
+    },
+    {
+      "note": "Lands 0.45 x 1.3 mm at 0.8 mm pitch, rows 11.0 mm apart, for a body 10.16 mm wide with leads spanning 11.76 mm"
+    }
+  ]
+}

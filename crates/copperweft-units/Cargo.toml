@@ -1,0 +1,25 @@
+[package]
+name = "copperweft-units"
+description = "Integer-nanometre length, milli-degree angle, and CAD coordinate formats for Copperweft"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# Reads and writes lengths and angles as human-readable strings ("1.27mm" / "90").
+serde = ["dep:serde"]
+
+[dependencies]
+thiserror.workspace = true
+serde = { version = "1", optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+copperweft-units = { path = ".", features = ["serde"] }
+
+[lints]
+workspace = true

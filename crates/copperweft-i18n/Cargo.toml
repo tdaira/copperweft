@@ -1,0 +1,16 @@
+[package]
+name = "copperweft-i18n"
+description = "User-facing text for Copperweft: English source strings and their translations"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# No dependencies, on purpose. Every crate that shows text to a person depends
+# on this one, so anything added here is added to the whole workspace.
+[dependencies]
+
+[lints]
+workspace = true

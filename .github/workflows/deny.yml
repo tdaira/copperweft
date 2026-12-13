@@ -1,0 +1,33 @@
+# Licences and vulnerabilities of the dependencies (cargo-deny).
+#
+# **Runs only on pull requests that change the dependencies, and once a week.**
+# The result changes only when the dependencies change and when a new
+# vulnerability is reported. Running it on every code-only pull request would
+# return the same answer each time.
+
+name: Dependency check
+
+on:
+  pull_request:
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - deny.toml
+      - .github/workflows/deny.yml
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * 0" # every Monday 03:00 JST
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deny:
+    name: Dependency licences and vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses advisories bans sources

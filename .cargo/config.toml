@@ -1,0 +1,4 @@
+# `cargo xtask licenses` checks the repository's invariants.
+# The alias is there so that there is no extra command to remember.
+[alias]
+xtask = "run --package xtask --quiet --"

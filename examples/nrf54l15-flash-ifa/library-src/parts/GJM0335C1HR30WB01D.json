@@ -1,0 +1,18 @@
+{
+  "mpn": "GJM0335C1HR30WB01D",
+  "manufacturer": "Murata",
+  "description": "0.3pF C0G 0201 (RF)",
+  "category": "capacitor",
+  "symbol": "C",
+  "footprint": "C_0201_Murata",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GJM0335C1HR30WB01%23"
+}

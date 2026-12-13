@@ -1,0 +1,16 @@
+[package]
+name = "xtask"
+description = "Repository invariants checked by machine (license layering)"
+license = "MIT OR Apache-2.0"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# **No dependencies.** A tool that verifies the direction of dependencies should not have dependencies of its own.
+[dependencies]
+
+[lints]
+workspace = true

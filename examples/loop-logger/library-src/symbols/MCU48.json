@@ -1,0 +1,296 @@
+{
+  "name": "MCU48",
+  "reference_prefix": "U",
+  "value": "MCU48",
+  "footprint": "LQFP48_7x7_P0.5",
+  "pins": [
+    {
+      "number": "1",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "2",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "3",
+      "name": "OSC_IN",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "OSC_OUT",
+      "role": "output",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "NRST",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "PA0/TX",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "7",
+      "name": "PA1/RX",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "8",
+      "name": "PA2/DE",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "9",
+      "name": "PA3/SCL",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "10",
+      "name": "PA4/SDA",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "11",
+      "name": "PA5",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "12",
+      "name": "PA6",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "13",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "14",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "15",
+      "name": "PB0/SWDIO",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "16",
+      "name": "PB1/SWCLK",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "17",
+      "name": "PB2",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "18",
+      "name": "PB3",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "19",
+      "name": "PB4",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "20",
+      "name": "PB5",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "21",
+      "name": "PB6",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "22",
+      "name": "PB7",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "23",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "24",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "25",
+      "name": "PC0",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "26",
+      "name": "PC1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "27",
+      "name": "PC2/NSS",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "28",
+      "name": "PC3/SCK",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "29",
+      "name": "PC4/MISO",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "30",
+      "name": "PC5/MOSI",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "31",
+      "name": "PC6",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "32",
+      "name": "PC7",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "33",
+      "name": "VSSA",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "34",
+      "name": "VDDA",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "35",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "36",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "37",
+      "name": "PD0",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "38",
+      "name": "PD1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "39",
+      "name": "PD2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "40",
+      "name": "PD3",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "41",
+      "name": "PD4",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "42",
+      "name": "PD5",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "43",
+      "name": "PD6",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "44",
+      "name": "PD7",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "45",
+      "name": "BOOT0",
+      "role": "input",
+      "side": "right"
+    },
+    {
+      "number": "46",
+      "name": "PD8",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "47",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "48",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    }
+  ]
+}

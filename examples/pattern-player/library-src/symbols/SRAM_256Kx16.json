@@ -1,0 +1,272 @@
+{
+  "name": "SRAM_256Kx16",
+  "reference_prefix": "U",
+  "value": "SRAM_256Kx16",
+  "footprint": "TSOP2_44_10.16x18.41_P0.8",
+  "pins": [
+    {
+      "number": "1",
+      "name": "A4",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "A3",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "3",
+      "name": "A2",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "A1",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "A0",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "CE#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "7",
+      "name": "IO0",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "8",
+      "name": "IO1",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "9",
+      "name": "IO2",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "10",
+      "name": "IO3",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "11",
+      "name": "VCC",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "12",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "13",
+      "name": "IO4",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "14",
+      "name": "IO5",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "15",
+      "name": "IO6",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "16",
+      "name": "IO7",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "17",
+      "name": "WE#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "18",
+      "name": "A17",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "19",
+      "name": "A16",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "20",
+      "name": "A15",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "21",
+      "name": "A14",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "22",
+      "name": "A13",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "23",
+      "name": "A12",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "24",
+      "name": "A11",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "25",
+      "name": "A10",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "26",
+      "name": "A9",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "27",
+      "name": "A8",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "28",
+      "name": "NC",
+      "role": "no_connect",
+      "side": "left"
+    },
+    {
+      "number": "29",
+      "name": "IO8",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "30",
+      "name": "IO9",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "31",
+      "name": "IO10",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "32",
+      "name": "IO11",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "33",
+      "name": "VCC",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "34",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "35",
+      "name": "IO12",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "36",
+      "name": "IO13",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "37",
+      "name": "IO14",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "38",
+      "name": "IO15",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "39",
+      "name": "LB#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "40",
+      "name": "UB#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "41",
+      "name": "OE#",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "42",
+      "name": "A7",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "43",
+      "name": "A6",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "44",
+      "name": "A5",
+      "role": "input",
+      "side": "left"
+    }
+  ]
+}

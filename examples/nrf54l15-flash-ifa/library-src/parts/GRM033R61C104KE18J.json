@@ -1,0 +1,18 @@
+{
+  "mpn": "GRM033R61C104KE18J",
+  "manufacturer": "Murata",
+  "description": "100nF 16V X5R 0201",
+  "category": "capacitor",
+  "symbol": "C",
+  "footprint": "C_0201_Murata",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM033R61C104KE18%23"
+}

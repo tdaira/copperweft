@@ -1,0 +1,31 @@
+# The window (copperweft-app) uses eframe with x11/wayland, so on Linux it needs
+# system libraries. Without them only the link step fails.
+#
+# **The downloaded packages are kept in the cache.** Fetching them can take
+# minutes when the mirror is slow; updating the package lists takes a second,
+# so only the packages themselves are carried around.
+#
+# The key changes on every run, and the previous run's entry is restored. Only
+# the packages whose version went up are fetched, and the result is saved again
+# (with a fixed key the cache would never be re-saved and would stay at the old
+# versions).
+name: System libraries
+description: Installs the Linux libraries needed to link eframe (packages come from the cache)
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: ~/.apt-archives
+        key: apt-${{ runner.os }}-${{ runner.arch }}-v1-${{ github.run_id }}
+        restore-keys: apt-${{ runner.os }}-${{ runner.arch }}-v1-
+    - shell: bash
+      run: |
+        mkdir -p ~/.apt-archives/partial
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          -o Dir::Cache::Archives="$HOME/.apt-archives" \
+          libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+          libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config
+        # Give ownership back so that the cache can be saved (apt writes as root)
+        sudo chown -R "$USER" ~/.apt-archives

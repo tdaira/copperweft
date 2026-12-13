@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+authors = ["Copperweft contributors"]
+repository = "https://github.com/tdaira/copperweft"
+
+# The licences come in two layers (DESIGN.md, "Licence layers").
+#   permissive layer : license = "MIT OR Apache-2.0"   … the reusable core libraries
+#   GPL layer        : license = "GPL-3.0-or-later"    … the application
+# The direction of dependencies (the permissive layer must not depend on the
+# GPL layer) is checked mechanically by xtask.
+
+[workspace.dependencies]
+thiserror = "2"
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+# In a CAD kernel an implicit rounding or truncation is fatal, so every such
+# conversion has to be written out.
+cast_possible_truncation = "warn"
+cast_precision_loss = "warn"
+cast_sign_loss = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# For the speed checks in CI. **Optimised, but without the final squeeze meant
+# for distribution (LTO, a single codegen unit).**
+# With plain release every test binary is optimised as a single codegen unit
+# and put through LTO, which costs minutes of build time. What the speed
+# thresholds need is optimised code, not the last few percent.
+[profile.ci]
+inherits = "release"
+lto = false
+codegen-units = 16
+
+# Geometry has to run at a usable speed in debug builds too, so in dev the
+# dependencies (and only the dependencies) are optimised.
+[profile.dev.package."*"]
+opt-level = 2
+
+# The 3D preview fills every pixel of its picture on the CPU, on every frame
+# the board is being turned. Unoptimised, that is a third of a second a frame:
+# the one workspace crate whose debug build is too slow to use.
+[profile.dev.package.copperweft-solid]
+opt-level = 2

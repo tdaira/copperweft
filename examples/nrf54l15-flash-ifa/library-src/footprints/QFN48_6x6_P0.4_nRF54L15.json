@@ -1,0 +1,21 @@
+{
+  "kind": "qfn",
+  "pins": 48,
+  "pitch": "0.4mm",
+  "body": [
+    "6mm",
+    "6mm"
+  ],
+  "pad_width": "0.2mm",
+  "pad_length": "0.65mm",
+  "row_spacing": "6.05mm",
+  "exposed_pad": [
+    "4.7mm",
+    "4.7mm"
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Package_DFN_QFN.3dshapes/UQFN-48-1EP_6x6mm_P0.4mm_EP4.45x4.45mm.step"
+    }
+  ]
+}

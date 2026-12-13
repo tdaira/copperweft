@@ -1,0 +1,20 @@
+{
+  "mpn": "XTAL-3225",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Crystal, 12 MHz, 3.2 x 2.5 mm, four pads",
+  "category": "crystal",
+  "symbol": "Crystal_4Pin",
+  "footprint": "Crystal_3225_4Pin",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Pads 1 and 3 are the crystal (diagonal), 2 and 4 the lid, tied to GND: the usual 3225 arrangement"
+    },
+    {
+      "note": "Lands of 1.2 x 1.0 mm on a 2.2 x 1.7 mm grid"
+    }
+  ]
+}

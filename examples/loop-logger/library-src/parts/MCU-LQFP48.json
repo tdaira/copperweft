@@ -1,0 +1,20 @@
+{
+  "mpn": "MCU-LQFP48",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Microcontroller, 48-pin LQFP 7 x 7 mm, 0.5 mm pitch",
+  "category": "mcu",
+  "symbol": "MCU48",
+  "footprint": "LQFP48_7x7_P0.5",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin table is this fixture's own, not a real controller's: a supply pair on every side, and each function on the side its circuit is on"
+    },
+    {
+      "note": "Land pattern for the JEDEC MS-026 outline: leads 0.22 mm wide spanning 9.0 mm, lands 0.28 x 1.5 mm centred 8.5 mm apart"
+    }
+  ]
+}

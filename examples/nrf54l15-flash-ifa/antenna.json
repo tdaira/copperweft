@@ -1,0 +1,15 @@
+{
+  "edge": "left",
+  "strip": "7mm",
+  "short_at": "-6.4mm",
+  "toward_positive": true,
+  "height": "5mm",
+  "length": "19mm",
+  "feed_gap": "2.4mm",
+  "width": "1.2mm",
+  "feed_to": "L4.2",
+  "feed_width": "0.3mm",
+  "ground_vias": 2,
+  "ground_net": "GND",
+  "source": "The shape is the widely copied skeleton of a 2.4GHz printed inverted-F antenna (the element is one straight line parallel to the edge of the GND, the short is at the end, the feed is just inside it, the far end is open. TI DN007 figure 1-1, Infineon AN91445 figure 16, NXP AN2731 figure 7). The dimensions (element 1.2mm wide and 19mm long, 5mm from the edge of the GND, 2.4mm between short and feed) fall within the range of those straight inverted-F antennas (length 19.0 to 25.6mm, height 4.1 to 7.9mm, width 1.2 to 2.5mm). They have not been tuned for this board: the resonance has to be checked on real hardware"
+}

@@ -1,0 +1,18 @@
+{
+  "mpn": "LQP03HQ3N5B02D",
+  "manufacturer": "Murata",
+  "description": "3.5nH ±0.1nH 0201 RF inductor",
+  "category": "inductor",
+  "symbol": "L",
+  "footprint": "L_0201_LQP03",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=LQP03HQ3N5B02%23"
+}

@@ -1,0 +1,26 @@
+{
+  "mpn": "MX25R512FZUIL0",
+  "manufacturer": "Macronix",
+  "description": "512Kb SPI NOR flash, 1.65-3.6V, 8-USON 2x3mm",
+  "category": "flash",
+  "symbol": "MX25R512F",
+  "footprint": "USON8_2x3_P0.5_MX25R",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "page": 8,
+      "note": "PM2189 Rev.1.3 pin description: 1 CS#, 2 SO/SIO1, 3 WP#/SIO2, 4 GND, 5 SI/SIO0, 6 SCLK, 7 RESET#/SIO3, 8 VCC"
+    },
+    {
+      "page": 81,
+      "note": "Outline of the 8-USON 2x3mm (b 0.25, e 0.50, L 0.45, D 2.00, E 3.00, exposed pad 1.60×0.20). No recommended land pattern is given, so the terminals are extended 0.20mm outward and 0.05mm inward to make pads of 0.30×0.70mm"
+    },
+    {
+      "note": "The exposed pad is either left floating or tied to GND (no tracks or vias underneath). Here it is pad 9, connected to GND"
+    }
+  ],
+  "datasheet": "https://www.macronix.com/Lists/Datasheet/Attachments/8655/MX25R512F,%20Wide%20Range,%20512Kb,%20v1.3.pdf"
+}

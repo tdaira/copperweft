@@ -1,0 +1,18 @@
+{
+  "mpn": "GRM155R60J106ME15J",
+  "manufacturer": "Murata",
+  "description": "10uF 6.3V X5R 0402",
+  "category": "capacitor",
+  "symbol": "C",
+  "footprint": "C_0402_Murata",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "The land pattern is the manufacturer's recommended values"
+    }
+  ],
+  "datasheet": "https://pim.murata.com/en-us/pim/details/?partNum=GRM155R60J106ME15%23"
+}

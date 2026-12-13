@@ -1,0 +1,18 @@
+[package]
+name = "copperweft-fab"
+description = "Gerber, Excellon, pick-and-place and BOM generation for Copperweft"
+license = "MIT OR Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+copperweft-units = { path = "../copperweft-units", version = "0.1.0", features = ["serde"] }
+copperweft-geom = { path = "../copperweft-geom", version = "0.1.0", features = ["serde"] }
+copperweft-model = { path = "../copperweft-model", version = "0.1.0" }
+thiserror.workspace = true
+
+[lints]
+workspace = true

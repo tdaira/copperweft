@@ -1,0 +1,20 @@
+{
+  "mpn": "LED-0603",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "LED, 0603",
+  "category": "led",
+  "symbol": "LED",
+  "footprint": "LED_0603",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The land is the generator's for this chip size; the value is given where the part is used"
+    },
+    {
+      "note": "Pad 1 is the cathode, as in the generic LED symbol"
+    }
+  ]
+}

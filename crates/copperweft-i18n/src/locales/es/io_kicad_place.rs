@@ -1,0 +1,20 @@
+//! Spanish for `copperweft-io-kicad` and `copperweft-place`.
+
+pub(super) const ENTRIES: crate::locales::Fragment = &[
+    (
+        "Cannot represent the slot drill {width}×{height} of pad {pad}",
+        "No se puede representar el taladro ranurado {width}×{height} del pad {pad}",
+    ),
+    (
+        "The custom shape of pad {pad} is split into {pieces} islands",
+        "La forma personalizada del pad {pad} está dividida en {pieces} islas",
+    ),
+    (
+        "Cannot represent the zone connection setting {setting} of pad {pad}",
+        "No se puede representar el ajuste de conexión a zona {setting} del pad {pad}",
+    ),
+    (
+        "Cannot represent the attribute {attribute} of pad {pad}",
+        "No se puede representar el atributo {attribute} del pad {pad}",
+    ),
+];

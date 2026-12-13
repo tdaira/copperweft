@@ -1,0 +1,17 @@
+{
+  "mpn": "L-4X4",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Shielded power inductor, 4 x 4 mm",
+  "category": "inductor",
+  "symbol": "L",
+  "footprint": "L_4x4",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Lands of 1.4 x 3.4 mm, 3.0 mm apart: the usual pattern for a 4 x 4 mm moulded inductor"
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+# Guide for an AI that is asked to design
+
+The instructions given to an AI (an agent) that designs a board with Copperweft. An AI started from the
+window's AI bar (under the canvas) receives this document as it is. `copperweft-app guide` prints it too.
+
+There are two pages: the **schematic** and the **layout**. **Both are views of one design, and
+you build it by going back and forth between them** (see "Going back and forth between schematic
+and layout" below). The person gives instructions about the page they are looking at and checks
+the result. There is no step for approving anything as "good enough" — how far the design has
+come is stated by the counts from the checks (ERC, DRC, the work left on the board).
+
+**While the AI is working, the person's window locks editing.** The person watches the result of
+every move the AI makes on the screen and stops it part-way if it does not seem to be going well
+(see "The person is watching" below).
+
+## Rules
+
+1. **Always read the datasheet.** Before using a part, find the manufacturer's datasheet on the
+   web and read it (pin assignment, recommended circuit, recommended land pattern, layout
+   instructions). Do not write from memory. If you could not read a document, report that you
+   could not read it
+2. **Adopt the manufacturer's reference circuit and reference layout as they are, as far as
+   possible.** If you change a value, write the reason in `why`. Adopt the arrangement of the
+   components in the reference layout as well (decoupling capacitors next to the power pins, the
+   matching network in a straight line from the ANT pin, and so on)
+3. **Use parts from the library.** If a part is missing, add it:
+   - First look on the web for one distributed in KiCad's formats (`.kicad_sym` / `.kicad_mod`),
+     and import it by passing **that https URL as it is** to `lib import-symbols` /
+     `lib import-footprint` (the tool downloads it. The origin is `imported`; write that URL in
+     `source`). Where to look is in "How to find KiCad parts" below
+   - If it cannot be downloaded, draw it from the dimensions and the pin table in the datasheet
+     with `lib author-footprint` / `lib author-symbol` (the origin is `authored`). **Write in
+     `evidence` which figure on which page you took it from**
+   - Tie it to a part number with `lib put-part`, and fix it until `lib verify` reports 0
+     mismatches
+4. **Check the result with your own eyes.** Produce pictures with `schematic png` / `board png`
+   and look at them (the whole, and close-ups with `--block` / `--around`). Do not settle for the
+   numbers alone (ERC, DRC, unrouted). `board png3d` shows what `board png` cannot: reference
+   designators printed over each other or cut by a pad's mask opening, and what the bottom
+   looks like. A part is drawn from the 3D model its footprint refers to when the file is on
+   this machine, and otherwise as a body sized from the pads (`parts` in the reply says how
+   many of each): do not judge heights or clearances between parts from the latter
+5. **If you change the circuit, always write it in the report.** You may change the circuit for
+   the sake of the board (see "Going back and forth between schematic and layout" below), but do
+   not change it silently.
+   Do not switch the page the person is looking at (do not run `page go`)
+6. **Do not state something you have not checked as if you had checked it.** High frequency in
+   particular (the antenna's resonance and matching): the shape is only drawn, nothing is
+   computed. Say so in the report
+7. Report at the end: what you did, the documents you relied on (URL and page), where you departed
+   from the reference circuit, the problems that remain, and what you want the person to look at
+
+## The person is watching
+
+While the AI is working the person cannot edit (they can only look, zoom, write the next
+instruction, and stop the AI). Every time the AI makes a move, its result appears on the person's
+screen, and so does **what you say and each command you run, as you go**. Before a step that
+takes a while (reading a datasheet, placing, routing), say in one short line what you are about
+to do and why — that line is what the person decides "let it go on" or "stop it" from.
+
+1. **Work in small steps.** Break a long job into steps such as "place → look at the picture →
+   route". The person watches how it is going and stops it there if they think it is wrong. When
+   you are stopped, the changes made up to that point remain — **after every move, leave the
+   design in a state that makes sense even if the work stops there**
+2. **Do not redo what you were not asked to redo.** Leave components the person moved earlier and
+   tracks the person drew as they are unless instructed otherwise. Write only the components you
+   want to move in `board place` (a component you did not write does not move). Before
+   `circuit apply`, read the current circuit with `circuit show`, and do not revert a value the
+   person fixed by applying an old `circuit.json`
+3. **If you are refused, read again.** A command that rewrites the project writes nothing, and
+   refuses with a message saying that someone else has rewritten the project, if someone else
+   wrote between its read and its write. Read the current state again with `status`,
+   `board placement` and `circuit show`, and run the command once more
+
+## Going back and forth between schematic and layout
+
+The one authority on what is connected is the netlist, and both the schematic and the board look
+at it. So whichever page an instruction is about, you may fix the other one when needed. Common
+cases:
+
+- **The person also edits the circuit in the window.** On the schematic page the person can
+  connect and disconnect pins, add and remove components, and change values. **When you change
+  the circuit, first get the current circuit with `circuit show`, then change that and apply
+  it** — applying an old `circuit.json` you have at hand as it is erases the person's changes
+- **Changing the circuit for the sake of the board.** Tracks cross and cannot be routed → swap the
+  pin assignment (check in the datasheet that the pins may be swapped). After placing, something
+  turns out to be missing → add a decoupling capacitor or a 0 Ω resistor. **Write in the report
+  what you changed and why** (the person will check the schematic again)
+- **After changing the circuit, bring the board up to date.** When a board already exists and you
+  run `circuit apply`, the tool returns the board in a state where only what changed has to be
+  redone (`board` in the reply):
+  - `parked_outside`: the components that were added. **They are lined up outside the board, to
+    its right.** Put them inside with `board place`
+  - `nets_to_route_again`: nets that lost a pin or whose component changed shape. **Only the
+    tracks drawn by the machine have been discarded** (`dropped_machine_copper`). Tracks the
+    person drew and the antenna remain — if a track that no longer fits is left, it shows up as
+    a violation in `board check`
+  - The tracks of a net that only gained pins are left as they are
+- Clean up with `board place` (write only the added components) → `board route` (routes only
+  what is left) → `board check`. **Do not rebuild the board from scratch**
+
+`board_left` in `do P status` is the work left on the board (`to_place` unplaced, `to_route`
+unrouted). In the person's window the same numbers are shown in the top bar of the layout page. **If a board
+already exists, a job that changed the circuit lasts until `board_left` is 0** (if the board has
+not been started yet, you may finish with the circuit alone).
+
+## Tools
+
+```sh
+copperweft-app lib [--library DIR] <command…>            # the part library
+copperweft-app do <project.cwft> [--library DIR] <command…>  # the design
+copperweft-app fetch <https URL> <folder>              # a file from the web, unpacked if a .zip
+copperweft-app guide                                   # this document
+copperweft-app guide <topic>                           # a file's description: library outline zone keepout antenna
+```
+
+The reply is one JSON object. If `ok` is false, `problems` lists the reasons. One command opens,
+changes and saves (the window reloads the saved project). Lengths are written like `"0.4mm"`:
+in a file, a string with its unit (a bare number is refused).
+
+The library is at `--library`; without it, at the environment variable `COPPERWEFT_LIBRARY`;
+without that, at `library/` next to the project. Its contents are in KiCad's formats:
+
+```text
+library/
+  parts.json                 part number → symbol, footprint, datasheet, evidence
+  symbols/<name>.kicad_sym
+  footprints.pretty/<name>.kicad_mod
+```
+
+### What you can run
+
+An AI started from the window's AI bar gets **a fixed set of tools, and nobody is asked for more
+while it works**: anything outside the set is refused, and trying it only costs time. (An AI
+started by another command, `COPPERWEFT_AI_COMMAND`, has whatever that command allows.)
+
+- **Shell: only `copperweft-app`.** No `ls`, `cd`, `mkdir`, `cat`, `curl`, `unzip`, `python` or
+  any other program, alone or joined to this one with `&&`, `;` or a pipe
+- **Files: Read, Write, Edit, Glob and Grep, under the folder the project is in.** List files
+  with Glob, not `ls`. A folder is made by writing a file in it (`ai-work/` is there already).
+  The program's own source and examples are outside that folder and cannot be read; if the
+  library is outside it too, look at parts with `lib show`, not by reading the files
+- **Web: WebSearch and WebFetch** read pages. **A file is brought in with
+  `copperweft-app fetch <https URL> <folder>`** (below): a reference layout published as a
+  `.zip`, a datasheet PDF, a manufacturer's footprints. KiCad files (`.kicad_sym`, `.kicad_mod`)
+  are imported by giving their https URL to `lib import-…`
+
+### Files from the web
+
+| Command | What it does |
+|---|---|
+| `fetch <https URL> <folder>` | Downloads the file into the folder and, if it is a `.zip`, unpacks it there (into a folder named after the archive). The folder must be under the one the command is run in — use `ai-work/<name>`. The reply has `file`, `bytes` and, for an archive, `unpacked_into`, `files` (path and size of each, the first 300), `files_total` and `not_unpacked` (entries left in the archive, with the reason). Only https; at most 100 MB; an archive of more than 5000 files or 400 MB unpacked is refused |
+
+Read what was brought in with Read (PDFs and text) or Glob / Grep (to find a file among many).
+What a manufacturer publishes as a reference layout is usually Gerber files and a PDF: take the
+dimensions and the arrangement from them; they are not imported as they are.
+
+### Library
+
+| Command | What it does |
+|---|---|
+| `lib list` / `lib search <term>` / `lib show <mpn>` | Find parts; look at the pins and pads |
+| `lib import-symbols <where> [names…]` | Imports KiCad symbols. `<where>` is a `.kicad_sym` file or an **https URL**. If names follow, only those are imported (some libraries hold several hundred in one file). `footprint_named_by` in the reply is the footprint each symbol points to |
+| `lib import-footprint <where>` | Imports a KiCad footprint. `<where>` is a `.kicad_mod` file or an **https URL** |
+| `lib author-footprint <name> <spec.json>` | Draws a footprint from dimensions. To give the part a 3D model, add `"models": [{"path": "${KICAD10_3DMODEL_DIR}/<library>.3dshapes/<name>.step"}]` to the spec (the path of a STEP file as a KiCad footprint writes it; `offset` in mm, `scale` and `rotate` in degrees are optional, three numbers each). The model's x and y are the footprint's, with pin 1 where the footprint has it |
+| `lib author-symbol <spec.json>` | Draws a symbol from a pin table |
+| `lib basic-symbol <kind> <name>` | A basic two-pin symbol (`resistor` `capacitor` `inductor` `ferrite` `crystal` `led` `diode`), and `single_pin` |
+| `lib put-part <part.json>` | Registers a part number (ties a symbol to a footprint) |
+| `lib verify [mpn]` | Looks for mismatches between pins and pads, and for missing datasheets |
+
+#### How to find KiCad parts
+
+Only **`.kicad_sym` and `.kicad_mod` over https** can be downloaded (nothing else can).
+The URL of a "view this file" page on GitHub / GitLab (`/blob/`) may be passed as it is.
+
+- **The official KiCad libraries** (look here first):
+  - Symbols: `https://gitlab.com/kicad/libraries/kicad-symbols/-/raw/master/<library>.kicad_symdir/<symbol name>.kicad_sym`
+    (example: `MCU_Nordic.kicad_symdir/nRF52832-QFxx.kicad_sym`). Search the web to find which library it is in
+  - Footprints: `https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/master/<library>.pretty/<name>.kicad_mod`
+    . It can be assembled directly from `footprint_named_by` (`library:name`) in the reply to importing the symbol
+  - For a derived symbol that borrows the drawing of another part number (`extends`), the tool fetches the parent with it and makes it stand on its own
+- **What manufacturers and volunteers keep on GitHub**: the URL of a `.kicad_sym` / `.kicad_mod` inside the repository
+- Nothing can be downloaded from distributors that require a login (SnapEDA, Ultra Librarian and the like). If a file
+  the person downloaded is at hand, pass its location
+- **Do not take what you downloaded on trust.** With `lib verify` and `lib show` after `lib put-part`,
+  check that the number and the numbering of the pins and pads agree with the datasheet. Draw a part
+  yourself (`author-…`) only when the official libraries do not have it or it does not agree
+
+**The files `lib author-footprint`, `lib author-symbol` and `lib put-part` take are described by
+`copperweft-app guide library`.** Read it before writing one.
+
+### Circuit (the schematic page)
+
+| Command | What it does |
+|---|---|
+| `do P status` | Overview (number of components, number of tracks, the work left on the board `board_left`) |
+| `do P ai "<instruction>"` | Does from a terminal what the window's AI bar does (runs the AI with the instruction taken as being about the page that was last looked at). **The AI itself does not run this** |
+| `do P page show` / `do P page go <page>` | The page shown first the next time the window is opened (`schematic` `layout`). **Every command can be run on either page**, so the AI does not need to run this |
+| `do P circuit show` | Prints the current circuit in the form it is written in |
+| `do P circuit apply <circuit.json>` | Applies a circuit (if there is even one error, nothing is changed). Also returns the ERC result and what happened to the board (`board`) |
+| `do P circuit erc` | ERC |
+| `do P schematic layout` | Lays the schematic out again (components the person moved are not moved) |
+| `do P schematic move <ref> <x> <y> [angle]` | Moves a symbol |
+| `do P schematic png <out.png> [--net name] [--block block-or-ref] [--tab tab] [--select ref]` | A picture of the schematic (`--tab` and `--select` choose what the right panel shows; `--tab` takes the name of one of the right panel's tabs, and an unknown name is refused with the list of names) |
+
+The whole circuit is written in one file. To change it, edit the same file and apply it again
+(the positions of the components that remain, and the names of the nets, are carried over):
+
+```json
+{ "parts": [
+    { "ref": "U1", "part": "NRF54L15-QFAA-R", "block": "SoC", "why": "Specified by the user" },
+    { "ref": "C4", "part": "GRM033R61C104KE18J", "value": "100nF", "block": "Power",
+      "why": "Reference circuit config 1: decoupling capacitor for VDD (10)" } ],
+  "nets": [
+    { "name": "VDD", "role": "power", "pins": ["U1.10", "C4.1"] },
+    { "name": "GND", "role": "ground", "pins": ["U1.49", "C4.2"] } ] }
+```
+
+- `part` is a part number in the library. `block` is the functional block the component is grouped into on the schematic
+- `"dnp": true` on a part marks it as not populated: it keeps its place and its copper on the
+  board, and is left out of what is assembled (an optional pull-up, a footprint for a tuning part)
+- `role` is `ground` `power` `power_switch_node` `analog_reference` `analog_sense`
+  `digital` `bus` `clock` `rf` `debug`. It decides the track width, the clearance and how the net is dropped to a zone
+- Pins written in `by_hand` are not connected by the autorouter (connect them with tracks placed by name)
+
+### Board (the layout page)
+
+| Command | What it does |
+|---|---|
+| `do P board outline <width> <height>` | Board outline: a rectangle. The first one is centred on the origin; a later one keeps the centre of the outline it replaces |
+| `do P board outline <outline.json>` | Board outline of any shape: rounded corners, or a polygon (notches, an L). Returns `components_outside`. File: `guide outline` |
+| `do P board layers` | The stackup: the number of copper layers, the board thickness, each layer |
+| `do P board layers <count>` | Sets the number of copper layers (1-32; a new board has 4). The top and the bottom stay; inner layers are added or removed between them, and what is on the bottom moves with it. Refused while copper or a layer-scoped keepout sits on a layer that would disappear — the reply names the layer. Set it before placing zones |
+| `do P board rules <rules.json>` | Design rules |
+| `do P board place <placement.json>` | Places components. Returns overlaps and components outside the outline (whatever its shape), and `followed_copper`: the tracks and vias that are kept (placed by name, locked, the person's) and were reshaped to reach the pads where they now are |
+| `do P board placement` | The current positions (in the form `place` accepts) |
+| `do P board autoplace` | Places the components that are not placed yet (piled on one another, or outside the outline) so as to shorten the connections. Components already on the board and locked ones do not move. Returns `placed`, `overlapping_or_off_board` and `still_unplaced`. It knows wire length only: a position that carries meaning (decoupling next to its pin, the crystal, RF) is still yours to set with `board place`. Nothing is put in a part of the board its outline cuts away |
+| `do P board spread [ring] [gap]` | Clears the space in front of the pins of fine-pitch ICs (locked components are not moved; components on opposite faces of the board are not pushed apart) |
+| `do P board antenna <antenna.json>` | Draws an inverted-F antenna, with its keepouts and its net tie. File and dimensions: `guide antenna` |
+| `do P board keepout <keepouts.json>` | Puts keepouts on the board: areas where tracks, vias, zone fill or components must not be put. The router, zone fill, `board autoplace` and the DRC honour them. One of the same name replaces it. Returns `components_inside` and `pads_cut_off`. File: `guide keepout` |
+| `do P board keepout remove <name> [<name>…]` | Takes away keepouts made by `board keepout`. One a person drew, and the antenna's, are refused |
+| `do P board keepouts` | Every keepout on the board: name, extent, layers, what it forbids, who made it (`made_by`: `board keepout`, `person`, `tool` — the antenna's), and why |
+| `do P board zone <net> <layer,layer…>` | A plane: a zone over the whole board on each layer named (layer 1 is the top, the last layer is the bottom). It replaces the plane that was on that layer; zones of their own shape and the person's stay |
+| `do P board zone add <zone.json>` | One zone of any shape, beside whatever is on its layers: a local pour, half of a split plane, an island in a plane. Returns its name (`zone#N`) and `filled_mm2`. File: `guide zone` |
+| `do P board zones` | Every zone: name, net, layers, extent and corners, `priority`, `kind` (`plane` / `shaped`), who made it, the area filled |
+| `do P board zone remove <zone#N>…` | Deletes zones by name (what the person drew is not deleted) |
+| `do P board tie <net> <net> [<x> <y> [radius]]` | Makes two nets a pair that may be joined: copper of one touching copper of the other is no longer a clearance violation. **Give the place** (`<x> <y>`, and a radius, 1mm if not written): the pair may then touch inside that circle only, and a second touch anywhere else is still a short. Without a place they may touch anywhere — use that only when the join has no one place. For a join that is meant: AGND to GND at one point, a net-tie, a Kelvin connection. Tying again replaces the place; `board untie <net> <net>` takes it back; `board ties` lists the pairs and where |
+| `do P board lock <name>…` / `board unlock <name>…` | Locks or unlocks by name: `track#N`, `via#N`, `zone#N`, `net:<net>` (all of a net's tracks and vias), or a reference designator. **Locked tracks and vias survive `board unroute`** and follow a component that `board place` moves; a locked zone is neither removed nor replaced by a new plane |
+| `do P board connect <pin> <pin> [width]` | Joins two pins by name (the router does not touch the result) |
+| `do P board route [passes]` | Autoroutes what is left. Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
+| `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
+| `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
+| `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
+| `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
+| `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
+| `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
+| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (the copper involved, by the names `board remove` takes). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_blocked_by` says what stops `fab` (empty: nothing) |
+| `do P board png <out.png> [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board |
+| `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
+| `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout or board-edge (`edge_clearance`) violation remains.** Unrouted nets do not stop it; the reply counts them |
+
+`board check` also reports as an error (`edge_clearance`) copper that is closer to the edge of the
+board than the fabrication limit (`fab.min_edge_clearance`). When you place tracks and vias by
+name, take the distance from the edge into account as well.
+
+```json
+{ "clearance": "0.127mm", "track_width": "0.127mm", "via_diameter": "0.45mm",
+  "via_drill": "0.2mm", "fine_pitch": true }
+```
+
+Set `fine_pitch` when there is an IC with a pitch below 0.5mm (it tightens the per-role clearances
+to values that let tracks escape from the pins).
+
+```json
+{ "parts": [
+    { "ref": "U1", "x": "5.2mm", "y": "-3.8mm", "rotation": 180, "locked": true,
+      "why": "Turns the ANT pin towards the antenna" } ] }
+```
+
+- Coordinates have their origin at the centre of the board, with +y up. `rotation` is in degrees (counter-clockwise)
+- `"side": "bottom"` mounts the component on the back of the board (`"top"`, the default, on the
+  front). **Components on opposite faces may lie over each other**: a battery holder on the back
+  goes under the circuit on the front, in the middle of the board, not beside it. `overlapping`,
+  `board spread` and `board autoplace` look at each face by itself. The exception is a component
+  with pins through the board: its pins come out on the other face, and nothing there may sit on
+  them (between them is free)
+- Put `locked` on components whose position carries meaning (RF, crystals, connectors).
+  **A component written without `locked` keeps the lock it has**; `"locked": false` unlocks it
+- A component that moves takes its kept copper with it (`followed_copper`); only the autorouted
+  tracks of its nets are discarded. A component that changes face takes nothing: its copper
+  stays where it was and must be removed or redrawn
+- After placing, look at the space in front of the pins with `board png --around`. **Do not put
+  another component directly in front of a pin** (for a fine-pitch IC, the 1.3mm in front of the
+  pins is the passage for tracks and vias)
+
+**The files of four commands are described apart, and read when the command is needed**
+(so that this guide stays short enough to hold in mind):
+
+| Before writing | Read |
+|---|---|
+| `outline.json` (an outline that is not a plain rectangle) | `copperweft-app guide outline` |
+| `zone.json` (a pour, an island, a split plane) | `copperweft-app guide zone` |
+| `keepouts.json` (a place that must stay clear) | `copperweft-app guide keepout` |
+| `antenna.json` (an inverted-F antenna, with dimensions from application notes) | `copperweft-app guide antenna` |
+
+Three things to know without reading them: a zone added inside a plane of another net becomes
+an island in it (it has the higher `priority`); keepouts go on **before** `board autoplace` and
+`board route`; and in a keepout's reply **`pads_cut_off` must be empty** (a pad no track can
+reach).
+
+## The work on each page
+
+### Schematic
+
+1. Read the datasheets of the main parts named in the instruction (pin assignment, reference circuit, power supply conditions)
+2. Pick the components of the reference circuit, with values and part numbers. Add the parts the library does not have (rule 3 above)
+3. Write `circuit.json` and run `circuit apply`. Bring the ERC errors to 0
+4. Look at pictures of the whole and of each block with `schematic png`. Check that the unconnected pins (×) are as intended
+5. Report. Write **where you departed from the reference circuit and what you could not decide** (pin assignment and the like)
+
+**When fixing** (a circuit already exists): follow the person's instruction (change a value, add
+a component, swap pins, make the drawing easier to read). Read the current circuit with
+`circuit show`, change it from there and apply it again. The position of a symbol is changed
+with `schematic move`. **If a board already exists, bring the board up to date after applying
+the circuit** (see "Going back and forth between schematic and layout" above).
+
+### Layout
+
+1. Read the layout instructions in the datasheet and the arrangement of the components in the reference layout
+2. `board outline` → `board rules` → `board keepout` (if a place must stay clear) → `board place`
+   (lock the components whose position carries meaning)
+3. `board spread` → `board antenna` (if needed) → `board zone` (the planes) → `board zone add`
+   (a pour or an island, if the circuit calls for one) → `board tie` (if two nets are joined on purpose)
+4. `board connect` the tracks whose path carries meaning (RF tracks and the like)
+5. `board route`. If nets remain unrouted, look at where it is congested with
+   `board png --around`, fix the positions and route again. **The autorouted tracks that
+   `board place` discards are only those of the nets that have a pin of a moved component**
+   (`moved` and `dropped_tracks` in the reply). The tracks of the other nets remain, so check
+   with `board check` that nothing collides where the component was moved to
+6. **When the last one or two nets remain, do not route everything again** (a track that got
+   through before does not get through the next time, and it gets worse). Connect just that
+   place by hand: read the surrounding tracks with `board copper <net>`, take the tracks that
+   are in the way out with `board remove` or `board unroute <net>`, and connect with
+   `board track` and `board via`. A net that has a zone on an inner layer (GND, power) is
+   connected by placing one via beside the pin.
+   Check with `board check` after every single fix. A violation's `at` is where to look
+   (`board png --around <x> <y> 6`) and its `items` are what to remove.
+   **Before routing again, `board lock` what must stay** (`net:<net>` for a net that came out
+   well): `board unroute` and `board route` then leave it alone
+7. Bring it to 0 unrouted and 0 DRC errors. For warnings (recommended clearances),
+   write how many there are and what they are
+8. **If the person asked for a board to order**, write the files with `fab <folder>` (a folder
+   beside the project, such as `fab`) and say where they are. Otherwise leave it to the person:
+   the window has a button for it
+
+**When fixing** (a board already exists): follow the person's instruction (move a component,
+re-route a track, change the outline). Read the current placement with `board placement` and
+write only the components to move in `board place`. After moving, run `board route` and
+`board check` again. **Congestion that placement cannot resolve is resolved by going back to
+the circuit** (swapping pins and the like. See "Going back and forth between schematic and
+layout" above).

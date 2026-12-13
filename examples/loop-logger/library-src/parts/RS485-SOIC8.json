@@ -1,0 +1,20 @@
+{
+  "mpn": "RS485-SOIC8",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Half-duplex RS-485 transceiver, SOIC-8",
+  "category": "interface",
+  "symbol": "RS485_XCVR",
+  "footprint": "SOIC8_3.9x4.9_P1.27",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin order every half-duplex transceiver in this package shares: RO, RE#, DE, DI, GND, A, B, VCC"
+    },
+    {
+      "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+    }
+  ]
+}

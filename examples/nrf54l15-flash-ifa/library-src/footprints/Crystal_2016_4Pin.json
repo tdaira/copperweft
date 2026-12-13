@@ -1,0 +1,42 @@
+{
+  "kind": "pads",
+  "body": [
+    "2mm",
+    "1.6mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "-0.675mm",
+      "y": "-0.525mm",
+      "width": "0.85mm",
+      "height": "0.75mm"
+    },
+    {
+      "name": "2",
+      "x": "0.675mm",
+      "y": "-0.525mm",
+      "width": "0.85mm",
+      "height": "0.75mm"
+    },
+    {
+      "name": "3",
+      "x": "0.675mm",
+      "y": "0.525mm",
+      "width": "0.85mm",
+      "height": "0.75mm"
+    },
+    {
+      "name": "4",
+      "x": "-0.675mm",
+      "y": "0.525mm",
+      "width": "0.85mm",
+      "height": "0.75mm"
+    }
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Crystal.3dshapes/Crystal_SMD_2016-4Pin_2.0x1.6mm.step"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "mpn": "BUCK-SOT23-6",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Step-down regulator, 36 V in, SOT-23-6",
+  "category": "regulator",
+  "symbol": "BUCK_SOT23_6",
+  "footprint": "SOT23-6",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "A common pin order for step-down regulators in this package: BST, GND, FB, EN, VIN, SW"
+    },
+    {
+      "note": "Lands 0.6 x 1.1 mm at 0.95 mm pitch, rows 2.6 mm apart"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "mpn": "ECS-.327-9-34QCS-TR9",
+  "manufacturer": "ECS",
+  "description": "32.768kHz 9pF 3.2x1.5mm crystal",
+  "category": "crystal",
+  "symbol": "Y",
+  "footprint": "Crystal_3215_2Pin",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "Land Pattern of the ECX-34Q (1.1 / 1.4 / 1.1mm, height 1.9mm)"
+    }
+  ],
+  "datasheet": "https://ecsxtal.com/store/pdf/ECX-34Q.pdf"
+}

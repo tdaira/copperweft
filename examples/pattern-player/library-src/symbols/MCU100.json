@@ -1,0 +1,608 @@
+{
+  "name": "MCU100",
+  "reference_prefix": "U",
+  "value": "MCU100",
+  "footprint": "LQFP100_14x14_P0.5",
+  "pins": [
+    {
+      "number": "1",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "2",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "3",
+      "name": "OSC_IN",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "OSC_OUT",
+      "role": "output",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "NRST",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "BOOT0",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "7",
+      "name": "PA0/A0",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "8",
+      "name": "PA1/A1",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "9",
+      "name": "PA2/A2",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "10",
+      "name": "PA3/A3",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "11",
+      "name": "PA4/A4",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "12",
+      "name": "PA5/A5",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "13",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "14",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "15",
+      "name": "PA6/A6",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "16",
+      "name": "PA7/A7",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "17",
+      "name": "PA8/A8",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "18",
+      "name": "PA9/A9",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "19",
+      "name": "PA10/A10",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "20",
+      "name": "PA11/A11",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "21",
+      "name": "PA12/TX",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "22",
+      "name": "PA13/RX",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "23",
+      "name": "PA14",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "24",
+      "name": "VSSA",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "25",
+      "name": "VDDA",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "26",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "27",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "28",
+      "name": "PB0/D0",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "29",
+      "name": "PB1/D1",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "30",
+      "name": "PB2/D2",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "31",
+      "name": "PB3/D3",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "32",
+      "name": "PB4/D4",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "33",
+      "name": "PB5/D5",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "34",
+      "name": "PB6/D6",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "35",
+      "name": "PB7/D7",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "36",
+      "name": "PB8/SWDIO",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "37",
+      "name": "PB9/SWCLK",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "38",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "39",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "40",
+      "name": "PB10/LE0",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "41",
+      "name": "PB11/LE1",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "42",
+      "name": "PB12/LE2",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "43",
+      "name": "PB13/LE3",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "44",
+      "name": "PB14/LOE",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "45",
+      "name": "PB15/TRIG",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "46",
+      "name": "PC0/CLKO",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "47",
+      "name": "PC1",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "48",
+      "name": "PC2",
+      "role": "bidirectional",
+      "side": "left"
+    },
+    {
+      "number": "49",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "50",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "51",
+      "name": "PC3/D8",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "52",
+      "name": "PC4/D9",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "53",
+      "name": "PC5/D10",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "54",
+      "name": "PC6/D11",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "55",
+      "name": "PC7/D12",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "56",
+      "name": "PC8/D13",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "57",
+      "name": "PC9/D14",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "58",
+      "name": "PC10/D15",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "59",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "60",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "61",
+      "name": "PC11/A12",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "62",
+      "name": "PC12/A13",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "63",
+      "name": "PC13/A14",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "64",
+      "name": "PC14/A15",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "65",
+      "name": "PC15/A16",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "66",
+      "name": "PD0/A17",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "67",
+      "name": "PD1/A18",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "68",
+      "name": "PD2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "69",
+      "name": "PD3",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "70",
+      "name": "PD4",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "71",
+      "name": "PD5",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "72",
+      "name": "PD6",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "73",
+      "name": "PD7",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "74",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "75",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "76",
+      "name": "PD8/NOE",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "77",
+      "name": "PD9/NWE",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "78",
+      "name": "PD10/NE1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "79",
+      "name": "PD11/NE2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "80",
+      "name": "PD12/NBL0",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "81",
+      "name": "PD13/NBL1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "82",
+      "name": "PD14",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "83",
+      "name": "PD15",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "84",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "85",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    },
+    {
+      "number": "86",
+      "name": "PE0",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "87",
+      "name": "PE1",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "88",
+      "name": "PE2",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "89",
+      "name": "PE3",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "90",
+      "name": "PE4",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "91",
+      "name": "PE5",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "92",
+      "name": "PE6",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "93",
+      "name": "PE7",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "94",
+      "name": "PE8",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "95",
+      "name": "PE9",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "96",
+      "name": "PE10",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "97",
+      "name": "PE11",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "98",
+      "name": "PE12",
+      "role": "bidirectional",
+      "side": "right"
+    },
+    {
+      "number": "99",
+      "name": "VSS",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "100",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    }
+  ]
+}

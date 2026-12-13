@@ -1,0 +1,17 @@
+{
+  "mpn": "TB-1X02-P5.08",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Screw terminal block, 2 poles, 5.08 mm pitch",
+  "category": "connector",
+  "symbol": "TB_1x02",
+  "footprint": "TerminalBlock_1x02_P5.08",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "Through-hole: a 1.3 mm hole in a 2.6 mm land for 5.08 mm pitch, 1.2 mm in 2.2 mm for 3.5 mm pitch"
+    }
+  ]
+}

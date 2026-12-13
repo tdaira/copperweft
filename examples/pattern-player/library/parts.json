@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "mpn": "C-0402",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Ceramic capacitor, 0402",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0402",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "C-0805",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Ceramic capacitor, 0805",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0805",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "FLASH-NOR16-TSOP48",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Parallel NOR flash memory, 16-bit, 48-pin TSOP I",
+      "category": "memory",
+      "symbol": "FLASH_NOR_16",
+      "footprint": "TSOP1_48_12x18.4_P0.5",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order parallel flash memories in this package share: address lines on pins 1-25, data lines on 29-45 with the two bytes interleaved"
+        },
+        {
+          "note": "Lands 0.28 x 1.3 mm at 0.5 mm pitch, rows 19.2 mm apart, for a body 18.4 mm long with leads spanning 20.0 mm"
+        }
+      ]
+    },
+    {
+      "mpn": "HDR-1X02-P2.54",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Pin header, 1 x 2, 2.54 mm pitch",
+      "category": "connector",
+      "symbol": "HDR_1x02",
+      "footprint": "PinHeader_1x02_P2.54",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+        }
+      ]
+    },
+    {
+      "mpn": "HDR-1X04-P2.54",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Pin header, 1 x 4, 2.54 mm pitch",
+      "category": "connector",
+      "symbol": "HDR_1x04",
+      "footprint": "PinHeader_1x04_P2.54",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+        }
+      ]
+    },
+    {
+      "mpn": "HDR-1X05-P2.54",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Pin header, 1 x 5, 2.54 mm pitch",
+      "category": "connector",
+      "symbol": "HDR_1x05",
+      "footprint": "PinHeader_1x05_P2.54",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+        }
+      ]
+    },
+    {
+      "mpn": "HDR-2X20-P2.54",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Pin header, 2 x 20, 2.54 mm pitch",
+      "category": "connector",
+      "symbol": "HDR_2x20",
+      "footprint": "PinHeader_2x20_P2.54",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+        }
+      ]
+    },
+    {
+      "mpn": "LATCH8-TSSOP20",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Eight-bit transparent latch, three-state outputs, TSSOP-20",
+      "category": "logic",
+      "symbol": "LATCH_8",
+      "footprint": "TSSOP20_4.4x6.5_P0.65",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order every latch of this function has: OE# on 1, D0-D7 on 2-9, LE on 11, Q7-Q0 on 12-19"
+        },
+        {
+          "note": "Lands 0.4 x 1.4 mm at 0.65 mm pitch, rows 5.8 mm apart, for the JEDEC MO-153 outline"
+        }
+      ]
+    },
+    {
+      "mpn": "LDO-SOT223",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Linear regulator, 3.3 V, SOT-223",
+      "category": "regulator",
+      "symbol": "LDO_SOT223",
+      "footprint": "SOT223",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order of the fixed regulators in this package: GND, VOUT, VIN, and the tab on VOUT"
+        },
+        {
+          "note": "Lands 2.0 x 1.2 mm at 2.3 mm pitch, tab 2.0 x 3.3 mm, 6.3 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "LED-0603",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "LED, 0603",
+      "category": "led",
+      "symbol": "LED",
+      "footprint": "LED_0603",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        },
+        {
+          "note": "Pad 1 is the cathode, as in the generic LED symbol"
+        }
+      ]
+    },
+    {
+      "mpn": "MCU-LQFP100",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Microcontroller with an external memory bus, 100-pin LQFP 14 x 14 mm, 0.5 mm pitch",
+      "category": "mcu",
+      "symbol": "MCU100",
+      "footprint": "LQFP100_14x14_P0.5",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin table is this fixture's own, not a real controller's. The memory bus is an alternate function of the port pins, so it comes out where the ports are: A0-A11 on the left, D0-D7 at the bottom, D8-D15 and A12-A18 on the right, the strobes at the top"
+        },
+        {
+          "note": "Land pattern for the JEDEC MS-026 outline: leads 0.22 mm wide spanning 16.0 mm, lands 0.28 x 1.5 mm centred 15.5 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "R-0402",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Thick-film resistor, 0402",
+      "category": "resistor",
+      "symbol": "R",
+      "footprint": "R_0402",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "SRAM-256KX16-TSOP44",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Static memory, 256K x 16, 44-pin TSOP II",
+      "category": "memory",
+      "symbol": "SRAM_256Kx16",
+      "footprint": "TSOP2_44_10.16x18.41_P0.8",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin table is this fixture's own, laid out the way memories in this package are: address lines at the ends of each row, data lines in the middle around the supply pins"
+        },
+        {
+          "note": "Lands 0.45 x 1.3 mm at 0.8 mm pitch, rows 11.0 mm apart, for a body 10.16 mm wide with leads spanning 11.76 mm"
+        }
+      ]
+    },
+    {
+      "mpn": "XTAL-3225",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Crystal, 12 MHz, 3.2 x 2.5 mm, four pads",
+      "category": "crystal",
+      "symbol": "Crystal_4Pin",
+      "footprint": "Crystal_3225_4Pin",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Pads 1 and 3 are the crystal (diagonal), 2 and 4 the lid, tied to GND: the usual 3225 arrangement"
+        },
+        {
+          "note": "Lands of 1.2 x 1.0 mm on a 2.2 x 1.7 mm grid"
+        }
+      ]
+    }
+  ]
+}

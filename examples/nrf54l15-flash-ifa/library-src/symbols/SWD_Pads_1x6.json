@@ -1,0 +1,42 @@
+{
+  "name": "SWD_Pads_1x6",
+  "reference_prefix": "J",
+  "pins": [
+    {
+      "number": "1",
+      "name": "VTref",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "2",
+      "name": "SWDIO",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "3",
+      "name": "SWDCLK",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "4",
+      "name": "nRESET",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "5",
+      "name": "GND",
+      "role": "passive",
+      "side": "right"
+    },
+    {
+      "number": "6",
+      "name": "SWO",
+      "role": "passive",
+      "side": "right"
+    }
+  ]
+}

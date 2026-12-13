@@ -1,0 +1,20 @@
+{
+  "mpn": "MCU-LQFP100",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "Microcontroller with an external memory bus, 100-pin LQFP 14 x 14 mm, 0.5 mm pitch",
+  "category": "mcu",
+  "symbol": "MCU100",
+  "footprint": "LQFP100_14x14_P0.5",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin table is this fixture's own, not a real controller's. The memory bus is an alternate function of the port pins, so it comes out where the ports are: A0-A11 on the left, D0-D7 at the bottom, D8-D15 and A12-A18 on the right, the strobes at the top"
+    },
+    {
+      "note": "Land pattern for the JEDEC MS-026 outline: leads 0.22 mm wide spanning 16.0 mm, lands 0.28 x 1.5 mm centred 15.5 mm apart"
+    }
+  ]
+}

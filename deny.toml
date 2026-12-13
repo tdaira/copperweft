@@ -1,0 +1,55 @@
+# Checks the licences and vulnerabilities of the dependency crates by machine.
+#
+# `cargo xtask licenses` looks at the direction of dependencies between our own
+# crates; this file looks at the crates brought in from outside. **Both are
+# needed.**
+# Since the permissive layer is distributed as MIT OR Apache-2.0, a machine and
+# not a person's eye guarantees that no GPL crate is mixed into its dependencies.
+
+[graph]
+all-features = true
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+
+# Only what actually occurs in the current dependency graph is allowed.
+# **Before adding one, work out why it can be allowed.**
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "0BSD",
+    "CC0-1.0",
+    "ISC",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    # Licences of the glyphs carried by the default fonts (epaint)
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+]
+
+# GPL is allowed for **the window only**. If it were put in `allow` above, a GPL
+# dependency crate could slip in without anyone noticing.
+[[licenses.exceptions]]
+name = "copperweft-app"
+allow = ["GPL-3.0-or-later"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[bans]
+# Several versions of the same crate usually go away once the dependencies are
+# updated. It is not worth failing over, but it would grow unnoticed, so it is
+# reported.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

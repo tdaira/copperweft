@@ -1,0 +1,828 @@
+//! Operates the window **in the order a person presses things** and pins down
+//! that nothing is out of reach and nothing takes effect by mistake.
+//!
+//! These guard against defects of the kind "each part works on its own, but put
+//! together as a window it cannot be used", which tests that call methods
+//! directly do not catch.
+//!
+//! The tests look for text on the screen and press it ([`Window::find`]), so
+//! they also run on a machine with no glyphs — what is searched is the string
+//! that was laid out, not the picture that was drawn.
+
+use super::shot::Window;
+use super::*;
+
+fn opened(width: f32, height: f32) -> (Window, App) {
+    let mut window = Window::new(width, height);
+    let mut app = App::open(None, true);
+    window.settle(&mut app);
+    app.fit();
+    window.settle(&mut app);
+    (window, app)
+}
+
+fn press(window: &mut Window, app: &mut App, text: &str) {
+    // The right panel's tabs do not all fit on the row (the English labels are
+    // wide): a tab that is not shown is picked from "…"
+    if !window.texts().iter().any(|shown| shown == text) && window.click_text(app, "…") {
+        window.settle(app);
+    }
+    assert!(window.click_text(app, text), "\"{text}\" is not on screen");
+    window.settle(app);
+}
+
+/// **What is always needed is visible even in a small window.**
+///
+/// At a height of 800px the save and fabrication buttons and the status line are
+/// inside the window, where they can be pressed and read.
+#[test]
+fn save_export_and_status_are_always_on_screen() {
+    for (width, height) in [(1440.0, 900.0), (960.0, 600.0)] {
+        let (window, app) = opened(width, height);
+        for text in ["Save", "Fabrication files"] {
+            let at = window
+                .find(text)
+                .unwrap_or_else(|| panic!("\"{text}\" is not visible at {width}×{height}"));
+            assert!(
+                at.y < height && at.x < width,
+                "\"{text}\" is outside the window: {at:?}"
+            );
+        }
+        let status = window
+            .find(&app.status)
+            .expect("the status line is not visible");
+        assert!(
+            status.y < height,
+            "the status line is outside the window: {status:?}"
+        );
+    }
+}
+
+/// **Every tab opens and shows its contents.** Reachable whatever the window's height.
+#[test]
+fn every_tab_opens_in_a_small_window() {
+    let (mut window, mut app) = opened(960.0, 600.0);
+    for (tab, shows) in [
+        ("Components", "Build from the library"),
+        ("Nets", "New net"),
+        ("Rules", "Clearance"),
+        ("Checks", "Run ERC"),
+        ("Auto", "Route the rest"),
+        ("Overview", "Make it this rectangle"),
+        ("Selection", "Nothing selected"),
+    ] {
+        press(&mut window, &mut app, tab);
+        assert!(
+            window.find(shows).is_some(),
+            "opening \"{tab}\" does not show \"{shows}\""
+        );
+    }
+}
+
+/// **Characters typed into a field do not act as tool keys.**
+///
+/// Typing "w" into a net name does not switch to the route tool, and Backspace
+/// inside a field does not delete the selected track.
+#[test]
+fn typing_in_a_field_does_not_fire_tool_shortcuts() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+
+    // Draw one track and select it
+    window.key(&mut app, egui::Key::W, none);
+    for (x, y) in [("-3.25", "3"), ("2", "3")] {
+        let at = app.screen_of(pt(x, y));
+        window.click(&mut app, at);
+    }
+    window.key(&mut app, egui::Key::Enter, none);
+    window.key(&mut app, egui::Key::S, none);
+    let on_track = app.screen_of(pt("0", "3"));
+    window.click(&mut app, on_track);
+    assert_eq!(app.board.tracks.len(), 1);
+    assert_eq!(
+        app.editor.selection().len(),
+        1,
+        "the track was not selected"
+    );
+
+    press(&mut window, &mut app, "Nets");
+    let field = window.find("Name (e.g. GND)").expect("the net name field");
+    window.click(&mut app, field);
+    // W, Z, R, B and 1 are all tool or layer keys
+    window.type_text(&mut app, "wzrb1x");
+    window.key(&mut app, egui::Key::Backspace, none);
+
+    assert_eq!(app.new_net, "wzrb1", "the text did not go into the field");
+    assert_eq!(
+        app.editor.tool(),
+        Tool::Select,
+        "a typed character changed the tool"
+    );
+    assert_eq!(
+        app.editor.active_layer(),
+        CopperLayer(0),
+        "a typed character changed the layer"
+    );
+    assert_eq!(app.board.tracks.len(), 1, "Backspace deleted the track");
+}
+
+/// **Selecting a net shows the field for setting its role.**
+///
+/// The field is there on every frame while the net is selected, so a role can be
+/// set from the window.
+#[test]
+fn a_net_role_can_be_set_from_the_window() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    press(&mut window, &mut app, "Nets");
+    let field = window.find("Name (e.g. GND)").expect("the net name field");
+    window.click(&mut app, field);
+    window.type_text(&mut app, "VBUS");
+    press(&mut window, &mut app, "Create");
+    let id = app.zone_net.expect("the created net is not selected");
+
+    // Still there however many frames pass
+    window.settle(&mut app);
+    assert!(
+        window.find("Set role").is_some(),
+        "the role field is not shown"
+    );
+
+    app.role_choice = copperweft_model::NetRole::ALL
+        .into_iter()
+        .find(|role| *role != app.board.netlist.get(id).expect("the net").role)
+        .expect("a different role");
+    press(&mut window, &mut app, "Set role");
+    assert_eq!(
+        app.board.netlist.get(id).expect("the net").role,
+        app.role_choice
+    );
+}
+
+/// **Press a pad and connect it to a net with one button. The button says which pad.**
+#[test]
+fn a_pad_is_assigned_to_a_net_through_the_window() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    let net = app.editor.add_net(&mut app.board, "SIG").expect("SIG");
+    app.zone_net = Some(net);
+    press(&mut window, &mut app, "Nets");
+
+    let pad = app.screen_of(pt("-3.25", "3"));
+    window.click(&mut app, pad);
+    window.settle(&mut app);
+    press(&mut window, &mut app, "Connect R1.2 to this net");
+    let pins = &app.board.netlist.get(net).expect("SIG").pins;
+    assert_eq!(pins.len(), 1, "not connected");
+    assert_eq!(app.status, "Connected to SIG");
+}
+
+/// **Reference designators do not collide.** If the opened board has `U1`, the next is `U2`.
+///
+/// Adding to an existing board never produces a duplicate designator.
+#[test]
+fn a_placed_part_gets_an_unused_reference_and_is_selected() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    // Give the board a U1 first
+    let footprint = *app.board.footprints.iter().next().expect("a footprint").0;
+    app.board
+        .components
+        .insert(copperweft_model::Component::new(
+            "U1",
+            footprint,
+            pt("0", "6"),
+        ));
+
+    press(&mut window, &mut app, "Components");
+    press(&mut window, &mut app, "SOIC-8");
+    press(
+        &mut window,
+        &mut app,
+        "Build and place at the centre of the view",
+    );
+
+    let references: Vec<&str> = app
+        .board
+        .components
+        .values()
+        .map(|component| component.reference.as_str())
+        .collect();
+    assert_eq!(
+        references.iter().filter(|r| **r == "U1").count(),
+        1,
+        "U1 is duplicated: {references:?}"
+    );
+    assert!(references.contains(&"U2"), "{references:?}");
+    // What was placed is selected and can be moved straight away
+    let chosen = app
+        .selected_part()
+        .expect("the placed component is not selected");
+    assert_eq!(chosen.reference, "U2");
+    assert_eq!(app.editor.tool(), Tool::Select);
+}
+
+/// **The selected component's value and part number go into the fields.** Correcting
+/// them does not mean retyping everything.
+#[test]
+fn selecting_a_part_loads_its_value_and_part_number() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    let r1 = app.screen_of(pt("-4.75", "3"));
+    window.click(&mut app, r1);
+    app.part_value = "10k".into();
+    app.part_mpn = "RC0603FR-0710KL".into();
+    app.apply_part_info();
+
+    // Selecting another component switches the fields to that component's
+    // (empty) values; going back restores the original values
+    let r2 = app.screen_of(pt("-4.75", "0"));
+    window.click(&mut app, r2);
+    window.settle(&mut app);
+    assert_eq!(
+        app.part_value, "",
+        "the previous component's value is still there"
+    );
+    window.click(&mut app, r1);
+    window.settle(&mut app);
+    assert_eq!(app.part_value, "10k");
+    assert_eq!(app.part_mpn, "RC0603FR-0710KL");
+}
+
+/// **A violation's reason can be read, and pressing it goes there.**
+///
+/// A red circle alone does not say what the violation is.
+#[test]
+fn drc_violations_are_listed_and_clicking_one_looks_at_it() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    // Run from R2.1 across R3.2's pad (copper with no net touches copper with no net)
+    window.key(&mut app, egui::Key::W, none);
+    for (x, y) in [("-4.75", "0"), ("-3.25", "-3"), ("-1", "-3")] {
+        let at = app.screen_of(pt(x, y));
+        window.click(&mut app, at);
+    }
+    window.key(&mut app, egui::Key::Enter, none);
+    window.settle(&mut app);
+    assert!(!app.drc.marks.is_empty(), "no violation was reported");
+
+    // The chip in the top bar shows the count, and pressing it opens the Checks tab
+    let chip = format!("DRC {}", app.drc.marks.len());
+    press(&mut window, &mut app, &chip);
+    assert_eq!(app.tab, crate::inspector::Tab::Checks);
+    let (at, message) = app.drc.marks[0].clone();
+    press(&mut window, &mut app, &message);
+    assert_eq!(
+        app.camera.center(),
+        at,
+        "the view did not move to the violation"
+    );
+}
+
+/// **With nowhere to save to, the window asks.** A design started from the demo
+/// can be saved too.
+#[test]
+fn saving_without_a_path_asks_for_a_name_and_saves_there() {
+    let dir = std::env::temp_dir().join(format!("cw-save-as-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a place to put it");
+    let target = dir.join(format!("asked.{}", copperweft_project::EXTENSION));
+
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    press(&mut window, &mut app, "Save");
+    assert!(app.save_as.is_some(), "did not ask where to save");
+    assert!(
+        window.find("Save as").is_some(),
+        "the asking dialog is not shown"
+    );
+
+    // Never write over something that exists and is not a Copperweft project
+    app.save_to(&dir.display().to_string());
+    assert!(
+        app.path.is_none(),
+        "took someone else's folder as the save location"
+    );
+
+    app.save_as = None;
+    app.save_to(&target.display().to_string());
+    assert!(
+        copperweft_project::is_project(&target),
+        "not saved: {}",
+        app.status
+    );
+    assert!(!app.is_modified(), "still unsaved after saving");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ★ "Save as" (Ctrl+Shift+S) saves an open project somewhere else, **with everything
+/// its folder holds**, and the window works on the new place from then on.
+///
+/// The place is chosen in the operating system's file dialog, which hands back a path;
+/// what is tested here is what happens with that path. A name given without `.cwft`
+/// gets it.
+#[test]
+fn save_as_moves_the_work_to_the_chosen_place_and_takes_everything_along() {
+    let dir = std::env::temp_dir().join(format!("cw-save-elsewhere-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("other")).expect("a place to put it");
+    let first = dir.join(format!("first.{}", copperweft_project::EXTENSION));
+
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    app.save_to(&first.display().to_string());
+    assert!(copperweft_project::is_project(&first), "{}", app.status);
+    // Something a save does not write: it belongs to the project all the same
+    std::fs::write(first.join("notes.txt"), "kept by hand").expect("writes");
+
+    // Ctrl+Shift+S asks where, offering the project's own name
+    let chord = egui::Modifiers {
+        command: true,
+        ctrl: true,
+        shift: true,
+        ..egui::Modifiers::default()
+    };
+    window.key(&mut app, egui::Key::S, chord);
+    assert_eq!(
+        app.save_as.as_deref(),
+        Some(format!("first.{}", copperweft_project::EXTENSION).as_str()),
+        "{}",
+        app.status
+    );
+    app.save_as = None;
+
+    // The dialog's answer, typed without the ending
+    app.save_to(&dir.join("other").join("second").display().to_string());
+    let second = dir
+        .join("other")
+        .join(format!("second.{}", copperweft_project::EXTENSION));
+    assert_eq!(
+        app.path.as_deref(),
+        Some(second.as_path()),
+        "{}",
+        app.status
+    );
+    assert!(copperweft_project::is_project(&second), "{}", app.status);
+    assert_eq!(
+        std::fs::read_to_string(second.join("notes.txt")).unwrap_or_default(),
+        "kept by hand"
+    );
+    assert!(!app.is_modified());
+    // The first project is still there, as it was
+    assert!(copperweft_project::is_project(&first));
+    assert_eq!(
+        copperweft_project::read(&first).expect("reads").board,
+        copperweft_project::read(&second).expect("reads").board
+    );
+    // A later plain save goes to the new place
+    press(&mut window, &mut app, "Save");
+    assert!(
+        app.status.contains(&second.display().to_string()),
+        "{}",
+        app.status
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **What to press next changes with the tool and with how far it has got.**
+#[test]
+fn the_hint_follows_the_tool_and_its_progress() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    let idle = app.next_step();
+    window.key(&mut app, egui::Key::W, none);
+    let ready = app.next_step();
+    let start = app.screen_of(pt("-3.25", "3"));
+    window.click(&mut app, start);
+    let routing = app.next_step();
+    assert!(
+        idle != ready && ready != routing,
+        "{idle} / {ready} / {routing}"
+    );
+    assert!(
+        routing.contains("Enter"),
+        "does not say how to finish: {routing}"
+    );
+    // It is on the screen too
+    window.settle(&mut app);
+    assert!(
+        window
+            .find("press a pad or a track end to finish")
+            .is_some()
+    );
+    window.key(&mut app, egui::Key::Escape, none);
+    assert_eq!(app.next_step(), ready);
+}
+
+/// **The board outline and keepouts have keys too** (O, K), besides the buttons
+/// in the panel.
+#[test]
+fn outline_and_keepout_have_keys() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    window.key(&mut app, egui::Key::O, none);
+    assert_eq!(app.editor.tool(), Tool::Outline);
+    window.key(&mut app, egui::Key::K, none);
+    assert_eq!(app.editor.tool(), Tool::Keepout);
+}
+
+/// The centre of one pad on the front layer for each component.
+fn pad_centres(app: &App) -> Vec<copperweft_geom::Point> {
+    let mut out = Vec::new();
+    for (_, component) in app.board.components.iter() {
+        let Some(footprint) = app.board.footprints.get(component.footprint) else {
+            continue;
+        };
+        if let Some(pad) = footprint.pads.first() {
+            out.push(pad.bounds_in_board(component.transform()).center());
+        }
+    }
+    out
+}
+
+/// An empty spot outside the board (`dx`, `dy` mm from the outline's top-right corner).
+fn outside(app: &App, dx: &str, dy: &str) -> copperweft_geom::Point {
+    let corner = app.board.outline[0].aabb().max();
+    let step = pt(dx, dy);
+    copperweft_geom::Point::new(corner.x + step.x, corner.y + step.y)
+}
+
+/// Zooms out until the area outside the outline is on the screen.
+fn zoomed_out(window: &mut Window, app: &mut App) {
+    app.camera = app
+        .camera
+        .zoomed(3, copperweft_view::Screen::new(600.0, 400.0), app.view);
+    window.settle(app);
+    let far = app.screen_of(outside(app, "8", "6"));
+    assert!(
+        app.canvas_rect.contains(far),
+        "the outside point is not on the screen"
+    );
+}
+
+/// ★ **Press a pad, press the destination pad, and there is one track.**
+///
+/// The line does not go on extending after the destination: ending it does not
+/// take knowing about Enter or the double press.
+#[test]
+fn two_clicks_draw_a_track_from_pad_to_pad() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    let pads = pad_centres(&app);
+    let (from, to) = (pads[0], pads[1]);
+    let before = app.board.tracks.len();
+    window.key(&mut app, egui::Key::W, none);
+    let start = app.screen_of(from);
+    window.click(&mut app, start);
+    assert!(matches!(
+        app.editor.state(),
+        copperweft_view::ToolState::Routing { .. }
+    ));
+    let target = app.screen_of(to);
+    window.click(&mut app, target);
+    assert_eq!(
+        *app.editor.state(),
+        copperweft_view::ToolState::Idle,
+        "pressing the destination pad does not finish: {}",
+        app.status
+    );
+    assert_eq!(app.board.tracks.len(), before + 1);
+    let track = app.board.tracks.values().last().expect("a track");
+    assert_eq!(track.points.first(), Some(&from));
+    assert_eq!(track.points.last(), Some(&to));
+    // In between, everything is in 45° steps
+    for pair in track.points.windows(2) {
+        let (dx, dy) = (pair[1].x - pair[0].x, pair[1].y - pair[0].y);
+        assert!(
+            dx == Nm::ZERO || dy == Nm::ZERO || dx.abs() == dy.abs(),
+            "odd angle: {pair:?}"
+        );
+    }
+}
+
+/// ★ **A point is placed even if the pointer slips a little after pressing.**
+///
+/// A hand moves a few pixels while pressing. Treating that as a "drag" and
+/// discarding it means pressing does not start a line.
+#[test]
+fn a_click_that_slips_still_places_a_point() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    zoomed_out(&mut window, &mut app);
+    window.key(&mut app, egui::Key::W, none);
+    let at = app.screen_of(outside(&app, "2", "2"));
+    window.slipping_click(&mut app, at, egui::vec2(9.0, 4.0));
+    assert!(
+        matches!(
+            app.editor.state(),
+            copperweft_view::ToolState::Routing { .. }
+        ),
+        "a click that slipped did not start a line"
+    );
+    // With the select tool a slip is a drag (on an empty spot nothing moves)
+    window.key(&mut app, egui::Key::Escape, none);
+    window.key(&mut app, egui::Key::S, none);
+    let edits = app.editor.edits();
+    window.slipping_click(&mut app, at, egui::vec2(9.0, 4.0));
+    assert_eq!(app.editor.edits(), edits);
+}
+
+/// ★ **A right-click finishes what is being drawn, up to that point.**
+#[test]
+fn a_right_click_ends_the_track_where_it_is() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    zoomed_out(&mut window, &mut app);
+    let before = app.board.tracks.len();
+    window.key(&mut app, egui::Key::W, none);
+    let start = app.screen_of(outside(&app, "2", "2"));
+    window.click(&mut app, start);
+    let corner = app.screen_of(outside(&app, "6", "2"));
+    window.click(&mut app, corner);
+    assert_eq!(
+        app.board.tracks.len(),
+        before,
+        "finished at a corner by mistake"
+    );
+    window.right_click(&mut app, corner);
+    assert_eq!(
+        app.board.tracks.len(),
+        before + 1,
+        "a right-click does not finish"
+    );
+    assert_eq!(*app.editor.state(), copperweft_view::ToolState::Idle);
+}
+
+/// ★ **A keepout can be drawn in the window.** Choose the name and the scope,
+/// press the corners, and close it at the start point.
+#[test]
+fn a_keepout_is_drawn_and_closed_in_the_window() {
+    let none = egui::Modifiers::default();
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    zoomed_out(&mut window, &mut app);
+    let before = app.board.keepouts.len();
+    window.key(&mut app, egui::Key::K, none);
+    window.settle(&mut app);
+    // The settings fields are shown
+    for text in ["Name", "All layers", "All copper", "Tracks and vias"] {
+        assert!(window.find(text).is_some(), "\"{text}\" is missing");
+    }
+    assert!(window.click_text(&mut app, "Tracks and vias"));
+    app.editor.keepout_options().name = "TEST_AREA".into();
+    let corners = [("2", "1"), ("7", "1"), ("7", "5"), ("2", "5")];
+    for (x, y) in corners {
+        let at = app.screen_of(outside(&app, x, y));
+        window.click(&mut app, at);
+    }
+    window.settle(&mut app);
+    assert!(
+        window
+            .find("press the start point again to close")
+            .is_none()
+            || app.board.keepouts.len() == before,
+        "created before it was closed"
+    );
+    assert!(
+        app.next_step()
+            .contains("press the start point again to close")
+    );
+    let first = app.screen_of(outside(&app, "2", "1"));
+    window.click(&mut app, first);
+    assert_eq!(
+        app.board.keepouts.len(),
+        before + 1,
+        "pressing the start point does not close it"
+    );
+    let keepout = app.board.keepouts.values().last().expect("a keepout");
+    assert_eq!(keepout.name.as_deref(), Some("TEST_AREA"));
+    assert!(keepout.rules.forbids_tracks() && !keepout.rules.forbids_zones());
+    // It appears in the list on the right and can be undone
+    window.key(&mut app, egui::Key::S, none);
+    press(&mut window, &mut app, "Overview");
+    assert!(window.find("TEST_AREA").is_some(), "not in the list");
+    app.editor.undo(&mut app.board);
+    assert_eq!(app.board.keepouts.len(), before);
+}
+
+/// ★ **Dragging from an empty spot selects what the drag encloses.**
+#[test]
+fn dragging_from_empty_space_selects_what_is_inside() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    zoomed_out(&mut window, &mut app);
+    let bounds = app.board.outline[0].aabb();
+    let low = copperweft_geom::Point::new(
+        bounds.min().x - pt("3", "0").x,
+        bounds.min().y - pt("3", "0").x,
+    );
+    let (from, to) = (app.screen_of(outside(&app, "3", "3")), app.screen_of(low));
+    let placed: Vec<_> = app.board.components.iter().map(|(_, c)| c.at).collect();
+    window.drag(&mut app, from, to);
+    assert_eq!(
+        app.editor
+            .selection()
+            .iter()
+            .filter(|object| matches!(object, copperweft_edit::ObjectRef::Component(_)))
+            .count(),
+        app.board.components.len(),
+        "not everything was selected"
+    );
+    // Enclosing alone moves nothing
+    let now: Vec<_> = app.board.components.iter().map(|(_, c)| c.at).collect();
+    assert_eq!(placed, now);
+    // Pressing an empty spot clears the selection
+    window.click(&mut app, from);
+    assert!(app.editor.selection().is_empty());
+}
+
+/// ★ **Retyping the outline's dimensions does not move the board's centre.**
+#[test]
+fn retyping_the_outline_size_keeps_the_board_where_it_is() {
+    let (_window, mut app) = opened(1440.0, 900.0);
+    let centre = app.board.outline[0].aabb().center();
+    app.outline_mm = ["44".into(), "36".into()];
+    app.rect_outline_typed();
+    let bounds = app.board.outline[0].aabb();
+    assert_eq!(
+        (bounds.width(), bounds.height()),
+        (pt("44", "36").x, pt("44", "36").y)
+    );
+    assert_eq!(bounds.center(), centre, "the outline shifted");
+}
+
+/// ★ **From inside the window, a new board can be started and a saved one opened.**
+///
+/// A board could once be opened only through the start-up argument, and starting
+/// from nothing meant launching the window again.
+#[test]
+fn a_board_is_started_saved_and_reopened_from_the_window() {
+    let (mut window, mut app) = opened(1440.0, 900.0);
+    assert!(window.find("New").is_some() && window.find("Open").is_some());
+    let parts = app.board.components.len();
+    assert!(parts > 0);
+
+    // With no changes, it becomes a new board without asking
+    assert!(window.click_text(&mut app, "New"));
+    assert_eq!(app.board.components.len(), 0);
+    assert!(app.path.is_none() && !app.is_modified());
+
+    // Enter an outline and save
+    app.outline_mm = ["20".into(), "10".into()];
+    app.rect_outline_typed();
+    let dir = std::env::temp_dir().join(format!(
+        "copperweft-window-open-{}.{}",
+        std::process::id(),
+        copperweft_project::EXTENSION
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    app.save_to(&dir.display().to_string());
+    assert!(!app.is_modified(), "{}", app.status);
+
+    // With changes, it asks whether they may be discarded
+    app.outline_mm = ["22".into(), "10".into()];
+    app.rect_outline_typed();
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "New"));
+    window.settle(&mut app);
+    assert!(!app.board.outline.is_empty(), "discarded without asking");
+    assert!(window.click_text(&mut app, "Cancel"));
+    window.settle(&mut app);
+    assert!(!app.board.outline.is_empty());
+    assert!(window.click_text(&mut app, "New"));
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Discard and start"));
+    assert!(app.board.outline.is_empty());
+
+    // Open. A path that does not exist is refused, and the current board is unchanged
+    app.ask_open();
+    app.open_from("no-such-board.cwft");
+    assert!(
+        app.status.contains("is not a Copperweft project"),
+        "{}",
+        app.status
+    );
+    assert!(app.open_as.is_some(), "the field closed");
+    app.open_from(&dir.display().to_string());
+    assert!(app.open_as.is_none());
+    let bounds = app.board.outline[0].aabb();
+    assert_eq!(
+        (bounds.width(), bounds.height()),
+        (pt("20", "10").x, pt("20", "10").y)
+    );
+    assert_eq!(app.path.as_deref(), Some(dir.as_path()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ★ "Selection" holds only what is selected. Things about the whole board
+/// (outline, zones) are under "Overview".
+///
+/// When the whole-board fields followed below the card of the selected thing,
+/// they too looked like settings of the selected thing.
+#[test]
+fn the_selection_tab_shows_only_the_selection() {
+    let (mut window, mut app) = opened(1280.0, 800.0);
+    press(&mut window, &mut app, "Selection");
+    assert!(window.find("Nothing selected").is_some());
+    for text in ["Make it this rectangle", "Refill zones"] {
+        assert!(window.find(text).is_none(), "\"Selection\" has \"{text}\"");
+    }
+    press(&mut window, &mut app, "Overview");
+    for text in [
+        "Outline",
+        "Board contents",
+        "Make it this rectangle",
+        "Refill zones",
+    ] {
+        assert!(window.find(text).is_some(), "\"Overview\" lacks \"{text}\"");
+    }
+}
+
+/// ★ The number of layers is changed in "Overview", and the layer list follows:
+/// a six-layer board lists six layers, and the last one is the back.
+#[test]
+fn the_number_of_layers_is_changed_in_the_overview() {
+    let (mut window, mut app) = opened(1280.0, 1400.0);
+    press(&mut window, &mut app, "Overview");
+    assert!(window.find("Number of layers").is_some());
+    let shows = |window: &Window, name: &str| window.texts().iter().any(|text| text.contains(name));
+    assert!(shows(&window, "L4") && !shows(&window, "L5"));
+
+    // The number field is dragged or typed; here the value it would hold is set
+    app.layers_typed = Some(6);
+    window.settle(&mut app);
+    press(&mut window, &mut app, "Change the number of layers");
+    assert_eq!(app.board.stackup.copper_count(), 6, "{}", app.status);
+    window.settle(&mut app);
+    assert!(shows(&window, "L6"), "the list does not show L6");
+    assert!(app.status.contains('6'), "{}", app.status);
+
+    app.undo_told();
+    assert_eq!(app.board.stackup.copper_count(), 4);
+}
+
+/// ★ The three lists in the "Components" tab are separate groups. The filter at
+/// the top does not shrink the list at the bottom.
+#[test]
+fn filtering_footprints_does_not_filter_placed_parts() {
+    let (mut window, mut app) = opened(1280.0, 1400.0);
+    let reference = app
+        .board
+        .components
+        .values()
+        .next()
+        .expect("a placed component")
+        .reference
+        .clone();
+    press(&mut window, &mut app, "Components");
+    for text in [
+        "Build from the library",
+        "Footprints on this board",
+        "Placed components",
+    ] {
+        assert!(
+            window.find(text).is_some(),
+            "the heading \"{text}\" is missing"
+        );
+    }
+    assert!(
+        window.find(&reference).is_some(),
+        "{reference} is not in the list"
+    );
+    app.part_filter = "no such name".to_owned();
+    window.settle(&mut app);
+    assert!(
+        window.find("None yet").is_none(),
+        "filtering the footprints also removed the placed components"
+    );
+    app.placed_filter = "no such name".to_owned();
+    window.settle(&mut app);
+    // The designators are drawn on the board too, so "None yet" is how we see
+    // that the list became empty
+    assert!(
+        window.find("None yet").is_some(),
+        "the placed-component filter has no effect"
+    );
+}
+
+/// ★ The right panel's tabs fit on one row, and the ones that do not fit can be
+/// chosen from "…".
+///
+/// When they wrapped, a count such as "Checks 44" pushed just "Auto" down to a
+/// second row.
+#[test]
+fn tabs_that_do_not_fit_go_behind_the_more_button() {
+    use crate::inspector::tabs_that_fit;
+    let widths = [40.0, 40.0, 40.0, 50.0, 50.0, 70.0, 40.0];
+    // Everything fits
+    assert_eq!(
+        tabs_that_fit(&widths, Some(0), 330.0, 24.0),
+        vec![0, 1, 2, 3, 4, 5, 6]
+    );
+    // Does not fit: leave room for the "…" and take from the front
+    assert_eq!(
+        tabs_that_fit(&widths, Some(0), 300.0, 24.0),
+        vec![0, 1, 2, 3, 4]
+    );
+    // If the selected tab falls off, swap it with the last one shown so it is always visible
+    assert_eq!(
+        tabs_that_fit(&widths, Some(6), 300.0, 24.0),
+        vec![0, 1, 2, 3, 4, 6]
+    );
+    assert_eq!(
+        tabs_that_fit(&widths, Some(5), 300.0, 24.0),
+        vec![0, 1, 2, 3, 5]
+    );
+}

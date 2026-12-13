@@ -1,0 +1,20 @@
+{
+  "mpn": "EEPROM-SOIC8",
+  "manufacturer": "(a generic part of this fixture, not one maker's)",
+  "description": "I2C serial EEPROM, SOIC-8",
+  "category": "memory",
+  "symbol": "EEPROM_I2C",
+  "footprint": "SOIC8_3.9x4.9_P1.27",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (written for this fixture)"
+  },
+  "evidence": [
+    {
+      "note": "The pin order I2C EEPROMs in this package share: A0, A1, A2, VSS, SDA, SCL, WP, VCC"
+    },
+    {
+      "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+    }
+  ]
+}

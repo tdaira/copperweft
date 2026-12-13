@@ -1,0 +1,429 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "mpn": "ADC4-SOIC14",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Four-channel 12-bit SPI analogue-to-digital converter, SOIC-14",
+      "category": "adc",
+      "symbol": "ADC4_SPI",
+      "footprint": "SOIC14_3.9x8.65_P1.27",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Pin order as on the common four-channel SPI converters in this package: the inputs on 1-4, the serial port on 8-11, the reference on 13"
+        },
+        {
+          "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "BUCK-SOT23-6",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Step-down regulator, 36 V in, SOT-23-6",
+      "category": "regulator",
+      "symbol": "BUCK_SOT23_6",
+      "footprint": "SOT23-6",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "A common pin order for step-down regulators in this package: BST, GND, FB, EN, VIN, SW"
+        },
+        {
+          "note": "Lands 0.6 x 1.1 mm at 0.95 mm pitch, rows 2.6 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "C-0603",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Ceramic capacitor, 0603",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_0603",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "C-1206",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Ceramic capacitor, 1206",
+      "category": "capacitor",
+      "symbol": "C",
+      "footprint": "C_1206",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "D-SMA",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Schottky diode, SMA (DO-214AC)",
+      "category": "diode",
+      "symbol": "D",
+      "footprint": "D_SMA",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Lands of 2.0 x 1.8 mm, 4.0 mm apart, for the DO-214AC outline (body 4.3 x 2.6 mm, terminals 1.5 mm wide)"
+        },
+        {
+          "note": "Pad 1 is the cathode, as in the generic diode symbol"
+        }
+      ]
+    },
+    {
+      "mpn": "EEPROM-SOIC8",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "I2C serial EEPROM, SOIC-8",
+      "category": "memory",
+      "symbol": "EEPROM_I2C",
+      "footprint": "SOIC8_3.9x4.9_P1.27",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order I2C EEPROMs in this package share: A0, A1, A2, VSS, SDA, SCL, WP, VCC"
+        },
+        {
+          "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "FB-0603",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Ferrite bead, 0603",
+      "category": "ferrite",
+      "symbol": "FB",
+      "footprint": "FB_0603",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "FUSE-1206",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Resettable fuse, 1206",
+      "category": "fuse",
+      "symbol": "Fuse",
+      "footprint": "F_1206",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "HDR-1X05-P2.54",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Pin header, 1 x 5, 2.54 mm pitch",
+      "category": "connector",
+      "symbol": "HDR_1x05",
+      "footprint": "PinHeader_1x05_P2.54",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.0 mm hole in a 1.7 mm land"
+        }
+      ]
+    },
+    {
+      "mpn": "L-4X4",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Shielded power inductor, 4 x 4 mm",
+      "category": "inductor",
+      "symbol": "L",
+      "footprint": "L_4x4",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Lands of 1.4 x 3.4 mm, 3.0 mm apart: the usual pattern for a 4 x 4 mm moulded inductor"
+        }
+      ]
+    },
+    {
+      "mpn": "LDO-SOT223",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Linear regulator, 3.3 V, SOT-223",
+      "category": "regulator",
+      "symbol": "LDO_SOT223",
+      "footprint": "SOT223",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order of the fixed regulators in this package: GND, VOUT, VIN, and the tab on VOUT"
+        },
+        {
+          "note": "Lands 2.0 x 1.2 mm at 2.3 mm pitch, tab 2.0 x 3.3 mm, 6.3 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "LED-0603",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "LED, 0603",
+      "category": "led",
+      "symbol": "LED",
+      "footprint": "LED_0603",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        },
+        {
+          "note": "Pad 1 is the cathode, as in the generic LED symbol"
+        }
+      ]
+    },
+    {
+      "mpn": "MCU-LQFP48",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Microcontroller, 48-pin LQFP 7 x 7 mm, 0.5 mm pitch",
+      "category": "mcu",
+      "symbol": "MCU48",
+      "footprint": "LQFP48_7x7_P0.5",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin table is this fixture's own, not a real controller's: a supply pair on every side, and each function on the side its circuit is on"
+        },
+        {
+          "note": "Land pattern for the JEDEC MS-026 outline: leads 0.22 mm wide spanning 9.0 mm, lands 0.28 x 1.5 mm centred 8.5 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "NMOS-SOT23",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "N-channel MOSFET, 60 V, SOT-23",
+      "category": "transistor",
+      "symbol": "NMOS",
+      "footprint": "SOT23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order of small-signal MOSFETs in this package: gate, source, drain"
+        },
+        {
+          "note": "Lands 1.0 x 0.6 mm: 1 and 2 are 1.9 mm apart, 3 opposite"
+        }
+      ]
+    },
+    {
+      "mpn": "R-0603",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Thick-film resistor, 0603",
+      "category": "resistor",
+      "symbol": "R",
+      "footprint": "R_0603",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "R-1206",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Thick-film resistor, 1206, 0.25W",
+      "category": "resistor",
+      "symbol": "R",
+      "footprint": "R_1206",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The land is the generator's for this chip size; the value is given where the part is used"
+        }
+      ]
+    },
+    {
+      "mpn": "RS485-SOIC8",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Half-duplex RS-485 transceiver, SOIC-8",
+      "category": "interface",
+      "symbol": "RS485_XCVR",
+      "footprint": "SOIC8_3.9x4.9_P1.27",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "The pin order every half-duplex transceiver in this package shares: RO, RE#, DE, DI, GND, A, B, VCC"
+        },
+        {
+          "note": "Land pattern for the JEDEC MS-012 outline: lands 0.6 x 1.55 mm, rows 5.4 mm apart"
+        }
+      ]
+    },
+    {
+      "mpn": "TB-1X02-P5.08",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Screw terminal block, 2 poles, 5.08 mm pitch",
+      "category": "connector",
+      "symbol": "TB_1x02",
+      "footprint": "TerminalBlock_1x02_P5.08",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.3 mm hole in a 2.6 mm land for 5.08 mm pitch, 1.2 mm in 2.2 mm for 3.5 mm pitch"
+        }
+      ]
+    },
+    {
+      "mpn": "TB-1X03-P5.08",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Screw terminal block, 3 poles, 5.08 mm pitch",
+      "category": "connector",
+      "symbol": "TB_1x03",
+      "footprint": "TerminalBlock_1x03_P5.08",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.3 mm hole in a 2.6 mm land for 5.08 mm pitch, 1.2 mm in 2.2 mm for 3.5 mm pitch"
+        }
+      ]
+    },
+    {
+      "mpn": "TB-1X04-P5.08",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Screw terminal block, 4 poles, 5.08 mm pitch",
+      "category": "connector",
+      "symbol": "TB_1x04",
+      "footprint": "TerminalBlock_1x04_P5.08",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.3 mm hole in a 2.6 mm land for 5.08 mm pitch, 1.2 mm in 2.2 mm for 3.5 mm pitch"
+        }
+      ]
+    },
+    {
+      "mpn": "TB-1X08-P3.5",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Screw terminal block, 8 poles, 3.5 mm pitch",
+      "category": "connector",
+      "symbol": "TB_1x08",
+      "footprint": "TerminalBlock_1x08_P3.5",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Through-hole: a 1.3 mm hole in a 2.6 mm land for 5.08 mm pitch, 1.2 mm in 2.2 mm for 3.5 mm pitch"
+        }
+      ]
+    },
+    {
+      "mpn": "VREF-SOT23",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Shunt voltage reference, 2.5 V, SOT-23",
+      "category": "reference",
+      "symbol": "VREF_SHUNT",
+      "footprint": "SOT23",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Cathode on 1, anode on 2, 3 not connected"
+        },
+        {
+          "note": "Lands 1.0 x 0.6 mm: 1 and 2 are 1.9 mm apart, 3 opposite"
+        }
+      ]
+    },
+    {
+      "mpn": "XTAL-3225",
+      "manufacturer": "(a generic part of this fixture, not one maker's)",
+      "description": "Crystal, 8 MHz, 3.2 x 2.5 mm, four pads",
+      "category": "crystal",
+      "symbol": "Crystal_4Pin",
+      "footprint": "Crystal_3225_4Pin",
+      "origin": {
+        "kind": "authored",
+        "by": "Claude (written for this fixture)"
+      },
+      "evidence": [
+        {
+          "note": "Pads 1 and 3 are the crystal (diagonal), 2 and 4 the lid, tied to GND: the usual 3225 arrangement"
+        },
+        {
+          "note": "Lands of 1.2 x 1.0 mm on a 2.2 x 1.7 mm grid"
+        }
+      ]
+    }
+  ]
+}

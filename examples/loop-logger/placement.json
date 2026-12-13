@@ -1,0 +1,604 @@
+{
+  "parts": [
+    {
+      "ref": "J1",
+      "x": "-29mm",
+      "y": "14mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Left edge, top: the supply comes in where the regulator is"
+    },
+    {
+      "ref": "J3",
+      "x": "-29mm",
+      "y": "-10mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Left edge, bottom: the bus, away from the loop inputs"
+    },
+    {
+      "ref": "J2",
+      "x": "28.5mm",
+      "y": "-3mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Right edge: the four loops, on the side of the converter"
+    },
+    {
+      "ref": "J4",
+      "x": "15mm",
+      "y": "-19.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bottom edge: the alarm outputs"
+    },
+    {
+      "ref": "J6",
+      "x": "-2mm",
+      "y": "-19.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bottom edge, under the controller: the debug header"
+    },
+    {
+      "ref": "F1",
+      "x": "-23.5mm",
+      "y": "18mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "First part after the terminal"
+    },
+    {
+      "ref": "D1",
+      "x": "-18mm",
+      "y": "18mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "After the fuse, anode towards it"
+    },
+    {
+      "ref": "C1",
+      "x": "-13.3mm",
+      "y": "17.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Bulk capacitor between the diode and the regulator"
+    },
+    {
+      "ref": "C2",
+      "x": "-11.3mm",
+      "y": "17.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Bypass right at the regulator's input"
+    },
+    {
+      "ref": "U1",
+      "x": "-7.8mm",
+      "y": "17mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "The regulator, with its switching loop kept small"
+    },
+    {
+      "ref": "R3",
+      "x": "-7.8mm",
+      "y": "20.3mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Beside the regulator's enable pin"
+    },
+    {
+      "ref": "C3",
+      "x": "-4.4mm",
+      "y": "17mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Bootstrap capacitor between the regulator and the inductor"
+    },
+    {
+      "ref": "L1",
+      "x": "0mm",
+      "y": "17mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Straight after the switch node"
+    },
+    {
+      "ref": "D2",
+      "x": "-7.8mm",
+      "y": "12.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Catch diode under the regulator: the shortest loop from SW to GND"
+    },
+    {
+      "ref": "R1",
+      "x": "-12.5mm",
+      "y": "13.3mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Feedback divider, away from the inductor"
+    },
+    {
+      "ref": "R2",
+      "x": "-12.5mm",
+      "y": "11.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Feedback divider, away from the inductor"
+    },
+    {
+      "ref": "C4",
+      "x": "3.8mm",
+      "y": "17mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Output capacitor straight after the inductor"
+    },
+    {
+      "ref": "C5",
+      "x": "5.6mm",
+      "y": "17mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Bypass beside the output capacitor"
+    },
+    {
+      "ref": "C6",
+      "x": "5.8mm",
+      "y": "12.4mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the linear regulator's input"
+    },
+    {
+      "ref": "U2",
+      "x": "11.5mm",
+      "y": "16mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Linear regulator, after the 5 V rail"
+    },
+    {
+      "ref": "C7",
+      "x": "17.8mm",
+      "y": "16mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "At the linear regulator's output"
+    },
+    {
+      "ref": "U3",
+      "x": "0mm",
+      "y": "0mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "In the middle: every block is one side away"
+    },
+    {
+      "ref": "C10",
+      "x": "-6.3mm",
+      "y": "4.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (1/2)"
+    },
+    {
+      "ref": "C11",
+      "x": "-3.4mm",
+      "y": "-6.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (13/14), clear of the way out of SWDIO (15)"
+    },
+    {
+      "ref": "C12",
+      "x": "3.4mm",
+      "y": "-6.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (24/23)"
+    },
+    {
+      "ref": "C13",
+      "x": "6.3mm",
+      "y": "4.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (36/35)"
+    },
+    {
+      "ref": "C14",
+      "x": "-3.4mm",
+      "y": "6.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At VDD/VSS (48/47)"
+    },
+    {
+      "ref": "C15",
+      "x": "6.3mm",
+      "y": "-4.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bulk capacitor, beside the controller"
+    },
+    {
+      "ref": "R18",
+      "x": "0.5mm",
+      "y": "6.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At BOOT0 (45)"
+    },
+    {
+      "ref": "Y1",
+      "x": "-10mm",
+      "y": "1.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Beside OSC_IN/OSC_OUT (3/4)"
+    },
+    {
+      "ref": "C16",
+      "x": "-10mm",
+      "y": "3.9mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Load capacitor, against the crystal"
+    },
+    {
+      "ref": "C17",
+      "x": "-10mm",
+      "y": "-0.9mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Load capacitor, against the crystal"
+    },
+    {
+      "ref": "R4",
+      "x": "-8.3mm",
+      "y": "-4.4mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At NRST (5)"
+    },
+    {
+      "ref": "C22",
+      "x": "-8.3mm",
+      "y": "-6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At NRST (5)"
+    },
+    {
+      "ref": "U7",
+      "x": "-14.5mm",
+      "y": "-5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Beside the I2C pins (9/10)"
+    },
+    {
+      "ref": "C21",
+      "x": "-14.5mm",
+      "y": "-1.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the memory's supply pin"
+    },
+    {
+      "ref": "R9",
+      "x": "-14.5mm",
+      "y": "-9mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "I2C pull-up, beside the memory"
+    },
+    {
+      "ref": "R10",
+      "x": "-14.5mm",
+      "y": "-10.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "I2C pull-up, beside the memory"
+    },
+    {
+      "ref": "U6",
+      "x": "-20.5mm",
+      "y": "-11.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Between the controller's serial port and the bus terminal"
+    },
+    {
+      "ref": "C20",
+      "x": "-20.5mm",
+      "y": "-7.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the transceiver's supply pin"
+    },
+    {
+      "ref": "R6",
+      "x": "-25.8mm",
+      "y": "-10mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Termination, right at the terminal"
+    },
+    {
+      "ref": "R7",
+      "x": "-25mm",
+      "y": "-5.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bias, beside the terminal"
+    },
+    {
+      "ref": "R8",
+      "x": "-25mm",
+      "y": "-15.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Bias, beside the terminal"
+    },
+    {
+      "ref": "U4",
+      "x": "13mm",
+      "y": "-3mm",
+      "rotation": 180,
+      "locked": true,
+      "why": "Serial port towards the controller, inputs towards the terminal"
+    },
+    {
+      "ref": "C19",
+      "x": "10.3mm",
+      "y": "-8.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "At the converter's supply pin (14)"
+    },
+    {
+      "ref": "U5",
+      "x": "12.5mm",
+      "y": "-11.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "The reference, beside the converter's VREF (13)"
+    },
+    {
+      "ref": "C18",
+      "x": "9.5mm",
+      "y": "-11.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Against the reference"
+    },
+    {
+      "ref": "R5",
+      "x": "9.5mm",
+      "y": "-13mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Feeds the reference"
+    },
+    {
+      "ref": "FB1",
+      "x": "6.5mm",
+      "y": "-8.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "The analogue rail starts here, at the converter"
+    },
+    {
+      "ref": "C8",
+      "x": "6.5mm",
+      "y": "-10.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Analogue rail, after the bead"
+    },
+    {
+      "ref": "C9",
+      "x": "6.5mm",
+      "y": "-11.8mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Analogue rail, after the bead"
+    },
+    {
+      "ref": "R21",
+      "x": "24.8mm",
+      "y": "-13.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 1: the shunt, right at its two poles"
+    },
+    {
+      "ref": "R31",
+      "x": "21.2mm",
+      "y": "-13.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Loop 1: in line from the shunt to the converter"
+    },
+    {
+      "ref": "C31",
+      "x": "18.4mm",
+      "y": "-13.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 1: filter capacitor on the converter's side"
+    },
+    {
+      "ref": "R22",
+      "x": "24.8mm",
+      "y": "-6.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 2: the shunt, right at its two poles"
+    },
+    {
+      "ref": "R32",
+      "x": "21.2mm",
+      "y": "-6.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Loop 2: in line from the shunt to the converter"
+    },
+    {
+      "ref": "C32",
+      "x": "18.4mm",
+      "y": "-6.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 2: filter capacitor on the converter's side"
+    },
+    {
+      "ref": "R23",
+      "x": "24.8mm",
+      "y": "0.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 3: the shunt, right at its two poles"
+    },
+    {
+      "ref": "R33",
+      "x": "21.2mm",
+      "y": "0.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Loop 3: in line from the shunt to the converter"
+    },
+    {
+      "ref": "C33",
+      "x": "18.4mm",
+      "y": "0.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 3: filter capacitor on the converter's side"
+    },
+    {
+      "ref": "R24",
+      "x": "24.8mm",
+      "y": "7.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 4: the shunt, right at its two poles"
+    },
+    {
+      "ref": "R34",
+      "x": "21.2mm",
+      "y": "7.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Loop 4: in line from the shunt to the converter"
+    },
+    {
+      "ref": "C34",
+      "x": "18.4mm",
+      "y": "7.5mm",
+      "rotation": 90,
+      "locked": true,
+      "why": "Loop 4: filter capacitor on the converter's side"
+    },
+    {
+      "ref": "Q1",
+      "x": "7.4mm",
+      "y": "-15.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Above its pole of the output terminal"
+    },
+    {
+      "ref": "R11",
+      "x": "3.6mm",
+      "y": "-14.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Gate resistor of output 1"
+    },
+    {
+      "ref": "R13",
+      "x": "3.6mm",
+      "y": "-16.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Gate pull-down of output 1"
+    },
+    {
+      "ref": "Q2",
+      "x": "14mm",
+      "y": "-15.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Above its pole of the output terminal"
+    },
+    {
+      "ref": "R12",
+      "x": "10.2mm",
+      "y": "-14.6mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Gate resistor of output 2"
+    },
+    {
+      "ref": "R14",
+      "x": "10.2mm",
+      "y": "-16.2mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Gate pull-down of output 2"
+    },
+    {
+      "ref": "D3",
+      "x": "20.5mm",
+      "y": "20.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Supply lamp"
+    },
+    {
+      "ref": "R15",
+      "x": "20.5mm",
+      "y": "18.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under its lamp"
+    },
+    {
+      "ref": "D4",
+      "x": "24mm",
+      "y": "20.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Running lamp"
+    },
+    {
+      "ref": "R16",
+      "x": "24mm",
+      "y": "18.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under its lamp"
+    },
+    {
+      "ref": "D5",
+      "x": "27.5mm",
+      "y": "20.5mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Fault lamp"
+    },
+    {
+      "ref": "R17",
+      "x": "27.5mm",
+      "y": "18.7mm",
+      "rotation": 0,
+      "locked": true,
+      "why": "Under its lamp"
+    }
+  ]
+}

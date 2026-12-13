@@ -1,0 +1,59 @@
+{
+  "parts": [
+    { "ref": "U1", "x": "5.2mm", "y": "-3.8mm", "rotation": 180, "locked": true,
+      "why": "Turns ANT (31) to the left, where the antenna is" },
+
+    { "ref": "L2", "x": "-0.5mm", "y": "-4mm", "rotation": 180, "locked": true,
+      "why": "Nordic reference layout: the matching network runs in a straight line from the ANT pin. Lined up at the same height as the ANT pin" },
+    { "ref": "L3", "x": "-1.75mm", "y": "-4mm", "rotation": 180, "locked": true, "why": "Same as above" },
+    { "ref": "L4", "x": "-3.6mm", "y": "-4mm", "rotation": 180, "locked": true, "why": "Same as above. Beyond it is the antenna's feed line" },
+    { "ref": "C6", "x": "-1.125mm", "y": "-4.85mm", "rotation": 270, "locked": true,
+      "why": "Shunt between L2 and L3. Just below the RF track" },
+    { "ref": "C9", "x": "-2.675mm", "y": "-3.15mm", "rotation": 90, "locked": true,
+      "why": "Shunt between L3 and L4. On the opposite side from C6 (keeps their GNDs apart)" },
+    { "ref": "C11", "x": "-4.6mm", "y": "-4.25mm", "rotation": 270, "locked": true,
+      "why": "Shunt on the antenna side. Pad 1 sits on the feed line" },
+
+    { "ref": "Y1", "x": "-0.6mm", "y": "-7.3mm", "rotation": 270, "locked": true,
+      "why": "Nordic reference layout: the 32MHz crystal goes next to XC1/XC2 (34/35). With XC1 at the top left and XC2 at the bottom right the two tracks do not cross" },
+    { "ref": "Y2", "x": "10.6mm", "y": "-6.8mm", "rotation": 90, "locked": true,
+      "why": "Nordic reference layout: the 32.768kHz crystal goes next to XL1/XL2 (1/2)" },
+
+    { "ref": "L1", "x": "6.9mm", "y": "-9.4mm", "rotation": 270,
+      "why": "Same as above. Pad 1 directly below DCC (46); the other side is DECD" },
+    { "ref": "C1", "x": "5.9mm", "y": "-8.9mm", "rotation": 270,
+      "why": "Same as above. Directly below DECD (45)" },
+    { "ref": "FB1", "x": "5.5mm", "y": "-10.4mm", "rotation": 180,
+      "why": "Same as above. DECD → DECA. Below L1 and C1" },
+    { "ref": "C2", "x": "4.4mm", "y": "-10.4mm", "rotation": 180,
+      "why": "Same as above. DECA. Beyond the ferrite" },
+    { "ref": "C12", "x": "4.9mm", "y": "-8.9mm", "rotation": 270,
+      "why": "Nordic reference layout: the DC/DC components go at the corner of pins 43 to 48. Directly below DECA (43), pad 1 towards the pin" },
+    { "ref": "C3", "x": "9mm", "y": "-9.2mm", "rotation": 270,
+      "why": "Same as above. Bulk capacitor for VDD (47/48)" },
+    { "ref": "C10", "x": "7.9mm", "y": "-8.9mm", "rotation": 270,
+      "why": "Same as above. Directly below VDD (47/48)" },
+    { "ref": "C5", "x": "0.1mm", "y": "-5.45mm", "rotation": 180,
+      "why": "Just left of DECRF (33). Pad 1 faces the pin" },
+    { "ref": "C4", "x": "10.2mm", "y": "-2.4mm", "rotation": 90, "why": "Right next to VDD (10)" },
+    { "ref": "C7", "x": "3.8mm", "y": "1mm", "rotation": 0, "why": "Right next to VDD (22)" },
+    { "ref": "C8", "x": "1.6mm", "y": "-8.9mm", "rotation": 0,
+      "why": "Near VDD (36). The space directly in front of the pin is left to the crystal's tracks; placed beyond the corner" },
+
+    { "ref": "R1", "x": "0mm", "y": "-3mm", "rotation": 180,
+      "why": "Just left of nRESET (30). The space in front of SWDCLK (26) is kept clear" },
+    { "ref": "C13", "x": "-1mm", "y": "-2.5mm", "rotation": 180,
+      "why": "Above the nRESET track. Left of R1 (does not block the front of the pins)" },
+
+    { "ref": "U2", "x": "8mm", "y": "4.6mm", "rotation": 0,
+      "why": "Beyond the top right of U1, where the SPI pins (P2.00 to P2.05 = pins 11 to 16) come out" },
+    { "ref": "C14", "x": "9.4mm", "y": "6.5mm", "rotation": 0,
+      "why": "MX25R512F datasheet §12: 0.1uF right next to VCC (8)" },
+    { "ref": "R2", "x": "6.6mm", "y": "6.5mm", "rotation": 0, "why": "Near CS# (1)" },
+
+    { "ref": "J1", "x": "13.65mm", "y": "6.8mm", "rotation": 0, "locked": true,
+      "why": "Parallel to the right edge of the board. 1.35mm from the edge to the centre of the pads (the clip grips the edge). There are pads on both the top and the bottom, so no component goes on the bottom here either" },
+    { "ref": "TP1", "x": "13.4mm", "y": "-12.4mm", "rotation": 0, "locked": true, "why": "The supply pads go in the corner" },
+    { "ref": "TP2", "x": "11.2mm", "y": "-12.4mm", "rotation": 0, "locked": true, "why": "Same as above" }
+  ]
+}

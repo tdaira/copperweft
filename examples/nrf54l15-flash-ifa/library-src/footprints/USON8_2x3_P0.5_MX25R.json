@@ -1,0 +1,77 @@
+{
+  "kind": "pads",
+  "body": [
+    "3mm",
+    "2mm"
+  ],
+  "pads": [
+    {
+      "name": "1",
+      "x": "-1.35mm",
+      "y": "0.75mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "2",
+      "x": "-1.35mm",
+      "y": "0.25mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "3",
+      "x": "-1.35mm",
+      "y": "-0.25mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "4",
+      "x": "-1.35mm",
+      "y": "-0.75mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "5",
+      "x": "1.35mm",
+      "y": "-0.75mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "6",
+      "x": "1.35mm",
+      "y": "-0.25mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "7",
+      "x": "1.35mm",
+      "y": "0.25mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "8",
+      "x": "1.35mm",
+      "y": "0.75mm",
+      "width": "0.7mm",
+      "height": "0.3mm"
+    },
+    {
+      "name": "9",
+      "x": "0mm",
+      "y": "0mm",
+      "width": "0.2mm",
+      "height": "1.6mm"
+    }
+  ],
+  "models": [
+    {
+      "path": "${KICAD10_3DMODEL_DIR}/Package_SON.3dshapes/Winbond_USON-8-1EP_3x2mm_P0.5mm_EP0.2x1.6mm.step"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "clearance": "0.15mm",
+  "track_width": "0.2mm",
+  "via_diameter": "0.6mm",
+  "via_drill": "0.3mm",
+  "fine_pitch": true
+}

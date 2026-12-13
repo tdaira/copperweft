@@ -1,0 +1,92 @@
+{
+  "name": "ADC4_SPI",
+  "reference_prefix": "U",
+  "value": "ADC4_SPI",
+  "footprint": "SOIC14_3.9x8.65_P1.27",
+  "pins": [
+    {
+      "number": "1",
+      "name": "CH0",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "2",
+      "name": "CH1",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "3",
+      "name": "CH2",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "4",
+      "name": "CH3",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "5",
+      "name": "NC",
+      "role": "no_connect",
+      "side": "left"
+    },
+    {
+      "number": "6",
+      "name": "NC",
+      "role": "no_connect",
+      "side": "left"
+    },
+    {
+      "number": "7",
+      "name": "DGND",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "8",
+      "name": "CS#",
+      "role": "input",
+      "side": "right"
+    },
+    {
+      "number": "9",
+      "name": "DIN",
+      "role": "input",
+      "side": "right"
+    },
+    {
+      "number": "10",
+      "name": "DOUT",
+      "role": "tri_state",
+      "side": "right"
+    },
+    {
+      "number": "11",
+      "name": "CLK",
+      "role": "input",
+      "side": "right"
+    },
+    {
+      "number": "12",
+      "name": "AGND",
+      "role": "power_in",
+      "side": "bottom"
+    },
+    {
+      "number": "13",
+      "name": "VREF",
+      "role": "input",
+      "side": "left"
+    },
+    {
+      "number": "14",
+      "name": "VDD",
+      "role": "power_in",
+      "side": "top"
+    }
+  ]
+}

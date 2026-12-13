@@ -1,0 +1,18 @@
+{
+  "mpn": "ECS-320-8-37B2-JTY-TR",
+  "manufacturer": "ECS",
+  "description": "32MHz 8pF 2.0x1.6mm crystal, 4-SMD (2 and 4 are the lid)",
+  "category": "crystal",
+  "symbol": "Crystal_GND24",
+  "footprint": "Crystal_2016_4Pin",
+  "origin": {
+    "kind": "authored",
+    "by": "Claude (drawn from the datasheet)"
+  },
+  "evidence": [
+    {
+      "note": "Land Pattern of the ECX-1637B2 (0.85×0.75mm, 1.35×1.05mm between centres). 1 and 3 are the crystal, 2 and 4 the lid (GND)"
+    }
+  ],
+  "datasheet": "https://ecsxtal.com/store/pdf/ECX-1637B2.pdf"
+}
