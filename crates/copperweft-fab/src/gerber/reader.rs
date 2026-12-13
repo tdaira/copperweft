@@ -3,7 +3,8 @@
 //! It exists to **verify our own output** (DESIGN.md, "Fabrication output"): write, read back,
 //! and see whether the geometry matches. It therefore reads exactly what [`super::write_layer`]
 //! produces — millimetres, the 3.4 format, circular apertures, straight segments, regions and
-//! the X2 file function — and answers [`GerberReadError::Unsupported`] to anything else.
+//! the X2 attributes the writer puts in — and answers [`GerberReadError::Unsupported`] to
+//! anything else, naming the command. A command skipped is geometry that may be missing.
 
 use copperweft_geom::{Contour, Point, Polygon};
 use copperweft_units::{Nm, Unit};
@@ -119,10 +120,10 @@ impl Reader {
             return Ok(());
         }
         if let Some(rest) = body.strip_prefix("LP") {
-            self.polarity = if rest.starts_with('C') {
-                Polarity::Clear
-            } else {
-                Polarity::Dark
+            self.polarity = match rest {
+                "D" => Polarity::Dark,
+                "C" => Polarity::Clear,
+                _ => return Err(unsupported(format!("the polarity {rest}"))),
             };
             return Ok(());
         }
@@ -136,8 +137,19 @@ impl Reader {
             );
             return Ok(());
         }
-        // The other attributes the writer emits (TF / TA / TD) carry no geometry
-        Ok(())
+        // The other attributes the writer emits carry no geometry
+        const ATTRIBUTES: [&str; 3] = [
+            "TF.GenerationSoftware,",
+            "TF.CreationDate,",
+            "TA.AperFunction,",
+        ];
+        if body == "TF.FilePolarity,Positive"
+            || body == "TD"
+            || ATTRIBUTES.iter().any(|known| body.starts_with(known))
+        {
+            return Ok(());
+        }
+        Err(unsupported(format!("the extended command %{body}*%")))
     }
 
     /// `10C,0.250000`: the D code, then a circle and its diameter.
@@ -199,10 +211,13 @@ impl Reader {
             return Ok(());
         }
         // Drawing commands with coordinates
-        if command.starts_with('X') || command.starts_with('Y') || command.starts_with("D0") {
+        if command.starts_with('X') || command.starts_with('Y') {
             return self.handle_move(command, line);
         }
-        Ok(())
+        Err(GerberReadError::Unsupported {
+            line,
+            feature: format!("the command {command}"),
+        })
     }
 
     fn handle_move(&mut self, command: &str, line: usize) -> Result<(), GerberReadError> {
@@ -210,6 +225,10 @@ impl Reader {
             return Err(GerberReadError::MissingFormat { line });
         }
 
+        let unsupported = || GerberReadError::Unsupported {
+            line,
+            feature: format!("the command {command}"),
+        };
         let mut x = None;
         let mut y = None;
         let mut op = None;
@@ -244,8 +263,12 @@ impl Reader {
                         .take_while(char::is_ascii_digit)
                         .collect();
                     op = rest.parse::<u32>().ok();
+                    for _ in 0..rest.len() {
+                        chars.next();
+                    }
                 }
-                _ => {}
+                // Arc offsets (I, J) and anything else the writer never puts in a move
+                _ => return Err(unsupported()),
             }
         }
 
@@ -283,7 +306,8 @@ impl Reader {
                     polarity: self.polarity,
                 });
             }
-            _ => {}
+            // The writer always says which operation a coordinate is for
+            _ => return Err(unsupported()),
         }
 
         self.position = target;
@@ -597,6 +621,68 @@ M02*
         assert_eq!(
             read_layer("%MOMM*%\n%FSLAX34Y34*%\nM02*\n"),
             Err(GerberReadError::MissingFileFunction)
+        );
+    }
+
+    /// ★ A command the reader does not know is refused by name, not skipped: a
+    /// step-and-repeat, a mirror, an aperture macro or a quadrant mode skipped would
+    /// read back as other copper than the file draws.
+    #[test]
+    fn a_command_the_writer_never_emits_is_refused_by_name() {
+        let header =
+            "%TF.FileFunction,Copper,L1,Top*%\n%MOMM*%\n%FSLAX34Y34*%\n%ADD10C,0.600000*%\nD10*\n";
+        for (command, named) in [
+            ("%SRX2Y1I5.0J0*%", "%SRX2Y1I5.0J0*%"),
+            ("%LMX*%", "%LMX*%"),
+            ("%AMDONUT*1,1,0.5,0,0*%", "%AMDONUT"),
+            ("%TO.N,GND*%", "%TO.N,GND*%"),
+            ("%TF.FilePolarity,Negative*%", "FilePolarity,Negative"),
+            ("%LPX*%", "the polarity X"),
+            ("G75*", "G75"),
+            ("G74*", "G74"),
+            ("M00*", "M00"),
+            ("G01X10000Y10000D01*", "G01X10000Y10000D01"),
+            ("X10000Y10000I500J0D01*", "X10000Y10000I500J0D01"),
+            ("X10000Y10000*", "X10000Y10000"),
+            ("D02*", "D02"),
+        ] {
+            let text = format!("{header}{command}\nM02*\n");
+            match read_layer(&text) {
+                Err(GerberReadError::Unsupported { line: 6, feature }) => {
+                    assert!(feature.contains(named), "{command}: {feature}");
+                }
+                other => panic!("{command}: {other:?}"),
+            }
+        }
+    }
+
+    /// Every line the writer puts in a file is read: the comments and all the attributes.
+    #[test]
+    fn everything_the_writer_emits_is_accepted() {
+        let mut layer = GerberLayer::new(FileFunction::Copper { index: 1, total: 4 });
+        layer.push(Primitive::Flash {
+            aperture: Aperture::circle(mm("0.6").unwrap()),
+            at: p("1", "2"),
+            polarity: Polarity::Dark,
+        });
+        let options = GerberOptions {
+            creation_date: Some("2026-01-01T00:00:00Z".into()),
+            ..GerberOptions::default()
+        };
+        let text = write_layer(&layer, &options).expect("write");
+        for line in [
+            "G04 ",
+            "%TF.GenerationSoftware,",
+            "%TF.CreationDate,",
+            "%TF.FilePolarity,Positive*%",
+            "%TA.AperFunction,",
+            "%TD*%",
+        ] {
+            assert!(text.contains(line), "{line} is not written:\n{text}");
+        }
+        assert_eq!(
+            read_layer(&text).expect("read").primitives,
+            layer.primitives
         );
     }
 }

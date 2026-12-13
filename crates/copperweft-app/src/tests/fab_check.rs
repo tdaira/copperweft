@@ -2,7 +2,7 @@
 //!
 //! The router and DRC read the same model, so one agreeing with the other does not
 //! show that a board is right. [`fab_connectivity`] writes the fabrication files,
-//! reads the copper Gerbers and the drill file back as plain geometry, works out
+//! reads the copper Gerbers and the drill files back as plain geometry, works out
 //! which copper touches which, and compares the result with the netlist: every pin
 //! of a net on one piece of copper (no opens), and no piece of copper holding pins
 //! of two nets (no shorts). That is the board a fabricator would make.
@@ -61,13 +61,15 @@ pub(crate) fn fab_connectivity(board: &Board, ties: &[(String, String)]) -> FabC
                 (*layer, sheet)
             })
             .collect();
-    let drill = files
+    // Every drill file: the through one, and one per span of blind or buried vias
+    let drills: Vec<copperweft_fab::excellon::DrillFile> = files
         .iter()
-        .find(|(name, _)| name.starts_with("drill_") && name.ends_with(".xln"))
+        .filter(|(name, _)| name.starts_with("drill_") && name.ends_with(".xln"))
         .map(|(name, text)| {
             copperweft_fab::excellon::read_drill(text).unwrap_or_else(|why| panic!("{name}: {why}"))
-        });
-    let seen = Copper::read(&sheets, drill.as_ref());
+        })
+        .collect();
+    let seen = Copper::read(&sheets, &drills);
 
     // Tied nets answer to one name
     let mut alias: BTreeMap<&str, &str> = BTreeMap::new();
@@ -171,9 +173,12 @@ pub(crate) fn fab_connectivity(board: &Board, ties: &[(String, String)]) -> FabC
                 ));
             }
         }
-        for hole in &seen.holes {
+        for (hole, span) in &seen.holes {
             let mut nets: BTreeMap<String, String> = BTreeMap::new();
             for (layer, _) in &sheets {
+                if !in_span(*span, *layer) {
+                    continue;
+                }
                 if let Some(found) = seen
                     .index_at(*hole, *layer)
                     .and_then(|piece| on_one_layer.get(&piece))
@@ -196,19 +201,25 @@ pub(crate) fn fab_connectivity(board: &Board, ties: &[(String, String)]) -> FabC
 /// On each layer every dark shape (a region, a stroke with its round ends, a flash)
 /// is merged with what it overlaps, and clear shapes are cut out in the order they
 /// are drawn; each polygon left is one piece of copper. A plated hole joins the
-/// pieces that surround its centre on every layer.
+/// pieces that surround its centre on every layer its drill file spans.
 struct Copper {
     pieces: Vec<(CopperLayer, copperweft_geom::Aabb, copperweft_geom::Polygon)>,
     /// Piece → the piece that stands for everything joined to it.
     joined: Vec<usize>,
-    /// The centres of the plated holes.
-    holes: Vec<Point>,
+    /// The centres of the plated holes, and the layers each is drilled between
+    /// (numbered from 1, as the drill file says them; `None` is every layer).
+    holes: Vec<(Point, Option<(u8, u8)>)>,
+}
+
+/// Whether a hole drilled over `span` passes this layer.
+fn in_span(span: Option<(u8, u8)>, layer: CopperLayer) -> bool {
+    span.is_none_or(|(from, to)| (from..=to).contains(&(layer.0 + 1)))
 }
 
 impl Copper {
     fn read(
         sheets: &[(CopperLayer, copperweft_fab::gerber::GerberLayer)],
-        drill: Option<&copperweft_fab::excellon::DrillFile>,
+        drills: &[copperweft_fab::excellon::DrillFile],
     ) -> Self {
         use copperweft_fab::gerber::{Polarity, Primitive};
         use copperweft_geom::{CapStyle, Polygon, difference, stroke_open, union_all};
@@ -249,16 +260,17 @@ impl Copper {
         let mut read = Self {
             joined: (0..pieces.len()).collect(),
             pieces,
-            holes: drill
+            holes: drills
                 .iter()
-                .flat_map(|file| file.holes.iter().map(|hole| hole.at))
+                .flat_map(|file| file.holes.iter().map(|hole| (hole.at, file.layer_span)))
                 .collect(),
         };
-        // Our drill file holds through holes only: every layer
-        for hole in drill.iter().flat_map(|file| file.holes.iter()) {
+        // A hole joins the layers its file says it is drilled between, and no others
+        for (at, span) in read.holes.clone() {
             let around: Vec<usize> = sheets
                 .iter()
-                .filter_map(|(layer, _)| read.index_at(hole.at, *layer))
+                .filter(|(layer, _)| in_span(span, *layer))
+                .filter_map(|(layer, _)| read.index_at(at, *layer))
                 .collect();
             for pair in around.windows(2) {
                 let (a, b) = (read.root(pair[0]), read.root(pair[1]));
@@ -396,6 +408,54 @@ mod the_fab_check {
         let read = fab_connectivity(&app.board, &[]);
         assert_eq!(read.opens.len(), 1, "{read:?}");
         assert!(read.opens[0].starts_with("RAIL:"), "{read:?}");
+    }
+
+    /// ★ A blind via joins only the layers it spans. C reaches the plane on L4 through
+    /// a through via; D's via is made to stop at L2, so the rail is open at D — and
+    /// stopping at L4 it reaches the plane without touching L5 and L6.
+    #[test]
+    fn a_via_joins_only_the_layers_it_spans() {
+        let mut board = six_layers();
+        let at_d = board
+            .vias
+            .iter()
+            .find(|(_, via)| via.at == pt("6", "-5"))
+            .map(|(id, _)| *id)
+            .expect("the via under D");
+        board.vias.get_mut(at_d).expect("it").to = CopperLayer(1);
+        let mut app = App::with(board, None, String::new());
+        app.refill_zones();
+        let read = fab_connectivity(&app.board, &[]);
+        assert_eq!(read.opens.len(), 1, "{read:?}");
+        assert!(read.opens[0].starts_with("RAIL:"), "{read:?}");
+
+        app.board.vias.get_mut(at_d).expect("it").to = CopperLayer(3);
+        app.refill_zones();
+        let read = fab_connectivity(&app.board, &[]);
+        assert!(read.is_clean(), "{read:?}");
+        // A track of another net passing under the blind via on the bottom is not
+        // joined to it: nothing is drilled there
+        let other = app
+            .board
+            .netlist
+            .iter()
+            .find(|(_, net)| net.name == "ALONE")
+            .map(|(id, _)| id)
+            .expect("the net");
+        app.board.tracks.insert(
+            Track::segment(pt("0", "0"), pt("0", "-5"), mmv("0.2"), CopperLayer(0)).with_net(other),
+        );
+        app.board.tracks.insert(
+            Track::segment(pt("0", "-5"), pt("6", "-5"), mmv("0.2"), CopperLayer(5))
+                .with_net(other),
+        );
+        app.board.vias.insert(
+            Via::through(pt("0", "-5"), mmv("0.45"), mmv("0.2"), &app.board.stackup)
+                .with_net(other),
+        );
+        app.refill_zones();
+        let read = fab_connectivity(&app.board, &[]);
+        assert!(read.is_clean(), "{read:?}");
     }
 
     #[test]

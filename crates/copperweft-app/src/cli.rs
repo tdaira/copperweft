@@ -248,7 +248,16 @@ fn lib(root: &Path, args: &[String]) -> Outcome {
             let name = library
                 .import_footprint(&path)
                 .map_err(|why| vec![why.to_string()])?;
-            Ok(json!({ "footprint": name, "source": source }))
+            // What the file has and the model cannot hold (a slot drill, a special pad
+            // attribute …). The shape that was read differs from the file by these.
+            let not_read: Vec<String> = library
+                .footprint_reporting(&name)
+                .map_err(|why| vec![why.to_string()])?
+                .unsupported
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            Ok(json!({ "footprint": name, "source": source, "not_read": not_read }))
         }
         ["author-footprint", name, spec] => {
             let library = Library::create(root).map_err(|why| vec![why.to_string()])?;
@@ -389,7 +398,12 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
     match words.as_slice() {
         ["status"] => {
             let mut app = open(project)?;
-            Ok(status(&mut app))
+            let mut reply = status(&mut app);
+            // Not fatal, and nothing is updated: the names are for the reader to act on
+            reply["footprints_differ_from_library"] = json!(
+                crate::sheet_edit::footprints_differing_from_library(&app.board, library_root)
+            );
+            Ok(reply)
         }
         ["page"] | ["page", "show"] => {
             let app = open(project)?;

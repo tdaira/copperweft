@@ -200,6 +200,34 @@ fn the_tool_imports_only_the_named_kicad_symbols() {
     let why = lib(&["import-footprint", "http://example.com/X.kicad_mod"])
         .expect_err("something that is not https passed");
     assert!(why.join(" ").contains("https://"), "{why:?}");
+
+    // ★ The reply lists what the file has and the model cannot hold; it is empty when
+    // everything was read
+    let plain = dir.join("PLAIN.kicad_mod");
+    std::fs::write(
+        &plain,
+        r#"(footprint "PLAIN" (layer "F.Cu")
+  (pad "1" smd rect (at -1 0) (size 0.5 0.5) (layers "F.Cu"))
+  (pad "2" smd rect (at 1 0) (size 0.5 0.5) (layers "F.Cu")))"#,
+    )
+    .expect("it writes");
+    let answer = lib(&["import-footprint", &plain.display().to_string()]).expect("imports");
+    assert_eq!(answer["footprint"], "PLAIN");
+    assert_eq!(answer["not_read"], serde_json::json!([]), "{answer}");
+    let slotted = dir.join("SLOTTED.kicad_mod");
+    std::fs::write(
+        &slotted,
+        r#"(footprint "SLOTTED" (layer "F.Cu")
+  (pad "1" smd rect (at -1 0) (size 0.5 0.5) (layers "F.Cu"))
+  (pad "2" thru_hole oval (at 3 0) (size 2 1) (drill oval 1.6 0.8) (layers "*.Cu")))"#,
+    )
+    .expect("it writes");
+    let answer = lib(&["import-footprint", &slotted.display().to_string()]).expect("imports");
+    assert_eq!(answer["footprint"], "SLOTTED");
+    let not_read = answer["not_read"].as_array().expect("a list");
+    assert_eq!(not_read.len(), 1, "{answer}");
+    let item = not_read[0].as_str().expect("text");
+    assert!(item.contains("slot drill") && item.contains('2'), "{item}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -578,12 +578,29 @@ impl App {
                 match copperweft_project::read(dir) {
                     Ok(loaded) => {
                         let mut status = tr!("Opened {path}", path = dir.display());
-                        // Do not open silently when the library side has changed.
-                        if !loaded.drifted.is_empty() {
-                            status = tr!(
-                                "{status} ({count} footprints differ from the library)",
-                                status = status,
-                                count = loaded.drifted.len()
+                        // Do not open silently when the library side has changed: the
+                        // copies that no longer match their record, and the ones the
+                        // part library now holds another shape for. Named, not updated.
+                        let mut differ: Vec<String> = loaded
+                            .drifted
+                            .iter()
+                            .map(|drifted| drifted.reference.name.clone())
+                            .collect();
+                        differ.extend(sheet_edit::footprints_differing_from_library(
+                            &loaded.board,
+                            &ai::library_beside(dir),
+                        ));
+                        differ.sort();
+                        differ.dedup();
+                        if !differ.is_empty() {
+                            status = format!(
+                                "{}: {}",
+                                tr!(
+                                    "{status} ({count} footprints differ from the library)",
+                                    status = status,
+                                    count = differ.len()
+                                ),
+                                differ.join(", ")
                             );
                         }
                         // **Carry the opened settings along.** Saving does not reset them to the defaults.
