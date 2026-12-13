@@ -30,7 +30,7 @@ use std::path::Path;
 
 use copperweft_circuit::Drawing;
 use copperweft_geom::Point;
-use copperweft_i18n::tr;
+use copperweft_i18n::{tr, tr_key};
 use copperweft_model::{Placed, Symbol};
 use copperweft_units::{Angle, Nm};
 use copperweft_view::{Camera, Screen, Viewport};
@@ -111,7 +111,85 @@ pub(crate) struct LogEntry {
     pub(crate) page: Page,
     /// `human` (an instruction), `ai` (a reply), `tool` (what a tool did).
     pub(crate) who: String,
+    /// What the person typed or the AI said, as it was. With a [`Note`], only
+    /// the note's data (what the AI had said until then, the system's reason).
     pub(crate) text: String,
+    /// Set when the line is the window's own and not something anyone typed.
+    /// Absent in files written before notes existed: their lines are all text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) note: Option<Note>,
+}
+
+/// What the window itself records in the log. **Stored as a kind, worded when
+/// shown**: a project file holds no translated sentence, so a log written in
+/// one language reads in another, and no code has to recognise a sentence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Note {
+    /// The person reverted to the backup taken before asking.
+    Reverted,
+    /// The person stopped the AI. The text is what it had said until then.
+    Stopped,
+    /// The AI finished without saying anything.
+    Silent,
+    /// The AI ended in failure. The text is what it said and complained of.
+    Failed { status: String },
+    /// The AI could not be started. The text is the system's reason.
+    NotStarted,
+    /// The AI's end could not be waited for.
+    Unwaited,
+    /// The run vanished without a result.
+    Lost,
+}
+
+impl LogEntry {
+    /// The line as the person reads it, in the window's language.
+    pub(crate) fn shown(&self) -> String {
+        self.worded(copperweft_i18n::lookup)
+    }
+
+    /// The line in English: for the request text given to the AI and for what
+    /// the tools print, which do not depend on the window's language.
+    pub(crate) fn english(&self) -> String {
+        self.worded(|source| source)
+    }
+
+    fn worded(&self, lookup: fn(&'static str) -> &'static str) -> String {
+        let Some(note) = &self.note else {
+            return self.text.clone();
+        };
+        let sentence = match note {
+            Note::Reverted => lookup(tr_key!(
+                "Undid the AI's changes and reverted to before asking"
+            ))
+            .to_owned(),
+            Note::Stopped => lookup(tr_key!(
+                "You stopped the AI. The changes made up to that point remain"
+            ))
+            .to_owned(),
+            Note::Silent => lookup(tr_key!("(Finished without saying anything)")).to_owned(),
+            Note::Failed { status } => copperweft_i18n::render(
+                lookup(tr_key!("The AI ended in failure ({status})")),
+                &[("status", status)],
+            ),
+            // The reason is inside the sentence, not after it
+            Note::NotStarted => {
+                return copperweft_i18n::render(
+                    lookup(tr_key!(
+                        "Could not start the AI: {why}. Install the `claude` command (Claude Code), \
+                         or put the command to run in the environment variable COPPERWEFT_AI_COMMAND"
+                    )),
+                    &[("why", &self.text)],
+                );
+            }
+            Note::Unwaited => lookup(tr_key!("Could not wait for the AI to finish")).to_owned(),
+            Note::Lost => lookup(tr_key!(
+                "The process that was running the AI vanished partway"
+            ))
+            .to_owned(),
+        };
+        format!("{sentence}\n{}", self.text).trim().to_owned()
+    }
 }
 
 /// The record of how the design proceeds. Kept in the project's `workflow.json`.
@@ -149,6 +227,17 @@ impl Workflow {
             page: self.page,
             who: who.to_owned(),
             text: text.into(),
+            note: None,
+        });
+    }
+
+    /// Records something the window itself did, with the data that goes with it.
+    pub(crate) fn note_own(&mut self, who: &str, note: Note, text: impl Into<String>) {
+        self.log.push(LogEntry {
+            page: self.page,
+            who: who.to_owned(),
+            text: text.into(),
+            note: Some(note),
         });
     }
 }

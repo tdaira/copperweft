@@ -209,6 +209,44 @@ pub(crate) fn fab_package(name: &str) -> std::path::PathBuf {
     dir
 }
 
+mod command_line {
+    use super::*;
+    use crate::{Start, start};
+
+    /// ★ An option before the verb (`--library <dir> do …`) is refused, not
+    /// taken for a project to open in the window: a script would wait for ever.
+    #[test]
+    fn an_unknown_option_is_not_a_project_to_open() {
+        assert_eq!(
+            start(Some("--library")),
+            Start::Refused("--library".to_owned())
+        );
+        assert_eq!(start(Some("--help")), Start::Help);
+        assert_eq!(start(Some("-h")), Start::Help);
+        assert_eq!(
+            start(Some("--demo")),
+            Start::Window {
+                path: None,
+                demo: true
+            }
+        );
+        assert_eq!(
+            start(Some("board.cwft")),
+            Start::Window {
+                path: Some(PathBuf::from("board.cwft")),
+                demo: false
+            }
+        );
+        assert_eq!(
+            start(None),
+            Start::Window {
+                path: None,
+                demo: false
+            }
+        );
+    }
+}
+
 mod board_files {
     use super::*;
     use copperweft_view::ToolState;

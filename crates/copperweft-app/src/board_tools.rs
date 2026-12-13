@@ -234,11 +234,16 @@ fn fab_stopping(report: &copperweft_drc::DrcReport) -> Vec<(&'static str, usize)
 /// Why the fabrication files were not written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FabRefusal {
-    /// Violations that stop the output: the rule (one of [`FAB_STOPPERS`]) and
-    /// how many.
-    Violations(Vec<(&'static str, usize)>),
-    /// The board has no outline.
-    NoOutline,
+    /// The board is not ready. **Everything that stops it at once**, as
+    /// [`fab_blockers`] lists it: a board with no outline and a short is told
+    /// of both, not of one and then, after fixing it, of the other.
+    Board {
+        /// The board has no outline.
+        no_outline: bool,
+        /// Violations that stop the output: the rule (one of
+        /// [`FAB_STOPPERS`]) and how many.
+        violations: Vec<(&'static str, usize)>,
+    },
     /// The place chosen is a file.
     NotAFolder(std::path::PathBuf),
     /// Writing failed.
@@ -249,16 +254,26 @@ impl FabRefusal {
     /// The refusal as the commands say it (English, one problem per line).
     pub(crate) fn lines(&self) -> Vec<String> {
         match self {
-            Self::Violations(violations) => violations
-                .iter()
-                .map(|(rule, count)| format!("{rule} violations: {count}"))
-                .chain(std::iter::once(
-                    "fix them before writing the fabrication files (`board check` lists them)"
-                        .into(),
-                ))
-                .collect(),
-            Self::NoOutline => {
-                vec!["there is no outline. Set it with `board outline` first".into()]
+            Self::Board {
+                no_outline,
+                violations,
+            } => {
+                let mut lines = Vec::new();
+                if *no_outline {
+                    lines.push("there is no outline. Set it with `board outline` first".into());
+                }
+                lines.extend(
+                    violations
+                        .iter()
+                        .map(|(rule, count)| format!("{rule} violations: {count}")),
+                );
+                if !violations.is_empty() {
+                    lines.push(
+                        "fix them before writing the fabrication files (`board check` lists them)"
+                            .into(),
+                    );
+                }
+                lines
             }
             Self::NotAFolder(path) => vec![format!("{} is a file, not a folder", path.display())],
             Self::Write(why) => vec![why.clone()],
@@ -607,13 +622,11 @@ impl App {
         self.refill_zones();
         let (_, report) = self.drc_report();
         let violations = fab_stopping(&report);
-        if !violations.is_empty() {
-            return Some(FabRefusal::Violations(violations));
-        }
-        self.board
-            .outline
-            .is_empty()
-            .then_some(FabRefusal::NoOutline)
+        let no_outline = self.board.outline.is_empty();
+        (no_outline || !violations.is_empty()).then_some(FabRefusal::Board {
+            no_outline,
+            violations,
+        })
     }
 
     /// Writes the fabrication files into `dir` and returns their names. **The one
@@ -993,6 +1006,25 @@ mod tests {
         let why = app.write_fab(&dir).expect_err("refused");
         assert!(why[0].contains("clearance violations"), "{why:?}");
         assert!(!dir.exists(), "something was written");
+
+        // ★ With no outline as well, **both are said**, as `board check` lists
+        // both: not the short alone, and the outline only once it is fixed
+        let outline = std::mem::take(&mut app.board.outline);
+        let rules: Vec<Value> = app.board_check()["fab_blocked_by"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|blocker| blocker["rule"].clone())
+            .collect();
+        assert_eq!(rules, [json!("clearance"), json!("outline")]);
+        let why = app.write_fab(&dir).expect_err("refused");
+        assert!(why[0].contains("no outline"), "{why:?}");
+        assert!(why[1].contains("clearance violations"), "{why:?}");
+        let told = crate::fab_refusal_told(&app.fab_refusal().expect("refused"));
+        assert!(told.contains("No board outline"), "{told}");
+        assert!(told.contains("Clearance violations"), "{told}");
+        assert!(!dir.exists(), "something was written");
+        app.board.outline = outline;
 
         assert!(app.tie_nets("N1", "NOPE", None).is_err());
         assert!(app.tie_nets("N1", "N1", None).is_err());

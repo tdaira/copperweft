@@ -14,7 +14,7 @@ use crate::circuit::CircuitSpec;
 use crate::keepouts::KeepoutsSpec;
 use crate::layout::{PlacementSpec, RulesSpec};
 use copperweft_geom::{Aabb, Contour};
-use copperweft_library::{FootprintSheet, Part, SymbolSpec};
+use copperweft_library::{FootprintSheet, Part, PartSpec, SymbolSpec};
 use copperweft_model::{CopperLayer, Provenance, Zone};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -65,7 +65,7 @@ fn the_files_of_the_examples_hold_only_known_fields() {
         let sources = root.join("library-src");
         let footprints = each_json(&sources.join("footprints"), reads::<FootprintSheet>);
         let symbols = each_json(&sources.join("symbols"), reads::<SymbolSpec>);
-        let parts = each_json(&sources.join("parts"), reads::<Part>);
+        let parts = each_json(&sources.join("parts"), reads::<PartSpec>);
         assert!(
             footprints > 0 && symbols > 0 && parts > 0,
             "{name}: nothing was read"
@@ -103,7 +103,7 @@ fn the_examples_in_the_guide_hold_only_known_fields() {
                 } else if has("reference_prefix") {
                     read("symbol", strict::<SymbolSpec>(&value))
                 } else if has("mpn") {
-                    read("part", strict::<Part>(&value))
+                    read("part", strict::<PartSpec>(&value))
                 } else if has("keepouts") {
                     read("keepouts", strict::<KeepoutsSpec>(&value))
                 } else if has("edge") {
@@ -213,6 +213,63 @@ fn a_field_no_command_knows_is_refused() {
                          "pins": [{ "number": "1", "name": "A" }] });
     refused::<SymbolSpec>(symbol.clone(), "", "prefix");
     refused::<SymbolSpec>(symbol, "/pins/0", "kind");
+
+    let part = json!({
+        "mpn": "R-10K", "symbol": "R", "footprint": "R_0402",
+        "origin": { "kind": "authored", "by": "a person" },
+        "evidence": [{ "page": 3, "note": "land pattern" }],
+    });
+    refused::<PartSpec>(part.clone(), "", "datashet");
+    refused::<PartSpec>(part.clone(), "/origin", "from");
+    refused::<PartSpec>(part.clone(), "/evidence/0", "figure");
+    // The ledger is read as before: what a newer program added does not stop
+    // an older one from opening the library
+    let mut kept = part;
+    kept["added_later"] = json!(1);
+    serde_json::from_value::<Part>(kept).expect("the ledger's part");
+}
+
+/// ★ `lib put-part` refuses a file with a misspelt field, and files nothing.
+#[test]
+fn put_part_refuses_a_field_it_does_not_know() {
+    let dir = scratch("put-part-strict")
+        .parent()
+        .expect("the folder")
+        .to_owned();
+    let library = dir.join("library").display().to_string();
+    let lib = |file: &Path| {
+        crate::cli::call(
+            ["lib", "--library", &library, "put-part"]
+                .into_iter()
+                .map(str::to_owned)
+                .chain([file.display().to_string()])
+                .collect(),
+        )
+    };
+    let wrong = dir.join("wrong.json");
+    std::fs::write(
+        &wrong,
+        r#"{"mpn": "R-10K", "symbol": "R", "footprint": "R_0402", "datashet": "https://example.com/r.pdf",
+            "origin": {"kind": "authored", "by": "a person"}}"#,
+    )
+    .expect("the file");
+    let why = lib(&wrong).expect_err("refused");
+    assert!(
+        why[0].contains("unknown field") && why[0].contains("datashet"),
+        "{why:?}"
+    );
+    let listed = crate::cli::call(
+        ["lib", "--library", &library, "list"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )
+    .expect("the list");
+    assert_eq!(
+        listed["parts"],
+        json!([]),
+        "the part was filed all the same"
+    );
 }
 
 /// ★ The reply of `circuit show` holds the circuit under `circuit`. Applied as

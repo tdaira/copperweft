@@ -79,9 +79,17 @@ fn main() -> eframe::Result {
     ) {
         std::process::exit(cli::run(args));
     }
-    let arg = std::env::args().nth(1);
-    let demo = arg.as_deref() == Some("--demo");
-    let path = if demo { None } else { arg.map(PathBuf::from) };
+    let (path, demo) = match start(args.first().map(String::as_str)) {
+        Start::Window { path, demo } => (path, demo),
+        Start::Help => {
+            println!("{USAGE}");
+            std::process::exit(0);
+        }
+        Start::Refused(option) => {
+            eprintln!("unknown option {option}. {USAGE}");
+            std::process::exit(2);
+        }
+    };
     if let Some(path) = &path
         && !path.exists()
     {
@@ -110,6 +118,43 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// The command line in one line. English, like everything the tools print.
+const USAGE: &str = "usage: copperweft-app [<project> | --demo] | \
+     do <project> [--library <dir>] <command…> | lib [--library <dir>] <command…> | \
+     guide [<topic>] | fetch <https URL> <folder>";
+
+/// What the first argument asks for, when it is not one of the tools.
+#[derive(Debug, PartialEq, Eq)]
+enum Start {
+    /// Open the window, on this project or on the demo board.
+    Window { path: Option<PathBuf>, demo: bool },
+    /// Print the usage.
+    Help,
+    /// An option there is none of. **Not taken for a project's name**: an
+    /// option put before the verb (`--library <dir> do …`) would open the
+    /// window and leave the script that ran it waiting for ever.
+    Refused(String),
+}
+
+fn start(first: Option<&str>) -> Start {
+    match first {
+        None => Start::Window {
+            path: None,
+            demo: false,
+        },
+        Some("--demo") => Start::Window {
+            path: None,
+            demo: true,
+        },
+        Some("--help" | "-h") => Start::Help,
+        Some(option) if option.starts_with("--") => Start::Refused(option.to_owned()),
+        Some(path) => Start::Window {
+            path: Some(PathBuf::from(path)),
+            demo: false,
+        },
+    }
 }
 
 struct App {
@@ -470,29 +515,37 @@ const WHEEL_NOTCH: f32 = 40.0;
 fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
     use board_tools::FabRefusal;
     match refusal {
+        FabRefusal::Board {
+            no_outline: true,
+            violations,
+        } if violations.is_empty() => tr!(
+            "Cannot export: {why}",
+            why = tr!("Draw the board outline first")
+        ),
         // **Shorts, intrusions into keepouts and copper at the board edge stop the
         // output.** Unrouted connections do not (sometimes output is wanted midway).
-        FabRefusal::Violations(violations) => {
-            let blocking: Vec<String> = violations
-                .iter()
-                .map(|(rule, count)| {
+        // A missing outline is said with them, first: everything to fix at once
+        FabRefusal::Board {
+            no_outline,
+            violations,
+        } => {
+            let blocking: Vec<String> = no_outline
+                .then(|| tr!("No board outline").to_owned())
+                .into_iter()
+                .chain(violations.iter().map(|(rule, count)| {
                     let label = match *rule {
                         "clearance" => tr!("Clearance"),
                         "keepout" => tr!("Keepout"),
                         _ => tr!("Board edge"),
                     };
                     tr!("{label} violations: {count}", label = label, count = *count)
-                })
+                }))
                 .collect();
             tr!(
                 "{violations}. Fix them before exporting",
                 violations = blocking.join(tr!(", "))
             )
         }
-        FabRefusal::NoOutline => tr!(
-            "Cannot export: {why}",
-            why = tr!("Draw the board outline first")
-        ),
         FabRefusal::NotAFolder(path) => tr!(
             "Cannot export: {why}",
             why = tr!("{path} is a file, not a folder", path = path.display())
@@ -2207,6 +2260,8 @@ impl App {
         self.canvas_rect = rect;
         self.view = Viewport::new(f64::from(rect.width()), f64::from(rect.height()));
         painter.rect_filled(rect, 0.0, to_egui(self.render.palette.background));
+        // How near "near" is, for snapping and for picking, is a distance on the screen
+        self.editor.snap_settings().follow(&self.camera);
 
         // Screen positions are handled with the top-left corner as the origin. Shift by the width of the panels.
         let local = |at: egui::Pos2| {
@@ -2292,6 +2347,7 @@ impl App {
                 self.camera = self.camera.zoomed(steps, local(cursor), self.view);
                 self.wheel -= WHEEL_NOTCH.copysign(self.wheel);
             }
+            self.editor.snap_settings().follow(&self.camera);
             let at = self.camera.to_world(local(cursor), self.view);
             // Show where it snapped to. **Where a press would place something** is given in numbers.
             self.cursor = Some(self.editor.hover(&self.board, at));

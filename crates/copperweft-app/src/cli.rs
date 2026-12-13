@@ -298,7 +298,8 @@ fn lib(root: &Path, args: &[String]) -> Outcome {
         }
         ["put-part", path] => {
             let mut library = Library::create(root).map_err(|why| vec![why.to_string()])?;
-            let part: Part = read_json(path)?;
+            // Read strictly: a field the ledger does not have is refused by name
+            let part = Part::from(read_json::<copperweft_library::PartSpec>(path)?);
             let mpn = part.mpn.clone();
             library
                 .put_part(part)
@@ -491,7 +492,7 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             Ok(json!({
                 "page": app.workflow.page.key(),
                 "who": last.map(|entry| entry.who.clone()),
-                "said": last.map(|entry| entry.text.clone()),
+                "said": last.map(crate::design::LogEntry::english),
                 "status": app.status,
             }))
         }

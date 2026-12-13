@@ -17,6 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use copperweft_autoroute::GridError;
 use copperweft_edit::{Author, Change, ChangeSet};
 use copperweft_i18n::tr;
 use copperweft_model::{Board, CopperLayer, NetId, NetRole};
@@ -643,7 +644,7 @@ fn route_group(
         })
         .collect();
     let mut grid = RouteGrid::covering(group.area, group.pitch, plans)
-        .map_err(|why| why.to_string())?
+        .map_err(|why| grid_refusal(&why))?
         // **Only the surroundings of a cell's centre are blocked or claimed.** See
         // [`TOUCH_MARGIN`] for why.
         .with_touch_margin(TOUCH_MARGIN);
@@ -2204,9 +2205,42 @@ fn escape_for(
     Some(Escape { path, tip, width })
 }
 
+/// Why the routing grid could not be built, in the window's language.
+///
+/// Worded here and not by the error's own `Display`: that text is English
+/// for developers, and this one ends up in the status bar.
+fn grid_refusal(why: &GridError) -> String {
+    match why {
+        GridError::ZeroPitch => tr!("the routing grid's pitch is zero or negative").to_owned(),
+        GridError::Empty => tr!("there is no area or no layer to route on").to_owned(),
+        GridError::TooLarge { nodes } => tr!(
+            "the routing grid is too large ({nodes} cells); use a coarser pitch",
+            nodes = nodes
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every reason the grid can refuse has its own sentence, with the number
+    /// that goes with it (the status bar shows this, not the error's `Display`).
+    #[test]
+    fn a_grid_refusal_is_worded_by_the_app() {
+        assert_eq!(
+            grid_refusal(&GridError::ZeroPitch),
+            "the routing grid's pitch is zero or negative"
+        );
+        assert_eq!(
+            grid_refusal(&GridError::Empty),
+            "there is no area or no layer to route on"
+        );
+        assert_eq!(
+            grid_refusal(&GridError::TooLarge { nodes: 50_000_000 }),
+            "the routing grid is too large (50000000 cells); use a coarser pitch"
+        );
+    }
     use copperweft_geom::{Aabb, Point};
     use copperweft_units::mm;
 

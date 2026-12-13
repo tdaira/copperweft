@@ -18,6 +18,8 @@ use copperweft_geom::Point;
 use copperweft_model::{Board, CopperLayer};
 use copperweft_units::Nm;
 
+use crate::Camera;
+
 /// What the cursor snapped to. The kind is returned so that it can be shown to the person (a snap marker is drawn).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnapKind {
@@ -38,7 +40,9 @@ pub struct Snap {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapSettings {
-    /// The snap distance (a length in the world). Usually 10 px on the screen.
+    /// The snap distance (a length in the world). [`SNAP_PIXELS`] on the
+    /// screen once [`SnapSettings::follow`] has been told the zoom; until
+    /// then, that many pixels at the zoom a view starts with.
     pub radius: Nm,
     /// The grid step. With 0, nothing snaps to the grid.
     pub grid: Nm,
@@ -46,6 +50,26 @@ pub struct SnapSettings {
     pub to_tracks: bool,
     pub to_vias: bool,
     pub to_grid: bool,
+}
+
+/// How near the cursor has to come on the screen for a point to pull it in.
+pub const SNAP_PIXELS: f64 = 10.0;
+
+/// The snap distance never leaves this range, however far the view is zoomed.
+/// Zoomed all the way in, ten pixels are a few nanometres and nothing would
+/// ever be near; zoomed all the way out, they are centimetres, and the cursor
+/// would jump to a pad on the other side of a part.
+const NEAREST: Nm = Nm::new(1_000);
+const FARTHEST: Nm = Nm::new(1_000_000);
+
+impl SnapSettings {
+    /// Brings the snap distance in line with the zoom: [`SNAP_PIXELS`] on the
+    /// screen, as a length in the world. Called by the window every frame —
+    /// **a person aims in pixels**, so the same slip of the hand must snap
+    /// whether the whole board or one pad fills the view.
+    pub fn follow(&mut self, camera: &Camera) {
+        self.radius = camera.tolerance(SNAP_PIXELS).clamp(NEAREST, FARTHEST);
+    }
 }
 
 impl Default for SnapSettings {
@@ -166,6 +190,38 @@ mod tests {
         let fp = board.footprints.insert(footprint);
         board.components.insert(Component::new("R1", fp, at));
         board
+    }
+
+    /// ★ The snap distance is a distance on the screen: zoomed out, a point
+    /// further away in the world still pulls the cursor in; zoomed in, a
+    /// point that near on the board is many pixels off and does not.
+    #[test]
+    fn the_snap_distance_follows_the_zoom() {
+        let board = board_with_a_pad_at(p("5", "5"));
+        let cursor = p("5.3", "5");
+        let mut settings = SnapSettings {
+            to_grid: false,
+            ..SnapSettings::default()
+        };
+        // The zoom a view starts with: the distance it always had
+        settings.follow(&Camera::default());
+        assert_eq!(settings.radius, SnapSettings::default().radius);
+        assert_eq!(snap(&board, cursor, L1, &settings).kind, SnapKind::Free);
+        // Zoomed out to 50 µm a pixel, 0.3 mm is six pixels: near
+        settings.follow(&Camera::new(p("5", "5"), 50_000));
+        assert_eq!(settings.radius, mm("0.5").unwrap());
+        assert_eq!(snap(&board, cursor, L1, &settings).at, p("5", "5"));
+        // Zoomed in to 1 µm a pixel, 0.05 mm is fifty pixels: not near
+        settings.follow(&Camera::new(p("5", "5"), 1_000));
+        assert_eq!(
+            snap(&board, p("5.05", "5"), L1, &settings).kind,
+            SnapKind::Free
+        );
+        // At the ends of the zoom it stays a distance a hand can use
+        settings.follow(&Camera::new(p("5", "5"), 1));
+        assert_eq!(settings.radius, NEAREST);
+        settings.follow(&Camera::new(p("5", "5"), 1_000_000));
+        assert_eq!(settings.radius, FARTHEST);
     }
 
     #[test]

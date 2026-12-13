@@ -14,8 +14,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "（未作任何说明即结束）",
     ),
     (
-        "The AI ended in failure ({status})\n{said}\n{complaint}",
-        "AI 运行失败（{status}）\n{said}\n{complaint}",
+        "The AI ended in failure ({status})",
+        "AI 运行失败（{status}）",
     ),
     ("Could not wait for the AI to finish", "未能等到 AI 结束"),
     ("Write an instruction for the AI", "请填写给 AI 的指令"),
@@ -40,7 +40,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The process that was running the AI vanished partway",
         "运行 AI 的进程中途消失",
     ),
-    ("The AI run vanished", "AI 运行已消失"),
     (
         "The AI finished ({seconds} s). Editing is unlocked. Check the result",
         "AI 已完成（{seconds} 秒）。编辑已解锁。请检查结果",

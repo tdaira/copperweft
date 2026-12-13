@@ -118,10 +118,13 @@ fn destination(folder: &str, under: &Path) -> Result<PathBuf, String> {
     };
     // The same folder can be written two ways (a link on the way to it)
     let real = under.canonicalize().unwrap_or_else(|_| under.to_path_buf());
-    // **Where the path leads is asked, not only how it is written.** A link
-    // inside the folder that points out of it (`ai-work/out -> /somewhere`)
-    // reads as "under the folder" and is not. The part of the path that
-    // exists is followed to where it really is; the rest is yet to be made
+    // **Where the path leads is asked, not how it is written**, on both
+    // sides. A link inside the folder that points out of it
+    // (`ai-work/out -> /somewhere`) reads as "under the folder" and is not;
+    // an absolute path through a link on the way to the folder (`/var/…` for
+    // `/private/var/…`) reads as outside it and is not. The part of the path
+    // that exists is followed to where it really is; the rest is yet to be
+    // made, and has no `..` in it (refused above)
     let mut exists = full.as_path();
     while !exists.exists() {
         match exists.parent() {
@@ -129,20 +132,17 @@ fn destination(folder: &str, under: &Path) -> Result<PathBuf, String> {
             None => break,
         }
     }
-    // (Only what lies in the folder is followed: a folder that is not there
-    // at all has no links in it)
-    let leads_out = (exists.starts_with(under) || exists.starts_with(&real))
-        && exists
-            .canonicalize()
-            .is_ok_and(|lands| !lands.starts_with(&real));
-    if leads_out {
-        return Err(format!(
+    let lands = match (exists.canonicalize(), full.strip_prefix(exists)) {
+        (Ok(lands), Ok(rest)) => lands.join(rest),
+        _ => full.clone(),
+    };
+    if lands.starts_with(&real) {
+        Ok(full)
+    } else if full.starts_with(under) || full.starts_with(&real) {
+        Err(format!(
             "{folder} leads out of {} through a link (downloads stay in the folder the command is run in)",
             under.display()
-        ));
-    }
-    if full.starts_with(under) || full.starts_with(&real) {
-        Ok(full)
+        ))
     } else {
         Err(format!(
             "{folder} is not under {} (downloads stay in the folder the command is run in)",
@@ -409,6 +409,40 @@ mod tests {
         // What does not leave is as before: made or not yet made
         assert!(destination("in/ref", &under).is_ok());
         assert!(destination("new/deeper", &under).is_ok());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// ★ The folder the command is run in may be reached through a link (a
+    /// temporary folder often is). An absolute path to a folder in it is
+    /// accepted whichever of the two ways either side is written, and a path
+    /// that is not in it is still refused.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_reached_through_a_link_is_still_the_same_folder() {
+        let base = std::env::temp_dir().join(format!("cw-fetch-alias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let work = base.join("work");
+        std::fs::create_dir_all(work.join("ai-work")).expect("the folder");
+        std::fs::create_dir_all(base.join("elsewhere")).expect("the other folder");
+        let alias = base.join("alias");
+        std::os::unix::fs::symlink(&work, &alias).expect("a link");
+        let real = work.canonicalize().expect("the real folder");
+        let text = |path: PathBuf| path.display().to_string();
+        // Run in the real folder, asked for through the link — and the reverse
+        for (asked, under) in [(&alias, &real), (&real, &alias)] {
+            for folder in ["ai-work", "ai-work/new", "not-yet/deeper"] {
+                assert!(
+                    destination(&text(asked.join(folder)), under).is_ok(),
+                    "{folder} asked as {} under {}",
+                    asked.display(),
+                    under.display()
+                );
+            }
+        }
+        // The link does not open the way to its neighbours
+        assert!(destination(&text(base.join("elsewhere")), &alias).is_err());
+        assert!(destination(&text(base.join("elsewhere/x")), &real).is_err());
+        assert!(destination(&text(base.clone()), &alias).is_err());
         let _ = std::fs::remove_dir_all(&base);
     }
 

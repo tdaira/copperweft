@@ -14,8 +14,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "(Terminou sem dizer nada)",
     ),
     (
-        "The AI ended in failure ({status})\n{said}\n{complaint}",
-        "A IA terminou com falha ({status})\n{said}\n{complaint}",
+        "The AI ended in failure ({status})",
+        "A IA terminou com falha ({status})",
     ),
     (
         "Could not wait for the AI to finish",
@@ -46,7 +46,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The process that was running the AI vanished partway",
         "O processo que executava a IA desapareceu no meio do caminho",
     ),
-    ("The AI run vanished", "A execução da IA desapareceu"),
     (
         "The AI finished ({seconds} s). Editing is unlocked. Check the result",
         "A IA terminou ({seconds} s). A edição foi desbloqueada. Confira o resultado",

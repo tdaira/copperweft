@@ -14,8 +14,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "(아무 말 없이 종료됨)",
     ),
     (
-        "The AI ended in failure ({status})\n{said}\n{complaint}",
-        "AI가 실패로 종료되었습니다 ({status})\n{said}\n{complaint}",
+        "The AI ended in failure ({status})",
+        "AI가 실패로 종료되었습니다 ({status})",
     ),
     (
         "Could not wait for the AI to finish",
@@ -46,7 +46,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The process that was running the AI vanished partway",
         "AI를 실행하던 프로세스가 도중에 사라졌습니다",
     ),
-    ("The AI run vanished", "AI 실행이 사라졌습니다"),
     (
         "The AI finished ({seconds} s). Editing is unlocked. Check the result",
         "AI가 작업을 마쳤습니다 ({seconds}초). 편집 잠금이 해제되었습니다. 결과를 확인하십시오",
