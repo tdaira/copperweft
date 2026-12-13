@@ -419,3 +419,44 @@ fn fine_pitch_is_left_alone_unless_written_and_can_be_undone() {
     assert_eq!(rules(json!({ "fine_pitch": false }))["fine_pitch"], false);
     assert_eq!(roles(), defaults);
 }
+
+/// ★ With fine pitch in force, a new `clearance` reaches the per-role rules
+/// without `"fine_pitch": true` being written again: they are capped at the
+/// clearance, so they follow it. Without fine pitch they stay the defaults.
+#[test]
+fn the_fine_pitch_caps_follow_a_new_clearance() {
+    use copperweft_model::NetRole;
+
+    let project = with_circuit("fine-pitch-clearance");
+    tool(&project, &["page", "go", "layout"]);
+    let rules = |value: Value| {
+        let path = written(&project, "rules.json", &value);
+        tool(&project, &["board", "rules", &path])
+    };
+    let power = || {
+        App::open(Some(project.clone()), false)
+            .rules
+            .roles
+            .profile(NetRole::Power)
+            .and_then(|profile| profile.clearance)
+    };
+    let default = power();
+
+    rules(json!({ "clearance": "0.1mm" }));
+    assert_eq!(power(), default, "the defaults moved without fine pitch");
+
+    rules(json!({ "clearance": "0.15mm", "fine_pitch": true }));
+    assert_eq!(power(), Some(mmv("0.15")));
+
+    let reply = rules(json!({ "clearance": "0.1mm" }));
+    assert_eq!(reply["fine_pitch"], true, "{reply}");
+    assert_eq!(power(), Some(mmv("0.1")), "the caps kept the old clearance");
+    assert_eq!(
+        App::open(Some(project.clone()), false).rules.roles,
+        crate::layout::fine_pitch_policy(mmv("0.1")),
+    );
+
+    // Wider again, up to what the role asks for by default and no further
+    rules(json!({ "clearance": "0.5mm" }));
+    assert_eq!(power(), default);
+}

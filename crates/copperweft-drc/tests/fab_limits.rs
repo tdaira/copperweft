@@ -116,6 +116,89 @@ fn vias_drilled_too_close_together_are_caught() {
     );
 }
 
+/// One straight track, 2mm long, with its left end at (`x`, `y`).
+fn track_at(id: u64, x: &str, y: &str, width: &str) -> DrcItem {
+    let (from, width) = (Point::new(mmv(x), mmv(y)), mmv(width));
+    let path = vec![from, Point::new(from.x + mmv("2"), from.y)];
+    DrcItem::new(ItemRef::Track(id), ItemKind::Track, vec![CopperLayer(0)])
+        .with_shape(copperweft_geom::stroke_open(
+            &path,
+            width,
+            copperweft_geom::CapStyle::Round,
+        ))
+        .with_path(path)
+        .with_net(format!("NET{id}"), DEFAULT_CLASS)
+        .with_width(width)
+}
+
+/// **A net class may be set below what the fab can make; the track drawn to it is
+/// still reported.** Nothing rewrites the class (the person set it), so the check
+/// against the fab is the only thing between that setting and an order.
+#[test]
+fn a_track_narrower_than_the_fab_minimum_is_caught_whatever_the_class_allows() {
+    // The class in `rules()` allows 0.05mm; the fab makes 0.127mm
+    let rules = rules();
+    let report = check(&DrcInput::new(&[track_at(1, "0", "0", "0.1")], &rules, 4));
+    let found: Vec<_> = report.violations.iter().map(|v| v.constraint).collect();
+    assert_eq!(found, ["fab_track_width"], "{:?}", report.violations);
+    assert_eq!(report.violations[0].severity, Severity::Error);
+    assert!(
+        report.violations[0].message.contains("0.1mm")
+            && report.violations[0].message.contains("0.127mm"),
+        "{}",
+        report.violations[0].message
+    );
+
+    // Exactly at the minimum it passes
+    let report = check(&DrcInput::new(&[track_at(1, "0", "0", "0.127")], &rules, 4));
+    assert!(report.is_clean(), "{:?}", report.violations);
+}
+
+/// **The same for the gap between copper of two nets.** A class or a rule that
+/// asks for less than the fab minimum does not make the gap manufacturable.
+#[test]
+fn copper_closer_than_the_fab_minimum_is_caught_whatever_the_rules_allow() {
+    let mut loose = rules();
+    loose.net_classes.add(
+        NetClass::new(DEFAULT_CLASS)
+            .with_clearance(mmv("0.05"))
+            .with_track_width(mmv("0.2"))
+            .with_via(mmv("0.45"), mmv("0.2")),
+    );
+    // Two 0.2mm tracks side by side: centre lines 0.3mm apart leave a 0.1mm gap
+    let close = [track_at(1, "0", "0", "0.2"), track_at(2, "0", "0.3", "0.2")];
+    let report = check(&DrcInput::new(&close, &loose, 4));
+    let found: Vec<_> = report.violations.iter().map(|v| v.constraint).collect();
+    assert_eq!(found, ["fab_clearance"], "{:?}", report.violations);
+    assert_eq!(report.violations[0].severity, Severity::Error);
+
+    // A rule that relaxes the clearance does not relax the fab either
+    let mut relaxed = rules();
+    relaxed.rules.insert(
+        0,
+        Rule::new(
+            "very_loose",
+            Constraint::Clearance(Bounds::min(mmv("0.02"))),
+        ),
+    );
+    let report = check(&DrcInput::new(&close, &relaxed, 4));
+    let found: Vec<_> = report.violations.iter().map(|v| v.constraint).collect();
+    assert_eq!(found, ["fab_clearance"], "{:?}", report.violations);
+
+    // 0.13mm apart is fine for the fab and for the loose class
+    let apart = [
+        track_at(1, "0", "0", "0.2"),
+        track_at(2, "0", "0.33", "0.2"),
+    ];
+    assert!(check(&DrcInput::new(&apart, &loose, 4)).is_clean());
+
+    // A class at or above the fab minimum reports the gap once, as its own finding
+    let strict = rules();
+    let report = check(&DrcInput::new(&close, &strict, 4));
+    let found: Vec<_> = report.violations.iter().map(|v| v.constraint).collect();
+    assert_eq!(found, ["clearance"], "{:?}", report.violations);
+}
+
 #[test]
 fn a_rule_can_be_switched_off_without_editing_the_design() {
     let mut set = rules();

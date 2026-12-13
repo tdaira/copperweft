@@ -161,15 +161,19 @@ impl Provenance {
 #[serde(rename_all = "snake_case")]
 pub enum ConnectivityOwnership {
     /// The router owns the connectivity. The default.
+    ///
+    /// Files once could say `partial` ("a person has done part of it, the router
+    /// completes the rest"). Nothing ever set it, and what it asked for is what
+    /// this already does — the router keeps a person's copper and adds what is
+    /// missing — so **it is read as this**, and an open connection is reported.
     #[default]
+    #[serde(alias = "partial")]
     Auto,
     /// **A person has already done it. The router neither adds nor deletes.**
     ///
     /// The unconnected check treats it as satisfied by the locked copper.
     /// Hand-drawn RF structures and antennas are this.
     Manual,
-    /// A person has done part of it. The router completes only the rest.
-    Partial,
 }
 
 impl ConnectivityOwnership {
@@ -246,10 +250,6 @@ mod tests {
             !ConnectivityOwnership::Manual.report_unconnected_as_error(),
             "no false positive"
         );
-        assert!(
-            !ConnectivityOwnership::Partial.report_unconnected_as_error(),
-            "only fully automatic connections are reported"
-        );
         assert!(ConnectivityOwnership::Auto.report_unconnected_as_error());
     }
 
@@ -281,11 +281,7 @@ mod tests {
 
     #[test]
     fn connectivity_round_trips_through_json() {
-        for value in [
-            ConnectivityOwnership::Auto,
-            ConnectivityOwnership::Manual,
-            ConnectivityOwnership::Partial,
-        ] {
+        for value in [ConnectivityOwnership::Auto, ConnectivityOwnership::Manual] {
             let json = serde_json::to_string(&value).expect("serialize");
             let back: ConnectivityOwnership = serde_json::from_str(&json).expect("deserialize");
             assert_eq!(back, value);
@@ -294,6 +290,16 @@ mod tests {
             serde_json::to_string(&ConnectivityOwnership::Manual).unwrap(),
             r#""manual""#
         );
+    }
+
+    /// **A file that says `partial` still opens**, as a connection the router owns:
+    /// the router and the unconnected check then agree about it.
+    #[test]
+    fn a_partial_connection_in_an_old_file_reads_as_automatic() {
+        let read: ConnectivityOwnership = serde_json::from_str(r#""partial""#).expect("read");
+        assert_eq!(read, ConnectivityOwnership::Auto);
+        assert!(read.report_unconnected_as_error());
+        assert_eq!(serde_json::to_string(&read).unwrap(), r#""auto""#);
     }
 
     /// The command that made an object is stored with it; without one it reads as none.

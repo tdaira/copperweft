@@ -86,8 +86,10 @@ pub struct Part {
     /// centred on the origin.
     pub courtyard: Aabb,
     pub pins: Vec<Pin>,
-    /// Its pins go through the board: it takes up room on both faces.
-    pub through: bool,
+    /// What it takes up on the **other** face of the board: the lands of pins
+    /// that go through it, each by itself (as the courtyard is given:
+    /// orientation 0°, around the origin). Empty when nothing comes through.
+    pub far_side: Vec<Aabb>,
 }
 
 impl Part {
@@ -96,15 +98,17 @@ impl Part {
             id,
             courtyard,
             pins,
-            through: false,
+            far_side: Vec::new(),
         }
     }
 
-    /// A component whose pins go through the board. Nothing may lie over it
-    /// on either face.
+    /// A component with copper on the other face: pins through the board.
+    /// **There it takes up those lands only** — its body is on its own face,
+    /// and between two pins the other face is free board. The lands are
+    /// expected to lie inside the courtyard.
     #[must_use]
-    pub fn through_board(mut self) -> Self {
-        self.through = true;
+    pub fn through_board(mut self, lands: impl IntoIterator<Item = Aabb>) -> Self {
+        self.far_side = lands.into_iter().collect();
         self
     }
 }
@@ -168,6 +172,50 @@ impl Placement {
         }
         placed
     }
+}
+
+/// Where two components are in each other's way: the rectangle of each that
+/// cuts deepest into the other's, on a face of the board both stand on.
+/// `None` when neither is in the other's way.
+///
+/// On the same face that is the two courtyards. On opposite faces a component
+/// meets only what the other has on its far side ([`Part::far_side`]): a
+/// battery holder on the back lies under the circuit on the front, but not
+/// under the pins of a header that come through. `margin` is added around
+/// every rectangle.
+pub fn clash(
+    first: (&Part, &Placement),
+    second: (&Part, &Placement),
+    margin: Nm,
+) -> Option<(Aabb, Aabb)> {
+    let around = |(part, at): (&Part, &Placement)| at.courtyard_at(part.courtyard).inflated(margin);
+    let (box_first, box_second) = (around(first), around(second));
+    if overlap_depth(box_first, box_second).is_zero() {
+        return None;
+    }
+    if first.1.side == second.1.side {
+        return Some((box_first, box_second));
+    }
+    let land = |at: &Placement, land: &Aabb| at.courtyard_at(*land).inflated(margin);
+    let of_first = first
+        .0
+        .far_side
+        .iter()
+        .map(|l| (land(first.1, l), box_second));
+    let of_second = second
+        .0
+        .far_side
+        .iter()
+        .map(|l| (box_first, land(second.1, l)));
+    let pairs = of_first.chain(of_second);
+    let mut deepest: Option<(Nm, Aabb, Aabb)> = None;
+    for (mine, theirs) in pairs {
+        let depth = overlap_depth(mine, theirs);
+        if !depth.is_zero() && deepest.is_none_or(|(most, _, _)| depth > most) {
+            deepest = Some((depth, mine, theirs));
+        }
+    }
+    deepest.map(|(_, mine, theirs)| (mine, theirs))
 }
 
 /// How deep two rectangles cut into each other: the smallest move needed to

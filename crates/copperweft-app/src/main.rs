@@ -364,6 +364,17 @@ impl Default for Rules {
 }
 
 impl Rules {
+    /// Sets the default clearance. **With fine pitch in force, the per-role caps
+    /// follow it**: they were computed from the clearance (`fine_pitch_policy`),
+    /// and left behind they would keep power and sense lines at the old value —
+    /// wider than the gap between the pins the new one was chosen for.
+    fn set_clearance(&mut self, value: Nm) {
+        self.clearance = value;
+        if self.roles != copperweft_rules::RolePolicy::default() {
+            self.roles = layout::fine_pitch_policy(value);
+        }
+    }
+
     /// The form passed to DRC. **The default class is filled in completely**:
     /// writing only part of it replaces the class with the rest missing, and DRC fails deep inside.
     ///
@@ -786,6 +797,8 @@ impl App {
         // and DRC reports a violation. Take the wider of the two, and add the amount by which
         // approximating circles with polygons cuts inward (a few µm).
         let ruleset = self.rules.ruleset(&self.board.netlist);
+        // Rules scoped to outer or inner layers ask which layer is the bottom one
+        let layer_count = self.board.stackup.copper_count();
         let netlist = &self.board.netlist;
         let context = |net: Option<copperweft_model::NetId>, kind: copperweft_rules::ItemKind| {
             let found = net.and_then(|id| netlist.get(id));
@@ -833,7 +846,7 @@ impl App {
                         &context(net, copperweft_rules::ItemKind::Zone),
                         &context(other, kind),
                         layers.first().copied(),
-                        4,
+                        layer_count,
                     )
                     .value;
                 clearance.max(rule) + POLYGON_SLACK

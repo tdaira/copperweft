@@ -370,7 +370,8 @@ impl App {
     /// Rewrites the design rules.
     pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Value {
         if let Some(value) = spec.clearance {
-            self.rules.clearance = value;
+            // (The fine-pitch caps per role are recomputed from it, if in force)
+            self.rules.set_clearance(value);
         }
         if let Some(value) = spec.track_width {
             self.rules.track_width = value;

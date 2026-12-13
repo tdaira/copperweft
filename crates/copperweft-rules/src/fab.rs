@@ -1,9 +1,11 @@
 //! Fabrication profiles (DESIGN.md, "Design rules").
 //!
 //! A profile describes what a fab can manufacture. Choosing one sets the lower
-//! limits of the rules, and **a setting below those limits is warned about**
-//! (never overwritten on its own). The requirement is that the person can set
-//! everything in detail, so values must not be rewritten silently.
+//! limits of the rules, and **a setting below those limits is never overwritten
+//! on its own**: the requirement is that the person can set everything in detail,
+//! so values must not be rewritten silently. What it lets through is reported
+//! instead — the DRC holds every track, gap, hole and annular ring to the profile
+//! as an error under the fab's name, whatever the net class or a rule allows.
 
 use copperweft_units::Nm;
 use serde::{Deserialize, Serialize};

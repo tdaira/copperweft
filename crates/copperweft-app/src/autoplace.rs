@@ -215,15 +215,25 @@ pub(crate) fn propose_placement(
         } else {
             placement.locked()
         });
-        // A pin through the board takes up room on the other face too
-        let part = Part::new(id, courtyard, pins);
-        parts.push(
-            if footprint.pads.iter().any(|pad| pad.kind.drill().is_some()) {
-                part.through_board()
-            } else {
-                part
-            },
-        );
+        // A pin through the board takes up room on the other face too, and so
+        // does a pad drawn on the far side: **that land, not the component's
+        // body**, as the placement check counts it (`Faces` in `layout.rs`)
+        let lands = footprint
+            .pads
+            .iter()
+            .filter(|pad| pad.kind.drill().is_some() || pad.side == Side::Bottom)
+            .map(|pad| {
+                let bounds = pad.bounds_in_board(transform);
+                let (low, high) = (
+                    handed(offset(bounds.min()), component.side),
+                    handed(offset(bounds.max()), component.side),
+                );
+                Aabb::from_corners(
+                    Point::new(low.x.min(high.x), low.y.min(high.y)),
+                    Point::new(low.x.max(high.x), low.y.max(high.y)),
+                )
+            });
+        parts.push(Part::new(id, courtyard, pins).through_board(lands));
         handed_over.push(Handed { id, pads });
     }
     if placements.iter().all(|placement| placement.locked) {
@@ -287,10 +297,12 @@ pub(crate) fn propose_placement(
             outside
                 || (0..boxes.len()).any(|other| {
                     other != index
-                        && (report.placements[other].side == report.placements[index].side
-                            || request.parts[other].through
-                            || request.parts[index].through)
-                        && !copperweft_place::overlap_depth(own, boxes[other]).is_zero()
+                        && copperweft_place::clash(
+                            (&request.parts[index], &report.placements[index]),
+                            (&request.parts[other], &report.placements[other]),
+                            Nm::ZERO,
+                        )
+                        .is_some()
                 })
         })
         .count();
@@ -526,6 +538,58 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// ★ **The placer and the placement check agree about a through-hole part**:
+    /// on the face it is not mounted on, it takes up its pins and nothing else.
+    /// A holder on the back whose pins stand in the four corners leaves the
+    /// front free between them, and the waiting components are put there.
+    #[test]
+    fn the_far_face_of_a_through_hole_part_is_free_between_its_pins() {
+        let mut board = waiting_parts();
+        let mut holder = Footprint::new("HOLDER");
+        for (name, x, y) in [
+            ("1", "-9", "-9"),
+            ("2", "9", "-9"),
+            ("3", "9", "9"),
+            ("4", "-9", "9"),
+        ] {
+            holder.pads.push(Pad::through_hole(
+                name,
+                PadShape::Rect {
+                    width: mmv("1.6"),
+                    height: mmv("1.6"),
+                },
+                pt(x, y),
+                mmv("1"),
+            ));
+        }
+        let holder = board.footprints.insert(holder);
+        board
+            .components
+            .insert(Component::new("BT1", holder, pt("0", "0")).on_side(Side::Bottom));
+        let movable: BTreeSet<ComponentId> = ["R1", "R2", "R3"]
+            .iter()
+            .map(|name| id_of(&board, name))
+            .collect();
+        let placed = propose_placement(&board, &movable, outline()).expect("a proposal");
+        assert_eq!(placed.troubled, 0, "no room was found over the holder");
+        copperweft_edit::apply(&mut board, &placed.set).expect("applied");
+        let area = outline();
+        for name in ["R1", "R2", "R3"] {
+            let own = pad_box(&board, name);
+            assert!(
+                area.contains(own.min()) && area.contains(own.max()),
+                "{name}"
+            );
+        }
+        // The check says the same of the result
+        let app = App::with(board, None, String::new());
+        assert_eq!(
+            app.placement_report()["overlapping"],
+            serde_json::json!([]),
+            "the check does not agree with the placer"
+        );
     }
 
     /// ★ The waiting components come onto the board without overlapping, and

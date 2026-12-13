@@ -33,6 +33,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{item}: 드릴 지름 {drill}이(가) 최솟값 {limit}보다 작습니다",
     ),
     (
+        "{item}: track width {width} is below the fabrication minimum {limit}",
+        "{item}: 트랙 폭 {width}이(가) 제조 최솟값 {limit}보다 작습니다",
+    ),
+    (
+        "{a} and {b} are closer than the fabrication minimum {limit}",
+        "{a}와(과) {b}의 간격이 제조 최솟값 {limit} 미만입니다",
+    ),
+    (
         "The holes of {a} and {b} are {distance} apart, less than the minimum {limit}",
         "{a}와(과) {b}의 홀 간격 {distance}이(가) 최솟값 {limit}보다 작습니다",
     ),
