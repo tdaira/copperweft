@@ -1,0 +1,364 @@
+//! The files the commands read, and what the commands say back about them.
+//!
+//! A file is written by an assistant from the guide, so a mistake in it must be
+//! refused aloud: a field the command does not know (a misspelt one is otherwise
+//! dropped without a word), and a reply handed back where a file was expected.
+//! What a command answers must be the state of the board, in the names the other
+//! commands take.
+
+use super::example::*;
+use super::*;
+use crate::antenna::AntennaSpec;
+use crate::board_tools::{OutlineSpec, SHAPED, ZoneSpec};
+use crate::circuit::CircuitSpec;
+use crate::keepouts::KeepoutsSpec;
+use crate::layout::{PlacementSpec, RulesSpec};
+use copperweft_geom::{Aabb, Contour};
+use copperweft_library::{FootprintSheet, Part, SymbolSpec};
+use copperweft_model::{CopperLayer, Provenance, Zone};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::path::Path;
+
+fn text_of(path: &Path) -> String {
+    std::fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()))
+}
+
+fn reads<T: serde::de::DeserializeOwned>(path: &Path) {
+    serde_json::from_str::<T>(&text_of(path))
+        .unwrap_or_else(|why| panic!("{}: {why}", path.display()));
+}
+
+fn each_json(dir: &Path, mut check: impl FnMut(&Path)) -> usize {
+    let mut seen = 0;
+    for entry in std::fs::read_dir(dir).unwrap_or_else(|why| panic!("{}: {why}", dir.display())) {
+        let path = entry.expect("an entry").path();
+        if path.extension().is_some_and(|ext| ext == "json") {
+            check(&path);
+            seen += 1;
+        }
+    }
+    seen
+}
+
+/// Writes `value` beside the project and returns where.
+fn written(project: &Path, name: &str, value: &Value) -> String {
+    let path = project.with_file_name(name);
+    std::fs::write(&path, value.to_string()).expect("it writes");
+    path.display().to_string()
+}
+
+/// ★ Every file of every example is read by the command it is for, with
+/// nothing in it the command does not know.
+#[test]
+fn the_files_of_the_examples_hold_only_known_fields() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for name in ["nrf54l15-flash-ifa", "loop-logger", "pattern-player"] {
+        let root = examples.join(name);
+        CircuitSpec::read(&text_of(&root.join("circuit.json")))
+            .unwrap_or_else(|why| panic!("{name}/circuit.json: {why}"));
+        reads::<PlacementSpec>(&root.join("placement.json"));
+        reads::<RulesSpec>(&root.join("rules.json"));
+        if root.join("antenna.json").exists() {
+            reads::<AntennaSpec>(&root.join("antenna.json"));
+        }
+        let sources = root.join("library-src");
+        let footprints = each_json(&sources.join("footprints"), reads::<FootprintSheet>);
+        let symbols = each_json(&sources.join("symbols"), reads::<SymbolSpec>);
+        let parts = each_json(&sources.join("parts"), reads::<Part>);
+        assert!(
+            footprints > 0 && symbols > 0 && parts > 0,
+            "{name}: nothing was read"
+        );
+    }
+}
+
+/// ★ Every JSON example in the guide is read by the command it describes.
+#[test]
+fn the_examples_in_the_guide_hold_only_known_fields() {
+    let mut kinds = BTreeSet::new();
+    let texts = std::iter::once(crate::ai::GUIDE).chain(crate::ai::TOPICS.iter().map(|one| one.1));
+    for text in texts {
+        // The odd pieces are inside a ```json fence
+        for block in text
+            .split("```")
+            .skip(1)
+            .step_by(2)
+            .filter_map(|block| block.strip_prefix("json"))
+        {
+            for value in serde_json::Deserializer::from_str(block).into_iter::<Value>() {
+                let value = value.unwrap_or_else(|why| panic!("{why}:\n{block}"));
+                let has = |key: &str| value.get(key).is_some();
+                let read = |kind: &'static str, read: Result<(), String>| {
+                    read.unwrap_or_else(|why| panic!("{kind}: {why}:\n{value}"));
+                    kind
+                };
+                fn strict<T: serde::de::DeserializeOwned>(value: &Value) -> Result<(), String> {
+                    serde_json::from_value::<T>(value.clone())
+                        .map(|_| ())
+                        .map_err(|why| why.to_string())
+                }
+                let kind = if has("kind") {
+                    read("footprint", strict::<FootprintSheet>(&value))
+                } else if has("reference_prefix") {
+                    read("symbol", strict::<SymbolSpec>(&value))
+                } else if has("mpn") {
+                    read("part", strict::<Part>(&value))
+                } else if has("keepouts") {
+                    read("keepouts", strict::<KeepoutsSpec>(&value))
+                } else if has("edge") {
+                    read("antenna", strict::<AntennaSpec>(&value))
+                } else if has("net") {
+                    read("zone", strict::<ZoneSpec>(&value))
+                } else if has("clearance") {
+                    read("rules", strict::<RulesSpec>(&value))
+                } else if value["parts"][0].get("x").is_some() {
+                    read("placement", strict::<PlacementSpec>(&value))
+                } else if has("parts") {
+                    read("circuit", CircuitSpec::read(&value.to_string()).map(|_| ()))
+                } else if has("width") || has("points") {
+                    read("outline", strict::<OutlineSpec>(&value))
+                } else {
+                    panic!("an example no command reads:\n{value}")
+                };
+                kinds.insert(kind);
+            }
+        }
+    }
+    assert_eq!(
+        kinds.into_iter().collect::<Vec<_>>(),
+        [
+            "antenna",
+            "circuit",
+            "footprint",
+            "keepouts",
+            "outline",
+            "part",
+            "placement",
+            "rules",
+            "symbol",
+            "zone"
+        ],
+        "an example is missing from the guide, or was not recognised"
+    );
+}
+
+/// ★ A field the command does not know is refused by name, not dropped: a
+/// misspelt `rotation` would otherwise place the part unrotated without a word.
+#[test]
+fn a_field_no_command_knows_is_refused() {
+    fn refused<T: serde::de::DeserializeOwned>(right: Value, at: &str, wrong: &str) {
+        serde_json::from_value::<T>(right.clone())
+            .unwrap_or_else(|why| panic!("the file as it should be: {why}: {right}"));
+        let mut file = right;
+        let inside = if at.is_empty() {
+            &mut file
+        } else {
+            file.pointer_mut(at).expect("the place")
+        };
+        inside[wrong] = json!(1);
+        let why = serde_json::from_value::<T>(file.clone())
+            .err()
+            .unwrap_or_else(|| panic!("`{wrong}` was accepted: {file}"))
+            .to_string();
+        assert!(
+            why.contains("unknown field") && why.contains(wrong),
+            "{why}"
+        );
+    }
+
+    let circuit = json!({
+        "parts": [{ "ref": "R1", "part": "R-10K" }],
+        "nets": [{ "name": "N1", "pins": ["R1.1"] }],
+    });
+    refused::<CircuitSpec>(circuit.clone(), "", "net");
+    refused::<CircuitSpec>(circuit.clone(), "/parts/0", "val");
+    refused::<CircuitSpec>(circuit, "/nets/0", "byhand");
+
+    let placement = json!({ "parts": [{ "ref": "R1", "x": "1mm", "y": "2mm", "rotation": 90 }] });
+    refused::<PlacementSpec>(placement.clone(), "", "part");
+    refused::<PlacementSpec>(placement, "/parts/0", "rotate");
+
+    refused::<RulesSpec>(json!({ "clearance": "0.2mm" }), "", "track");
+
+    refused::<OutlineSpec>(json!({ "width": "40mm", "height": "30mm" }), "", "radius");
+    let zone = json!({ "net": "GND", "layers": [1], "x": "0mm", "y": "0mm",
+                       "width": "4mm", "height": "4mm" });
+    refused::<ZoneSpec>(zone, "", "layer");
+    let keepouts = json!({ "keepouts": [{ "name": "K", "x": "0mm", "y": "0mm", "width": "4mm",
+                                          "height": "4mm", "forbid": ["via"] }] });
+    refused::<KeepoutsSpec>(keepouts.clone(), "", "keepout");
+    refused::<KeepoutsSpec>(keepouts, "/keepouts/0", "layer");
+
+    let antenna = json!({
+        "edge": "left", "strip": "7mm", "short_at": "-6mm", "height": "5mm", "length": "20mm",
+        "feed_gap": "2mm", "width": "1mm", "feed_to": "C1.1", "feed_width": "0.3mm",
+        "source": "a table",
+    });
+    refused::<AntennaSpec>(antenna, "", "vias");
+
+    refused::<FootprintSheet>(json!({ "kind": "chip", "size": "0402" }), "", "model");
+    let pads = json!({ "kind": "pads", "pads": [
+        { "name": "1", "x": "0mm", "y": "0mm", "width": "1mm", "height": "1mm" } ] });
+    refused::<FootprintSheet>(pads.clone(), "", "courtyards");
+    refused::<FootprintSheet>(pads, "/pads/0", "hole");
+    // The models written beside the dimensions are still read
+    let with_models: FootprintSheet = serde_json::from_value(
+        json!({ "kind": "chip", "size": "0402", "models": [{ "path": "a.step" }] }),
+    )
+    .expect("the models");
+    assert_eq!(with_models.models.len(), 1);
+
+    let symbol = json!({ "name": "S", "reference_prefix": "U",
+                         "pins": [{ "number": "1", "name": "A" }] });
+    refused::<SymbolSpec>(symbol.clone(), "", "prefix");
+    refused::<SymbolSpec>(symbol, "/pins/0", "kind");
+}
+
+/// ★ The reply of `circuit show` holds the circuit under `circuit`. Applied as
+/// it is, it is refused and **the circuit stays**; the object inside applies and
+/// changes nothing.
+#[test]
+fn the_reply_of_circuit_show_is_not_applied_as_a_circuit() {
+    let project = with_circuit("show-apply");
+    let shown = tool(&project, &["circuit", "show"]);
+    assert!(shown["circuit"]["parts"].is_array(), "{shown}");
+
+    let reply = written(&project, "shown.json", &shown);
+    let why = try_tool(&project, &["circuit", "apply", &reply]).expect_err("it is not a circuit");
+    assert!(why.join(" ").contains("under `circuit`"), "{why:?}");
+    let nothing = written(&project, "nothing.json", &json!({ "nets": [] }));
+    let why = try_tool(&project, &["circuit", "apply", &nothing]).expect_err("no parts");
+    assert!(why.join(" ").contains("no `parts`"), "{why:?}");
+    let app = App::open(Some(project.clone()), false);
+    assert_eq!(app.board.components.len(), 28, "the circuit was deleted");
+    assert_eq!(app.board.netlist.nets().count(), 24);
+
+    let inside = written(&project, "inside.json", &shown["circuit"]);
+    let result = tool(&project, &["circuit", "apply", &inside]);
+    assert_eq!(count(&result, "parts"), 28, "{result}");
+    assert_eq!(result["removed_parts"], json!([]), "{result}");
+}
+
+/// ★ Drawing the antenna reshapes the planes and nothing else: a zone of its
+/// own shape, one a person drew and a locked one keep their outline.
+#[test]
+fn the_antenna_reshapes_only_the_planes() {
+    let project = with_board("antenna-zones");
+    let mut app = App::open(Some(project), false);
+    let spec: AntennaSpec = serde_json::from_str(&text_of(&example().join("antenna.json")))
+        .expect("the antenna of the example");
+    let small = Contour::from_aabb(Aabb::from_corners(pt("2", "-7"), pt("10", "-1")));
+
+    let island: ZoneSpec = serde_json::from_value(json!({
+        "net": "VDD", "layers": [2], "x": "6mm", "y": "-4mm", "width": "8mm", "height": "6mm",
+    }))
+    .expect("the island");
+    app.add_shaped_zone(&island).expect("the island");
+    let ground = app.net_named("GND").expect("GND");
+    let drawn = app.board.zones.insert(
+        Zone::new(
+            small.clone(),
+            vec![CopperLayer(0)],
+            Nm::new(200_000),
+            Nm::new(150_000),
+        )
+        .with_net(ground)
+        .with_provenance(Provenance::human()),
+    );
+    // The plane of layer 3 is cut down and locked; the plane of layer 4 is only cut down
+    let plane_on = |app: &App, layer: u8| {
+        app.board
+            .zones
+            .iter()
+            .find(|(_, zone)| {
+                zone.layers == [CopperLayer(layer - 1)]
+                    && !zone.provenance.is_made_with(SHAPED)
+                    && zone.provenance.author != Author::Human
+            })
+            .map(|(id, _)| *id)
+            .expect("the plane")
+    };
+    let (kept, cut) = (plane_on(&app, 3), plane_on(&app, 4));
+    let outline = |app: &App, id| app.board.zones.get(id).expect("the zone").outline.clone();
+    let whole = outline(&app, plane_on(&app, 2));
+    for (id, locked) in [(kept, true), (cut, false)] {
+        let zone = app.board.zones.get_mut(id).expect("the plane");
+        zone.outline = small.clone();
+        zone.provenance.locked = locked;
+    }
+
+    app.draw_antenna(&spec).expect("the antenna again");
+    let shaped = app
+        .board
+        .zones
+        .values()
+        .find(|zone| zone.provenance.is_made_with(SHAPED))
+        .expect("the island");
+    assert_eq!(
+        shaped.outline.aabb(),
+        small.aabb(),
+        "the island became a plane"
+    );
+    assert_eq!(
+        outline(&app, drawn),
+        small,
+        "the person's zone was reshaped"
+    );
+    assert_eq!(outline(&app, kept), small, "the locked plane was reshaped");
+    assert_eq!(outline(&app, cut), whole, "the plane was not put back");
+}
+
+/// ★ A board without an outline is refused by `fab`, so `board check` names the
+/// missing outline in `fab_blocked_by`: an empty list means the files can be written.
+#[test]
+fn a_missing_outline_is_named_among_what_blocks_the_files() {
+    let project = scratch("fab-no-outline");
+    tool(&project, &["page", "go", "layout"]);
+    let blocked = |project: &Path| tool(project, &["board", "check"])["fab_blocked_by"].clone();
+    assert_eq!(
+        blocked(&project),
+        json!([{ "rule": "outline", "count": 1 }])
+    );
+    let out = project.with_file_name("fab");
+    let why = try_tool(&project, &["fab", &out.display().to_string()]).expect_err("no outline");
+    assert!(why.join(" ").contains("no outline"), "{why:?}");
+    assert!(!out.exists(), "something was written");
+
+    tool(&project, &["board", "outline", "30", "30"]);
+    assert_eq!(blocked(&project), json!([]));
+    tool(&project, &["fab", &out.display().to_string()]);
+}
+
+/// ★ `fine_pitch` not written leaves the per-role rules as they are, `false`
+/// puts the defaults back, and the reply says what is in force — not what the
+/// file said.
+#[test]
+fn fine_pitch_is_left_alone_unless_written_and_can_be_undone() {
+    let project = with_circuit("fine-pitch-rules");
+    tool(&project, &["page", "go", "layout"]);
+    let rules = |value: Value| {
+        let path = written(&project, "rules.json", &value);
+        tool(&project, &["board", "rules", &path])
+    };
+    let roles = || App::open(Some(project.clone()), false).rules.roles;
+    let defaults = copperweft_rules::RolePolicy::default();
+
+    assert_eq!(rules(json!({ "clearance": "0.2mm" }))["fine_pitch"], false);
+    assert_eq!(roles(), defaults);
+
+    assert_eq!(rules(json!({ "fine_pitch": true }))["fine_pitch"], true);
+    let fine = roles();
+    assert_ne!(fine, defaults);
+
+    let reply = rules(json!({ "track_width": "0.2mm" }));
+    assert_eq!(reply["fine_pitch"], true, "{reply}");
+    assert_eq!(
+        roles(),
+        fine,
+        "a file without it changed the per-role rules"
+    );
+
+    assert_eq!(rules(json!({ "fine_pitch": false }))["fine_pitch"], false);
+    assert_eq!(roles(), defaults);
+}

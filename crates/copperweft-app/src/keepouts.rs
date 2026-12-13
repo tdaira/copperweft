@@ -31,12 +31,14 @@ pub(crate) const MARK: &str = "board keepout";
 
 /// What `board keepout` reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct KeepoutsSpec {
     pub(crate) keepouts: Vec<KeepoutSpec>,
 }
 
 /// One keepout: a rectangle (`x`, `y` its centre) or a polygon (`points`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct KeepoutSpec {
     /// What it is called. The DRC names it in a violation, and it is what
     /// `remove` and a later `board keepout` find it by.

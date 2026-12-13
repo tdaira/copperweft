@@ -413,7 +413,10 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             Ok(json!({ "circuit": app.circuit_spec() }))
         }
         ["circuit", "apply", path] => {
-            let spec: crate::circuit::CircuitSpec = read_json(path)?;
+            let text =
+                std::fs::read_to_string(path).map_err(|why| vec![format!("{path}: {why}")])?;
+            let spec = crate::circuit::CircuitSpec::read(&text)
+                .map_err(|why| vec![format!("{path}: {why}")])?;
             let library = open_library(library_root)?;
             let mut app = open(project)?;
             let mut result = app.apply_circuit(&spec, &library)?;

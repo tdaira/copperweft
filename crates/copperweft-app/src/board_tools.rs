@@ -141,6 +141,7 @@ impl ShapeSpec {
 
 /// What `board outline <outline.json>` reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct OutlineSpec {
     #[serde(flatten)]
     pub(crate) shape: ShapeSpec,
@@ -148,6 +149,7 @@ pub(crate) struct OutlineSpec {
 
 /// What `board zone add <zone.json>` reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ZoneSpec {
     pub(crate) net: String,
     /// Copper layers, 1 the front.
@@ -203,11 +205,17 @@ fn filled_mm2(zone: &Zone) -> f64 {
 /// sometimes wanted midway).
 pub(crate) const FAB_STOPPERS: [&str; 3] = ["clearance", "keepout", "edge_clearance"];
 
+/// What a board without an outline is blocked by, in the list of [`fab_blockers`].
+pub(crate) const NO_OUTLINE: &str = "outline";
+
 /// What stops the fabrication files from being written: the count of each
-/// kind of violation in [`FAB_STOPPERS`]. Empty: they may be written.
-pub(crate) fn fab_blockers(report: &copperweft_drc::DrcReport) -> Vec<Value> {
+/// kind of violation in [`FAB_STOPPERS`], and a missing outline
+/// ([`NO_OUTLINE`], counted once). Empty: they may be written — everything
+/// [`App::fab_refusal`] refuses for is here.
+pub(crate) fn fab_blockers(report: &copperweft_drc::DrcReport, has_outline: bool) -> Vec<Value> {
     fab_stopping(report)
         .into_iter()
+        .chain((!has_outline).then_some((NO_OUTLINE, 1)))
         .map(|(rule, count)| json!({ "rule": rule, "count": count }))
         .collect()
 }

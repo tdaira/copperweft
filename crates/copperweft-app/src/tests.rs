@@ -4708,6 +4708,7 @@ mod circuit_apply;
 mod example;
 mod example_board;
 mod example_library;
+mod input_files;
 mod kicad_import;
 mod pages;
 mod sheet_editing;

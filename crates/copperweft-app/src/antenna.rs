@@ -72,6 +72,7 @@ pub(crate) enum Edge {
 
 /// The dimensions of an inverted-F antenna. Lengths are written like `"19mm"`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AntennaSpec {
     /// The edge to place it on.
     pub(crate) edge: Edge,
