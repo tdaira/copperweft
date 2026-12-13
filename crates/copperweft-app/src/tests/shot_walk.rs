@@ -234,6 +234,18 @@ fn shot_walk() {
     window.save("55-corner-cut-away");
     assert!(window.find("Unplaced 1").is_some(), "{:?}", window.texts());
 
+    // --- A changed limit is a change to save: the top bar says "Unsaved"
+    let mut app = demo(&mut window);
+    assert!(!app.is_modified());
+    tab(&mut window, &mut app, "Rules");
+    retype_beside(&mut window, &mut app, "Minimum clearance", "0.127", "0.1");
+    assert_eq!(app.rules.fab.min_clearance, mmv("0.1"));
+    assert!(
+        app.is_modified(),
+        "a changed limit was not counted as a change"
+    );
+    assert!(window.find("● Unsaved").is_some(), "{:?}", window.texts());
+
     // --- 7. A project whose footprint is no longer what the library holds
     if let Some(path) = std::env::var_os("COPPERWEFT_OPEN") {
         let mut app = App::open(Some(std::path::PathBuf::from(path)), false);

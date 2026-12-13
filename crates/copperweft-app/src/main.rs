@@ -461,7 +461,7 @@ impl Rules {
     /// the order of [`Self::fab_limits`].
     fn fab_text(&self) -> [String; 6] {
         let mut fab = self.fab.clone();
-        Self::fab_limits(&mut fab).map(|limit| limit.to_string())
+        Self::fab_limits(&mut fab).map(|limit| millimetres(*limit))
     }
 
     /// The six limits of a profile, in the order the window lists them.
@@ -479,7 +479,7 @@ impl Rules {
     /// Each listed role's own clearance and track width as its fields show
     /// them. Empty where the role has none and takes the default dimension.
     fn role_text(&self) -> std::collections::BTreeMap<copperweft_model::NetRole, [String; 2]> {
-        let shown = |value: Option<Nm>| value.map_or_else(String::new, |value| value.to_string());
+        let shown = |value: Option<Nm>| value.map_or_else(String::new, millimetres);
         self.dimensioned_roles()
             .into_iter()
             .map(|role| {
@@ -677,6 +677,12 @@ const POLYGON_SLACK: Nm = Nm::new(5_000);
 
 /// The amount of one wheel notch (points). The default egui uses to turn 1 line into points.
 const WHEEL_NOTCH: f32 = 40.0;
+
+/// A length as a field under a "(mm)" heading shows it: the number alone.
+fn millimetres(value: Nm) -> String {
+    let text = value.to_string();
+    text.strip_suffix("mm").unwrap_or(&text).to_owned()
+}
 
 /// A refusal to write the fabrication files, as the bottom bar says it.
 fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {

@@ -505,7 +505,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
         "基板メーカーが作れる下限。これを下回る銅があると発注ファイルは書き出されない。値は基板メーカーの製造基準表から写す。",
     ),
-    ("Dimensions by role", "役割ごとの寸法"),
+    ("Dimensions by role (mm)", "役割ごとの寸法 (mm)"),
     (
         "Fine pitch (ICs below 0.5 mm pitch)",
         "ファインピッチ（0.5 mm ピッチ未満の IC）",

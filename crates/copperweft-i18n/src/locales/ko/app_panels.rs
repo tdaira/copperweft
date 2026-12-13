@@ -520,7 +520,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
         "기판 제조사가 만들 수 있는 하한입니다. 이보다 작은 구리가 있으면 제조 파일을 쓰지 않습니다. 값은 기판 제조사의 제조 능력표에서 가져오세요.",
     ),
-    ("Dimensions by role", "역할별 치수"),
+    ("Dimensions by role (mm)", "역할별 치수 (mm)"),
     (
         "Fine pitch (ICs below 0.5 mm pitch)",
         "파인 피치 (0.5 mm 피치 미만의 IC)",

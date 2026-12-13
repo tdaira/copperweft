@@ -1008,6 +1008,7 @@ impl App {
     }
 
     fn rules_tab(&mut self, ui: &mut egui::Ui) {
+        let before = self.rules.clone();
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();
@@ -1108,6 +1109,11 @@ impl App {
                 self.invalidate_drc();
             }
         });
+        // **A changed rule is a change to save**: the limits decide whether the
+        // fabrication files are written, so leaving without saving must ask
+        if self.rules != before {
+            self.extra_edits += 1;
+        }
     }
 
     /// What the board house can make. **Everything that stops the fabrication
@@ -1163,7 +1169,7 @@ impl App {
     /// The clearance and track width each role carries, and the switch between
     /// the two sets they start from.
     fn roles_card(&mut self, ui: &mut egui::Ui) {
-        theme::card(ui, tr!("Dimensions by role"), |ui| {
+        theme::card(ui, tr!("Dimensions by role (mm)"), |ui| {
             let mut fine_pitch = self.rules.fine_pitch;
             if theme::switch(
                 ui,
@@ -1220,7 +1226,7 @@ impl App {
                     let changed = ui
                         .add(
                             egui::TextEdit::singleline(&mut text[column])
-                                .hint_text(defaults[column].to_string())
+                                .hint_text(crate::millimetres(defaults[column]))
                                 .desired_width(f32::INFINITY),
                         )
                         .changed();

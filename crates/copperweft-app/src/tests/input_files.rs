@@ -513,7 +513,7 @@ fn the_fab_limits_are_set_saved_and_decide_what_stops_the_files() {
     let reopened = App::open(Some(project.clone()), false);
     assert_eq!(reopened.rules.fab.min_track_width, mmv("0.09"));
     assert_eq!(reopened.rules.fab.min_drill, standard.min_drill);
-    assert_eq!(reopened.fab_text[0], "0.09mm");
+    assert_eq!(reopened.fab_text[0], "0.09");
     let after = check();
     assert_eq!(after["fab"]["min_track_width"], "0.09mm", "{after}");
     assert_eq!(after["fab_blocked_by"], json!([]));

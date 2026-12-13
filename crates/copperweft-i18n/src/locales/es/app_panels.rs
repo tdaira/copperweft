@@ -547,7 +547,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
         "Lo que el fabricante de la placa puede hacer. El cobre por debajo de estos valores detiene los archivos de fabricación. Tome los valores de la tabla de capacidades del fabricante.",
     ),
-    ("Dimensions by role", "Dimensiones por rol"),
+    ("Dimensions by role (mm)", "Dimensiones por rol (mm)"),
     (
         "Fine pitch (ICs below 0.5 mm pitch)",
         "Paso fino (CI con paso inferior a 0,5 mm)",

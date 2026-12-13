@@ -490,7 +490,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
         "板厂能够制造的下限。铜箔低于这些值时不会输出生产文件。数值请取自板厂的工艺能力表。",
     ),
-    ("Dimensions by role", "按用途的尺寸"),
+    ("Dimensions by role (mm)", "按用途的尺寸 (mm)"),
     (
         "Fine pitch (ICs below 0.5 mm pitch)",
         "细间距（引脚间距小于 0.5 mm 的 IC）",
