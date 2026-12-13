@@ -273,7 +273,8 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                 continue;
             }
             let b = &input.items[j];
-            if !b.kind.is_copper() || a.same_net_as(b) || same_pin(a, b) {
+            if !b.kind.is_copper() || a.same_net_as(b) || same_pin(a, b) || joined_without_net(a, b)
+            {
                 continue;
             }
             // **A pair that may be joined (a net tie) is not checked for clearance against each other.**
@@ -399,6 +400,19 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
 /// is on a net, so they are never measured against each other.
 fn same_pin(a: &DrcItem, b: &DrcItem) -> bool {
     matches!(a.reference, ItemRef::Pad { .. }) && a.reference == b.reference
+}
+
+/// Whether both are drawn copper with no net that touches: a track begun on bare
+/// board and the via dropped on it, two such tracks meeting at a point.
+///
+/// **Copper that is on no net and joined is one conductor**: there are no two nets
+/// for it to short. Apart but too close, it is still reported, and so is anything
+/// it touches that has a net.
+fn joined_without_net(a: &DrcItem, b: &DrcItem) -> bool {
+    let drawn = |item: &DrcItem| {
+        item.net.is_none() && matches!(item.reference, ItemRef::Track(_) | ItemRef::Via(_))
+    };
+    drawn(a) && drawn(b) && violates_clearance(&a.shape, &b.shape, Nm::new(1))
 }
 
 /// The largest clearance the rules and net classes can require. Used as the search radius of the index.
@@ -1234,6 +1248,38 @@ mod tests {
             other
         }];
         assert_eq!(found(&two_parts).len(), 1, "{:?}", found(&two_parts));
+    }
+
+    /// **Copper on no net that touches is one conductor**: a track begun on bare
+    /// board is not reported against the via dropped on it. Apart but too close it
+    /// is still said, and so is touching copper that has a net.
+    #[test]
+    fn joined_copper_with_no_net_is_not_measured_against_itself() {
+        let bare = |id: u64, shape: Polygon| {
+            let mut item = track(id, shape, "X");
+            item.net = None;
+            item.net_class = None;
+            item
+        };
+        let found = |items: &[DrcItem]| -> usize {
+            let set = rules();
+            check(&DrcInput::new(items, &set, 4)).violations.len()
+        };
+        let joined = vec![
+            bare(1, square("0", "0", "1", "1")),
+            bare(2, square("0.5", "0", "2", "1")),
+        ];
+        assert_eq!(found(&joined), 0, "one conductor against itself");
+        let apart = vec![
+            bare(1, square("0", "0", "1", "1")),
+            bare(2, square("1.05", "0", "2", "1")),
+        ];
+        assert_eq!(found(&apart), 1, "a gap of 0.05mm");
+        let onto_a_net = vec![
+            bare(1, square("0", "0", "1", "1")),
+            track(2, square("0.5", "0", "2", "1"), "A"),
+        ];
+        assert_eq!(found(&onto_a_net), 1, "bare copper across a net");
     }
 
     /// **Copper placed in a board keepout is a violation.** Outside it, nothing is said.

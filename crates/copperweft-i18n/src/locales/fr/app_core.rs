@@ -154,6 +154,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "Zone interdite"),
     ("Board edge", "Bord de la carte"),
     (
+        "Fab minimum track width",
+        "Largeur de piste minimale du fabricant",
+    ),
+    ("Fab minimum clearance", "Isolement minimal du fabricant"),
+    (
         "{label} violations: {count}",
         "Violations ({label})\u{a0}: {count}",
     ),

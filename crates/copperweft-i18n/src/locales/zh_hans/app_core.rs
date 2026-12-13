@@ -120,6 +120,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clearance", "间距"),
     ("Keepout", "禁布区"),
     ("Board edge", "板边"),
+    ("Fab minimum track width", "工厂最小线宽"),
+    ("Fab minimum clearance", "工厂最小间距"),
     ("{label} violations: {count}", "{label}违规：{count}"),
     ("No board outline", "没有板框"),
     (

@@ -141,6 +141,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clearance", "Abstand"),
     ("Keepout", "Sperrfläche"),
     ("Board edge", "Platinenrand"),
+    (
+        "Fab minimum track width",
+        "Mindestleiterbahnbreite des Fertigers",
+    ),
+    ("Fab minimum clearance", "Mindestabstand des Fertigers"),
     ("{label} violations: {count}", "Verstöße ({label}): {count}"),
     ("No board outline", "Kein Platinenumriss"),
     (

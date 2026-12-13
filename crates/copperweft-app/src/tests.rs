@@ -4316,6 +4316,7 @@ mod loop_logger;
 mod pattern_player;
 
 pub(crate) mod shot;
+mod shot_walk;
 
 /// The board owns its stackup, so the window follows whatever number of layers it has.
 mod layer_counts {

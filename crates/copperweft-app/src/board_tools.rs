@@ -198,12 +198,19 @@ fn filled_mm2(zone: &Zone) -> f64 {
 }
 
 /// The kinds of violation that stop the fabrication files. **The one list**, for
-/// the window's button and for `fab`: shorts, intrusions into keepouts, and
-/// copper at or beyond the edge of the board. Each is a board that comes back
+/// the window's button and for `fab`: shorts, intrusions into keepouts,
+/// copper at or beyond the edge of the board, and copper below the fab's own
+/// minimum width or clearance. Each is a board that comes back
 /// from the fab not working, or is not what was drawn — a track outside the
 /// outline is milled away. Unrouted connections do not stop it (output is
 /// sometimes wanted midway).
-pub(crate) const FAB_STOPPERS: [&str; 3] = ["clearance", "keepout", "edge_clearance"];
+pub(crate) const FAB_STOPPERS: [&str; 5] = [
+    "clearance",
+    "keepout",
+    "edge_clearance",
+    "fab_track_width",
+    "fab_clearance",
+];
 
 /// What a board without an outline is blocked by, in the list of [`fab_blockers`].
 pub(crate) const NO_OUTLINE: &str = "outline";
@@ -967,6 +974,34 @@ mod tests {
                 .is_inside_or_boundary()
         );
         assert!(outline.contains_point(pt("0", "5")).is_inside_or_boundary());
+    }
+
+    /// ★ Copper below what the fab can make stops the fabrication files, whatever
+    /// the rules allow: a track narrower than the fab's minimum is said by
+    /// `board check`, by `fab` and by the window, and nothing is written.
+    #[test]
+    fn copper_below_the_fabs_minimum_stops_the_files() {
+        let mut app = board();
+        assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+
+        let mut thin = track(&app, "N1", Author::Agent, vec![pt("-5", "0"), pt("0", "0")]);
+        thin.width = mmv("0.05");
+        app.board.tracks.insert(thin);
+        assert_eq!(
+            app.board_check()["fab_blocked_by"],
+            json!([{ "rule": "fab_track_width", "count": 1 }])
+        );
+
+        let dir = std::env::temp_dir().join(format!("cw-fab-minimum-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let why = app.write_fab(&dir).expect_err("refused");
+        assert!(why[0].contains("fab_track_width violations"), "{why:?}");
+        let told = crate::fab_refusal_told(&app.fab_refusal().expect("refused"));
+        assert!(
+            told.contains("Fab minimum track width violations"),
+            "{told}"
+        );
+        assert!(!dir.exists(), "something was written");
     }
 
     /// ★ Two nets joined on purpose are a short until they are made a pair; the
