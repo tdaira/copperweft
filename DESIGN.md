@@ -282,7 +282,9 @@ rule or a net class allows. A rule below the fab's minimum is not clamped; the
 copper drawn to it is reported, as `fab_track_width` (a track narrower than
 the minimum; a neck-down is allowed down to it) or `fab_clearance` (two nets
 closer than the minimum). Two pads of one component with the same number are
-one pin, and are never reported against each other.
+one pin, and are never reported against each other; nor is drawn copper on
+no net against the net-less copper it touches (a track begun on bare board
+and the via dropped on it).
 
 ## Checks
 
@@ -543,10 +545,11 @@ span, `drill_<from>_<to>.xln`, beside the through file `drill_1_<n>.xln`.
 **There is one way out to the board house**, for the window's "Fabrication
 files" button and for the `fab` command (`write_fab_files`). The zones are
 refilled first, so that the check is of the copper that would be written. A
-board with no outline is refused, and the files wait for three kinds of
-error: copper of two nets closer than the required clearance (a short
-included), copper in a keepout, and copper closer to the board edge than the
-fab's edge clearance (`board_tools::FAB_STOPPERS`) — each is a board that comes back not
+board with no outline is refused, and the files wait for these errors:
+copper of two nets closer than the required clearance (a short included),
+copper in a keepout, copper closer to the board edge than the fab's edge
+clearance, and a track or a gap below the fab's minimum
+(`board_tools::FAB_STOPPERS`) — each is a board that comes back not
 working, or not as drawn. Unrouted connections do not stop the output.
 
 ## The window

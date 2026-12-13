@@ -135,6 +135,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clearance", "이격 거리"),
     ("Keepout", "금지 영역"),
     ("Board edge", "기판 가장자리"),
+    ("Fab minimum track width", "제조 한계 배선 폭"),
+    ("Fab minimum clearance", "제조 한계 간격"),
     ("{label} violations: {count}", "{label} 위반: {count}건"),
     ("No board outline", "기판 외곽선이 없음"),
     (

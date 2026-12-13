@@ -221,8 +221,9 @@ copper and drill files another export left there under other layer numbers.
 The zones are refilled and the board is checked first. Nothing is written, and
 the status bar says why, while the board has no outline, or while copper of two
 nets is closer than the required clearance (a short included), copper is in a
-keepout, or copper is too close to the board's edge. Unrouted connections do
-not stop it.
+keepout, copper is too close to the board's edge, or a track or a gap is
+below what the fab can make (0.127 mm), whatever the rules allow. Unrouted
+connections do not stop it.
 
 ## The 3D page
 
@@ -433,6 +434,7 @@ writes every tab and tool to `target/shots/` as images:
 
 ```sh
 cargo test -p copperweft-app shots -- --ignored --nocapture
+cargo test -p copperweft-app shot_walk -- --ignored --nocapture   # routes, exports and changes language, and checks the board after each step
 ```
 
 The pictures on this page are made by the `png` commands in the table above.

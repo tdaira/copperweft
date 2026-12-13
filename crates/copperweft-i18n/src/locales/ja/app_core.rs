@@ -126,6 +126,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clearance", "クリアランス"),
     ("Keepout", "キープアウト"),
     ("Board edge", "基板端"),
+    ("Fab minimum track width", "製造限界の線幅"),
+    ("Fab minimum clearance", "製造限界のクリアランス"),
     ("{label} violations: {count}", "{label}違反 {count} 件"),
     ("No board outline", "基板の外形が無い"),
     (

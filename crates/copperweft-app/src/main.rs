@@ -533,8 +533,8 @@ fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
             "Cannot export: {why}",
             why = tr!("Draw the board outline first")
         ),
-        // **Shorts, intrusions into keepouts and copper at the board edge stop the
-        // output.** Unrouted connections do not (sometimes output is wanted midway).
+        // **Shorts, intrusions into keepouts, copper at the board edge and copper
+        // below the fab's minimum stop the output.** Unrouted connections do not (sometimes output is wanted midway).
         // A missing outline is said with them, first: everything to fix at once
         FabRefusal::Board {
             no_outline,
@@ -547,6 +547,8 @@ fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
                     let label = match *rule {
                         "clearance" => tr!("Clearance"),
                         "keepout" => tr!("Keepout"),
+                        "fab_track_width" => tr!("Fab minimum track width"),
+                        "fab_clearance" => tr!("Fab minimum clearance"),
                         _ => tr!("Board edge"),
                     };
                     tr!("{label} violations: {count}", label = label, count = *count)

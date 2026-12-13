@@ -136,6 +136,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "Área restrita"),
     ("Board edge", "Borda da placa"),
     (
+        "Fab minimum track width",
+        "Largura mínima de trilha do fabricante",
+    ),
+    ("Fab minimum clearance", "Espaçamento mínimo do fabricante"),
+    (
         "{label} violations: {count}",
         "{label} — violações: {count}",
     ),
