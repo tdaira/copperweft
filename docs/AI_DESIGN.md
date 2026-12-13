@@ -118,6 +118,7 @@ The reply is one JSON object. If `ok` is false, `problems` lists the reasons. On
 changes and saves (the window reloads the saved project). Lengths are written like `"0.4mm"`:
 in a file, a string with its unit (a JSON number is refused); on the command line, millimetres,
 written `6` or `6mm`. A file with a field the command does not know is refused (check the spelling against this guide).
+`copperweft-app --help` prints the forms of the command line; an option before `lib` / `do` is refused.
 
 The library is at `--library`; without it, at the environment variable `COPPERWEFT_LIBRARY`;
 without that, at `library/` next to the project (`do`) or in the current folder (`lib`).
@@ -163,7 +164,7 @@ dimensions and the arrangement from them; they are not imported as they are.
 |---|---|
 | `lib list` / `lib search <term>` / `lib show <mpn>` | Find parts; look at the pins and pads |
 | `lib import-symbols <where> [names…]` | Imports KiCad symbols. `<where>` is a `.kicad_sym` file or an **https URL**. If names follow, only those are imported (some libraries hold several hundred in one file). `footprint_named_by` in the reply is the footprint each symbol points to |
-| `lib import-footprint <where>` | Imports a KiCad footprint. `<where>` is a `.kicad_mod` file or an **https URL** |
+| `lib import-footprint <where>` | Imports a KiCad footprint. `<where>` is a `.kicad_mod` file or an **https URL**. `not_read` in the reply lists what in the file could not be represented (empty: everything was read) |
 | `lib author-footprint <name> <spec.json>` | Draws a footprint from dimensions. To give the part a 3D model, add `"models": [{"path": "${KICAD10_3DMODEL_DIR}/<library>.3dshapes/<name>.step"}]` to the spec (the path of a STEP file as a KiCad footprint writes it; `offset` in mm, `scale` and `rotate` in degrees are optional, three numbers each). The model's x and y are the footprint's, with pin 1 where the footprint has it |
 | `lib author-symbol <spec.json>` | Draws a symbol from a pin table |
 | `lib basic-symbol <kind> <name>` | A basic two-pin symbol (`resistor` `capacitor` `inductor` `ferrite` `crystal` `led` `diode`), and `single_pin` |
@@ -196,7 +197,7 @@ commands the URL of a "view this file" page on GitHub / GitLab (`/blob/`) may be
 
 | Command | What it does |
 |---|---|
-| `do P status` | Overview (number of components, number of tracks, the work left on the board `board_left`) |
+| `do P status` | Overview (number of components, number of tracks, the work left on the board `board_left`, and `footprints_differ_from_library`: footprints on the board that are no longer what the library holds) |
 | `do P ai "<instruction>"` | Does from a terminal what the window's AI bar does (runs the AI with the instruction taken as being about the page that was last looked at). **The AI itself does not run this** |
 | `do P page show` / `do P page go <page>` | The page shown first the next time the window is opened (`schematic` `layout`). **Every command can be run on either page**, so the AI does not need to run this |
 | `do P circuit show` | Prints the current circuit under `circuit` in the reply. To change it, write **the object inside `circuit`** (`parts` and `nets`) to a file, not the whole reply; `circuit apply` refuses a file with no `parts` |
@@ -258,7 +259,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
 | `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
-| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
+| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_track_width` and `fab_clearance` are copper below the fab's own minimum, whatever the rules allow. `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
 | `do P board png <out.png> [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board |
 | `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
 | `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout or board-edge (`edge_clearance`) violation remains.** Unrouted nets do not stop it; the reply counts them |

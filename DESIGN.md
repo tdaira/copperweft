@@ -75,8 +75,8 @@ Above the base (`units`, `geom`, `model`), the dependencies are few:
 `drc → rules`, `circuit → rules`, `view → edit`, `library → io-kicad`,
 `project → circuit, rules`, `render → circuit, edit, view`, `solid → fab`. The
 application sits on top of the rest. `i18n` depends on nothing, and every crate
-that words a sentence for the window depends on it, except `autoroute`: its
-reason for a run it cannot start is shown untranslated.
+that words a sentence for the window depends on it. `autoroute` does not: the
+application words the reason for a run that cannot start from the error's kind.
 
 | Crate | What it holds |
 |-------|---------------|
@@ -140,8 +140,7 @@ what; the schematic and the layout are two views of it
 `Stackup` lists the copper layers from top to bottom and the dielectrics between
 them. **The board owns it, so the number of layers is a property of the design**
 and not of the program: checks, zone fill, the router, the layer list in the
-window and the fabrication output all read `board.stackup` (two places still
-assume four layers; see [Known limits](#known-limits)). A board may have 1 to
+window and the fabrication output all read `board.stackup`. A board may have 1 to
 32 copper layers (`Stackup::MAX_LAYERS`); a new one starts with four.
 
 A layer is a number (`CopperLayer`, 0 = top), and the bottom is always the last
@@ -192,9 +191,7 @@ by [the antenna](#the-antenna-that-is-not-in-the-netlist):
 | `Manual` | The person has made this connection. Add nothing, remove nothing, and do not show it as unrouted |
 
 The router passes over a pin marked `Manual`, and the DRC does not report it
-as unconnected. The type also has a third value, `Partial` (the person did
-part of it; the router completes the rest); nothing in the program sets it.
-Read from a file, it is routed like `Auto` and not reported as unconnected.
+as unconnected, nor is it counted or drawn as unrouted.
 
 ### Net roles
 
@@ -280,10 +277,12 @@ would allow a file whose policy was edited but whose old rules remain, and would
 lose the reason behind each number.
 
 The fabrication limits (`FabProfile`: minimum track, clearance, drill, annular
-ring, edge clearance, hole spacing) are checked beside the rules: drill,
-annular ring, edge clearance and hole spacing directly, the minimum track as
-the floor for a neck-down, and the minimum clearance between pads of one
-component.
+ring, edge clearance, hole spacing) are checked beside the rules, whatever a
+rule or a net class allows. A rule below the fab's minimum is not clamped; the
+copper drawn to it is reported, as `fab_track_width` (a track narrower than
+the minimum; a neck-down is allowed down to it) or `fab_clearance` (two nets
+closer than the minimum). Two pads of one component with the same number are
+one pin, and are never reported against each other.
 
 ## Checks
 
@@ -371,9 +370,9 @@ lies under the ones on the front — a coin-cell holder under the circuit it
 powers — so the placer, the placement check (`overlapping`, and "piled at the
 same point" as the mark of unplaced) and the spread before routing
 (`board spread`) each compare only what stands on the same face. A component
-with pins through the board stands on both: for the check and the spread it
-takes up its pins on the far face, each by itself, and the board between them
-is free; the placer keeps its whole courtyard clear on both faces.
+with pins through the board stands on both: for the check, the spread and the
+placer it takes up its pins on the far face, each by itself, and the board
+between them is free.
 
 Locked parts are not candidates for moving at all; that is structural, not a
 check afterwards. The annealer uses its own seeded generator, so the same input
@@ -461,8 +460,11 @@ myboard.cwft/
   `Provenance::is_regenerable`, so there is no extra state to keep in step.
 - **Footprints are held by reference**, plus a copy and a digest. A bare
   reference would let a library update silently change what an old board
-  means; with the copy, loading always gives the same shape. The digest in
-  `library.json` records what the copy was.
+  means; with the copy, loading always gives the same shape. When a project
+  is opened, each copy is compared with the part library's footprint of the
+  same name, and the ones that differ are named (in the window's status line
+  and as `footprints_differ_from_library` in `status`). Nothing is updated by
+  itself.
 - **One format, version 1.** A project that states any other version is
   refused: reading it would silently drop settings this build does not know.
 - **Which files must be there is fixed.** `project.json` (with the stackup),
@@ -507,7 +509,8 @@ Footprints that cannot be downloaded are generated from dimensions
 author-symbol` builds a symbol from a pin table).
 Footprint features the model cannot represent (slotted holes, split custom
 shapes, per-pad zone connection, special pad attributes) are returned as
-`Unsupported` and shown by `lib verify` and `lib put-part`.
+`Unsupported` and shown by `lib import-footprint` (`not_read`), `lib verify`
+and `lib put-part`.
 
 ## Fabrication output
 
@@ -529,10 +532,13 @@ The writers are verified by reading back. The Gerber and Excellon readers exist
 for that: write a board, read the result, and compare the geometry — and what
 it connects — with the board that was written. They are written for what the
 writers produce (millimetres, the 3.4 and 3.3 coordinate formats, circular
-apertures, straight segments, regions, the X2 file function). The Gerber
-reader answers `Unsupported` to another coordinate format, unit, aperture
-shape or file function and to an arc; other commands it does not know, and
-everything in an Excellon header, are skipped.
+apertures, straight segments, regions, the X2 file function). Both
+readers answer `Unsupported`, naming the command, to anything the writers do
+not produce: another coordinate format or unit, an aperture macro, an arc,
+step-and-repeat, an Excellon header in inches.
+
+A via that does not go through the whole board is drilled in a file of its own
+span, `drill_<from>_<to>.xln`, beside the through file `drill_1_<n>.xln`.
 
 **There is one way out to the board house**, for the window's "Fabrication
 files" button and for the `fab` command (`write_fab_files`). The zones are
@@ -694,10 +700,10 @@ The choice is not saved.
 - **Only what a person reads in the window is translated.** The command-line
   tools, their JSON, error types' messages, the guide given to the AI and
   everything written to a design file stay in English, so that a design and a
-  script mean the same on every machine; the log in `workflow.json` holds what
-  the window said, in the window's language. Code does not recognise a
-  sentence — what must be recognised is a flag or a type — with the one
-  exception listed under [Known limits](#known-limits).
+  script mean the same on every machine. The log in `workflow.json` holds what
+  the person and the assistant wrote as they wrote it, and the window's own
+  notes (stopped, reverted, failed) as a kind that is worded when shown. Code does
+  not recognise a sentence: what must be recognised is a flag or a type.
 - **Fonts follow the language.** Chinese, Japanese and Korean text is set in
   the system's font for that script, placed first so that Latin letters and
   digits on the same line share its metrics; the other scripts are loaded
@@ -804,28 +810,10 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
   the tests read the fabrication files back as plain shapes, which is stricter;
   the checks themselves are not.
 - Every via the program places goes through the whole board. Blind and buried
-  vias are kept if a design has them, but cannot be drawn, and the drill file
-  drills every via through the whole board.
+  vias are kept if a design has them, and drilled in files of their own span,
+  but cannot be drawn.
 - Changing the number of layers resets the dielectrics to the standard build;
   their thickness and material cannot be edited in the window.
-- Two places assume four layers whatever the stackup says: the role policy's
-  generated "top layer only" rules name the inner layers of a four-layer
-  board, and zone fill evaluates rules scoped to outer or inner layers as if
-  there were four.
-- A rule or net class below the fabrication minimum for track width or
-  clearance is neither clamped nor reported.
-- The placer keeps a through-hole part's whole courtyard clear on both faces,
-  though the placement check and `board spread` count only its pins on the far
-  face.
-- The project's copy of a footprint is not compared with the part library, so
-  a footprint updated in the library is not noticed.
-- The Gerber and Excellon readers skip commands they do not know instead of
-  refusing them, and the Excellon reader does not check the header: a file in
-  inches or another digit format is read as metric 3.3.
-- The AI log in `workflow.json` holds text in the window's language, and that
-  the person stopped the assistant is recognised by the sentence that says so.
-- A replacement AI command is told the guide is in its system prompt, which
-  is true only of the default command.
 - Differential pairs, length matching and impedance-controlled widths are not
   implemented.
 - The inverted-F antenna is drawn from dimensions; resonance and matching are
