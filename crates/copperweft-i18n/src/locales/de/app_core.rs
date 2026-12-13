@@ -28,6 +28,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Cannot route: {why}", "Routen nicht möglich: {why}"),
     (
+        "the routing grid's pitch is zero or negative",
+        "das Raster des Routing-Gitters ist null oder negativ",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "es gibt keine Fläche oder Lage zum Routen",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "das Routing-Gitter ist zu groß ({nodes} Zellen); ein gröberes Raster verwenden",
+    ),
+    (
         "Accepted {count} changes",
         "Übernommene Änderungen: {count}",
     ),
@@ -130,6 +142,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "Sperrfläche"),
     ("Board edge", "Platinenrand"),
     ("{label} violations: {count}", "Verstöße ({label}): {count}"),
+    ("No board outline", "Kein Platinenumriss"),
     (
         "{violations}. Fix them before exporting",
         "{violations}. Vor dem Export beheben",

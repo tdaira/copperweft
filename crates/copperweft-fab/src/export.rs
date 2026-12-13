@@ -346,10 +346,26 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     }
 
     // Drill. The holes of vias and of leaded components.
+    //
+    // **One file per span of layers.** A via that does not go through the whole board
+    // (blind or buried; such a board comes from an imported file) is drilled only
+    // between the layers its pads are flashed on: in the through file it would come
+    // back as a hole through every layer, with no pad on the others.
     let mut drill = DrillFile::new(true);
     drill.layer_span = Some((1, total));
+    let mut partial: BTreeMap<(u8, u8), DrillFile> = BTreeMap::new();
     for (_, via) in board.vias.iter() {
-        drill.holes.push(DrillHole {
+        let span = (via.from.min(via.to).0 + 1, via.from.max(via.to).0 + 1);
+        let file = if span.0 <= 1 && span.1 >= total {
+            &mut drill
+        } else {
+            partial.entry(span).or_insert_with(|| DrillFile {
+                plated: true,
+                layer_span: Some(span),
+                holes: Vec::new(),
+            })
+        };
+        file.holes.push(DrillHole {
             at: via.at,
             diameter: via.drill,
         });
@@ -372,10 +388,12 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
         creation_date: options.creation_date.clone(),
         ..ExcellonOptions::default()
     };
-    out.insert(
-        drill.suggested_file_name(),
-        write_drill(&frame.drill(&drill), &drill_options).map_err(err)?,
-    );
+    for file in core::iter::once(&drill).chain(partial.values()) {
+        out.insert(
+            file.suggested_file_name(),
+            write_drill(&frame.drill(file), &drill_options).map_err(err)?,
+        );
+    }
 
     // Assembly. `rows_from_board` takes the same frame from the board.
     let rows = rows_from_board(board);
@@ -693,6 +711,69 @@ mod tests {
             .expect("drill");
         let drill = crate::excellon::read_drill(&files[name]).expect("read back");
         assert_eq!(drill.holes.len(), 2, "should be 1 via + 1 lead");
+    }
+
+    /// ★ A via that does not go through the whole board is drilled in a file of its own
+    /// span, not in the through file: there it would be made as a hole through every
+    /// layer. A board of through vias only writes the one file it always did.
+    #[test]
+    fn a_blind_or_buried_via_is_drilled_in_a_file_of_its_span() {
+        let through = package(&a_board(), &ExportOptions::default()).expect("output");
+        let drills = |files: &Package| -> Vec<String> {
+            files
+                .keys()
+                .filter(|name| name.ends_with(".xln"))
+                .cloned()
+                .collect()
+        };
+        assert_eq!(drills(&through), ["drill_1_4.xln"]);
+
+        let mut board = a_board();
+        // Blind from the top, buried in the middle (given bottom layer first), and a
+        // second buried one of the same span
+        for (x, from, to) in [("-5", 0, 1), ("-3", 2, 1), ("-1", 1, 2)] {
+            board.vias.insert(Via::new(
+                p(x, "5"),
+                mmv("0.5"),
+                mmv("0.25"),
+                CopperLayer(from),
+                CopperLayer(to),
+            ));
+        }
+        let files = package(&board, &ExportOptions::default()).expect("output");
+        assert_eq!(
+            drills(&files),
+            ["drill_1_2.xln", "drill_1_4.xln", "drill_2_3.xln"]
+        );
+        assert_eq!(
+            files["drill_1_4.xln"], through["drill_1_4.xln"],
+            "the through file changed"
+        );
+        for (name, span, holes) in [
+            ("drill_1_2.xln", (1, 2), vec![p("-5", "5")]),
+            ("drill_1_4.xln", (1, 4), vec![p("5", "0"), p("0.75", "0")]),
+            ("drill_2_3.xln", (2, 3), vec![p("-3", "5"), p("-1", "5")]),
+        ] {
+            assert!(
+                files[name].contains(&format!(";FileFunction,Plated,{},{}*%", span.0, span.1)),
+                "{name}:\n{}",
+                files[name]
+            );
+            let drill = crate::excellon::read_drill(&files[name]).expect("read back");
+            assert!(drill.plated, "{name}");
+            assert_eq!(drill.layer_span, Some(span), "{name}");
+            let at: Vec<Point> = drill.holes.iter().map(|hole| hole.at).collect();
+            assert_eq!(at, holes, "{name}");
+        }
+        // The pads are where the holes are, and nowhere else
+        for (name, flashes) in [
+            ("copper_top_l1.gbr", 2),
+            ("copper_inner_l2.gbr", 4),
+            ("copper_inner_l3.gbr", 3),
+            ("copper_bottom_l4.gbr", 1),
+        ] {
+            assert_eq!(files[name].matches("D03*").count(), flashes, "{name}");
+        }
     }
 
     /// The same board gives the same contents. **No diff between revisions.**

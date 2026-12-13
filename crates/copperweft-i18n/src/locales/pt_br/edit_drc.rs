@@ -33,6 +33,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{item}: o diâmetro do furo {drill} está abaixo do mínimo {limit}",
     ),
     (
+        "{item}: track width {width} is below the fabrication minimum {limit}",
+        "{item}: a largura de trilha {width} está abaixo do mínimo de fabricação {limit}",
+    ),
+    (
+        "{a} and {b} are closer than the fabrication minimum {limit}",
+        "{a} e {b} estão a menos do mínimo de fabricação {limit} de distância",
+    ),
+    (
         "The holes of {a} and {b} are {distance} apart, less than the minimum {limit}",
         "Os furos de {a} e {b} estão a {distance} um do outro, menos que o mínimo {limit}",
     ),

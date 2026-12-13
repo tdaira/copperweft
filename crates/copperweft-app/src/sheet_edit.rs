@@ -520,6 +520,9 @@ impl App {
     }
 
     /// The library beside the project.
+    ///
+    /// (What the project copied from it is compared with it by
+    /// [`footprints_differing_from_library`].)
     pub(crate) fn open_library(&self) -> Result<Library, String> {
         let Some(project) = &self.path else {
             return Err(
@@ -1273,4 +1276,37 @@ pub(crate) fn pins_by_net(app: &App) -> std::collections::BTreeMap<String, BTree
             )
         })
         .collect()
+}
+
+/// The names of the footprints of `board` that the part library at `root` now holds
+/// in another shape, in order of name.
+///
+/// A project keeps its own copy of every footprint it uses, so that loading always
+/// gives the same board. The copy is not followed: when the library's file of the same
+/// name is changed afterwards, the board keeps the old shape — **and that must be
+/// said**, or a corrected footprint is taken to be on the board when it is not.
+/// Nothing is updated here. A footprint the library does not have (one made from
+/// dimensions, or a library that is not there) is not a difference.
+pub(crate) fn footprints_differing_from_library(
+    board: &copperweft_model::Board,
+    root: &std::path::Path,
+) -> Vec<String> {
+    let Ok(library) = Library::open(root) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = board
+        .footprints
+        .values()
+        .filter(|copy| {
+            library.footprint(&copy.name).is_ok_and(|mut current| {
+                // Where a copy came from is the project's own note, not part of the shape
+                current.origin.clone_from(&copy.origin);
+                current != **copy
+            })
+        })
+        .map(|copy| copy.name.clone())
+        .collect();
+    names.sort();
+    names.dedup();
+    names
 }

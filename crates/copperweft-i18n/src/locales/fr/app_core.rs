@@ -28,6 +28,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Cannot route: {why}", "Routage impossible\u{a0}: {why}"),
     (
+        "the routing grid's pitch is zero or negative",
+        "le pas de la grille de routage est nul ou négatif",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "aucune zone ou couche où router",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "la grille de routage est trop grande ({nodes} cellules)\u{a0}; utilisez un pas plus grossier",
+    ),
+    (
         "Accepted {count} changes",
         "Modifications acceptées\u{a0}: {count}",
     ),
@@ -145,6 +157,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{label} violations: {count}",
         "Violations ({label})\u{a0}: {count}",
     ),
+    ("No board outline", "Contour de la carte manquant"),
     (
         "{violations}. Fix them before exporting",
         "{violations}. Corrigez-les avant d'exporter",

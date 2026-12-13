@@ -33,6 +33,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{item}: ドリル径 {drill} が下限 {limit} を下回っています",
     ),
     (
+        "{item}: track width {width} is below the fabrication minimum {limit}",
+        "{item}: 線幅 {width} が製造下限 {limit} を下回っています",
+    ),
+    (
+        "{a} and {b} are closer than the fabrication minimum {limit}",
+        "{a} と {b} の間隔が製造下限 {limit} 未満です",
+    ),
+    (
         "The holes of {a} and {b} are {distance} apart, less than the minimum {limit}",
         "{a} と {b} の穴の間隔 {distance} が下限 {limit} 未満です",
     ),

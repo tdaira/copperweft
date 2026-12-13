@@ -176,7 +176,7 @@ the "Overview" tab, when a proposal is accepted, and always before fabrication
 files are written.
 
 **Snapping.** The cursor snaps to pad centres, track ends and corners, and via
-centres before it snaps to the grid. Each of the four can be switched off in
+centres within ten pixels, before it snaps to the grid. Each of the four can be switched off in
 the [status bar](#status-bar).
 
 ### Layers
@@ -274,7 +274,8 @@ The bar under the canvas is there on every page.
 
 The guide given to the assistant is [docs/AI_DESIGN.md](docs/AI_DESIGN.md)
 (`copperweft-app guide` prints it). To use something other than `claude`, put
-the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input,
+the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input
+(it says where to read the guide),
 and each line the command prints is shown as a step while it runs.
 
 The default assistant is started with a fixed set of permissions: it may run

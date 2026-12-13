@@ -42,7 +42,7 @@ use copperweft_model::NetId;
 use copperweft_units::Nm;
 
 pub use copperweft_model::Side;
-pub use model::{Orientation, Part, Pin, Placement, net_hpwl, overlap_depth};
+pub use model::{Orientation, Part, Pin, Placement, clash, net_hpwl, overlap_depth};
 pub use sa::Rng;
 
 /// A placement request.
@@ -256,18 +256,27 @@ impl<'a> Board<'a> {
         )
     }
 
-    /// Whether two components can never be in each other's way: they are on
-    /// **opposite faces of the board**, and neither has pins through it. A
-    /// battery holder on the back lies under the circuit on the front.
-    pub(crate) fn on_opposite_faces(
+    /// The rectangles of two components that cut into each other, with the
+    /// clearance between components around each ([`clash`]). Components on
+    /// **opposite faces of the board** meet only where the pins of one come
+    /// through: a battery holder on the back lies under the circuit on the front.
+    pub(crate) fn clash(
         &self,
         first: usize,
         second: usize,
         placements: &[Placement],
-    ) -> bool {
-        placements[first].side != placements[second].side
-            && !self.parts[first].through
-            && !self.parts[second].through
+    ) -> Option<(Aabb, Aabb)> {
+        clash(
+            (&self.parts[first], &placements[first]),
+            (&self.parts[second], &placements[second]),
+            self.clearance / 2,
+        )
+    }
+
+    /// How deep two components cut into each other. Zero when they do not.
+    pub(crate) fn pair_overlap(&self, first: usize, second: usize, placements: &[Placement]) -> Nm {
+        self.clash(first, second, placements)
+            .map_or(Nm::ZERO, |(a, b)| overlap_depth(a, b))
     }
 
     pub(crate) fn total_overlap(&self, placements: &[Placement]) -> Nm {
@@ -277,10 +286,7 @@ impl<'a> Board<'a> {
         let mut total = Nm::ZERO;
         for first in 0..boxes.len() {
             for second in (first + 1)..boxes.len() {
-                if self.on_opposite_faces(first, second, placements) {
-                    continue;
-                }
-                total += overlap_depth(boxes[first], boxes[second]);
+                total += self.pair_overlap(first, second, placements);
             }
             for keepout in self.keepouts {
                 total += overlap_depth(boxes[first], *keepout);
@@ -291,18 +297,13 @@ impl<'a> Board<'a> {
 
     /// Counts only the overlaps between components that can be moved.
     pub(crate) fn movable_overlap(&self, placements: &[Placement]) -> Nm {
-        let boxes: Vec<Aabb> = (0..self.parts.len())
-            .map(|index| self.courtyard(index, &placements[index]))
-            .collect();
         let mut total = Nm::ZERO;
-        for first in 0..boxes.len() {
-            for second in (first + 1)..boxes.len() {
-                if self.on_opposite_faces(first, second, placements)
-                    || (placements[first].locked && placements[second].locked)
-                {
+        for first in 0..self.parts.len() {
+            for second in (first + 1)..self.parts.len() {
+                if placements[first].locked && placements[second].locked {
                     continue;
                 }
-                total += overlap_depth(boxes[first], boxes[second]);
+                total += self.pair_overlap(first, second, placements);
             }
         }
         total
@@ -322,10 +323,10 @@ impl<'a> Board<'a> {
         let mine = self.courtyard(index, &placements[index]);
         let mut total = Nm::ZERO;
         for other in 0..self.parts.len() {
-            if other == index || self.on_opposite_faces(index, other, placements) {
+            if other == index {
                 continue;
             }
-            total += overlap_depth(mine, self.courtyard(other, &placements[other]));
+            total += self.pair_overlap(index, other, placements);
         }
         for keepout in self.keepouts {
             total += overlap_depth(mine, *keepout);
@@ -433,18 +434,15 @@ fn spread(board: &Board<'_>, placements: &mut [Placement], rounds: usize) {
         let mut moved = false;
         for first in 0..board.parts.len() {
             for second in (first + 1)..board.parts.len() {
-                if board.on_opposite_faces(first, second, placements) {
-                    continue;
-                }
                 if placements[first].locked && placements[second].locked {
                     continue;
                 }
-                let a = board.courtyard(first, &placements[first]);
-                let b = board.courtyard(second, &placements[second]);
-                let depth = overlap_depth(a, b);
-                if depth.is_zero() {
+                // On opposite faces these are a pin's land and the courtyard it
+                // comes out under: moving that pair apart is all that is needed
+                let Some((a, b)) = board.clash(first, second, placements) else {
                     continue;
-                }
+                };
+                let depth = overlap_depth(a, b);
                 moved = true;
                 // Move away along the shorter axis (the distance moved is the smallest)
                 let dx = a.max().x.min(b.max().x) - a.min().x.max(b.min().x);
@@ -892,6 +890,14 @@ mod tests {
         );
     }
 
+    /// The lands of a part's two pins, as they come out on the other face.
+    fn lands() -> [Aabb; 2] {
+        [
+            Aabb::from_corners(p("-0.6", "-0.1"), p("-0.4", "0.1")),
+            Aabb::from_corners(p("0.4", "-0.1"), p("0.6", "0.1")),
+        ]
+    }
+
     /// … unless one of them has pins through the board: those come out on
     /// the other face, where the other component would lie on them.
     #[test]
@@ -899,7 +905,7 @@ mod tests {
         let mut fixture = Fixture::new();
         let net = fixture.net("N");
         let parts = vec![
-            fixture.part("J1", &[net, net]).through_board(),
+            fixture.part("J1", &[net, net]).through_board(lands()),
             fixture.part("BT1", &[net, net]),
         ];
         let placements = vec![
@@ -912,6 +918,62 @@ mod tests {
         let report = place(&request, &PlaceOptions::default());
         assert!(is_legal(&report), "overlap {}", report.overlap);
         assert_ne!(report.placements[0].at, report.placements[1].at);
+    }
+
+    /// **On the far face a through-hole part takes up its pins only**, as the
+    /// placement check counts it: a holder with pins 20 mm apart leaves the
+    /// board between them free on the other face, and a part there is not
+    /// moved away. Over a pin it is.
+    #[test]
+    fn between_the_pins_of_a_through_hole_part_the_far_face_is_free() {
+        let mut fixture = Fixture::new();
+        let net = fixture.net("N");
+        let holder = |fixture: &mut Fixture| {
+            let mut part = fixture.part("BT1", &[net, net]);
+            part.courtyard = Aabb::from_corners(p("-11", "-5"), p("11", "5"));
+            part.through_board([
+                Aabb::from_corners(p("-10.8", "-0.8"), p("-9.2", "0.8")),
+                Aabb::from_corners(p("9.2", "-0.8"), p("10.8", "0.8")),
+            ])
+        };
+        let on_the_back = |at: Point| Placement::new(at, Orientation::Deg0, Side::Bottom);
+        let on_the_front = |at: Point| Placement::new(at, Orientation::Deg0, Side::Top);
+
+        // In the middle of the holder, on the other face
+        let parts = vec![holder(&mut fixture), fixture.part("R1", &[net, net])];
+        let placements = vec![
+            on_the_back(p("20", "20")).locked(),
+            on_the_front(p("20", "20")),
+        ];
+        let request = PlaceRequest::new(parts, placements, area());
+        let board = Board::new(&request);
+        assert_eq!(
+            board.total_overlap(&request.placements),
+            Nm::ZERO,
+            "the whole courtyard is kept clear on the far face"
+        );
+
+        // Over one of its pins (the holder is mirrored on the back; the pins are symmetric)
+        let parts = vec![holder(&mut fixture), fixture.part("R2", &[net, net])];
+        let placements = vec![
+            on_the_back(p("20", "20")).locked(),
+            on_the_front(p("10", "20")),
+        ];
+        let request = PlaceRequest::new(parts, placements, area());
+        let board = Board::new(&request);
+        assert!(board.total_overlap(&request.placements) > Nm::ZERO);
+        let report = place(&request, &PlaceOptions::default());
+        assert!(is_legal(&report), "overlap {}", report.overlap);
+        assert_ne!(report.placements[1].at, p("10", "20"), "left on the pin");
+
+        // On the holder's own face the whole courtyard is taken, as before
+        let parts = vec![holder(&mut fixture), fixture.part("R3", &[net, net])];
+        let placements = vec![
+            on_the_back(p("20", "20")).locked(),
+            on_the_back(p("20", "20")),
+        ];
+        let request = PlaceRequest::new(parts, placements, area());
+        assert!(Board::new(&request).total_overlap(&request.placements) > Nm::ZERO);
     }
 
     #[test]

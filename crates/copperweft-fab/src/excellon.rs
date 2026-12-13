@@ -173,6 +173,10 @@ pub enum ExcellonReadError {
     UnknownTool { line: usize, tool: u32 },
     #[error("line {line}: a coordinate appeared before any tool was selected")]
     NoToolSelected { line: usize },
+    #[error("line {line}: the header ended without declaring the units and digits (METRIC,TZ,…)")]
+    MissingFormat { line: usize },
+    #[error("line {line}: unsupported feature: {feature}")]
+    Unsupported { line: usize, feature: String },
     #[error("line {line}: cannot parse the coordinate: {source}")]
     Coord {
         line: usize,
@@ -183,16 +187,28 @@ pub enum ExcellonReadError {
 
 /// Reads back a drill file written by [`write_drill`], to verify our output.
 ///
-/// Anything [`write_drill`] does not write (inch units, slots, another digit layout) is not understood.
+/// Anything [`write_drill`] does not write (inch units, slots, another digit layout) is
+/// answered with [`ExcellonReadError::Unsupported`], naming the line: read as metric 3.3,
+/// such a file would give holes somewhere else.
 pub fn read_drill(text: &str) -> Result<DrillFile, ExcellonReadError> {
     let mut file = DrillFile::new(true);
     let mut tools: BTreeMap<u32, Nm> = BTreeMap::new();
     let mut current: Option<Nm> = None;
     let mut in_header = true;
+    // Whether the header said metric, leading zeros omitted, 3.3 digits
+    let mut format_declared = false;
+    let ours = format!(
+        "METRIC,TZ,{}.{}",
+        "0".repeat(usize::from(FORMAT.int_digits)),
+        "0".repeat(usize::from(FORMAT.dec_digits))
+    );
+    let mut last = 0;
 
     for (index, raw) in text.lines().enumerate() {
         let line = index + 1;
+        last = line;
         let trimmed = raw.trim();
+        let unsupported = |feature: String| ExcellonReadError::Unsupported { line, feature };
 
         if let Some(rest) = trimmed.strip_prefix(";FileFunction,") {
             file.plated = rest.starts_with("Plated");
@@ -204,45 +220,76 @@ pub fn read_drill(text: &str) -> Result<DrillFile, ExcellonReadError> {
             }
             continue;
         }
-        if trimmed == "%" {
-            in_header = false;
+        // Blank lines and the other comments carry no holes
+        if trimmed.is_empty() || trimmed.starts_with(';') {
             continue;
         }
-        if trimmed == "M30" {
-            break;
+        if in_header {
+            if trimmed == "%" {
+                if !format_declared {
+                    return Err(ExcellonReadError::MissingFormat { line });
+                }
+                in_header = false;
+                continue;
+            }
+            if trimmed == ours {
+                format_declared = true;
+                continue;
+            }
+            if matches!(trimmed, "M48" | "FMAT,2" | "ICI,OFF") {
+                continue;
+            }
+            if trimmed.starts_with("METRIC") || trimmed.starts_with("INCH") {
+                return Err(unsupported(format!("the units and digits {trimmed}")));
+            }
+        } else {
+            if trimmed == "M30" {
+                return Ok(file);
+            }
+            if matches!(trimmed, "G90" | "M71") {
+                continue;
+            }
         }
 
         // Tool definition (Tn C diameter) / tool selection (Tn)
         if let Some(rest) = trimmed.strip_prefix('T') {
             let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            let Ok(number) = digits.parse::<u32>() else {
-                continue;
-            };
             let remainder = &rest[digits.len()..];
-            if let Some(spec) = remainder.strip_prefix('C') {
-                let diameter = Nm::parse(spec.trim(), Unit::Mm).unwrap_or(Nm::ZERO);
-                tools.insert(number, diameter);
-            } else if !in_header {
-                current = Some(
-                    *tools
-                        .get(&number)
-                        .ok_or(ExcellonReadError::UnknownTool { line, tool: number })?,
-                );
+            let number = digits.parse::<u32>().ok();
+            let diameter = remainder
+                .strip_prefix('C')
+                .and_then(|spec| Nm::parse(spec, Unit::Mm).ok());
+            match (number, in_header, diameter) {
+                (Some(number), true, Some(diameter)) => {
+                    tools.insert(number, diameter);
+                }
+                (Some(number), false, None) if remainder.is_empty() => {
+                    current = Some(
+                        *tools
+                            .get(&number)
+                            .ok_or(ExcellonReadError::UnknownTool { line, tool: number })?,
+                    );
+                }
+                _ => return Err(unsupported(format!("the tool command {trimmed}"))),
             }
             continue;
         }
 
-        if trimmed.starts_with('X') {
+        if !in_header && trimmed.starts_with('X') {
             let diameter = current.ok_or(ExcellonReadError::NoToolSelected { line })?;
             file.holes.push(DrillHole {
                 at: parse_point(trimmed, line)?,
                 diameter,
             });
+            continue;
         }
-        // The remaining lines (comments, M48, FMAT, ICI, METRIC, G90, M71) say what the
-        // writer always says.
+        return Err(unsupported(format!("the command {trimmed}")));
     }
 
+    if in_header {
+        // No header, or one that never ended: not a file `write_drill` wrote
+        return Err(ExcellonReadError::MissingFormat { line: last });
+    }
     Ok(file)
 }
 
@@ -407,6 +454,47 @@ mod tests {
         assert!(text.starts_with("M48\n"));
         assert!(text.ends_with("M30\n"));
         assert!(read_drill(&text).unwrap().is_empty());
+    }
+
+    /// ★ A drill file that is not one of ours is refused, not read as metric 3.3: in
+    /// inches or with other digits the same numbers are holes somewhere else.
+    #[test]
+    fn what_the_writer_does_not_produce_is_refused() {
+        let ours = write_drill(&small_board(), &ExcellonOptions::default()).unwrap();
+        for (from, to, named) in [
+            ("METRIC,TZ,000.000\n", "INCH,TZ\n", "INCH,TZ"),
+            ("METRIC,TZ,000.000\n", "METRIC,LZ,000.000\n", "METRIC,LZ"),
+            ("METRIC,TZ,000.000\n", "METRIC,TZ,0000.00\n", "0000.00"),
+            ("METRIC,TZ,000.000\n", "METRIC,TZ\n", "METRIC,TZ"),
+            ("ICI,OFF\n", "ICI,ON\n", "ICI,ON"),
+            ("FMAT,2\n", "FMAT,1\n", "FMAT,1"),
+            ("M71\n", "M72\n", "M72"),
+            ("G90\n", "G91\n", "G91"),
+            ("T1C0.300\n", "T1C0.300F200S55\n", "T1C0.300F200S55"),
+            ("\nT2\n", "\nT2\nG85\n", "G85"),
+            ("\nT2\n", "\nT2\nR3X1000\n", "R3X1000"),
+        ] {
+            assert!(ours.contains(from), "{from:?} is not written:\n{ours}");
+            match read_drill(&ours.replacen(from, to, 1)) {
+                Err(ExcellonReadError::Unsupported { feature, .. }) => {
+                    assert!(feature.contains(named), "{to:?}: {feature}");
+                }
+                other => panic!("{to:?}: {other:?}"),
+            }
+        }
+        // A header that says nothing about units and digits, and no header at all
+        assert_eq!(
+            read_drill(&ours.replacen("METRIC,TZ,000.000\n", "", 1)),
+            Err(ExcellonReadError::MissingFormat { line: 8 })
+        );
+        assert!(matches!(
+            read_drill("T1\nX1000Y1000\nM30\n"),
+            Err(ExcellonReadError::Unsupported { line: 1, .. })
+        ));
+        assert_eq!(
+            read_drill(""),
+            Err(ExcellonReadError::MissingFormat { line: 0 })
+        );
     }
 
     #[test]

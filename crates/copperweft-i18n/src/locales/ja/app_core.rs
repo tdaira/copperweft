@@ -21,6 +21,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Proposal: {count} changes", "提案: {count} 件の変更"),
     ("Cannot route: {why}", "配線できない: {why}"),
+    (
+        "the routing grid's pitch is zero or negative",
+        "配線グリッドの間隔が 0 以下",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "配線する範囲か層が無い",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "配線グリッドが大きすぎる（{nodes} マス）。間隔を粗くする",
+    ),
     ("Accepted {count} changes", "{count} 件を採用した"),
     (
         "Accepted {count} changes (refilled {filled} zones)",
@@ -115,6 +127,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "キープアウト"),
     ("Board edge", "基板端"),
     ("{label} violations: {count}", "{label}違反 {count} 件"),
+    ("No board outline", "基板の外形が無い"),
     (
         "{violations}. Fix them before exporting",
         "{violations}。直してから出す",

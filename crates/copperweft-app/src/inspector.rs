@@ -1025,6 +1025,10 @@ impl App {
                 &mut text[3],
                 &mut rules.via_drill,
             );
+            if rules.clearance != self.rules.clearance {
+                let typed = rules.clearance;
+                rules.set_clearance(typed);
+            }
             if rules != self.rules {
                 // When the rules change, the checks are redone. **Never show a stale verdict.**
                 self.invalidate_drc();

@@ -24,6 +24,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Proposal: {count} changes", "제안: 변경 {count}건"),
     ("Cannot route: {why}", "배선할 수 없습니다: {why}"),
+    (
+        "the routing grid's pitch is zero or negative",
+        "배선 그리드의 간격이 0 이하입니다",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "배선할 영역이나 층이 없습니다",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "배선 그리드가 너무 큽니다({nodes}칸). 간격을 더 넓게 하세요",
+    ),
     ("Accepted {count} changes", "변경 {count}건을 수락했습니다"),
     (
         "Accepted {count} changes (refilled {filled} zones)",
@@ -124,6 +136,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "금지 영역"),
     ("Board edge", "기판 가장자리"),
     ("{label} violations: {count}", "{label} 위반: {count}건"),
+    ("No board outline", "기판 외곽선이 없음"),
     (
         "{violations}. Fix them before exporting",
         "{violations}. 내보내기 전에 수정하십시오",

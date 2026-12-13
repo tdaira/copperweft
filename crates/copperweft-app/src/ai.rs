@@ -54,7 +54,7 @@ use eframe::egui;
 
 use crate::App;
 use crate::ai_steps::{Did, Listener, Step, Steps};
-use crate::design::{LogEntry, Page};
+use crate::design::{LogEntry, Note, Page};
 use crate::theme;
 
 /// The guide given to the AI (`docs/AI_DESIGN.md`). **Shipped together with the
@@ -109,9 +109,26 @@ struct Run {
     stopped: Arc<AtomicBool>,
 }
 
+/// How a run ended. **Said by kind, never read back out of a sentence.**
 struct Finished {
-    ok: bool,
+    /// `None`: the AI finished and `text` is its reply. Otherwise what the
+    /// window records in its place, with `text` as that note's data.
+    note: Option<Note>,
     text: String,
+}
+
+impl Finished {
+    fn lost() -> Self {
+        Self {
+            note: Some(Note::Lost),
+            text: String::new(),
+        }
+    }
+
+    /// The AI did what it was asked (even if it said nothing about it).
+    fn ok(&self) -> bool {
+        matches!(self.note, None | Some(Note::Silent))
+    }
 }
 
 impl AiPanel {
@@ -190,6 +207,13 @@ pub(crate) fn brief(
     tool: &Path,
     limited: bool,
 ) -> String {
+    // Only the default command is handed the guide as its system prompt; a
+    // replacement has to read it
+    let guide = if limited {
+        "(the same text is in the system prompt)"
+    } else {
+        "(read it with this command before you start)"
+    };
     let folder = project.parent().unwrap_or_else(|| Path::new("."));
     // **What it was started with, said outright.** The default command
     // ([`command`]) allows this tool, files under the project's folder and
@@ -226,8 +250,10 @@ pub(crate) fn brief(
             "ai" => "AI",
             _ => "Tool",
         };
-        let text: String = entry.text.chars().take(HISTORY_CHARS).collect();
-        let cut = if entry.text.chars().count() > HISTORY_CHARS {
+        // The window's own notes in English too, like the rest of the prompt
+        let said = entry.english();
+        let text: String = said.chars().take(HISTORY_CHARS).collect();
+        let cut = if said.chars().count() > HISTORY_CHARS {
             "…"
         } else {
             ""
@@ -264,7 +290,7 @@ pub(crate) fn brief(
          ## Tools\n\n\
          - Design: `{tool} do {project} --library {library} <command…>`\n\
          - Library: `{tool} lib --library {library} <command…>`\n\
-         - Guide: `{tool} guide` (the same text is in the system prompt)\n\n\
+         - Guide: `{tool} guide` {guide}\n\n\
          {limits}\
          Put dimension tables and circuit files (JSON) in `{work}`.\n\
          Start by looking at the current state with `status`.\n\
@@ -348,12 +374,8 @@ fn run(
         Ok(child) => child,
         Err(why) => {
             return Finished {
-                ok: false,
-                text: tr!(
-                    "Could not start the AI: {why}. Install the `claude` command (Claude Code), \
-                     or put the command to run in the environment variable COPPERWEFT_AI_COMMAND",
-                    why = why
-                ),
+                note: Some(Note::NotStarted),
+                text: why.to_string(),
             };
         }
     };
@@ -420,38 +442,24 @@ fn run(
     let complaint = complaint.join().unwrap_or_default();
     if stopped.load(Ordering::Relaxed) {
         return Finished {
-            ok: false,
-            text: format!(
-                "{}\n{said}",
-                tr!("You stopped the AI. The changes made up to that point remain")
-            )
-            .trim()
-            .to_owned(),
+            note: Some(Note::Stopped),
+            text: said,
         };
     }
     match status {
         Some(status) if status.success() => Finished {
-            ok: true,
-            text: if said.is_empty() {
-                tr!("(Finished without saying anything)").to_owned()
-            } else {
-                said
-            },
+            note: said.is_empty().then_some(Note::Silent),
+            text: said,
         },
         Some(status) => Finished {
-            ok: false,
-            text: tr!(
-                "The AI ended in failure ({status})\n{said}\n{complaint}",
-                status = status,
-                said = said,
-                complaint = complaint
-            )
-            .trim()
-            .to_owned(),
+            note: Some(Note::Failed {
+                status: status.to_string(),
+            }),
+            text: format!("{said}\n{complaint}").trim().to_owned(),
         },
         None => Finished {
-            ok: false,
-            text: tr!("Could not wait for the AI to finish").to_owned(),
+            note: Some(Note::Unwaited),
+            text: String::new(),
         },
     }
 }
@@ -586,10 +594,7 @@ impl App {
                 ctx.request_repaint_after(Duration::from_millis(300));
                 return;
             }
-            Err(mpsc::TryRecvError::Disconnected) => Finished {
-                ok: false,
-                text: tr!("The process that was running the AI vanished partway").to_owned(),
-            },
+            Err(mpsc::TryRecvError::Disconnected) => Finished::lost(),
         };
         let page = run.page;
         let seconds = run.started.elapsed().as_secs();
@@ -601,10 +606,7 @@ impl App {
     /// when it is run from somewhere with no window (the tools, tests).
     pub(crate) fn ai_wait(&mut self) {
         while let Some(run) = self.ai.running.take() {
-            let finished = run.receiver.recv().unwrap_or(Finished {
-                ok: false,
-                text: tr!("The AI run vanished").to_owned(),
-            });
+            let finished = run.receiver.recv().unwrap_or_else(|_| Finished::lost());
             self.ai_finish(run.page, &finished, run.started.elapsed().as_secs());
         }
     }
@@ -626,21 +628,20 @@ impl App {
         // person has changed pages in the meantime)
         self.workflow.log.push(LogEntry {
             page,
-            who: if finished.ok { "ai" } else { "tool" }.to_owned(),
+            who: if finished.ok() { "ai" } else { "tool" }.to_owned(),
             text: finished.text.clone(),
+            note: finished.note.clone(),
         });
         self.extra_edits += 1;
         self.save();
         // A reply is there to be read. Open the log when it arrives
         self.ai.log_open = true;
-        self.status = if finished.ok {
+        self.status = if finished.ok() {
             tr!(
                 "The AI finished ({seconds} s). Editing is unlocked. Check the result",
                 seconds = seconds
             )
-        } else if finished.text.starts_with(tr!(
-            "You stopped the AI. The changes made up to that point remain"
-        )) {
+        } else if finished.note == Some(Note::Stopped) {
             tr!(
                 "Stopped the AI. Editing is unlocked. The changes made up to that point remain \
                  (use \"Revert to before asking\" if you do not want them)"
@@ -699,10 +700,7 @@ impl App {
             return;
         }
         self.workflow.log = log;
-        self.workflow.note(
-            "human",
-            tr!("Undid the AI's changes and reverted to before asking"),
-        );
+        self.workflow.note_own("human", Note::Reverted, "");
         self.extra_edits += 1;
         self.save();
         self.status = tr!("Reverted to before asking the AI").into();
@@ -811,7 +809,7 @@ impl App {
                             "ai" => "AI",
                             _ => tr!("Tool"),
                         };
-                        format!("{who}: {}", first_line(&last.text))
+                        format!("{who}: {}", first_line(&last.shown()))
                     })
                 };
                 if let Some(line) = line {
@@ -963,7 +961,7 @@ impl App {
                     toggled = true;
                 }
             });
-            ui.add(egui::Label::new(egui::RichText::new(&entry.text).size(12.0)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(entry.shown()).size(12.0)).wrap());
             if with_steps && self.ai.past_steps_open {
                 ui.add_space(4.0);
                 step_lines(ui, &steps);
@@ -1076,6 +1074,7 @@ mod tests {
                 page: Page::Schematic,
                 who: "ai".into(),
                 text: "Built the circuit".into(),
+                note: None,
             }],
             Path::new("/work/ble.cwft"),
             Path::new("/work/library"),
@@ -1118,6 +1117,16 @@ mod tests {
             false,
         );
         assert!(!other.contains("What you can run"), "{other}");
+        // Only the default command has the guide in its system prompt
+        assert!(
+            text.contains("`/bin/copperweft-app guide` (the same text is in the system prompt)"),
+            "{text}"
+        );
+        assert!(!other.contains("system prompt"), "{other}");
+        assert!(
+            other.contains("`/bin/copperweft-app guide` (read it with this command"),
+            "{other}"
+        );
         assert!(other.contains("/bin/copperweft-app do /work/ble.cwft"));
         // The page name between the brackets comes from `Page::label` (design.rs)
         assert!(text.contains("- AI ("), "{text}");

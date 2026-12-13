@@ -33,4 +33,4 @@ pub use camera::{Camera, Screen, Viewport};
 pub use editor::{Editor, KeepoutOptions, Modifiers, Tool, ToolState, TrackGhost};
 pub use pick::{Hit, PadRef, PickFilter, pick, pick_one};
 pub use select::Selection;
-pub use snap::{Snap, SnapKind, SnapSettings, snap};
+pub use snap::{SNAP_PIXELS, Snap, SnapKind, SnapSettings, snap};

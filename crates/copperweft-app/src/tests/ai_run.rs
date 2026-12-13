@@ -83,7 +83,9 @@ fn an_ai_that_cannot_start_says_how_to_fix_it() {
     app.ai_wait();
     let last = app.workflow.log.last().expect("a log entry");
     assert_eq!(last.who, "tool");
-    assert!(last.text.contains("COPPERWEFT_AI_COMMAND"), "{}", last.text);
+    assert_eq!(last.note, Some(crate::design::Note::NotStarted));
+    let shown = last.shown();
+    assert!(shown.contains("COPPERWEFT_AI_COMMAND"), "{shown}");
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
@@ -524,7 +526,13 @@ fn a_working_ai_can_be_stopped() {
         "the changes made before stopping disappeared"
     );
     let last = app.workflow.log.last().expect("a log entry");
-    assert!(last.text.contains("stopped the AI"), "{}", last.text);
+    assert!(last.shown().contains("stopped the AI"), "{}", last.shown());
+    // **The file holds the kind, not the sentence**: the window words it when
+    // it shows it, in whatever language it is in then
+    assert_eq!(last.note, Some(crate::design::Note::Stopped));
+    let saved = std::fs::read_to_string(project.join("workflow.json")).expect("the log");
+    assert!(saved.contains(r#""note": "stopped""#), "{saved}");
+    assert!(!saved.contains("stopped the AI"), "{saved}");
     assert!(
         !app.workflow
             .log
@@ -535,6 +543,12 @@ fn a_working_ai_can_be_stopped() {
     // If the part-way changes are not wanted, they can be reverted to before asking
     app.ai_revert();
     assert_eq!(sheet_at(&app, "R1"), before, "{}", app.status);
+    let last = app.workflow.log.last().expect("a log entry");
+    assert_eq!(last.note, Some(crate::design::Note::Reverted));
+    assert!(last.shown().contains("reverted to before asking"));
+    let saved = std::fs::read_to_string(project.join("workflow.json")).expect("the log");
+    assert!(saved.contains(r#""note": "reverted""#), "{saved}");
+    assert!(!saved.contains("Undid"), "{saved}");
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
@@ -556,7 +570,7 @@ fn stopping_right_after_asking_still_stops_the_ai() {
     );
     assert!(!app.locked());
     let last = app.workflow.log.last().expect("a log entry");
-    assert!(last.text.contains("stopped the AI"), "{}", last.text);
+    assert_eq!(last.note, Some(crate::design::Note::Stopped));
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
@@ -663,7 +677,7 @@ fn the_steps_of_a_working_ai_are_listed_and_can_be_folded_away() {
     app.ai_stop();
     app.ai_wait();
     let last = app.workflow.log.last().expect("a log entry");
-    assert!(last.text.contains("stopped the AI"), "{}", last.text);
+    assert!(last.shown().contains("stopped the AI"), "{}", last.shown());
     assert!(last.text.contains("Routing the last nets"), "{}", last.text);
     assert!(!last.text.contains("tool_use"), "{}", last.text);
     // … and the steps of the run can be opened again under it

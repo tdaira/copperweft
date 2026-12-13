@@ -303,7 +303,10 @@ impl App {
         Ok((at, net))
     }
 
-    /// Makes the outline a rectangle centred on the origin.
+    /// Makes the outline a rectangle of this size. **It stays centred where the
+    /// outline was**; with no outline yet it is centred on what is placed, and
+    /// on an empty board its lower left goes at the origin
+    /// ([`copperweft_view::Editor::set_rect_outline`]).
     pub(crate) fn set_outline(&mut self, width: Nm, height: Nm) -> Result<Value, Vec<String>> {
         if width <= Nm::ZERO || height <= Nm::ZERO {
             return Err(vec![
@@ -367,7 +370,8 @@ impl App {
     /// Rewrites the design rules.
     pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Value {
         if let Some(value) = spec.clearance {
-            self.rules.clearance = value;
+            // (The fine-pitch caps per role are recomputed from it, if in force)
+            self.rules.set_clearance(value);
         }
         if let Some(value) = spec.track_width {
             self.rules.track_width = value;

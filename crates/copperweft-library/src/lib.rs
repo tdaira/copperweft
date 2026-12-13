@@ -104,6 +104,75 @@ pub struct Evidence {
     pub note: String,
 }
 
+/// A part as a person or an AI writes it for `lib put-part`.
+///
+/// **The same fields as [`Part`], read strictly**: a field nobody knows is
+/// refused by name. The ledger itself (`parts.json`) is read as [`Part`],
+/// leniently, so that a library written by a newer program still opens; a
+/// file written by hand is where a misspelt field would be dropped without a
+/// word (`datashet`, and the part has no datasheet).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartSpec {
+    pub mpn: String,
+    #[serde(default)]
+    pub manufacturer: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub category: String,
+    pub symbol: String,
+    pub footprint: String,
+    #[serde(default)]
+    pub datasheet: Option<String>,
+    pub origin: OriginSpec,
+    #[serde(default)]
+    pub evidence: Vec<EvidenceSpec>,
+}
+
+/// [`Origin`], read strictly (see [`PartSpec`]).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OriginSpec {
+    Imported { source: String },
+    Authored { by: String },
+}
+
+/// [`Evidence`], read strictly (see [`PartSpec`]).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceSpec {
+    #[serde(default)]
+    pub page: Option<u32>,
+    pub note: String,
+}
+
+impl From<PartSpec> for Part {
+    fn from(spec: PartSpec) -> Self {
+        Self {
+            mpn: spec.mpn,
+            manufacturer: spec.manufacturer,
+            description: spec.description,
+            category: spec.category,
+            symbol: spec.symbol,
+            footprint: spec.footprint,
+            datasheet: spec.datasheet,
+            origin: match spec.origin {
+                OriginSpec::Imported { source } => Origin::Imported { source },
+                OriginSpec::Authored { by } => Origin::Authored { by },
+            },
+            evidence: spec
+                .evidence
+                .into_iter()
+                .map(|evidence| Evidence {
+                    page: evidence.page,
+                    note: evidence.note,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// A failed library operation. **It always says which file and which part it is about.**
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {

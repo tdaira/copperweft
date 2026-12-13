@@ -30,6 +30,26 @@ fn the_log_survives_saving_and_the_tools() {
     );
 }
 
+/// A log written before the window's own notes had a kind still loads: its
+/// lines are plain text, and are shown as they were written.
+#[test]
+fn a_log_from_before_notes_still_loads() {
+    let project = with_circuit("workflow-old");
+    std::fs::write(
+        project.join("workflow.json"),
+        r#"{"page": "layout", "log": [
+            {"page": "schematic", "who": "human", "text": "fix the value"},
+            {"page": "layout", "who": "tool", "text": "an old sentence"}
+        ]}"#,
+    )
+    .expect("the old log");
+    let app = App::open(Some(project), false);
+    assert_eq!(app.workflow.page, Page::Layout);
+    assert_eq!(app.workflow.log.len(), 2);
+    assert_eq!(app.workflow.log[1].note, None);
+    assert_eq!(app.workflow.log[1].shown(), "an old sentence");
+}
+
 /// ★ Switching pages does not change the design (it does not become unsaved).
 #[test]
 fn switching_pages_is_not_an_edit() {

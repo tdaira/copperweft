@@ -14,8 +14,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "（何も言わずに終わった）",
     ),
     (
-        "The AI ended in failure ({status})\n{said}\n{complaint}",
-        "AI が失敗して終わった（{status}）\n{said}\n{complaint}",
+        "The AI ended in failure ({status})",
+        "AI が失敗して終わった（{status}）",
     ),
     (
         "Could not wait for the AI to finish",
@@ -43,7 +43,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The process that was running the AI vanished partway",
         "AI を走らせていた処理が途中で消えた",
     ),
-    ("The AI run vanished", "消えた"),
     (
         "The AI finished ({seconds} s). Editing is unlocked. Check the result",
         "AI が終わった（{seconds} 秒）。編集のロックを解いた。結果を確かめる",

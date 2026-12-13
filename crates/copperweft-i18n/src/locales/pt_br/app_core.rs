@@ -24,6 +24,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Proposal: {count} changes", "Alterações propostas: {count}"),
     ("Cannot route: {why}", "Não é possível rotear: {why}"),
+    (
+        "the routing grid's pitch is zero or negative",
+        "o passo da grade de roteamento é zero ou negativo",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "não há área ou camada para rotear",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "a grade de roteamento é grande demais ({nodes} células); use um passo mais grosso",
+    ),
     ("Accepted {count} changes", "Alterações aceitas: {count}"),
     (
         "Accepted {count} changes (refilled {filled} zones)",
@@ -127,6 +139,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{label} violations: {count}",
         "{label} — violações: {count}",
     ),
+    ("No board outline", "Sem contorno da placa"),
     (
         "{violations}. Fix them before exporting",
         "{violations}. Corrija-as antes de exportar",

@@ -209,6 +209,44 @@ pub(crate) fn fab_package(name: &str) -> std::path::PathBuf {
     dir
 }
 
+mod command_line {
+    use super::*;
+    use crate::{Start, start};
+
+    /// ★ An option before the verb (`--library <dir> do …`) is refused, not
+    /// taken for a project to open in the window: a script would wait for ever.
+    #[test]
+    fn an_unknown_option_is_not_a_project_to_open() {
+        assert_eq!(
+            start(Some("--library")),
+            Start::Refused("--library".to_owned())
+        );
+        assert_eq!(start(Some("--help")), Start::Help);
+        assert_eq!(start(Some("-h")), Start::Help);
+        assert_eq!(
+            start(Some("--demo")),
+            Start::Window {
+                path: None,
+                demo: true
+            }
+        );
+        assert_eq!(
+            start(Some("board.cwft")),
+            Start::Window {
+                path: Some(PathBuf::from("board.cwft")),
+                demo: false
+            }
+        );
+        assert_eq!(
+            start(None),
+            Start::Window {
+                path: None,
+                demo: false
+            }
+        );
+    }
+}
+
 mod board_files {
     use super::*;
     use copperweft_view::ToolState;
@@ -4582,6 +4620,80 @@ mod layer_counts {
         );
         assert!(app.add_zone("N1", &[3]).is_err());
         assert!(app.add_zone("N1", &[2]).is_ok());
+    }
+
+    /// **"RF on the top layer only" follows the stackup.** On six layers an RF track
+    /// on L5 or L6 is stopped just as one on L2; the rule does not stop at L4.
+    #[test]
+    fn rf_is_kept_to_the_top_of_a_six_layer_board() {
+        let mut app = walled(4);
+        let rf = app
+            .board
+            .netlist
+            .add(Net::new("ANT").with_role(copperweft_model::NetRole::Rf));
+        app.set_layer_count_told(6);
+        assert_eq!(app.board.stackup.copper_count(), 6, "{}", app.status);
+        let stopped = |app: &App| -> Vec<Option<CopperLayer>> {
+            app.drc_report()
+                .1
+                .violations
+                .iter()
+                .filter(|v| v.source.contains("role:layers:rf"))
+                .map(|v| v.layer)
+                .collect()
+        };
+        for layer in 0..6 {
+            let id = app.board.tracks.insert(
+                Track::segment(pt("-8", "8"), pt("8", "8"), mmv("0.3"), CopperLayer(layer))
+                    .with_net(rf),
+            );
+            let found = stopped(&app);
+            if layer == 0 {
+                assert!(found.is_empty(), "stopped on the top: {found:?}");
+            } else {
+                assert_eq!(found, [Some(CopperLayer(layer))], "L{}", layer + 1);
+            }
+            app.board.tracks.remove(id);
+        }
+    }
+
+    /// **Zone fill asks the stackup which layers are outer.** On two layers the
+    /// bottom is L2: a clearance rule for outer layers holds there too.
+    #[test]
+    fn a_fill_on_the_bottom_of_two_layers_keeps_an_outer_layer_clearance() {
+        use copperweft_rules::{Bounds, Constraint, StoredRule};
+
+        let mut app = walled(2);
+        app.rules.extra.push(StoredRule {
+            name: "outer_layers_wide".into(),
+            constraint: Constraint::Clearance(Bounds::min(mmv("1"))),
+            condition: String::new(),
+            layers: copperweft_rules::LayerScope::Outer,
+            severity: copperweft_rules::Severity::Error,
+        });
+        let other = app
+            .board
+            .netlist
+            .iter()
+            .find(|(_, net)| net.name == "WALL")
+            .map(|(id, _)| id);
+        let mut track = Track::segment(pt("-8", "5"), pt("8", "5"), mmv("0.2"), CopperLayer(1));
+        track.net = other;
+        app.board.tracks.insert(track);
+        app.add_zone("N1", &[2]).expect("a zone on the bottom");
+        app.refill_zones();
+        let filled = |at: copperweft_geom::Point| {
+            app.board.zones.iter().any(|(_, zone)| {
+                zone.filled.as_ref().is_some_and(|polygons| {
+                    polygons
+                        .iter()
+                        .any(|p| p.contains_point(at) != copperweft_geom::Containment::Outside)
+                })
+            })
+        };
+        // The track's edge is at y = 5.1 mm: 0.6 mm away is inside the 1 mm the rule asks for
+        assert!(!filled(pt("0", "5.7")), "filled 0.6 mm from the track");
+        assert!(filled(pt("0", "7")), "not filled well away from the track");
     }
 }
 

@@ -316,3 +316,77 @@ fn before_the_board_is_started_every_part_counts_as_unplaced() {
     );
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
+
+/// ★ A footprint the part library holds in another shape than the project's copy is
+/// named when the project is opened and in the reply of `status`. The board keeps its
+/// copy, and a footprint that is no longer in the library is not a difference.
+#[test]
+fn a_footprint_changed_in_the_part_library_is_named_on_open_and_in_status() {
+    let project = with_circuit("library-drift");
+    let dir = project.parent().expect("the parent").to_owned();
+    // The library beside the project, where the window looks for it
+    let library = dir.join("library");
+    let pretty = library.join("footprints.pretty");
+    std::fs::create_dir_all(&pretty).expect("a folder");
+    std::fs::copy(
+        example().join("library/parts.json"),
+        library.join("parts.json"),
+    )
+    .expect("the index");
+    for entry in std::fs::read_dir(example().join("library/footprints.pretty"))
+        .expect("the footprints")
+        .flatten()
+    {
+        std::fs::copy(entry.path(), pretty.join(entry.file_name())).expect("it copies");
+    }
+    let status = |library: &Path| {
+        crate::cli::call(vec![
+            "do".to_owned(),
+            project.display().to_string(),
+            "--library".to_owned(),
+            library.display().to_string(),
+            "status".to_owned(),
+        ])
+        .expect("status")
+    };
+    // As copied, nothing differs
+    let app = App::open(Some(project.clone()), false);
+    assert!(!app.status.contains("differ"), "{}", app.status);
+    let none = serde_json::json!([]);
+    assert_eq!(status(&library)["footprints_differ_from_library"], none);
+
+    // The library's resistor is replaced by the shape of its capacitor, and the test
+    // pad is taken out of the library
+    std::fs::copy(
+        pretty.join("C_0201_Murata.kicad_mod"),
+        pretty.join("R_0201.kicad_mod"),
+    )
+    .expect("it copies");
+    std::fs::remove_file(pretty.join("TestPad_1.27x2.54.kicad_mod")).expect("it is removed");
+    let before = app.board.footprints.clone();
+    let app = App::open(Some(project.clone()), false);
+    assert!(!app.open_failed, "{}", app.status);
+    assert!(
+        app.status
+            .ends_with("(1 footprints differ from the library): R_0201"),
+        "{}",
+        app.status
+    );
+    assert_eq!(app.board.footprints, before, "the copy was changed");
+    let reply = status(&library);
+    assert_eq!(
+        reply["footprints_differ_from_library"],
+        serde_json::json!(["R_0201"]),
+        "{reply}"
+    );
+    // Against the library it was made from, and against none, nothing differs
+    assert_eq!(
+        status(&example().join("library"))["footprints_differ_from_library"],
+        none
+    );
+    assert_eq!(
+        status(&dir.join("absent"))["footprints_differ_from_library"],
+        none
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

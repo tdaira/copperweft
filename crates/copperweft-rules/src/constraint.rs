@@ -88,6 +88,8 @@ pub enum LayerScope {
     Inner,
     /// The listed copper layers only.
     Layers { layers: Vec<CopperLayer> },
+    /// Every copper layer but the listed ones, **however many layers the board has**.
+    Except { layers: Vec<CopperLayer> },
 }
 
 impl LayerScope {
@@ -98,6 +100,7 @@ impl LayerScope {
             LayerScope::Outer => is_outer,
             LayerScope::Inner => !is_outer,
             LayerScope::Layers { layers } => layers.contains(&layer),
+            LayerScope::Except { layers } => !layers.contains(&layer),
         }
     }
 }

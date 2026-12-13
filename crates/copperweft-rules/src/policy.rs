@@ -298,12 +298,14 @@ pub struct RolePolicy {
     pub profiles: Vec<RoleProfile>,
     pub separations: Vec<RoleSeparation>,
     pub areas: Vec<AreaReservation>,
-    /// The number of copper layers on the board. **Needed to turn a layer restriction into the inverse of "layers it may be placed on".**
-    pub layer_count: u8,
 }
 
 impl Default for RolePolicy {
-    /// The default for a 4-layer board of the 0.13mm/0.15mm class (DESIGN.md, "Design rules").
+    /// The default for a board of the 0.13mm/0.15mm class (DESIGN.md, "Design rules").
+    ///
+    /// **It does not know how many layers the board has**: a layer restriction is
+    /// generated as "every layer but these" ([`LayerScope::Except`]) and meets the
+    /// stackup's layer count only when a rule is evaluated.
     fn default() -> Self {
         use NetRole::*;
         use RoleScope::{Is, Not};
@@ -433,19 +435,17 @@ impl Default for RolePolicy {
             profiles,
             separations,
             areas,
-            layer_count: 4,
         }
     }
 }
 
 impl RolePolicy {
     /// A policy with no rules at all. For building one yourself.
-    pub fn empty(layer_count: u8) -> Self {
+    pub fn empty() -> Self {
         Self {
             profiles: Vec::new(),
             separations: Vec::new(),
             areas: Vec::new(),
-            layer_count,
         }
     }
 
@@ -487,14 +487,6 @@ impl RolePolicy {
     /// It is better for the list of generated rules to describe that board.
     fn roles_in(netlist: &Netlist) -> BTreeSet<NetRole> {
         netlist.nets().map(|net| net.role).collect()
-    }
-
-    /// The layers that are not allowed. [`LayerScope`] names "the layers it applies to", so this inverts it.
-    fn forbidden_layers(&self, allowed: &[CopperLayer]) -> Vec<CopperLayer> {
-        (0..self.layer_count)
-            .map(CopperLayer)
-            .filter(|layer| !allowed.contains(layer))
-            .collect()
     }
 
     /// Derives rules from roles and adds them to an existing rule set.
@@ -569,10 +561,6 @@ impl RolePolicy {
             if !present.contains(&profile.role) {
                 continue;
             }
-            let forbidden = self.forbidden_layers(allowed);
-            if forbidden.is_empty() {
-                continue;
-            }
             out.push(
                 Rule::new(
                     format!("role:layers:{}", profile.role.name()),
@@ -588,7 +576,11 @@ impl RolePolicy {
                     op: CompareOp::Eq,
                     right: Value::Text(profile.role.name().to_owned()),
                 })
-                .on_layers(LayerScope::Layers { layers: forbidden })
+                // "Every layer but the allowed ones": the layer count is the
+                // stackup's, given when the rule is evaluated, not a number kept here
+                .on_layers(LayerScope::Except {
+                    layers: allowed.clone(),
+                })
                 .with_severity(profile.layer_severity),
             );
         }
@@ -941,21 +933,45 @@ mod tests {
         assert_eq!(rules.referenced_areas(), ["ANTENNA_KEEPOUT"]);
     }
 
+    /// **"Top layer only" holds on a board of any layer count**: every layer but
+    /// the top is forbidden, not only the inner ones of a four-layer board.
     #[test]
-    fn a_two_layer_board_forbids_the_right_layers() {
-        let policy = RolePolicy {
-            layer_count: 2,
-            ..RolePolicy::default()
-        };
-        let rules = policy.lower(&one_net_per_role());
-        let rf = item(NetRole::Rf);
-        assert!(rules.disallowed(&rf, Some(CopperLayer(0)), 2).is_none());
-        assert!(rules.disallowed(&rf, Some(CopperLayer(1)), 2).is_some());
+    fn top_only_forbids_every_other_layer_whatever_the_layer_count() {
+        let rules = RolePolicy::default().lower(&one_net_per_role());
+        for role in [NetRole::Rf, NetRole::PowerSwitchNode] {
+            let net = item(role);
+            for count in [1, 2, 4, 6, 8] {
+                assert!(
+                    rules
+                        .disallowed(&net, Some(CopperLayer(0)), count)
+                        .is_none(),
+                    "{role}: the top of {count} layers"
+                );
+                for layer in 1..count {
+                    assert!(
+                        rules
+                            .disallowed(&net, Some(CopperLayer(layer)), count)
+                            .is_some(),
+                        "{role}: L{} of {count}",
+                        layer + 1
+                    );
+                }
+            }
+        }
+    }
+
+    /// A policy file written when the policy still carried a layer count is read as before.
+    #[test]
+    fn a_policy_saved_with_a_layer_count_still_reads() {
+        let mut saved = serde_json::to_value(RolePolicy::default()).expect("serialize");
+        saved["layer_count"] = serde_json::json!(4);
+        let back: RolePolicy = serde_json::from_value(saved).expect("deserialize");
+        assert_eq!(back, RolePolicy::default());
     }
 
     #[test]
     fn an_empty_policy_generates_nothing() {
-        let rules = RolePolicy::empty(4).lower(&one_net_per_role());
+        let rules = RolePolicy::empty().lower(&one_net_per_role());
         assert!(rules.rules.is_empty());
         assert_eq!(rules.net_classes.len(), 1, "only the default class");
     }

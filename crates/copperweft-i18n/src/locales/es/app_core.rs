@@ -24,6 +24,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Proposal: {count} changes", "Cambios propuestos: {count}"),
     ("Cannot route: {why}", "No se puede enrutar: {why}"),
+    (
+        "the routing grid's pitch is zero or negative",
+        "el paso de la rejilla de enrutado es cero o negativo",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "no hay área o capa donde enrutar",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "la rejilla de enrutado es demasiado grande ({nodes} celdas); use un paso más grueso",
+    ),
     ("Accepted {count} changes", "Cambios aceptados: {count}"),
     (
         "Accepted {count} changes (refilled {filled} zones)",
@@ -130,6 +142,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{label} violations: {count}",
         "Infracciones ({label}): {count}",
     ),
+    ("No board outline", "Falta el contorno de placa"),
     (
         "{violations}. Fix them before exporting",
         "{violations}. Corríjalas antes de exportar",

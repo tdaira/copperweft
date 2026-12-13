@@ -27,6 +27,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{item}：钻孔直径 {drill} 小于最小值 {limit}",
     ),
     (
+        "{item}: track width {width} is below the fabrication minimum {limit}",
+        "{item}：线宽 {width} 小于制造最小值 {limit}",
+    ),
+    (
+        "{a} and {b} are closer than the fabrication minimum {limit}",
+        "{a} 与 {b} 的间距小于制造最小值 {limit}",
+    ),
+    (
         "The holes of {a} and {b} are {distance} apart, less than the minimum {limit}",
         "{a} 与 {b} 的孔间距为 {distance}，小于最小值 {limit}",
     ),

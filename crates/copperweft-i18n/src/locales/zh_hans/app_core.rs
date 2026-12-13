@@ -21,6 +21,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Proposal: {count} changes", "方案：{count} 处更改"),
     ("Cannot route: {why}", "无法布线：{why}"),
+    (
+        "the routing grid's pitch is zero or negative",
+        "布线网格的间距为零或负数",
+    ),
+    (
+        "there is no area or no layer to route on",
+        "没有可布线的区域或层",
+    ),
+    (
+        "the routing grid is too large ({nodes} cells); use a coarser pitch",
+        "布线网格过大（{nodes} 个格点）；请使用更粗的间距",
+    ),
     ("Accepted {count} changes", "已采纳 {count} 处更改"),
     (
         "Accepted {count} changes (refilled {filled} zones)",
@@ -109,6 +121,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Keepout", "禁布区"),
     ("Board edge", "板边"),
     ("{label} violations: {count}", "{label}违规：{count}"),
+    ("No board outline", "没有板框"),
     (
         "{violations}. Fix them before exporting",
         "{violations}。请修正后再导出",

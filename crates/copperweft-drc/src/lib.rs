@@ -273,7 +273,7 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                 continue;
             }
             let b = &input.items[j];
-            if !b.kind.is_copper() || a.same_net_as(b) {
+            if !b.kind.is_copper() || a.same_net_as(b) || same_pin(a, b) {
                 continue;
             }
             // **A pair that may be joined (a net tie) is not checked for clearance against each other.**
@@ -361,9 +361,44 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                     layer: Some(layer),
                     items: vec![a.reference.clone(), b.reference.clone()],
                 });
+                if required.severity == Severity::Error {
+                    continue;
+                }
+            }
+            // **What the fab cannot make is an error whatever the rules allow.** A net
+            // class or a rule may ask for less than the fabrication minimum (nothing
+            // rewrites what a person set), so the minimum is checked by itself, under
+            // its own name. A pair already reported as an error above is not said twice.
+            let limit = input.rules.fab.min_clearance;
+            if (required.value < limit || required.severity != Severity::Error)
+                && violates_clearance(shape_a, shape_b, limit)
+            {
+                report.push(Violation {
+                    constraint: "fab_clearance",
+                    source: format!("fab '{}'", input.rules.fab.name),
+                    severity: Severity::Error,
+                    message: tr!(
+                        "{a} and {b} are closer than the fabrication minimum {limit}",
+                        a = a.reference,
+                        b = b.reference,
+                        limit = limit
+                    ),
+                    location: a.location(),
+                    layer: Some(layer),
+                    items: vec![a.reference.clone(), b.reference.clone()],
+                });
             }
         }
     }
+}
+
+/// Whether both are pads of one pin: the same pad number on the same component.
+///
+/// A footprint may give a pin several pads (the two faces of an edge-clip contact,
+/// the halves of a split land). **They are one conductor**, whether or not the pin
+/// is on a net, so they are never measured against each other.
+fn same_pin(a: &DrcItem, b: &DrcItem) -> bool {
+    matches!(a.reference, ItemRef::Pad { .. }) && a.reference == b.reference
 }
 
 /// The largest clearance the rules and net classes can require. Used as the search radius of the index.
@@ -383,7 +418,10 @@ fn max_clearance(input: &DrcInput<'_>) -> Nm {
         .filter_map(|rule| rule.constraint.bounds().and_then(|b| b.min))
         .max()
         .unwrap_or(Nm::ZERO);
-    from_classes.max(from_rules).max(input.edge_clearance())
+    from_classes
+        .max(from_rules)
+        .max(input.edge_clearance())
+        .max(input.rules.fab.min_clearance)
 }
 
 /// Whether track width, via diameter and drill diameter meet the net class minimum.
@@ -398,7 +436,30 @@ fn check_dimensions(input: &DrcInput<'_>, report: &mut DrcReport) {
             _ => continue,
         };
 
-        if let Some(width) = item.width
+        // **A track the fab cannot make is an error whatever its net class allows**,
+        // under its own name. It is said once: the class minimum is not reported on
+        // top of it. (A neck-down never reaches below this either: `is_neck_down`.)
+        let limit = input.rules.fab.min_track_width;
+        let below_fab = item.kind == ItemKind::Track && item.width.is_some_and(|w| w < limit);
+        if let (true, Some(width)) = (below_fab, item.width) {
+            report.push(Violation {
+                constraint: "fab_track_width",
+                source: format!("fab '{}'", input.rules.fab.name),
+                severity: Severity::Error,
+                message: tr!(
+                    "{item}: track width {width} is below the fabrication minimum {limit}",
+                    item = item.reference,
+                    width = width,
+                    limit = limit
+                ),
+                location: item.location(),
+                layer,
+                items: vec![item.reference.clone()],
+            });
+        }
+
+        if !below_fab
+            && let Some(width) = item.width
             && let Some(resolved) =
                 input
                     .rules
@@ -1017,6 +1078,8 @@ mod tests {
     #[test]
     fn a_rule_can_relax_the_clearance_locally() {
         let mut set = rules();
+        // A fab that makes such a gap: a rule relaxes the class, never the fab
+        set.fab.min_clearance = mm("0.09").unwrap();
         set.rules.insert(
             0,
             Rule::new(
@@ -1037,7 +1100,8 @@ mod tests {
 
     #[test]
     fn a_narrow_track_is_reported() {
-        let thin = track(1, square("0", "0", "1", "1"), "A").with_width(mm("0.1").unwrap());
+        // Below the class (0.15mm), above what the fab can make (0.127mm)
+        let thin = track(1, square("0", "0", "1", "1"), "A").with_width(mm("0.14").unwrap());
         let items = vec![thin];
         let rules = rules();
         let report = check(&DrcInput::new(&items, &rules, 4));
@@ -1125,6 +1189,51 @@ mod tests {
             1,
             "went below the fabrication minimum"
         );
+    }
+
+    /// **Two pads with the same number on one component are one pin**: the two faces
+    /// of an edge-clip contact, the halves of a split land. With no net on the pin
+    /// nothing says they are the same copper, and they must still not be reported
+    /// against each other. Its neighbour pin is as before.
+    #[test]
+    fn pads_of_one_pin_are_not_measured_against_each_other() {
+        let bare = |name: &str, shape: Polygon| {
+            let mut pad = part_pad("J1", name, "X", shape);
+            pad.net = None;
+            pad.net_class = None;
+            pad
+        };
+        let found = |items: &[DrcItem]| -> Vec<String> {
+            let set = rules();
+            check(&DrcInput::new(items, &set, 4))
+                .violations
+                .iter()
+                .map(|v| format!("{}: {}", v.constraint, v.message))
+                .collect()
+        };
+        // The two lands of pin 2 touch
+        let one_pin = vec![
+            bare("2", square("0", "0", "0.5", "1")),
+            bare("2", square("0.5", "0", "1", "1")),
+        ];
+        assert_eq!(found(&one_pin), [""; 0], "one pin against itself");
+        // Pin 3 is 0.05mm from pin 2: that is still a gap the fab cannot make
+        let two_pins = vec![
+            bare("2", square("0", "0", "0.5", "1")),
+            bare("3", square("0.55", "0", "1", "1")),
+        ];
+        assert_eq!(found(&two_pins).len(), 1, "{:?}", found(&two_pins));
+        // The same number on another component is another pin
+        let two_parts = vec![bare("2", square("0", "0", "0.5", "1")), {
+            let mut other = bare("2", square("0.55", "0", "1", "1"));
+            other.reference = ItemRef::Pad {
+                component: "J2".into(),
+                pad: "2".into(),
+            };
+            other.component = Some("J2".into());
+            other
+        }];
+        assert_eq!(found(&two_parts).len(), 1, "{:?}", found(&two_parts));
     }
 
     /// **Copper placed in a board keepout is a violation.** Outside it, nothing is said.
@@ -1288,11 +1397,12 @@ mod tests {
             pad("A", square("-0.2", "-0.1", "0.2", "0.1")),
             narrow(&[p("0", "0"), p("1", "0")], "0.05"),
         ];
-        assert_eq!(
-            width_violations(&too_thin),
-            1,
-            "went below the fabrication minimum"
-        );
+        // **Below the fabrication minimum it is the fab's finding**, said once
+        let rules = rules();
+        let report = check(&DrcInput::new(&too_thin, &rules, 4));
+        let found: Vec<&str> = report.violations.iter().map(|v| v.constraint).collect();
+        assert_eq!(found, ["fab_track_width"], "{:?}", report.violations);
+        assert_eq!(report.violations[0].severity, Severity::Error);
     }
 
     #[test]

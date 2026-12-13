@@ -79,9 +79,17 @@ fn main() -> eframe::Result {
     ) {
         std::process::exit(cli::run(args));
     }
-    let arg = std::env::args().nth(1);
-    let demo = arg.as_deref() == Some("--demo");
-    let path = if demo { None } else { arg.map(PathBuf::from) };
+    let (path, demo) = match start(args.first().map(String::as_str)) {
+        Start::Window { path, demo } => (path, demo),
+        Start::Help => {
+            println!("{USAGE}");
+            std::process::exit(0);
+        }
+        Start::Refused(option) => {
+            eprintln!("unknown option {option}. {USAGE}");
+            std::process::exit(2);
+        }
+    };
     if let Some(path) = &path
         && !path.exists()
     {
@@ -110,6 +118,43 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// The command line in one line. English, like everything the tools print.
+const USAGE: &str = "usage: copperweft-app [<project> | --demo] | \
+     do <project> [--library <dir>] <command…> | lib [--library <dir>] <command…> | \
+     guide [<topic>] | fetch <https URL> <folder>";
+
+/// What the first argument asks for, when it is not one of the tools.
+#[derive(Debug, PartialEq, Eq)]
+enum Start {
+    /// Open the window, on this project or on the demo board.
+    Window { path: Option<PathBuf>, demo: bool },
+    /// Print the usage.
+    Help,
+    /// An option there is none of. **Not taken for a project's name**: an
+    /// option put before the verb (`--library <dir> do …`) would open the
+    /// window and leave the script that ran it waiting for ever.
+    Refused(String),
+}
+
+fn start(first: Option<&str>) -> Start {
+    match first {
+        None => Start::Window {
+            path: None,
+            demo: false,
+        },
+        Some("--demo") => Start::Window {
+            path: None,
+            demo: true,
+        },
+        Some("--help" | "-h") => Start::Help,
+        Some(option) if option.starts_with("--") => Start::Refused(option.to_owned()),
+        Some(path) => Start::Window {
+            path: Some(PathBuf::from(path)),
+            demo: false,
+        },
+    }
 }
 
 struct App {
@@ -319,6 +364,17 @@ impl Default for Rules {
 }
 
 impl Rules {
+    /// Sets the default clearance. **With fine pitch in force, the per-role caps
+    /// follow it**: they were computed from the clearance (`fine_pitch_policy`),
+    /// and left behind they would keep power and sense lines at the old value —
+    /// wider than the gap between the pins the new one was chosen for.
+    fn set_clearance(&mut self, value: Nm) {
+        self.clearance = value;
+        if self.roles != copperweft_rules::RolePolicy::default() {
+            self.roles = layout::fine_pitch_policy(value);
+        }
+    }
+
     /// The form passed to DRC. **The default class is filled in completely**:
     /// writing only part of it replaces the class with the rest missing, and DRC fails deep inside.
     ///
@@ -470,29 +526,37 @@ const WHEEL_NOTCH: f32 = 40.0;
 fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
     use board_tools::FabRefusal;
     match refusal {
+        FabRefusal::Board {
+            no_outline: true,
+            violations,
+        } if violations.is_empty() => tr!(
+            "Cannot export: {why}",
+            why = tr!("Draw the board outline first")
+        ),
         // **Shorts, intrusions into keepouts and copper at the board edge stop the
         // output.** Unrouted connections do not (sometimes output is wanted midway).
-        FabRefusal::Violations(violations) => {
-            let blocking: Vec<String> = violations
-                .iter()
-                .map(|(rule, count)| {
+        // A missing outline is said with them, first: everything to fix at once
+        FabRefusal::Board {
+            no_outline,
+            violations,
+        } => {
+            let blocking: Vec<String> = no_outline
+                .then(|| tr!("No board outline").to_owned())
+                .into_iter()
+                .chain(violations.iter().map(|(rule, count)| {
                     let label = match *rule {
                         "clearance" => tr!("Clearance"),
                         "keepout" => tr!("Keepout"),
                         _ => tr!("Board edge"),
                     };
                     tr!("{label} violations: {count}", label = label, count = *count)
-                })
+                }))
                 .collect();
             tr!(
                 "{violations}. Fix them before exporting",
                 violations = blocking.join(tr!(", "))
             )
         }
-        FabRefusal::NoOutline => tr!(
-            "Cannot export: {why}",
-            why = tr!("Draw the board outline first")
-        ),
         FabRefusal::NotAFolder(path) => tr!(
             "Cannot export: {why}",
             why = tr!("{path} is a file, not a folder", path = path.display())
@@ -525,12 +589,29 @@ impl App {
                 match copperweft_project::read(dir) {
                     Ok(loaded) => {
                         let mut status = tr!("Opened {path}", path = dir.display());
-                        // Do not open silently when the library side has changed.
-                        if !loaded.drifted.is_empty() {
-                            status = tr!(
-                                "{status} ({count} footprints differ from the library)",
-                                status = status,
-                                count = loaded.drifted.len()
+                        // Do not open silently when the library side has changed: the
+                        // copies that no longer match their record, and the ones the
+                        // part library now holds another shape for. Named, not updated.
+                        let mut differ: Vec<String> = loaded
+                            .drifted
+                            .iter()
+                            .map(|drifted| drifted.reference.name.clone())
+                            .collect();
+                        differ.extend(sheet_edit::footprints_differing_from_library(
+                            &loaded.board,
+                            &ai::library_beside(dir),
+                        ));
+                        differ.sort();
+                        differ.dedup();
+                        if !differ.is_empty() {
+                            status = format!(
+                                "{}: {}",
+                                tr!(
+                                    "{status} ({count} footprints differ from the library)",
+                                    status = status,
+                                    count = differ.len()
+                                ),
+                                differ.join(", ")
                             );
                         }
                         // **Carry the opened settings along.** Saving does not reset them to the defaults.
@@ -716,6 +797,8 @@ impl App {
         // and DRC reports a violation. Take the wider of the two, and add the amount by which
         // approximating circles with polygons cuts inward (a few µm).
         let ruleset = self.rules.ruleset(&self.board.netlist);
+        // Rules scoped to outer or inner layers ask which layer is the bottom one
+        let layer_count = self.board.stackup.copper_count();
         let netlist = &self.board.netlist;
         let context = |net: Option<copperweft_model::NetId>, kind: copperweft_rules::ItemKind| {
             let found = net.and_then(|id| netlist.get(id));
@@ -763,7 +846,7 @@ impl App {
                         &context(net, copperweft_rules::ItemKind::Zone),
                         &context(other, kind),
                         layers.first().copied(),
-                        4,
+                        layer_count,
                     )
                     .value;
                 clearance.max(rule) + POLYGON_SLACK
@@ -2207,6 +2290,8 @@ impl App {
         self.canvas_rect = rect;
         self.view = Viewport::new(f64::from(rect.width()), f64::from(rect.height()));
         painter.rect_filled(rect, 0.0, to_egui(self.render.palette.background));
+        // How near "near" is, for snapping and for picking, is a distance on the screen
+        self.editor.snap_settings().follow(&self.camera);
 
         // Screen positions are handled with the top-left corner as the origin. Shift by the width of the panels.
         let local = |at: egui::Pos2| {
@@ -2292,6 +2377,7 @@ impl App {
                 self.camera = self.camera.zoomed(steps, local(cursor), self.view);
                 self.wheel -= WHEEL_NOTCH.copysign(self.wheel);
             }
+            self.editor.snap_settings().follow(&self.camera);
             let at = self.camera.to_world(local(cursor), self.view);
             // Show where it snapped to. **Where a press would place something** is given in numbers.
             self.cursor = Some(self.editor.hover(&self.board, at));
