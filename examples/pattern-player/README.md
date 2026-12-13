@@ -49,8 +49,8 @@ Measured on a ten-core laptop, release build:
 
 | Layers | First round | At the end | Time |
 |---|---|---|---|
-| 6 | all 272 connections, in 43 iterations of the negotiation | 0 unrouted, 0 DRC errors; 580 tracks, 319 vias | 4 minutes |
-| 4 | 254 of 272; four nets are still contested when the negotiation stalls | 17 unrouted on four nets (two address lines, a data line, a GND pin) after three passes; the only violations are those open connections | 16 minutes |
+| 6 | all 272 connections, in 43 iterations of the negotiation | 0 unrouted, 0 DRC errors; 580 tracks, 319 vias | 2½ minutes |
+| 4 | 254 of 272; four nets are still contested when the negotiation stalls | 17 unrouted on four nets (two address lines, a data line, a GND pin) after three passes; the only violations are those open connections | 6½ minutes |
 
 ## Build it
 

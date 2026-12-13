@@ -9,7 +9,7 @@
 #   6  L2 GND, L5 +3V3; L1, L3, L4 and L6 carry signals   the board routes completely
 #   4  L2 GND, L3 +3V3; L1 and L4 carry signals           the board does not: it needs six
 #
-# Routing takes four minutes on six layers and a quarter of an hour on four.
+# Routing takes two to three minutes on six layers and six to seven on four.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?"pass the location of the project (.cwft) to write"}
@@ -57,7 +57,7 @@ esac
 # 3. Route, and tidy what the router left
 # The router says nothing until it ends, so each round is printed as it finishes
 # (CW_ROUTE_PROGRESS).
-echo "   routing takes about four minutes on six layers, a quarter of an hour on four; a line is printed as each round ends" >&2
+echo "   routing takes two to three minutes on six layers, six to seven on four; a line is printed as each round ends" >&2
 CW_ROUTE_PROGRESS=${CW_ROUTE_PROGRESS:-1}
 export CW_ROUTE_PROGRESS
 step board route 8
