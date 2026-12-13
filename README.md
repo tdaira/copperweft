@@ -155,7 +155,10 @@ wheel zooms about the cursor; right-drag or middle-drag pans.
 
 **Routing.** A destination that is not on a straight or 45° line is reached
 "straight, then 45°". The digits 1–9 change the layer; while a track is being
-drawn they drop a via at the last corner and continue on that layer. A track
+drawn they drop a via at the last corner and continue on that layer. The via goes
+through the whole board and takes its size from the "Rules" tab. What you draw
+is recorded as yours: the autorouter routes around it, and `board remove`
+refuses to delete it. A track
 is not allowed into a keepout, and the status bar says so.
 
 **Moving.** When a component is dragged or rotated, the tracks on its pads and

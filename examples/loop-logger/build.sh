@@ -60,7 +60,7 @@ esac
 # 3. Route, and tidy what the router left
 # The router says nothing until it ends, so each round is printed as it finishes
 # (CW_ROUTE_PROGRESS).
-echo "   routing takes seconds to a minute; a line is printed as each round ends" >&2
+echo "   routing takes about ten seconds; a line is printed as each round ends" >&2
 CW_ROUTE_PROGRESS=${CW_ROUTE_PROGRESS:-1}
 export CW_ROUTE_PROGRESS
 step board route 8
