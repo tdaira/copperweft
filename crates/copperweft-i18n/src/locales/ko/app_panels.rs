@@ -508,6 +508,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "역할이 없는 네트에 적용되는 값입니다. RF와 전원의 치수는 네트의 역할에 따라 정해집니다.",
     ),
+    ("Fabrication limits (mm)", "제조 한계 (mm)"),
+    ("Minimum track width", "최소 트랙 폭"),
+    ("Minimum clearance", "최소 이격 거리"),
+    ("Minimum drill", "최소 드릴 지름"),
+    ("Minimum annular ring", "최소 환형 링"),
+    ("Edge clearance", "기판 가장자리 간격"),
+    ("Hole-to-hole spacing", "홀 간 간격"),
+    ("Back to the standard limits", "표준 한계로 되돌리기"),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "기판 제조사가 만들 수 있는 하한입니다. 이보다 작은 구리가 있으면 제조 파일을 쓰지 않습니다. 값은 기판 제조사의 제조 능력표에서 가져오세요.",
+    ),
+    ("Dimensions by role (mm)", "역할별 치수 (mm)"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "파인 피치 (0.5 mm 피치 미만의 IC)",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "역할마다의 이격 거리와 트랙 폭입니다. 빈 칸은 위의 기본 치수를 따릅니다. 파인 피치를 켜거나 끄면 모든 역할이 그 설정의 값으로 돌아갑니다.",
+    ),
     (
         "Nets that may be joined (net ties)",
         "연결을 허용할 네트 (네트 타이)",

@@ -13,14 +13,14 @@
 use copperweft_edit::{Change, ObjectRef};
 use copperweft_i18n::tr;
 use copperweft_model::CopperLayer;
-use copperweft_units::Unit;
+use copperweft_units::{Nm, Unit};
 use eframe::egui;
 
 use crate::icons::{self, Icon};
 use crate::library::catalogue;
 use crate::paint::to_egui;
 use crate::theme;
-use crate::{App, length_field};
+use crate::{App, length_field, length_field_named};
 
 /// The tabs of the right panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1008,6 +1008,7 @@ impl App {
     }
 
     fn rules_tab(&mut self, ui: &mut egui::Ui) {
+        let before = self.rules.clone();
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();
@@ -1026,8 +1027,11 @@ impl App {
                 &mut rules.via_drill,
             );
             if rules.clearance != self.rules.clearance {
-                let typed = rules.clearance;
+                // (Set from the value it had, so that the per-role caps that
+                // followed the old clearance are told from those set by hand)
+                let typed = std::mem::replace(&mut rules.clearance, self.rules.clearance);
                 rules.set_clearance(typed);
+                self.role_text = rules.role_text();
             }
             if rules != self.rules {
                 // When the rules change, the checks are redone. **Never show a stale verdict.**
@@ -1042,6 +1046,9 @@ impl App {
                 ),
             );
         });
+
+        self.fab_limits_card(ui);
+        self.roles_card(ui);
 
         theme::card(ui, tr!("Nets that may be joined (net ties)"), |ui| {
             theme::hint(
@@ -1101,6 +1108,150 @@ impl App {
                 self.rules.net_ties.remove(index);
                 self.invalidate_drc();
             }
+        });
+        // **A changed rule is a change to save**: the limits decide whether the
+        // fabrication files are written, so leaving without saving must ask
+        if self.rules != before {
+            self.extra_edits += 1;
+        }
+    }
+
+    /// What the board house can make. **Everything that stops the fabrication
+    /// files can be set here**: a limit that could only be read would leave a
+    /// board made elsewhere with no way to pass.
+    fn fab_limits_card(&mut self, ui: &mut egui::Ui) {
+        let name = self.rules.fab.name.clone();
+        theme::card_noted(ui, tr!("Fabrication limits (mm)"), &name, |ui| {
+            let mut fab = self.rules.fab.clone();
+            let mut text = self.fab_text.clone();
+            let names = [
+                tr!("Minimum track width"),
+                tr!("Minimum clearance"),
+                tr!("Minimum drill"),
+                tr!("Minimum annular ring"),
+                tr!("Edge clearance"),
+                tr!("Hole-to-hole spacing"),
+            ];
+            for ((name, text), limit) in names
+                .into_iter()
+                .zip(&mut text)
+                .zip(crate::Rules::fab_limits(&mut fab))
+            {
+                length_field_named(ui, name, 144.0, text, limit);
+            }
+            let standard = copperweft_rules::FabProfile::default();
+            let back = ui
+                .add_enabled(
+                    self.rules.fab != standard,
+                    egui::Button::new(tr!("Back to the standard limits")),
+                )
+                .clicked();
+            if back {
+                fab = standard;
+            }
+            if fab != self.rules.fab {
+                self.rules.fab = fab;
+                // The name says whose limits these are: no longer the standard
+                // profile's once one of them differs
+                self.rules.name_fab();
+                self.invalidate_drc();
+            }
+            self.fab_text = if back { self.rules.fab_text() } else { text };
+            theme::hint(
+                ui,
+                tr!(
+                    "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table."
+                ),
+            );
+        });
+    }
+
+    /// The clearance and track width each role carries, and the switch between
+    /// the two sets they start from.
+    fn roles_card(&mut self, ui: &mut egui::Ui) {
+        theme::card(ui, tr!("Dimensions by role (mm)"), |ui| {
+            let mut fine_pitch = self.rules.fine_pitch;
+            if theme::switch(
+                ui,
+                &mut fine_pitch,
+                tr!("Fine pitch (ICs below 0.5 mm pitch)"),
+                12.5,
+            )
+            .changed()
+            {
+                self.rules.set_fine_pitch(fine_pitch);
+                self.role_text = self.rules.role_text();
+                self.invalidate_drc();
+            }
+            let dim = |text: &str| egui::RichText::new(text).color(theme::TEXT_DIM);
+            // Two fields of the same width beside the name, whatever the panel's width
+            let row =
+                |ui: &mut egui::Ui, name: &str, cells: &mut dyn FnMut(&mut egui::Ui, usize)| {
+                    ui.horizontal(|ui| {
+                        ui.add_sized(
+                            [96.0, 20.0],
+                            egui::Label::new(dim(name))
+                                .halign(egui::Align::LEFT)
+                                .truncate(),
+                        );
+                        let width =
+                            ((ui.available_width() - ui.spacing().item_spacing.x) / 2.0).max(40.0);
+                        for column in 0..2 {
+                            ui.allocate_ui(egui::vec2(width, 20.0), |ui| {
+                                ui.set_width(width);
+                                cells(ui, column);
+                            });
+                        }
+                    });
+                };
+            let heads = [tr!("Clearance"), tr!("Track width")];
+            row(ui, "", &mut |ui, column| {
+                ui.label(dim(heads[column]));
+            });
+            let mut roles = self.rules.roles.clone();
+            let defaults = [self.rules.clearance, self.rules.track_width];
+            for role in self.rules.dimensioned_roles() {
+                let Some(profile) = roles.profiles.iter_mut().find(|p| p.role == role) else {
+                    continue;
+                };
+                let text = self.role_text.entry(role).or_default();
+                row(ui, role.label(), &mut |ui, column| {
+                    let value = if column == 0 {
+                        &mut profile.clearance
+                    } else {
+                        &mut profile.track_width
+                    };
+                    // An empty field is not "0": the role takes the default
+                    // dimension, shown faintly in its place
+                    let changed = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut text[column])
+                                .hint_text(crate::millimetres(defaults[column]))
+                                .desired_width(f32::INFINITY),
+                        )
+                        .changed();
+                    if !changed {
+                        return;
+                    }
+                    if text[column].trim().is_empty() {
+                        *value = None;
+                    } else if let Ok(parsed) = Nm::parse(&text[column], Unit::Mm)
+                        && parsed > Nm::ZERO
+                    {
+                        *value = Some(parsed);
+                    }
+                });
+            }
+            if roles != self.rules.roles {
+                self.rules.roles = roles;
+                self.invalidate_drc();
+            }
+            theme::hint(
+                ui,
+                tr!(
+                    "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set."
+                ),
+            );
         });
     }
 

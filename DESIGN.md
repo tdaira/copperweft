@@ -277,8 +277,11 @@ would allow a file whose policy was edited but whose old rules remain, and would
 lose the reason behind each number.
 
 The fabrication limits (`FabProfile`: minimum track, clearance, drill, annular
-ring, edge clearance, hole spacing) are checked beside the rules, whatever a
-rule or a net class allows. A rule below the fab's minimum is not clamped; the
+ring, edge clearance, hole spacing) are part of the project's `rules.json` and
+are edited like the other rules: in the "Rules" tab, or with `board rules`. A
+project that has not set them has the standard profile; limits that differ
+from it are saved under the name "Custom" unless given a name of their own.
+They are checked beside the rules, whatever a rule or a net class allows. A rule below the fab's minimum is not clamped; the
 copper drawn to it is reported, as `fab_track_width` (a track narrower than
 the minimum; a neck-down is allowed down to it) or `fab_clearance` (two nets
 closer than the minimum). Two pads of one component with the same number are

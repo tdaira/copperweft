@@ -532,6 +532,30 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "Die Werte für Netze ohne Rolle. Die Maße für HF und Versorgung ergeben sich aus der Rolle des Netzes.",
     ),
+    ("Fabrication limits (mm)", "Fertigungsgrenzen (mm)"),
+    ("Minimum track width", "Minimale Leiterbahnbreite"),
+    ("Minimum clearance", "Minimaler Abstand"),
+    ("Minimum drill", "Minimale Bohrung"),
+    ("Minimum annular ring", "Minimaler Restring"),
+    ("Edge clearance", "Abstand zum Platinenrand"),
+    ("Hole-to-hole spacing", "Abstand zwischen Bohrungen"),
+    (
+        "Back to the standard limits",
+        "Zurück zu den Standardgrenzen",
+    ),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "Was der Leiterplattenhersteller fertigen kann. Kupfer unterhalb dieser Werte hält die Fertigungsdateien auf. Die Werte stehen in der Fähigkeitstabelle des Herstellers.",
+    ),
+    ("Dimensions by role (mm)", "Maße nach Rolle (mm)"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "Fine-Pitch (ICs mit weniger als 0,5 mm Raster)",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "Der eigene Abstand und die eigene Leiterbahnbreite jeder Rolle. Ein leeres Feld übernimmt das Standardmaß oben. Fine-Pitch ein- oder auszuschalten setzt jede Rolle auf die Werte dieser Einstellung zurück.",
+    ),
     (
         "Nets that may be joined (net ties)",
         "Netze, die verbunden sein dürfen (Net-Ties)",

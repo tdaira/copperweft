@@ -259,7 +259,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
 | `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
-| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_track_width` and `fab_clearance` are copper below the fab's own minimum (0.127mm), whatever the rules allow, and stop `fab`. `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
+| `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_track_width` and `fab_clearance` are copper below the fab's own minimum, whatever the rules allow, and stop `fab`; `fab` holds the fabrication limits in force (`min_track_width`, `min_clearance` and the rest, as `board rules` sets them). `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
 | `do P board png <out.png> [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board |
 | `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
 | `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout, board-edge (`edge_clearance`) or fab-minimum (`fab_track_width`, `fab_clearance`) violation remains.** Unrouted nets do not stop it; the reply counts them |
@@ -270,12 +270,29 @@ name, take the distance from the edge into account as well.
 
 ```json
 { "clearance": "0.127mm", "track_width": "0.127mm", "via_diameter": "0.45mm",
-  "via_drill": "0.2mm", "fine_pitch": true }
+  "via_drill": "0.2mm", "fine_pitch": true,
+  "roles": [{ "role": "power", "clearance": "0.2mm", "track_width": "0.4mm" }],
+  "fab": { "name": "Thin-line service", "min_track_width": "0.1mm", "min_clearance": "0.1mm",
+           "min_drill": "0.2mm", "min_annular_ring": "0.125mm",
+           "min_edge_clearance": "0.2mm", "min_hole_to_hole": "0.5mm" } }
 ```
 
 Set `fine_pitch` when there is an IC with a pitch below 0.5mm (it tightens the per-role clearances
-to values that let tracks escape from the pins). Values not written stay as they are; `"fine_pitch": false` goes back to the ordinary clearances, and the reply's `fine_pitch` says which are in force. The edge
-clearance of the fab (0.2mm) is not set here.
+to values that let tracks escape from the pins). Values not written stay as they are; `"fine_pitch": false` goes back to the ordinary clearances, and the reply's `fine_pitch` says which are in force.
+
+`roles` gives one role a clearance or a track width of its own (`role` is the name `circuit.json`
+uses: `power`, `rf`, `clock`, …). A value written here stays when `clearance` changes later; writing
+`fine_pitch`, `true` or `false`, starts every role over, and `roles` in the same file is applied
+after it. The reply's `roles` lists the clearance and track width in force for each role that
+carries its own.
+
+`fab` holds what the board house can make: copper below `min_track_width` or `min_clearance`
+is a `fab_track_width` or `fab_clearance` error and stops `fab`, and `min_edge_clearance` is the
+distance `edge_clearance` is measured against. Every field is optional, and the ones not written
+stay as they are. They are the standard limits (0.127mm track and clearance) until set; take the
+values from the board house's capability table, and do not lower them to make an error go away.
+Limits that differ from the standard ones are named "Custom" unless `name` is written. The reply's
+`fab`, and the `fab` of `board check`, say the limits in force.
 
 ```json
 { "parts": [

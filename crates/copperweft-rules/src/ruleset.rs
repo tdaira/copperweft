@@ -443,6 +443,14 @@ pub struct StoredRules {
     /// The rules for turning roles into rules.
     #[serde(default)]
     pub roles: crate::RolePolicy,
+    /// Whether [`Self::roles`] started from the fine-pitch dimensions and not
+    /// from the defaults. `None`: a file from before this was written.
+    ///
+    /// The rules themselves do not read it ([`Self::roles`] is what applies).
+    /// It is kept so that a role's value edited by hand is not mistaken for
+    /// the starting set having changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fine_pitch: Option<bool>,
     /// Exceptions the person wrote. **Stronger than generated rules.**
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<StoredRule>,
@@ -461,6 +469,7 @@ impl Default for StoredRules {
         Self {
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
+            fine_pitch: None,
             rules: Vec::new(),
             net_classes: None,
             fab: FabProfile::default(),

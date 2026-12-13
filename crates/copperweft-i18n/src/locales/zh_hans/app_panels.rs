@@ -478,6 +478,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "未设置用途的网络所用的值。射频和电源的尺寸由网络的用途决定。",
     ),
+    ("Fabrication limits (mm)", "制造极限 (mm)"),
+    ("Minimum track width", "最小线宽"),
+    ("Minimum clearance", "最小间距"),
+    ("Minimum drill", "最小钻孔"),
+    ("Minimum annular ring", "最小孔环"),
+    ("Edge clearance", "板边间距"),
+    ("Hole-to-hole spacing", "孔到孔间距"),
+    ("Back to the standard limits", "恢复标准极限"),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "板厂能够制造的下限。铜箔低于这些值时不会输出生产文件。数值请取自板厂的工艺能力表。",
+    ),
+    ("Dimensions by role (mm)", "按用途的尺寸 (mm)"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "细间距（引脚间距小于 0.5 mm 的 IC）",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "各用途自己的间距和线宽。留空则采用上面的默认尺寸。打开或关闭细间距会让所有用途回到该设置的数值。",
+    ),
     (
         "Nets that may be joined (net ties)",
         "允许相连的网络（网络短接）",

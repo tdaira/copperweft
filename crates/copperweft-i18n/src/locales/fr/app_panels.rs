@@ -535,6 +535,30 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "The values for nets with no role. Dimensions for RF and power follow from the net's role.",
         "Valeurs pour les nets sans rôle. Les dimensions pour la RF et l'alimentation découlent du rôle du net.",
     ),
+    ("Fabrication limits (mm)", "Limites de fabrication (mm)"),
+    ("Minimum track width", "Largeur de piste minimale"),
+    ("Minimum clearance", "Isolation minimale"),
+    ("Minimum drill", "Perçage minimal"),
+    ("Minimum annular ring", "Anneau annulaire minimal"),
+    ("Edge clearance", "Isolation au bord"),
+    ("Hole-to-hole spacing", "Espacement entre trous"),
+    (
+        "Back to the standard limits",
+        "Revenir aux limites standard",
+    ),
+    (
+        "What the board house can make. Copper below these stops the fabrication files. Take the values from the board house's capability table.",
+        "Ce que le fabricant de la carte sait produire. Du cuivre en dessous de ces valeurs bloque les fichiers de fabrication. Reprenez les valeurs du tableau de capacités du fabricant.",
+    ),
+    ("Dimensions by role (mm)", "Dimensions par rôle (mm)"),
+    (
+        "Fine pitch (ICs below 0.5 mm pitch)",
+        "Pas fin (CI au pas inférieur à 0,5 mm)",
+    ),
+    (
+        "A role's own clearance and track width. An empty field takes the default dimension above. Switching fine pitch on or off starts every role over from that set.",
+        "L'isolation et la largeur de piste propres à chaque rôle. Un champ vide prend la dimension par défaut ci-dessus. Activer ou désactiver le pas fin ramène tous les rôles aux valeurs de ce réglage.",
+    ),
     (
         "Nets that may be joined (net ties)",
         "Nets pouvant être reliés (net ties)",

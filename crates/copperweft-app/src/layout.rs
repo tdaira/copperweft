@@ -92,6 +92,46 @@ pub(crate) struct RulesSpec {
     /// defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fine_pitch: Option<bool>,
+    /// One role's own clearance and track width, written the way the saved
+    /// rules hold a role (`roles.profiles`). Applied after `fine_pitch`, which
+    /// starts every role over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) roles: Vec<RoleSpec>,
+    /// What the board house can make. Copper below it stops the fabrication
+    /// files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) fab: Option<FabSpec>,
+}
+
+/// The dimensions of one role. Values that are not written are left unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RoleSpec {
+    pub(crate) role: NetRole,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) clearance: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) track_width: Option<Nm>,
+}
+
+/// The fabrication limits. Values that are not written are left unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FabSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_track_width: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_clearance: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_drill: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_annular_ring: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_edge_clearance: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_hole_to_hole: Option<Nm>,
 }
 
 /// Whether re-routing may throw this copper away: the machine drew it and
@@ -382,10 +422,49 @@ impl App {
         if let Some(value) = spec.via_drill {
             self.rules.via_drill = value;
         }
-        match spec.fine_pitch {
-            Some(true) => self.rules.roles = fine_pitch_policy(self.rules.clearance),
-            Some(false) => self.rules.roles = copperweft_rules::RolePolicy::default(),
-            None => {}
+        if let Some(on) = spec.fine_pitch {
+            self.rules.set_fine_pitch(on);
+        }
+        for role in &spec.roles {
+            // (A role the policy holds no profile for has no class to carry a
+            // dimension: every role has one unless the file was edited by hand)
+            let Some(profile) = self
+                .rules
+                .roles
+                .profiles
+                .iter_mut()
+                .find(|profile| profile.role == role.role)
+            else {
+                continue;
+            };
+            if let Some(value) = role.clearance {
+                profile.clearance = Some(value);
+            }
+            if let Some(value) = role.track_width {
+                profile.track_width = Some(value);
+            }
+        }
+        if let Some(fab) = &spec.fab {
+            let written = [
+                fab.min_track_width,
+                fab.min_clearance,
+                fab.min_drill,
+                fab.min_annular_ring,
+                fab.min_edge_clearance,
+                fab.min_hole_to_hole,
+            ];
+            for (limit, value) in crate::Rules::fab_limits(&mut self.rules.fab)
+                .into_iter()
+                .zip(written)
+            {
+                if let Some(value) = value {
+                    *limit = value;
+                }
+            }
+            match &fab.name {
+                Some(name) => self.rules.fab.name.clone_from(name),
+                None => self.rules.name_fab(),
+            }
         }
         self.sync_rule_fields();
         self.refill_zones();
@@ -395,26 +474,67 @@ impl App {
             "track_width": self.rules.track_width.to_string(),
             "via_diameter": self.rules.via_diameter.to_string(),
             "via_drill": self.rules.via_drill.to_string(),
-            // **The state in force**, not what the file said: the per-role rules are
-            // the defaults, or they are the fine-pitch ones
-            "fine_pitch": self.rules.roles != copperweft_rules::RolePolicy::default(),
+            // **The state in force**, not what the file said
+            "fine_pitch": self.rules.fine_pitch,
+            "roles": self.roles_told(),
+            "fab": self.fab_told(),
+        })
+    }
+
+    /// The clearance and track width in force for each role that carries its
+    /// own, as `board rules` answers them.
+    fn roles_told(&self) -> Vec<Value> {
+        self.rules
+            .dimensioned_roles()
+            .into_iter()
+            .map(|role| {
+                let (clearance, track_width) = self.rules.role_dimensions(role);
+                json!({
+                    "role": role.name(),
+                    "clearance": clearance.to_string(),
+                    "track_width": track_width.to_string(),
+                })
+            })
+            .collect()
+    }
+
+    /// The fabrication limits in force, as `board rules` and `board check`
+    /// answer them: what a `fab_track_width` or `fab_clearance` violation was
+    /// measured against.
+    pub(crate) fn fab_told(&self) -> Value {
+        let fab = &self.rules.fab;
+        json!({
+            "name": fab.name,
+            "min_track_width": fab.min_track_width.to_string(),
+            "min_clearance": fab.min_clearance.to_string(),
+            "min_drill": fab.min_drill.to_string(),
+            "min_annular_ring": fab.min_annular_ring.to_string(),
+            "min_edge_clearance": fab.min_edge_clearance.to_string(),
+            "min_hole_to_hole": fab.min_hole_to_hole.to_string(),
         })
     }
 
     /// Brings the on-screen input fields, and the width of the track to draw, in line with the current rules.
     pub(crate) fn sync_rule_fields(&mut self) {
-        self.rule_text = [
-            self.rules.clearance.to_string(),
-            self.rules.track_width.to_string(),
-            self.rules.via_diameter.to_string(),
-            self.rules.via_drill.to_string(),
-        ];
+        self.sync_rule_text();
         self.width_mm = self
             .rules
             .track_width
             .to_f64(copperweft_units::Unit::Mm)
             .to_string();
         self.width_typed();
+    }
+
+    /// Brings the input fields of the "Rules" tab in line with the current rules.
+    pub(crate) fn sync_rule_text(&mut self) {
+        self.rule_text = [
+            self.rules.clearance.to_string(),
+            self.rules.track_width.to_string(),
+            self.rules.via_diameter.to_string(),
+            self.rules.via_drill.to_string(),
+        ];
+        self.fab_text = self.rules.fab_text();
+        self.role_text = self.rules.role_text();
     }
 
     /// Places components. **If even one reference designator is unknown, nothing is moved.**
@@ -1506,6 +1626,8 @@ impl App {
             "drc_warnings": warnings.len(),
             "drc_warning_list": warnings.into_iter().take(most_warnings).collect::<Vec<_>>(),
             "fab_blocked_by": crate::board_tools::fab_blockers(&report, !self.board.outline.is_empty()),
+            // What the `fab_*` rules were measured against (`board rules` sets them)
+            "fab": self.fab_told(),
             "tracks": self.board.tracks.len(),
             "vias": self.board.vias.len(),
         })

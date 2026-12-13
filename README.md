@@ -195,7 +195,7 @@ saved.
 | "Overview" | **"Outline"** as a rectangle of a typed size. **"Board contents"**: the counts. **"Keepouts"**: the list, each with a delete button. **"Zones"**: "Refill zones". **"Number of layers"**: inner layers are added or removed between the front and the back |
 | "Components" | **"Build from the library"**: generic footprints made from dimensions (chip 0402–1206, SOIC-8, QFN-24, a 1×4 pin header), placed at the centre of the view. **"Footprints on this board"**: place another of one already in use. **"Placed components"**: click one to select it and bring it into view |
 | "Nets" | Create a net, set a net's role, and connect the pad you last clicked or the selected zone to the selected net |
-| "Rules" | **"Default dimensions (mm)"**: clearance, track width, via diameter and drill for nets with no role; RF and power dimensions follow from the role. **"Nets that may be joined (net ties)"**: pairs of nets allowed to touch |
+| "Rules" | **"Default dimensions (mm)"**: clearance, track width, via diameter and drill for nets with no role; RF and power dimensions follow from the role. **"Fabrication limits (mm)"**: what the board house can make — minimum track width, clearance, drill and annular ring, edge clearance and hole-to-hole spacing; the standard limits by default, "Back to the standard limits" restores them. **"Dimensions by role (mm)"**: the switch "Fine pitch (ICs below 0.5 mm pitch)", and each role's own clearance and track width (an empty field takes the default dimension). **"Nets that may be joined (net ties)"**: pairs of nets allowed to touch |
 | "Checks" | **"DRC (copper check)"**: the switch "Check while drawing (live DRC)", the counts, and the list of violations — click one to bring it into view and ring it on the board. **"ERC (circuit check)"** and **"Symbols"** as on the schematic page |
 | "Auto" | **"Auto-placement"**: "Place the rest". **"Autorouting"**: "Route the rest". Each returns a **proposal** |
 
@@ -222,8 +222,9 @@ The zones are refilled and the board is checked first. Nothing is written, and
 the status bar says why, while the board has no outline, or while copper of two
 nets is closer than the required clearance (a short included), copper is in a
 keepout, copper is too close to the board's edge, or a track or a gap is
-below what the fab can make (0.127 mm), whatever the rules allow. Unrouted
-connections do not stop it.
+below what the fab can make, whatever the rules allow. Those limits are set
+under "Fabrication limits (mm)" in the "Rules" tab; they are the standard ones
+(0.127 mm for both) until changed. Unrouted connections do not stop it.
 
 ## The 3D page
 
@@ -330,7 +331,7 @@ saves, and answers with one JSON value; an open window notices and reloads.
 | "Run ERC" | `circuit erc` |
 | "Make it this rectangle"; the outline tool | `board outline <w> <h>`; `board outline <outline.json>` |
 | "Change the number of layers" | `board layers <n>` |
-| "Default dimensions" | `board rules <rules.json>` |
+| "Default dimensions", "Fabrication limits", "Dimensions by role (mm)" | `board rules <rules.json>` |
 | Net ties | `board tie <a> <b> [<x> <y> [radius]]`, `board untie`, `board ties` |
 | Lock, unlock | `board lock <names…>`, `board unlock <names…>` |
 | Drag, R, B on components | `board place <placement.json>`; `board placement` lists |
