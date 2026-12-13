@@ -189,8 +189,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Page: {page}", "画面: {page}"),
     (
-        "There is no schematic yet. Give an instruction from \"AI\" on the right, or load a circuit",
-        "回路図はまだ無い。右の「AI」から指示するか、回路を読み込む",
+        "There is no schematic yet. Give an instruction in \"AI\" below, or add parts from the \"Components\" tab",
+        "回路図はまだ無い。下の「AI」から指示するか、「部品」タブから部品を加える",
     ),
     (
         "Moved {reference} (automatic rearrangement will not move it)",

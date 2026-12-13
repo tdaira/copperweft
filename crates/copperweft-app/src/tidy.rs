@@ -152,7 +152,7 @@ impl App {
         );
         Score {
             errors: report.errors().count(),
-            unrouted: copperweft_drc::ratsnest(&items).len(),
+            unrouted: copperweft_drc::ratsnest_of_all_copper(&items).len(),
             warnings: report.warnings().count(),
         }
     }
@@ -185,7 +185,7 @@ impl App {
         );
         Score {
             errors: report.errors().count(),
-            unrouted: copperweft_drc::ratsnest(&items).len(),
+            unrouted: copperweft_drc::ratsnest_of_all_copper(&items).len(),
             warnings: report.warnings().count(),
         }
     }
@@ -216,7 +216,7 @@ impl App {
     fn prune_score(&self, net: Option<copperweft_model::NetId>) -> (usize, usize) {
         let items = self.items_of(net);
         (
-            copperweft_drc::ratsnest(&items).len(),
+            copperweft_drc::ratsnest_of_all_copper(&items).len(),
             copperweft_drc::unconnected(&items).len(),
         )
     }
@@ -267,7 +267,7 @@ impl App {
                 via.diameter = hair;
             }
         }
-        let unrouted = copperweft_drc::ratsnest(&self.items_of(net)).len();
+        let unrouted = copperweft_drc::ratsnest_of_all_copper(&self.items_of(net)).len();
         for (id, width) in widths {
             if let Some(track) = self.board.tracks.get_mut(id) {
                 track.width = width;
@@ -660,7 +660,7 @@ impl App {
             .board
             .tracks
             .iter()
-            .filter(|(_, track)| track.provenance.author == Author::AutoRoute)
+            .filter(|(_, track)| crate::layout::droppable(&track.provenance))
             .map(|(id, track)| (id.raw(), track.clone()))
             .collect();
         let shape = |app: &App| -> BTreeMap<u64, Vec<Point>> {

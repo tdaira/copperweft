@@ -176,6 +176,56 @@ fn nets_that_both_hold_copper_on_the_board_are_not_merged() {
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
+/// ★ A machine track somebody locked (`board lock`) counts as copper that is kept:
+/// taking a pin off its net discards only the unlocked machine track, and two
+/// nets that both hold a locked track are not merged.
+#[test]
+fn locked_machine_copper_survives_a_net_edit_on_the_sheet() {
+    use copperweft_model::{Author, CopperLayer, Provenance, Track};
+    let real = |millimetres: i64| copperweft_units::Nm::new(millimetres * 1_000_000);
+    let project = with_circuit("sheet-locked");
+    let mut app = App::open(Some(project.clone()), false);
+    let before = pins_by_net(&app);
+    let mut names = before.keys().filter(|name| *name != "GND");
+    let (first, second) = (
+        names.next().expect("a net").clone(),
+        names.next().expect("a net").clone(),
+    );
+    let machine = Provenance::generated(Author::AutoRoute);
+    let add = |app: &mut App, name: &str, y: i64, provenance: Provenance| {
+        let (net, _) = app.board.netlist.find_by_name(name).expect("a net");
+        app.board.tracks.insert(
+            Track::segment(
+                Point::new(real(0), real(y)),
+                Point::new(real(2), real(y)),
+                copperweft_units::Nm::new(200_000),
+                CopperLayer(0),
+            )
+            .with_net(net)
+            .with_provenance(provenance),
+        )
+    };
+    let locked = add(&mut app, &first, 0, machine.clone().locked());
+    let loose = add(&mut app, &first, 1, machine.clone());
+    add(&mut app, &second, 2, machine.locked());
+
+    let from = pin(before[&first].iter().next().expect("a pin"));
+    let to = pin(before[&second].iter().next().expect("a pin"));
+    app.connect_pins_on_sheet(&from, &to);
+    assert!(app.status.contains("Cannot merge"), "{}", app.status);
+    assert_eq!(pins_by_net(&app), before);
+
+    app.disconnect_pin(&from);
+    assert_eq!(net_name(&app, &from), None, "{}", app.status);
+    assert!(
+        app.board.tracks.get(loose).is_none(),
+        "the loose track stayed"
+    );
+    let kept = app.board.tracks.get(locked).expect("the locked track went");
+    assert!(kept.net.is_some());
+    let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
+}
+
 /// ★ Pressing a pin and Del takes it off its net; pressing a component and Del
 /// takes it out of the circuit. Undoing puts the component back at its original
 /// place on the schematic.

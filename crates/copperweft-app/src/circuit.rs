@@ -35,15 +35,39 @@ use crate::App;
 
 /// The whole circuit.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct CircuitSpec {
-    #[serde(default)]
+    /// **Must be written**, even when empty: a file without it is not a circuit,
+    /// and read as "no parts" it would delete the whole design.
     pub(crate) parts: Vec<PartSpec>,
     #[serde(default)]
     pub(crate) nets: Vec<NetSpec>,
 }
 
+impl CircuitSpec {
+    /// Reads a circuit file. **A file without `parts` is refused**: the reply of
+    /// `circuit show` holds the circuit under `circuit`, and applied as it is it
+    /// would otherwise be read as an empty circuit.
+    pub(crate) fn read(text: &str) -> Result<Self, String> {
+        let value: serde_json::Value = serde_json::from_str(text).map_err(|why| why.to_string())?;
+        if value.get("parts").is_none() {
+            return Err(if value.get("circuit").is_some() {
+                "this is the reply of `circuit show`, not a circuit: write the object found \
+                 under `circuit` (the one with `parts` and `nets`) to the file and apply that"
+                    .into()
+            } else {
+                "a circuit has `parts` (and `nets`) at the top level; this file has no `parts`. \
+                 Nothing was changed"
+                    .into()
+            });
+        }
+        serde_json::from_str(text).map_err(|why| why.to_string())
+    }
+}
+
 /// One part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct PartSpec {
     /// Reference designator (`U1`).
     #[serde(rename = "ref")]
@@ -66,6 +90,7 @@ pub(crate) struct PartSpec {
 
 /// One net.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct NetSpec {
     pub(crate) name: String,
     /// Role. If not written, it is inferred from the pins' function names.
@@ -447,14 +472,15 @@ impl App {
         let unwanted = |net: Option<copperweft_model::NetId>| {
             net.is_some_and(|net| stale.contains_key(&net) || gone.contains(&net))
         };
+        // Locked machine copper is kept like a person's (`board lock`)
         self.board.tracks.retain(|_, track| {
-            !(track.provenance.author == copperweft_edit::Author::AutoRoute && unwanted(track.net))
+            !(crate::layout::droppable(&track.provenance) && unwanted(track.net))
         });
-        self.board.vias.retain(|_, via| {
-            !(via.provenance.author == copperweft_edit::Author::AutoRoute && unwanted(via.net))
-        });
+        self.board
+            .vias
+            .retain(|_, via| !(crate::layout::droppable(&via.provenance) && unwanted(via.net)));
         let dropped_copper = copper_before - self.board.tracks.len() - self.board.vias.len();
-        // A person's copper on a net that no longer exists. Kept, with no net
+        // A person's copper (and locked copper) on a net that no longer exists. Kept, with no net
         let orphaned = |net: &mut Option<copperweft_model::NetId>| {
             if net.is_some_and(|net| gone.contains(&net)) {
                 *net = None;

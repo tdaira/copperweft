@@ -23,9 +23,9 @@ fn the_example_library_matches_its_dimension_tables() {
             .expect("a name")
             .to_owned();
         let text = std::fs::read_to_string(&path).expect("it reads");
-        let spec: copperweft_library::FootprintSpec =
+        let sheet: copperweft_library::FootprintSheet =
             serde_json::from_str(&text).unwrap_or_else(|why| panic!("{name}: {why}"));
-        let built = copperweft_library::build_footprint(&name, &spec).expect("it builds");
+        let built = copperweft_library::build_footprint(&name, &sheet.spec).expect("it builds");
         let held = library
             .footprint(&name)
             .unwrap_or_else(|why| panic!("{name}: {why}"));

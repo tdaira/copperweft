@@ -15,7 +15,7 @@ outputs. There is no radio on it.
 | Controller | a 100-pin LQFP microcontroller (0.5 mm pitch) with an external memory bus, a 12 MHz crystal, a debug header, a serial link to the rack |
 | Pattern memory | a 256 K × 16 static memory (TSOP-II-44) that holds the pattern being played |
 | Pattern store | a parallel flash memory (TSOP-I-48) that keeps the patterns |
-| Outputs | four eight-bit latches (TSSOP-20) on the data bus, 32 series resistors of 33 Ω, two 2 × 20 pod connectors with a ground pin beside every output |
+| Outputs | four eight-bit latches (TSSOP-20) on the data bus, 32 series resistors of 33 Ω on the outputs and one on the step clock, two 2 × 20 pod connectors with a ground pin beside every output |
 | Supply | 5 V in, a linear regulator to 3.3 V |
 | Lamps | playing, fault |
 
@@ -30,7 +30,7 @@ to two latches each. They leave the controller where its ports are — the low
 address lines on the left, the low data byte at the bottom, the rest on the
 right — and have to reach a memory above it, a memory below it and the latches
 on both sides. Every line goes round the controller, and they cross each other
-on the way: 35 lines of three to five pins each, between parts that sit a few
+on the way: 35 lines of two to five pins each, between parts that sit a few
 millimetres apart.
 
 The same circuit and the same placement are built two ways. Only the number of
@@ -49,8 +49,8 @@ Measured on a ten-core laptop, release build:
 
 | Layers | First round | At the end | Time |
 |---|---|---|---|
-| 6 | all 272 connections, in 43 iterations of the negotiation | 0 unrouted, 0 DRC errors; 580 tracks, 319 vias | 4 minutes |
-| 4 | 254 of 272; four nets are still contested when the negotiation stalls | 17 unrouted on four nets (two address lines, a data line, a GND pin) after three passes; the only violations are those open connections | 16 minutes |
+| 6 | all 272 connections, in 43 iterations of the negotiation | 0 unrouted, 0 DRC errors; 580 tracks, 319 vias | 2½ minutes |
+| 4 | 254 of 272; four nets are still contested when the negotiation stalls | 17 unrouted on four nets (two address lines, a data line, a GND pin) after three passes; the only violations are those open connections | 6½ minutes |
 
 ## Build it
 

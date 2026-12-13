@@ -81,7 +81,7 @@ Every part in `library/` is a generic one written for this fixture:
 
 - **The packages are standard ones** (0603 and 1206 chips, SOT-23, SOT-23-6,
   SOT-223, SOIC-8, SOIC-14, LQFP-48, a 3.2 × 2.5 mm crystal, SMA diodes,
-  screw terminals and a pin header). The lands are written up in
+  a 4 × 4 mm power inductor, screw terminals and a pin header). The lands are written up in
   `library-src/footprints/`.
 - **The pin tables** are either the order that parts of that kind share in
   that package (the RS-485 transceiver, the I2C memory, the regulators, the

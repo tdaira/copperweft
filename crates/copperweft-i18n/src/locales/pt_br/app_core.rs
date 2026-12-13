@@ -207,8 +207,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Page: {page}", "Página: {page}"),
     (
-        "There is no schematic yet. Give an instruction from \"AI\" on the right, or load a circuit",
-        "Ainda não há esquemático. Dê uma instrução em “IA”, à direita, ou carregue um circuito",
+        "There is no schematic yet. Give an instruction in \"AI\" below, or add parts from the \"Components\" tab",
+        "Ainda não há esquemático. Dê uma instrução em “IA”, abaixo, ou adicione componentes na aba “Componentes”",
     ),
     (
         "Moved {reference} (automatic rearrangement will not move it)",

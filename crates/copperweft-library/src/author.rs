@@ -40,7 +40,7 @@ const AS_DRAWN: Fillet = Fillet {
 ///
 /// In JSON it has the form `{"kind": "qfn", "pins": 48, "pitch": "0.4mm", …}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FootprintSpec {
     /// A two-terminal chip part. `size` is `"0402"` `"0603"` `"0805"` `"1206"`
     /// (metric codes such as `"1005"` are accepted too).
@@ -119,6 +119,7 @@ pub enum PadShapeSpec {
 
 /// One pad. The position is from the part's origin, **with +y up**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PadSpec {
     /// The pad number. It is matched against the pin numbers of the symbol.
     /// Left empty, it is a mechanical pad connected to nothing.
@@ -463,6 +464,7 @@ pub enum PinSide {
 
 /// One pin. One row of the datasheet's pin table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PinSpec {
     /// The pad number. Spell it the same as the pad name of the footprint.
     pub number: String,
@@ -480,6 +482,7 @@ pub struct PinSpec {
 
 /// The contents of a symbol. [`build_symbol`] decides the drawing, so only the pin table is written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SymbolSpec {
     pub name: String,
     /// The reference designator prefix (`U`, `Q`, `J`).

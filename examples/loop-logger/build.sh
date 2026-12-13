@@ -6,7 +6,7 @@
 # The circuit and the placement are the same for every number of layers. What changes
 # is what the inner layers carry, and so how much the router has to lay as tracks:
 #
-#   6  L2 GND, L3 +3V3, L4 +5V, L5 GND   every rail but the 24 V input drops to a plane
+#   6  L2 GND, L3 +3V3, L4 +5V, L5 GND   +3V3 and +5V drop to planes; +24V and +3V3A are routed as tracks
 #   4  L2 GND, L3 +3V3                   +5V is routed as tracks
 #   2  none                              every rail is routed as tracks
 set -e
@@ -60,7 +60,7 @@ esac
 # 3. Route, and tidy what the router left
 # The router says nothing until it ends, so each round is printed as it finishes
 # (CW_ROUTE_PROGRESS).
-echo "   routing takes about a minute; a line is printed as each round ends" >&2
+echo "   routing takes about ten seconds; a line is printed as each round ends" >&2
 CW_ROUTE_PROGRESS=${CW_ROUTE_PROGRESS:-1}
 export CW_ROUTE_PROGRESS
 step board route 8

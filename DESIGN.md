@@ -23,7 +23,7 @@ Copperweft is a PCB CAD built around one asymmetry:
 
 Everything below follows from that. A person's work always outranks generated
 work ([Provenance and connectivity ownership](#provenance-and-connectivity-ownership)),
-generated work arrives as a proposal the person accepts or rejects
+generated work arrives in the window as a proposal the person accepts or rejects
 ([Proposals](#proposals)), and the AI assistant works through the same commands
 a person can type ([Working with an AI assistant](#working-with-an-ai-assistant)).
 
@@ -75,7 +75,8 @@ Above the base (`units`, `geom`, `model`), the dependencies are few:
 `drc → rules`, `circuit → rules`, `view → edit`, `library → io-kicad`,
 `project → circuit, rules`, `render → circuit, edit, view`, `solid → fab`. The
 application sits on top of the rest. `i18n` depends on nothing, and every crate
-that words a sentence for a person depends on it.
+that words a sentence for the window depends on it, except `autoroute`: its
+reason for a run it cannot start is shown untranslated.
 
 | Crate | What it holds |
 |-------|---------------|
@@ -88,16 +89,16 @@ that words a sentence for a person depends on it.
 | `copperweft-drc` | Design rule check with an R-tree index |
 | `copperweft-circuit` | Electrical rule check, and deriving a schematic's wires and labels from the netlist |
 | `copperweft-zone` | Zone fill: clearances, thermal relief, minimum width, island removal |
-| `copperweft-autoroute` | Multi-layer autorouter: grid A*, preferred direction per layer, negotiated congestion, pin escape |
-| `copperweft-place` | Auto-placement: attract → spread → anneal → repair, minimising half-perimeter wire length |
+| `copperweft-autoroute` | Multi-layer autorouter: grid A*, preferred direction per layer, negotiated congestion |
+| `copperweft-place` | Auto-placement: attract → spread → anneal → repair → polish, minimising half-perimeter wire length |
 | `copperweft-fab` | Writing Gerber X2 (millimetres, 3.4) and Excellon, `.gbrjob`, pick-and-place and BOM; readers for those Gerber and Excellon files, to verify what was written |
 | `copperweft-project` | The project directory format |
 | `copperweft-io-kicad` | Reading and writing KiCad footprints and symbols |
 | `copperweft-library` | The part library: KiCad files plus a ledger of where each part came from; footprints and symbols built from dimensions and pin tables (`copperweft_library::generate`) |
 | `copperweft-view` | The interaction core, without a window: camera, picking, snapping, selection, the tool state machine |
-| `copperweft-render` | Board → a list of screen-space shapes (the "scene") |
+| `copperweft-render` | Board, schematic or symbol → a list of screen-space shapes (the "scene") |
 | `copperweft-solid` | Board → a 3D model (coloured triangles), and a picture of it drawn on the CPU. Reads the STEP models the footprints refer to |
-| `copperweft-app` | The window (egui), the command-line tools, the AI bar, and the operations both call: applying a circuit, placing, routing and tidying, zones and keepouts, the antenna, the fabrication export |
+| `copperweft-app` | The window (egui), the command-line tools, the AI bar, and the operations both call: applying a circuit, placing, routing (with pin escape) and tidying, zones and keepouts, the antenna, the fabrication export |
 
 ### Licence layers
 
@@ -114,20 +115,23 @@ crates.
 ## Units and coordinates
 
 Every coordinate is an integer number of nanometres (`Nm(i64)`); every angle is
-an integer number of millidegrees. No floating point in the stored model.
+an integer number of millidegrees. No floating point in the stored geometry:
+the only stored floats are a 3D model's offset, scale and rotation (kept as
+KiCad wrote them) and a dielectric's permittivity and loss tangent.
 
 - Equality, ordering and hashing are exact, so the same input gives the same
   output on every machine. Autorouting and placement can therefore be
   regression-tested, and fabrication files can be compared byte for byte.
-- Gerber and Excellon coordinates are written without rounding error.
+- Gerber and Excellon coordinates are produced by exact integer arithmetic,
+  rounded once to the format's step (100 nm for Gerber, 1 µm for Excellon).
 
 Floating point appears only at the edges: converting to screen pixels, and
 inside numeric algorithms that round back to integers before returning.
 
 ## The model
 
-`Board` owns the outline, the stackup, components, tracks, vias, zones, keepouts
-and the netlist. The netlist is the single statement of what is connected to
+`Board` owns the outline, the origin setting, the stackup, footprints,
+components, tracks, vias, zones, keepouts and the netlist. The netlist is the single statement of what is connected to
 what; the schematic and the layout are two views of it
 ([Two pages, one design](#two-pages-one-design)).
 
@@ -136,8 +140,9 @@ what; the schematic and the layout are two views of it
 `Stackup` lists the copper layers from top to bottom and the dielectrics between
 them. **The board owns it, so the number of layers is a property of the design**
 and not of the program: checks, zone fill, the router, the layer list in the
-window and the fabrication output all read `board.stackup`. A board may have 1
-to 32 copper layers (`Stackup::MAX_LAYERS`); a new one starts with four.
+window and the fabrication output all read `board.stackup` (two places still
+assume four layers; see [Known limits](#known-limits)). A board may have 1 to
+32 copper layers (`Stackup::MAX_LAYERS`); a new one starts with four.
 
 A layer is a number (`CopperLayer`, 0 = top), and the bottom is always the last
 one. Changing the number of layers is one undoable change
@@ -150,7 +155,7 @@ one. Changing the number of layers is one undoable change
   layer-scoped keepout sits on a layer that would disappear, the change is
   refused and the layer is named;
 - the dielectrics become the standard build for that number of layers
-  (`Stackup::standard`: 1.6 mm up to eight layers, thicker beyond), and zone
+  (`Stackup::standard`: about 1.6 mm up to nine layers, thicker from ten), and zone
   fills are made again.
 
 Dielectric thickness and material can be stored per layer but are not yet
@@ -164,17 +169,21 @@ whether it is locked, optionally why (`rationale`), and optionally the command
 that made it (`tool`).
 
 **A person's edit always outranks generated work.** `Provenance::is_regenerable`
-is the one definition of "the machine may throw this away": made by a machine
-and not locked. Saving asks it to decide which file an object goes to, and the
-guard in `apply` asks the same of a change set's author.
+(made by the autorouter, auto-placement or zone fill, and not locked) decides
+which file an object is saved to. The guard in `apply` checks change sets
+authored by those three: they may not delete what is locked, a person's or
+imported, nor move or lock what is locked or a person's. The command-line
+operations make the same test themselves: made by the autorouter and not
+locked (`droppable`).
 
 **What made an object is recorded, not read off its reason.** A command may
-replace or remove what it made — a keepout applied again, the antenna redrawn,
-a plane laid over the last one — and it knows its own by `Provenance::tool`,
-which names the command. `rationale` is a text a person may rewrite; it is the
+replace or remove what it made — a keepout applied again, the antenna redrawn
+— and it knows its own by `Provenance::tool`, which names the command. A plane
+replaces whatever zone on its layer was neither drawn by a person nor made by
+`board zone add`. `rationale` is a text a person may rewrite; it is the
 reason only, and says nothing about which command made the object.
 
-`ConnectivityOwnership`, on pads and nets, answers the separate question raised
+`ConnectivityOwnership`, on netlist pins and nets, answers the separate question raised
 by [the antenna](#the-antenna-that-is-not-in-the-netlist):
 
 | Value | Meaning |
@@ -185,14 +194,16 @@ by [the antenna](#the-antenna-that-is-not-in-the-netlist):
 The router passes over a pin marked `Manual`, and the DRC does not report it
 as unconnected. The type also has a third value, `Partial` (the person did
 part of it; the router completes the rest); nothing in the program sets it.
+Read from a file, it is routed like `Auto` and not reported as unconnected.
 
 ### Net roles
 
 A net class stores an *answer* — "track width 0.4 mm" — and not the reason. A
 `NetRole` stores the *fact*: this is a switching node, this is a
 high-impedance sense line, this is RF. Roles are inferred from pin function
-names in the symbols (`ANT`, `XC1`, `AIN6`), with the evidence recorded, and a
-person can override any of them.
+names in the symbols (`ANT`, `XC1`, `AIN6`), then from net names, then by
+following series inductors from an RF net; a person can override any of them.
+The evidence for a guess is computed but not kept.
 
 Design rules are derived from roles; see [Design rules](#design-rules).
 
@@ -200,30 +211,36 @@ Design rules are derived from roles; see [Design rules](#design-rules).
 
 ### Proposals
 
-Nothing modifies a `Board` directly. A change is a `ChangeSet` value:
+In the window, nothing modifies a `Board` except through a `ChangeSet` value:
 
 1. `diff` shows what it would add and remove;
 2. `ChangeSet::accepting` keeps a chosen subset;
 3. `apply` commits it and returns an `Undo`, which reverts it as a whole.
 
-**One operation = one change set = one undo**, for a person's single track and
-for an autorouter run alike. Because both go through `apply`, the protection
-check lives in one place: a change set whose author is a machine is refused if
-it touches anything a person made or locked. "Re-running the autorouter erased
-my tracks" is prevented by the type and the check, not by each caller's care.
+**One operation = one undo**, for a person's single track and for an
+autorouter run alike; it is one change set, or two joined into one undo
+(`Undo::followed_by`). Because both go through `apply`, the window's
+protection check lives in one place: a change set authored by the autorouter,
+auto-placement or zone fill is refused if it touches anything a person made or
+locked. "Re-running the autorouter erased my tracks" is prevented by the type
+and the check, not by each caller's care. The command-line operations
+(`board …`, `circuit apply`) write to the board directly and are not undoable;
+each checks author and lock itself.
 
-Machine output is always shown as a proposal first — counts of what it adds,
-then a per-item choice. The output of an automatic step is sometimes nine parts
-good and one part bad; an all-or-nothing choice teaches people to stop using it.
+In the window, autorouting and auto-placement arrive as a proposal — counts of
+what it adds, then a per-item choice. The output of an automatic step is
+sometimes nine parts good and one part bad; an all-or-nothing choice teaches
+people to stop using it. The commands `board route` and `board autoplace`
+accept theirs at once, and tidying and zone fill are applied directly.
 
 ### Locking
 
-`locked` turns anything — including machine-made copper — into something the
-machine will not touch. Locked machine copper is saved with the person's copper.
-Locking and unlocking act on the selected objects directly
-(`copperweft_edit::plan_lock`) and are a change set like any other; from the
-command line, `board lock` and `board unlock` take the objects by name, and
-`board unroute` leaves locked copper where it is. `board place` changes a
+`locked` turns a track, via, zone or component — machine-made copper included
+— into something the machine will not touch. Locked machine copper is saved
+with the person's copper. In the window, locking and unlocking act on the
+selected objects (`copperweft_edit::plan_lock`) and are a change set like any
+other; from the command line, `board lock` and `board unlock` take the objects
+by name, and `board unroute` leaves locked copper where it is. `board place` changes a
 component's lock only when its position says `locked`: a position written
 without it leaves the lock alone.
 
@@ -232,8 +249,8 @@ without it leaves the lock alone.
 Dragging a component moves the tracks attached to its pads and the vias inside
 them; dragging one segment of a track keeps its neighbours' directions and
 moves what is joined to it. This geometry lives in `copperweft-edit` (`follow`)
-and produces an ordinary change set. A track moved this way becomes the
-person's. `board place` takes the kept copper along in the same way: tracks and
+and produces an ordinary change set. The track whose segment a person drags
+becomes the person's; tracks that merely follow keep their author. `board place` takes the kept copper along in the same way: tracks and
 vias placed by name, locked, or drawn by a person are reshaped to reach the
 pads where they are after the move.
 
@@ -256,13 +273,17 @@ Generated rules are appended after the rules a person wrote, and earlier rules
 win, so a hand-written exception is never overridden.
 
 **What is saved is the input, not the answer.** `rules.json` holds the default
-class dimensions, the role policy and hand-written exceptions. The `RuleSet` is
+class dimensions, named net classes, the role policy, hand-written exceptions,
+the fabrication limits and the net ties. The `RuleSet` is
 rebuilt from them on load (`StoredRules::resolve`). Saving the derived rules
 would allow a file whose policy was edited but whose old rules remain, and would
 lose the reason behind each number.
 
 The fabrication limits (`FabProfile`: minimum track, clearance, drill, annular
-ring, edge clearance, hole spacing) bound the rules from below.
+ring, edge clearance, hole spacing) are checked beside the rules: drill,
+annular ring, edge clearance and hole spacing directly, the minimum track as
+the floor for a neck-down, and the minimum clearance between pads of one
+component.
 
 ## Checks
 
@@ -287,9 +308,10 @@ checked". Its findings: conflicting outputs, conflicting power outputs,
 connected no-connect pins, single-pin nets, nets with no driver, supply nets
 with no source, and pins the symbol does not have.
 
-A decision to ignore a finding is the person's and is saved (`checks.json`), in
-a file separate from the design data so that changing a setting does not show
-up as a design change.
+The severity of each kind of ERC check, "ignore" included, is the person's and
+is saved (`checks.json`), in a file separate from the design data so that
+changing a setting does not show up as a design change. It is changed by
+editing that file.
 
 ## Routing
 
@@ -301,11 +323,13 @@ collides.
 Autorouting (`copperweft-autoroute`, driven by `copperweft-app`'s `propose`)
 routes what is left:
 
-1. per net, take width, clearance, allowed layers and priority from the rule
-   set (an RF net stays on the top layer; weak nets go first);
-2. build the obstacles: pads, the person's and locked copper, keepouts, the
-   outline;
-3. escape pins of fine-pitch parts;
+1. per net, take width, clearance and allowed layers from the rule set and
+   priority from the role policy (an RF net stays on the top layer; a net with
+   no role takes the width and clearance chosen in the window). The order is
+   tightest layer restriction, then priority, then name;
+2. build the obstacles: pads, every track and via already on the board,
+   keepouts, the outline — not zone fills, which are refilled afterwards;
+3. escape pins of fine-pitch parts (in `propose`);
 4. search a uniform grid with A* — eight directions, a via cost for changing
    layer, a preferred direction per layer. The grid has the signal layers of
    the board: the top, the bottom, and **every inner layer with no zone on
@@ -324,7 +348,7 @@ routes what is left:
 prints each round and each tidying as it ends, and `CW_ROUTE_TRACE=1` prints
 the contested cells of every iteration and where the last ones are.
 
-The result is a proposal. The benchmark (four layers, 100 nets,
+In the window the result is a proposal. The benchmark (four layers, 100 nets,
 `crates/copperweft-autoroute/tests/benchmark.rs`) is routed completely, with no
 contested cells left.
 
@@ -337,15 +361,19 @@ bound on routed length that can be measured without routing:
 2. **spread** overlaps apart and bring everything inside the board;
 3. **anneal** — moves, swaps and rotations, accepting some that make things
    worse — to leave the local minimum steps 1 and 2 fell into;
-4. **repair** remaining overlaps.
+4. **repair** remaining overlaps: spread once more, then settle what is left
+   by a method that always ends;
+5. **polish** — shorten the wires the repair stretched, without allowing
+   overlap.
 
 **Overlap is a matter of one face of the board.** A component on the back
 lies under the ones on the front — a coin-cell holder under the circuit it
 powers — so the placer, the placement check (`overlapping`, and "piled at the
 same point" as the mark of unplaced) and the spread before routing
 (`board spread`) each compare only what stands on the same face. A component
-with pins through the board stands on both: on the far face it takes up its
-pins, each by itself, and the board between them is free.
+with pins through the board stands on both: for the check and the spread it
+takes up its pins on the far face, each by itself, and the board between them
+is free; the placer keeps its whole courtyard clear on both faces.
 
 Locked parts are not candidates for moving at all; that is structural, not a
 check afterwards. The annealer uses its own seeded generator, so the same input
@@ -356,9 +384,9 @@ In the window ("Auto" tab → "Place the rest") and at the command line
 placed yet** — those still piled on one another and those waiting outside the
 outline. The board does not record whether a component on it was put there by
 a person, so everything on the board is treated as a person's: it is an
-obstacle and the other end of a net, never a candidate. The result is a
-proposal like the autorouter's: a list of moves to look at, untick and accept,
-undone in one step. A component that overhangs the outline on purpose (an edge
+obstacle and the other end of a net, never a candidate. In the window the
+result is a proposal like the autorouter's: a list of moves to look at, untick
+and accept, undone in one step; the command accepts it at once. A component that overhangs the outline on purpose (an edge
 connector) counts as not placed; lock it to keep it where it is.
 
 **The board is its outline, not the rectangle around it.** The placement check
@@ -370,12 +398,16 @@ it is filled.
 
 ## Zones
 
-A zone is a polygon a person draws on a layer for a net. Filling it
-(`copperweft-zone`) subtracts clearances around other copper, adds thermal
-relief at pads, drops slivers below the minimum width and removes islands.
+A zone is a polygon on one or more layers for a net: a person draws it, or
+`board plane` or `board zone add` makes it. Filling it (`copperweft-zone`)
+subtracts clearances around other copper, adds thermal relief at pads, drops
+slivers below the minimum width and removes islands.
 
-The fill is machine output and is redone when copper changes. It is still
-saved with the zone, so that a project read back is the board that was written.
+The fill is machine output. It is redone after each board command, before
+fabrication output, and in the window on accepting a proposal, changing a
+zone's net, removing a keepout, changing the layer count or pressing "Refill
+zones" — not after each edit by hand. It is still saved with the zone, so that
+a project read back is the board that was written.
 
 **Zone priority is honoured by the fill.** Where zones of different nets
 overlap, the higher priority is filled and the other stays clear of its
@@ -412,8 +444,10 @@ myboard.cwft/
 ├── zones.locked.json      zone shapes a person drew
 ├── zones.auto.json        generated zones
 ├── keepouts.json
-├── rules.json             default class dimensions, role policy, hand-written exceptions
-└── checks.json            check settings (ERC severities)
+├── rules.json             class dimensions, role policy, hand-written exceptions, fab limits, net ties
+├── checks.json            check settings (ERC severities)
+├── workflow.json          page last shown, and the log of instructions and replies (not part of the design; no digest)
+└── revision.json          write counter and who wrote last (no digest)
 ```
 
 - **Reading back gives the same board.** IDs and their allocation counters,
@@ -427,8 +461,8 @@ myboard.cwft/
   `Provenance::is_regenerable`, so there is no extra state to keep in step.
 - **Footprints are held by reference**, plus a copy and a digest. A bare
   reference would let a library update silently change what an old board
-  means; with the copy, loading always gives the same shape, and with the
-  digest, drift from the library is noticed (and reported, not fatal).
+  means; with the copy, loading always gives the same shape. The digest in
+  `library.json` records what the copy was.
 - **One format, version 1.** A project that states any other version is
   refused: reading it would silently drop settings this build does not know.
 - **Which files must be there is fixed.** `project.json` (with the stackup),
@@ -437,8 +471,10 @@ myboard.cwft/
   required. `routing.auto.json` and `zones.auto.json` may be absent — deleting
   them is how the machine's work is discarded — and `symbols.json` and
   `schematic.json` are written only when they have contents.
-- **A file whose digest does not match is refused by name**, and so is a file
-  with no digest recorded in `project.json`. Nothing is half-read.
+- **A file whose digest does not match is refused by name**, and so is a
+  design file with no digest recorded in `project.json`. `project.json`
+  itself, `workflow.json` and `revision.json` are not covered; a broken one of
+  the last two is read as empty.
 - **One serialiser.** Everything is JSON so that the round-trip guarantee has
   one place to hold.
 - **This format is the only way to open a design.** No board is imported
@@ -447,10 +483,11 @@ myboard.cwft/
   readers in `copperweft-fab` read only what its own writers produce
   ([Fabrication output](#fabrication-output)).
 
-While another process may be writing (the AI assistant, or a person at a
-terminal), a writer holds a pen file for the duration of a read or write and
-bumps `revision.json`; a tool refuses to write if the revision changed since it
-read.
+Because another process may be writing (the AI assistant, or a person at a
+terminal), every tool read and every save holds a pen — a directory
+`<project>.pen` beside the project, taken over if its holder died — and each
+write bumps `revision.json`; a tool refuses to write if the revision changed
+since it read.
 
 ## Parts and KiCad
 
@@ -458,8 +495,9 @@ The part library sits next to the project as `library/`, **in KiCad's own
 formats** (`symbols/*.kicad_sym`, `footprints.pretty/*.kicad_mod`) plus a
 ledger, `parts.json`. For each part the ledger records where it came from
 (downloaded, or drawn from datasheet dimensions) and the datasheet evidence.
-`lib verify` reports symbol pins that do not match footprint pads and parts
-with no evidence.
+`lib verify` reports pins and pads that do not match each other, a part with
+no datasheet URL, an authored part with no evidence, and anything in the
+footprint file the model cannot represent.
 
 Symbols are read as facts, not pictures: pad number ↔ function name, and each
 pin's electrical type. Those feed role inference and ERC.
@@ -468,13 +506,14 @@ Footprints that cannot be downloaded are generated from dimensions
 (`copperweft_library::generate`, through `lib author-footprint`; `lib
 author-symbol` builds a symbol from a pin table).
 Footprint features the model cannot represent (slotted holes, split custom
-shapes, per-pad zone connection) are reported as `Unsupported`, never dropped
-silently.
+shapes, per-pad zone connection, special pad attributes) are returned as
+`Unsupported` and shown by `lib verify` and `lib put-part`.
 
 ## Fabrication output
 
 `copperweft-fab` writes Gerber X2, Excellon, the Gerber
-job file, pick-and-place and BOM: fifteen files for a four-layer board. There is
+job file, pick-and-place and BOM: fifteen files for a four-layer board with
+parts on the top only (parts on the bottom add `PnP_bottom.txt`). There is
 one copper file per layer of the board's stackup (`copper_top_l1.gbr`,
 `copper_inner_l2.gbr`, …, `copper_bottom_l<n>.gbr`), and the job file carries
 the same stackup.
@@ -488,17 +527,20 @@ holes in the drill file, wherever the outline was drawn.
 
 The writers are verified by reading back. The Gerber and Excellon readers exist
 for that: write a board, read the result, and compare the geometry — and what
-it connects — with the board that was written. They accept exactly what the
+it connects — with the board that was written. They are written for what the
 writers produce (millimetres, the 3.4 and 3.3 coordinate formats, circular
-apertures, straight segments, regions, the X2 file function) and answer
-`Unsupported` to anything else.
+apertures, straight segments, regions, the X2 file function). The Gerber
+reader answers `Unsupported` to another coordinate format, unit, aperture
+shape or file function and to an arc; other commands it does not know, and
+everything in an Excellon header, are skipped.
 
 **There is one way out to the board house**, for the window's "Fabrication
 files" button and for the `fab` command (`write_fab_files`). The zones are
 refilled first, so that the check is of the copper that would be written. A
 board with no outline is refused, and the files wait for three kinds of
-violation: a short, copper in a keepout, and copper at or beyond the edge of
-the board (`board_tools::FAB_STOPPERS`) — each is a board that comes back not
+error: copper of two nets closer than the required clearance (a short
+included), copper in a keepout, and copper closer to the board edge than the
+fab's edge clearance (`board_tools::FAB_STOPPERS`) — each is a board that comes back not
 working, or not as drawn. Unrouted connections do not stop the output.
 
 ## The window
@@ -539,7 +581,8 @@ the bottom looks like turned over.
    pictures. Both sides of every triangle are drawn, the light travels with
    the camera (the board is turned over to look at its bottom), and the rows
    are shared out between threads. The board of `examples/nrf54l15-flash-ifa`
-   is about sixty thousand triangles, and a picture of it takes about 25 ms.
+   is about sixty thousand triangles with every body guessed and about eighty
+   thousand with KiCad's models, and a picture of it takes about 25 ms.
 
 **A part is drawn from the 3D model its footprint refers to.** A footprint
 holds references to model files (`Footprint::models`), the way a KiCad
@@ -650,9 +693,11 @@ The choice is not saved.
   the code dropped, and placeholders must match.
 - **Only what a person reads in the window is translated.** The command-line
   tools, their JSON, error types' messages, the guide given to the AI and
-  everything written to a project file stay in English, so that a design and a
-  script mean the same on every machine. Code never recognises a sentence: what
-  must be recognised is a flag or a type.
+  everything written to a design file stay in English, so that a design and a
+  script mean the same on every machine; the log in `workflow.json` holds what
+  the window said, in the window's language. Code does not recognise a
+  sentence — what must be recognised is a flag or a type — with the one
+  exception listed under [Known limits](#known-limits).
 - **Fonts follow the language.** Chinese, Japanese and Korean text is set in
   the system's font for that script, placed first so that Latin letters and
   digits on the same line share its metrics; the other scripts are loaded
@@ -665,7 +710,9 @@ reviewed by native speakers.
 
 The window does not contain an AI. It starts one as a separate process (by
 default the local `claude` command; `COPPERWEFT_AI_COMMAND` replaces it) and
-gives it the instruction and the guide in `docs/AI_DESIGN.md`.
+gives it the request on standard input. The default command also gets the
+guide in `docs/AI_DESIGN.md` as its system prompt; a replacement reads it with
+`copperweft-app guide`.
 
 **What the assistant is doing is shown while it does it.** A run takes
 minutes; with only a clock to look at, an assistant reading a datasheet and
@@ -689,10 +736,12 @@ and loses a turn to each refusal, so the request states the limits outright
 not point at files outside the project's folder, such as this repository's
 examples: they cannot be read from there.
 
-**`fetch` is the one way to a file on the web**: `copperweft-app fetch <https
-URL> <folder>` downloads one file over https into a folder under the one it
-is run in, and unpacks it there if it is a `.zip` — what manufacturers
-publish reference layouts as. A shell would do the same and anything else
+**`fetch` is the one way to an arbitrary file on the web**: `copperweft-app
+fetch <https URL> <folder>` downloads one file over https into a folder under
+the one it is run in, and unpacks it there if it is a `.zip` — what
+manufacturers publish reference layouts as. (KiCad symbol and footprint files
+can also be given to `lib import-symbols` and `lib import-footprint` by https
+URL.) A shell would do the same and anything else
 besides; this does only that. The unpacker is the program's own
 (`fetch.rs`: stored and deflated entries, sizes and checksums verified, names
 that climb out of the folder left in the archive, an archive that declares
@@ -746,24 +795,45 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
   It routes signals on the top, the bottom and the inner layers that carry no
   zone; it does not route across a plane. A fine-pitch supply pin with signals
   on both neighbouring pins can be left without a via to its plane. Routing and
-  tidying a 75-part six-layer board (`examples/loop-logger`) takes about a
-  minute, and an 82-part one with a 35-line memory bus on four signal layers
-  (`examples/pattern-player`) about four.
+  tidying a 75-part six-layer board (`examples/loop-logger`) takes about ten
+  seconds, and an 82-part one with a 35-line memory bus on four signal layers
+  (`examples/pattern-player`) two to three minutes, measured with a release
+  build on a recent laptop.
 - The checks take copper that touches for connected, contact at an edge alone
   included. Tidying guards against trimming a joint down to such a contact, and
   the tests read the fabrication files back as plain shapes, which is stricter;
   the checks themselves are not.
 - Every via the program places goes through the whole board. Blind and buried
-  vias are kept if a design has them, but cannot be drawn.
+  vias are kept if a design has them, but cannot be drawn, and the drill file
+  drills every via through the whole board.
 - Changing the number of layers resets the dielectrics to the standard build;
   their thickness and material cannot be edited in the window.
+- Two places assume four layers whatever the stackup says: the role policy's
+  generated "top layer only" rules name the inner layers of a four-layer
+  board, and zone fill evaluates rules scoped to outer or inner layers as if
+  there were four.
+- A rule or net class below the fabrication minimum for track width or
+  clearance is neither clamped nor reported.
+- The placer keeps a through-hole part's whole courtyard clear on both faces,
+  though the placement check and `board spread` count only its pins on the far
+  face.
+- The project's copy of a footprint is not compared with the part library, so
+  a footprint updated in the library is not noticed.
+- The Gerber and Excellon readers skip commands they do not know instead of
+  refusing them, and the Excellon reader does not check the header: a file in
+  inches or another digit format is read as metric 3.3.
+- The AI log in `workflow.json` holds text in the window's language, and that
+  the person stopped the assistant is recognised by the sentence that says so.
+- A replacement AI command is told the guide is in its system prompt, which
+  is true only of the default command.
 - Differential pairs, length matching and impedance-controlled widths are not
   implemented.
 - The inverted-F antenna is drawn from dimensions; resonance and matching are
   not computed.
-- Schematic wires are derived, so their path cannot be chosen; a net becomes a
-  wire only when it is a signal net with two or three pins inside one frame,
-  and a label otherwise.
+- Schematic wires are derived, so their path cannot be chosen; a signal net
+  with two or three pins inside one frame becomes a wire when its pins can be
+  reached, power and ground get a symbol on each pin, and every other net a
+  label.
 - ERC is the only circuit check. There is no power budget, absolute maximum
   rating or simulation check.
 - Loading a design the AI assistant changed starts a new undo history.

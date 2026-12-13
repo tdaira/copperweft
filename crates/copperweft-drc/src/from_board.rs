@@ -250,9 +250,10 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
         items.push(item);
     }
 
-    // A zone gives one item per island of fill (one zone becomes several islands), so these keep a serial number
-    let mut serial = 0u64;
-    for (_, zone) in board.zones.iter() {
+    // A zone gives one item per island of fill (one zone becomes several islands).
+    // **Every island is called by the zone's board ID**, as tracks and vias are: it
+    // is the name `board zones` lists and `board zone remove` takes
+    for (id, zone) in board.zones.iter() {
         // **If there is a fill, use it.** Entered as the outline, the places that were
         // cut out as antipads are treated as copper and give false shorts.
         let shapes: Vec<Polygon> = match &zone.filled {
@@ -260,12 +261,12 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             None => vec![Polygon::new(zone.outline.clone())],
         };
         for shape in shapes {
-            serial += 1;
             if !wanted(zone.net) {
                 continue;
             }
-            let mut item = DrcItem::new(ItemRef::Zone(serial), ItemKind::Zone, zone.layers.clone())
-                .with_shape(vec![shape]);
+            let mut item =
+                DrcItem::new(ItemRef::Zone(id.raw()), ItemKind::Zone, zone.layers.clone())
+                    .with_shape(vec![shape]);
             if let Some((net, role, connectivity)) = net_of(zone.net) {
                 item = tag(item, &net, role, connectivity);
             }
@@ -557,6 +558,40 @@ mod tests {
             .filter(|item| matches!(item.reference, ItemRef::Zone(_)))
             .collect();
         assert_eq!(zones.len(), 2, "not one item per island");
+    }
+
+    /// ★ A zone in a violation is called by its board ID — the name the zone
+    /// commands list and remove it by — and so is every island of its fill.
+    #[test]
+    fn a_zone_is_called_by_its_board_id() {
+        let (mut board, netlist) = a_board();
+        let square =
+            |from: &str, to: &str| Contour::from_aabb(Aabb::from_corners(p(from, from), p(to, to)));
+        let zone = |outline| Zone::new(outline, vec![L1], mm("0.2").unwrap(), mm("0.2").unwrap());
+        // Three zones, the first of them removed: the IDs no longer count from 1
+        let gone = board.zones.insert(zone(square("-10", "10")));
+        let mut split = zone(square("-10", "10"));
+        split.filled = Some(vec![
+            Polygon::new(square("-10", "-1")),
+            Polygon::new(square("1", "10")),
+        ]);
+        let split = board.zones.insert(split);
+        let whole = board.zones.insert(zone(square("-10", "10")));
+        board.zones.remove(gone);
+
+        let names: Vec<String> = items(&board, &netlist, &BoardItems::default())
+            .iter()
+            .filter(|item| matches!(item.reference, ItemRef::Zone(_)))
+            .map(|item| item.reference.to_string())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                format!("zone#{split}"),
+                format!("zone#{split}"),
+                format!("zone#{whole}")
+            ]
+        );
     }
 
     #[test]

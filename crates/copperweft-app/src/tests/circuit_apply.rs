@@ -238,6 +238,59 @@ fn changing_the_circuit_after_the_board_exists_redoes_only_what_changed() {
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
+/// ★ A machine track somebody locked (`board lock`) is kept when its net loses a
+/// pin, as a person's track is. Only the unlocked one beside it is discarded.
+#[test]
+fn changing_the_circuit_keeps_locked_machine_copper() {
+    use copperweft_model::{Author, CopperLayer, Provenance, Track};
+    let real = |millimetres: i64| copperweft_units::Nm::new(millimetres * 1_000_000);
+    let project = with_circuit("follow-locked");
+    let mut app = App::open(Some(project.clone()), false);
+    let (net, _) = app.board.netlist.find_by_name("FLASH_CS").expect("a net");
+    let machine = Provenance::generated(Author::AutoRoute);
+    for (y, provenance) in [(11, machine.clone().locked()), (12, machine)] {
+        app.board.tracks.insert(
+            Track::segment(
+                Point::new(real(-12), real(y)),
+                Point::new(real(-10), real(y)),
+                copperweft_units::Nm::new(150_000),
+                CopperLayer(3),
+            )
+            .with_net(net)
+            .with_provenance(provenance),
+        );
+    }
+    app.extra_edits += 1;
+    app.save();
+    assert!(!app.is_modified(), "{}", app.status);
+
+    let result = reapply(&project, |spec| {
+        let cs = spec
+            .nets
+            .iter_mut()
+            .find(|net| net.name == "FLASH_CS")
+            .expect("FLASH_CS");
+        let dropped = cs
+            .pins
+            .iter()
+            .position(|pin| pin.starts_with("U2."))
+            .expect("a pin of U2");
+        cs.pins.remove(dropped);
+    });
+    assert_eq!(
+        count(&result["board"], "dropped_machine_copper"),
+        1,
+        "{result}"
+    );
+    let after = App::open(Some(project.clone()), false);
+    let kept: Vec<&Track> = after.board.tracks.values().collect();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(kept[0].provenance.locked, "the locked track went");
+    let (net, _) = after.board.netlist.find_by_name("FLASH_CS").expect("a net");
+    assert_eq!(kept[0].net, Some(net), "the locked track lost its net");
+    let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
+}
+
 /// If the board has not been started yet, added components are not lined up
 /// outside (everything is a pile at the origin, and that itself is the mark of
 /// "unplaced").

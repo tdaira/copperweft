@@ -74,6 +74,7 @@ impl LayerRefusal {
 
 /// Design rules. Values that are not written are left unchanged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -86,24 +87,29 @@ pub(crate) struct RulesSpec {
     /// Tightens each role's clearance and track width down to the default values,
     /// so that tracks can escape from fine pitch (a 0.4mm QFN and the like)
     /// ([`fine_pitch_policy`]).
-    #[serde(default)]
-    pub(crate) fine_pitch: bool,
+    ///
+    /// Not written: left as it is. `false`: the per-role rules go back to the
+    /// defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) fine_pitch: Option<bool>,
 }
 
 /// Whether re-routing may throw this copper away: the machine drew it and
 /// nobody locked it (`board lock` keeps a good track through `board unroute`).
-fn droppable(provenance: &Provenance) -> bool {
+pub(crate) fn droppable(provenance: &Provenance) -> bool {
     provenance.author == Author::AutoRoute && !provenance.locked
 }
 
 /// Where the components go.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct PlacementSpec {
     pub(crate) parts: Vec<PlaceSpec>,
 }
 
 /// Where one component goes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct PlaceSpec {
     #[serde(rename = "ref")]
     pub(crate) reference: String,
@@ -372,8 +378,10 @@ impl App {
         if let Some(value) = spec.via_drill {
             self.rules.via_drill = value;
         }
-        if spec.fine_pitch {
-            self.rules.roles = fine_pitch_policy(self.rules.clearance);
+        match spec.fine_pitch {
+            Some(true) => self.rules.roles = fine_pitch_policy(self.rules.clearance),
+            Some(false) => self.rules.roles = copperweft_rules::RolePolicy::default(),
+            None => {}
         }
         self.sync_rule_fields();
         self.refill_zones();
@@ -383,7 +391,9 @@ impl App {
             "track_width": self.rules.track_width.to_string(),
             "via_diameter": self.rules.via_diameter.to_string(),
             "via_drill": self.rules.via_drill.to_string(),
-            "fine_pitch": spec.fine_pitch,
+            // **The state in force**, not what the file said: the per-role rules are
+            // the defaults, or they are the fine-pitch ones
+            "fine_pitch": self.rules.roles != copperweft_rules::RolePolicy::default(),
         })
     }
 
@@ -537,6 +547,10 @@ impl App {
     /// origin or elsewhere, and those outside the board.
     pub(crate) fn unplaced_parts(&self) -> BTreeSet<copperweft_model::ComponentId> {
         let board = self.board_box();
+        // **The outline itself is asked, not only its bounding box**, as in
+        // [`Self::placement_report`]: a component in the cut-away corner of an
+        // L-shaped board is outside
+        let edge = self.board.outline.first();
         // **On the same face.** A component put on the back exactly under one on the front
         // (a battery holder under the IC) is placed, not piled
         let spot = |component: &copperweft_model::Component| {
@@ -567,7 +581,13 @@ impl App {
                     .iter()
                     .map(|pad| pad.bounds_in_board(placement))
                     .fold(Aabb::EMPTY, Aabb::union);
-                !(board.contains(extent.min()) && board.contains(extent.max()))
+                let (min, max) = (extent.min(), extent.max());
+                !(board.contains(min) && board.contains(max))
+                    || edge.is_some_and(|edge| {
+                        [min, max, Point::new(min.x, max.y), Point::new(max.x, min.y)]
+                            .into_iter()
+                            .any(|corner| !edge.contains_point(corner).is_inside_or_boundary())
+                    })
             })
             .map(|(id, _)| *id)
             .collect()
@@ -1096,8 +1116,8 @@ impl App {
     /// What is drawn: the radiating element, the feed arm and the feed line (feed-side
     /// net), the short and its vias (GND), the strip's keepouts (no copper on the inner
     /// layers and the back; on the front no zones, tracks or vias other than the
-    /// antenna), and the net tie between the feed-side net and GND. Existing zones are
-    /// reshaped to avoid the strip.
+    /// antenna), and the net tie between the feed-side net and GND. The planes are
+    /// reshaped to avoid the strip (zones of their own shape, a person's and locked ones are not).
     pub(crate) fn draw_antenna(&mut self, spec: &AntennaSpec) -> Result<Value, Vec<String>> {
         let Some(board) = self.board_box() else {
             return Err(vec![
@@ -1215,10 +1235,17 @@ impl App {
         {
             net.role = NetRole::Rf;
         }
-        // Existing zones avoid the strip
+        // The planes avoid the strip. **Only the planes**: a zone of its own shape
+        // (`board zone add`), one a person drew and a locked one keep their outline
+        // (the strip's keepouts still cut their fill)
         let area = Contour::from_aabb(plan.ground);
         for zone in self.board.zones.values_mut() {
-            zone.outline = area.clone();
+            if zone.provenance.author != Author::Human
+                && !zone.provenance.is_made_with(crate::board_tools::SHAPED)
+                && !zone.provenance.locked
+            {
+                zone.outline = area.clone();
+            }
         }
         let dropped = self.drop_machine_routing();
         self.refill_zones();
@@ -1474,7 +1501,7 @@ impl App {
             "drc_error_list": errors.into_iter().take(most_errors).collect::<Vec<_>>(),
             "drc_warnings": warnings.len(),
             "drc_warning_list": warnings.into_iter().take(most_warnings).collect::<Vec<_>>(),
-            "fab_blocked_by": crate::board_tools::fab_blockers(&report),
+            "fab_blocked_by": crate::board_tools::fab_blockers(&report, !self.board.outline.is_empty()),
             "tracks": self.board.tracks.len(),
             "vias": self.board.vias.len(),
         })

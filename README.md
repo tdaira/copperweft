@@ -10,84 +10,227 @@ antenna efficiency and heat have no complete automatic measure. So the person
 draws, and the machine is kept to tools and checks. The reasoning and the
 structure are in [DESIGN.md](DESIGN.md).
 
-## What it does
+![The layout page, with the routed example board open](docs/images/layout.png)
 
-Reading, editing, checking and writing fabrication files all happen in one
-window.
-
-- **Schematic and layout are two views of one netlist.** Switch at any time
-  (the tabs in the top bar, or X). A component selected on one page is selected
-  on the other, and there is one undo history.
-- **Edit the circuit on the schematic.** With the wire tool (W), click two pins
-  to put them on the same net. Wires are not drawn by hand: they are derived
-  from the netlist, so the drawing cannot disagree with the circuit.
-- **Lay out by hand**: board outline, keepouts, 45° routing with snapping, layer
-  changes and vias, zones with refill, component placement, rotation (R) and
-  flipping (B), net roles, design rules, live DRC and ratsnest.
-- **Let the machine fill in the rest.** Auto-placement and autorouting return a
-  *proposal*: you see what it moves or adds, choose item by item, and accept.
-  It never moves a component that is already on the board, and never touches
-  copper you drew or locked.
-- **Ask an AI assistant.** Write an instruction in the bar under the canvas. The
-  assistant runs as a separate process and changes the design with the same
-  commands you can type at a terminal.
-- **Look at the board in 3D** (the "3D" tab): the object that will come back
-  from the fab — solder mask, bare pads, silkscreen, holes — with a body
-  standing on each component. Drag to turn it over. The surfaces are computed
-  from the shapes the fabrication files are written from. A part is drawn
-  from the 3D model its footprint refers to (KiCad's `(model …)`, a STEP
-  file); where there is none, or the file is not on this machine, its body is
-  approximate, sized from the pads.
-- **Write fabrication files**: Gerber X2, Excellon, Gerber job file,
-  pick-and-place and BOM. The "Fabrication files" button asks for the folder
-  in the system's file dialog, offering `<project name>-fab` beside the project
-  (`logger.cwft` → `logger-fab`), and removes the copper and drill files
-  another export left there under other layer numbers. It does what the `fab` command does:
-  the zones are refilled first, and a board with no outline, a short, copper
-  in a keepout or copper at the edge of the board is refused.
+Reading, editing, checking and writing fabrication files all happen in this one
+window. This page walks through it region by region; every label in quotes is
+what the window shows in English.
 
 ## Run it
 
 ```sh
 cargo run -p copperweft-app -- --demo            # a small four-layer board to try the window on
 cargo run -p copperweft-app -- myboard.cwft      # open a project, or create one with that name
+cargo run -p copperweft-app                      # an empty board
 ```
 
-A new project starts on the schematic page.
+A project is a folder whose name ends in `.cwft`. A name that does not exist
+yet starts on the schematic page and is created by the first save; `--demo`
+and a start with no argument start on the layout page.
+
+To see a finished board at once, build the example and open it:
+
+```sh
+cargo build --release -p copperweft-app
+sh examples/nrf54l15-flash-ifa/build.sh /tmp/ble/ble.cwft    # ends with 0 unrouted, 0 DRC errors
+target/release/copperweft-app /tmp/ble/ble.cwft
+```
+
+The pictures on this page are that project.
+
+## The window
+
+```
+┌───────────────────────────────────────────────────────────────────────────┐
+│ Top bar: New · Open · name · undo/redo        language · counts · Save ·  │
+│                                                         Fabrication files │
+├───────────────────────────────────────────────────────────────────────────┤
+│ Pages: Schematic | Layout | 3D                                            │
+├────┬──────────────────────────────────────────────────┬───────────────────┤
+│ T  │ [tool bar: settings of the current tool]         │ Layers            │
+│ o  │                                                  ├───────────────────┤
+│ o  │                    canvas                        │ Tabs: Selection · │
+│ l  │                                                  │ Overview ·        │
+│ s  │         [hint: what to click next]               │ Components · Nets │
+│    ├──────────────────────────────────────────────────┤ · Rules · Checks  │
+│ ?  │ AI bar: instruction · Ask the AI · log           │ · Auto            │
+├────┴──────────────────────────────────────────────────┴───────────────────┤
+│ Status bar: last result · selection · cursor · grid · snap · zoom         │
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
+| Region | What it is for |
+|--------|----------------|
+| [Top bar](#top-bar) | The project as a whole: new, open, save, undo, language, what is left to do, fabrication files |
+| [Pages](#pages) | The three views of the one design: "Schematic", "Layout", "3D" |
+| Tool strip | The tools of the page you are on, then fit and zoom, and "?" (hover for the keys) |
+| Canvas | The drawing. The bar floating at its top holds the settings of the current tool; the line at its bottom says what to click next |
+| Right panel | On the layout page the "Layers" card, and on both pages the tabs: what is selected, the design as a whole, parts, nets, rules, checks, automation |
+| [AI bar](#the-ai-bar) | An instruction for the assistant, and the log of what it did |
+| [Status bar](#status-bar) | The result of the last action, the cursor position, grid and snap |
+
+### Top bar
+
+| Control | What it does |
+|---------|--------------|
+| "New" (Ctrl+N) | Starts an empty board. Asks first if there are unsaved changes |
+| "Open" (Ctrl+O) | Opens a project: choose its `.cwft` folder in the system's dialog |
+| Project name | The folder's name, or "Untitled board"; "● Unsaved" beside it while there are changes not yet saved |
+| Undo / redo (Ctrl+Z / Ctrl+Shift+Z) | One history for both pages: Ctrl+Z takes back the last step wherever it was made |
+| Language (`en`, `ja`, …) | Switches the window's language at once |
+| "Unplaced N" (layout page) | Components still piled at the origin or outside the board outline |
+| "DRC N" and "Unrouted N" (layout page) | Design-rule violations, and pin pairs not yet connected. Click either to open the "Checks" tab. With the live check off there is one chip, "DRC off"; click it to switch the check on |
+| "Components N" (schematic page) | The number of components in the circuit |
+| "Save" (Ctrl+S) | Saves. The first save, and Ctrl+Shift+S at any time, choose the place in the system's dialog |
+| "Fabrication files" | Writes the files a fab needs; see [below](#fabrication-files) |
+
+On macOS, Ctrl is Cmd.
 
 The window's text is available in English, Japanese, Simplified Chinese,
 Korean, Spanish, French, German and Brazilian Portuguese. It starts in your
-operating system's language and can be switched from the top bar;
-`COPPERWEFT_LANG=ja` forces one. The command-line tools always answer in
-English. The translations other than Japanese are machine-made and unreviewed —
-corrections are welcome (`crates/copperweft-i18n/src/locales/`).
+operating system's language; the choice made in the top bar lasts until the
+window is closed, and `COPPERWEFT_LANG=ja` forces one. The command-line tools
+always answer in English. The translations other than Japanese are machine-made
+and unreviewed — corrections are welcome (`crates/copperweft-i18n/src/locales/`).
 
-### The window
+### Pages
 
-| Where | What |
-|-------|------|
-| Top bar | New (Ctrl+N), Open (Ctrl+O), project name, undo/redo, the schematic/layout tabs and the 3D tab, language, on the layout page the unplaced, DRC and unrouted counts (click the last two for the list), save (Ctrl+S; the first save, and Ctrl+Shift+S at any time, choose the place in the system's file dialog), fabrication files |
-| Left column | Tools for the page you are on — layout: select S, route W, zone Z, outline O, keepout K; schematic: select S, wire W — fit (F), zoom, key list (?) |
-| Bar above the canvas | Settings of the current tool |
-| Bar below the canvas | What to click next |
-| Bar under the canvas | The AI assistant: instruction, ask, restore, log |
-| Right panel | Layers, and the tabs: Selection, Overview, Components, Nets, Rules, Checks, Auto |
-| Bottom bar | Result of the last action, cursor position, grid, snap, zoom |
+The schematic and the layout are two views of one netlist, so they cannot
+disagree. Switch with the tabs or with X. A component selected on one page is
+selected on the other.
 
-### Drawing
+"3D" shows the layout page's board as the object that will come back from the
+fab. Nothing is edited there.
 
-| Action | Result |
-|--------|--------|
-| Route: click a pad, a track end or a via | Finishes there. Clicking empty space adds a bend and continues |
-| Route: destination not in a straight line | Reached with "straight, then 45°" |
-| Zone, outline, keepout: click the start point again | Closes the shape |
-| Right-click / Enter | Finishes what is being drawn where it is |
-| Esc | Discards what is being drawn |
-| Select tool: drag from empty space | Selects what is wholly inside the box (Shift adds) |
-| Select tool: drag one segment of a track | The segment moves parallel to itself; its neighbours keep their direction, and what is joined to it follows. The track becomes yours, so the next autoroute run keeps it |
-| Select tool: drag or rotate (R) a component | Tracks on its pads and vias inside them follow. One undo for the lot |
+## The schematic page
 
-### The 3D preview
+![The schematic page](docs/images/schematic.png)
+
+The circuit is edited here: which parts there are, and which pins are joined.
+Wires are not drawn by hand. They are derived from the netlist each time it
+changes, so the drawing cannot disagree with the circuit; a net that is not
+drawn as a wire is shown as labels of the same name (power and ground as a
+symbol on each pin). The frames group the parts by functional block.
+
+### Tools
+
+| Tool | Key | What it does |
+|------|-----|--------------|
+| Select | S | Click a pin, a component or a net (a wire or a label). Drag a component to move it; R rotates it. Del removes the selected component from the circuit and the board — or, when a pin is selected, takes that pin off its net |
+| Wire | W | Click two pins, one after the other, to put them on the same net: a new net if neither had one, the existing net if one did, and the two nets merged if both did. Esc or right-click cancels |
+| Fit, zoom | F, wheel | Right-drag or middle-drag pans |
+
+A symbol you moved stays where you put it when the schematic is rearranged.
+
+### Right panel
+
+| Tab | What is in it |
+|-----|---------------|
+| "Selection" | For a component: its value ("Change value"), "Remove from circuit", and the list of its pins with the net each is on. For a pin: "Disconnect from net". For a net: its role and its pins |
+| "Overview" | Counts of components and nets, and "Rearrange the schematic" |
+| "Components" | **"Add to the circuit from the library"**: the parts in `library/` beside the project; pick one and press "Add to the schematic". **"Import a KiCad part"**: a symbol (`.kicad_sym`), a footprint (`.kicad_mod`) and a part number, each from a file or an `https` URL, then "Import into the library". Files dropped on the window fill these fields |
+| "Nets" | Create a net, and set a net's role (ground, power, RF, clock, …). The design rules follow from the role |
+| "Checks" | **"ERC (circuit check)"**: "Run ERC" checks the circuit against the pin types of the symbols. **"Symbols"**: "Import symbols" brings in symbols for the parts on the board, and shows each so its pins can be checked by eye |
+
+## The layout page
+
+The picture at the top of this page. The board is drawn here: outline,
+placement, routing, zones.
+
+### Tools
+
+Each tool shows its settings in the bar at the top of the canvas.
+
+| Tool | Key | What it does | Settings in the tool bar |
+|------|-----|--------------|--------------------------|
+| Select | S | Click to select (Shift+click adds, Ctrl+click toggles). Drag from empty space to select what is wholly inside the box. Drag a component to move it, and one segment of a track to slide it | Rotate (R), flip to the other side (B), delete |
+| Route | W | Click a pad or a start point, then a corner at a time. Clicking a pad, a track end or a via finishes there | "Width", the layer, and the net the track took from the pad it started on |
+| Zone | Z | Click the corners of a copper area; click the start point again to close it | The layer and "Zone's net" — any net, not only ground |
+| Board outline | O | Click the board's corners; closing replaces the outline | Width × height and "Make it this rectangle" |
+| Keepout | K | Click the corners of an area copper must stay out of | "Name", "All layers" or the current layer only, and what is kept out: "All copper", or "Tracks and vias" (zones may still fill) |
+
+For all drawing tools, right-click or Enter finishes what is being drawn where
+it is, and Esc discards it. Below the tools: fit (F), zoom in, zoom out. The
+wheel zooms about the cursor; right-drag or middle-drag pans.
+
+**Routing.** A destination that is not on a straight or 45° line is reached
+"straight, then 45°". The digits 1–9 change the layer; while a track is being
+drawn they drop a via at the last corner and continue on that layer. The via goes
+through the whole board and takes its size from the "Rules" tab. What you draw
+is recorded as yours: the autorouter routes around it, and `board remove`
+refuses to delete it. A track
+is not allowed into a keepout, and the status bar says so.
+
+**Moving.** When a component is dragged or rotated, the tracks on its pads and
+the vias inside them follow, in one undo step. When one segment of a track is
+dragged it moves parallel to itself, its neighbours keep their direction, and
+that track becomes yours — the next autoroute run keeps it.
+
+**Deleting.** The Del key deletes the selected tracks, vias and zones, never a
+component. The delete button in the tool bar and in the "Selection" tab removes
+selected components too.
+
+**Zones.** A zone drawn inside a zone of another net becomes an island in it.
+Drawing a zone records its boundary; the copper is filled by "Refill zones" in
+the "Overview" tab, when a proposal is accepted, and always before fabrication
+files are written.
+
+**Snapping.** The cursor snaps to pad centres, track ends and corners, and via
+centres before it snaps to the grid. Each of the four can be switched off in
+the [status bar](#status-bar).
+
+### Layers
+
+The "Layers" card at the top of the right panel has one row per copper layer:
+its colour, "L1 front" … "L4 back", and how many tracks and zones are on it.
+Click a row (or press its digit) to make it the layer you draw on. The eye
+hides a layer or shows it again; that is only a way of looking, and is not
+saved.
+
+### Right panel
+
+| Tab | What is in it |
+|-----|---------------|
+| "Selection" | Rotate, flip, **lock** and unlock, delete. Locked copper and components are moved neither by the machine nor by a drag. For a component: position, "Value" and "Part number". For a zone: its net, and "Connect to this net and refill" |
+| "Overview" | **"Outline"** as a rectangle of a typed size. **"Board contents"**: the counts. **"Keepouts"**: the list, each with a delete button. **"Zones"**: "Refill zones". **"Number of layers"**: inner layers are added or removed between the front and the back |
+| "Components" | **"Build from the library"**: generic footprints made from dimensions (chip 0402–1206, SOIC-8, QFN-24, a 1×4 pin header), placed at the centre of the view. **"Footprints on this board"**: place another of one already in use. **"Placed components"**: click one to select it and bring it into view |
+| "Nets" | Create a net, set a net's role, and connect the pad you last clicked or the selected zone to the selected net |
+| "Rules" | **"Default dimensions (mm)"**: clearance, track width, via diameter and drill for nets with no role; RF and power dimensions follow from the role. **"Nets that may be joined (net ties)"**: pairs of nets allowed to touch |
+| "Checks" | **"DRC (copper check)"**: the switch "Check while drawing (live DRC)", the counts, and the list of violations — click one to bring it into view and ring it on the board. **"ERC (circuit check)"** and **"Symbols"** as on the schematic page |
+| "Auto" | **"Auto-placement"**: "Place the rest". **"Autorouting"**: "Route the rest". Each returns a **proposal** |
+
+A tab that does not fit is under "…". "Checks" shows the number of violations
+beside its name, and "Auto" a dot while a proposal is waiting.
+
+**Proposals.** The machine never changes the board by itself in the window.
+"Place the rest" and "Route the rest" return a list — the components it would
+move, or the tracks and vias it would add, each with a tick box — and nothing
+happens until "Accept" (one undo step) or "Discard". Auto-placement moves only
+components that are not placed yet, and autorouting leaves alone the copper you
+drew or locked.
+
+### Fabrication files
+
+"Fabrication files" in the top bar writes Gerber X2 (copper, solder mask,
+paste, silkscreen, board profile), an Excellon drill file, a Gerber job file,
+pick-and-place and a BOM — fifteen files for a four-layer board with parts on
+the top. It asks for the folder in the system's dialog, offering `<project
+name>-fab` beside the project (`logger.cwft` → `logger-fab`), and removes the
+copper and drill files another export left there under other layer numbers.
+
+The zones are refilled and the board is checked first. Nothing is written, and
+the status bar says why, while the board has no outline, or while copper of two
+nets is closer than the required clearance (a short included), copper is in a
+keepout, or copper is too close to the board's edge. Unrouted connections do
+not stop it.
+
+## The 3D page
+
+![The 3D page](docs/images/3d.png)
+
+The board as it will be made — solder mask, bare pads, silkscreen, holes — with
+a body standing on each component. The surfaces are computed from the shapes
+the fabrication files are written from.
 
 | Action | Result |
 |--------|--------|
@@ -98,37 +241,41 @@ corrections are welcome (`crates/copperweft-i18n/src/locales/`).
 | "Top" / "Bottom" | Looks straight at that face |
 | Esc, or a page tab | Back to the page (X goes to the schematic) |
 
-Nothing is edited in the preview; undo, redo and save still work, and the
-picture follows the board. From a terminal,
-`copperweft-app do myboard.cwft board png3d out.png [--turn <yaw> <pitch>] [--closer <times>]`
-writes the same view as a picture.
+Undo, redo and save still work, and the picture follows the board.
 
 **Part models.** A footprint refers to its 3D models the way KiCad's do, and
 a footprint imported from a KiCad library keeps the reference it came with
 (`${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step`).
 The files are looked for where KiCad is installed, or where
 `KICAD10_3DMODEL_DIR` (any version number) points; a relative path is taken
-from the project's directory. They are not copied into the project. The note
-over the picture says whether the parts shown are their models or bodies
-sized from the pads.
+from the project's folder. They are not copied into the project. Where there
+is no model, or the file is not on this machine, the body is approximate,
+sized from the pads; the note beside "Whole board" says which you are looking
+at.
 
-## Working with an AI assistant
+## The AI bar
 
-1. Write the instruction in the bar under the canvas and press "Ask the AI".
-2. The assistant runs as your local `claude` command and builds the library,
-   circuit and board with `copperweft-app do …` / `lib …`.
-3. While it works, editing is locked; you can look around, write the next
-   instruction, or stop it. Each step it takes appears in the window as it
-   happens, and the log under the canvas lists what it is doing — what it
-   says, the commands it runs, the files and pages it reads, what failed —
-   newest first. "Hide the steps" folds the list down to its newest line.
+The bar under the canvas is there on every page.
+
+1. Save the project under a name (the assistant rewrites the saved project),
+   write an instruction and press "Ask the AI" (Ctrl+Enter).
+2. The assistant runs as your local `claude` command (Claude Code) and changes
+   the library, the circuit and the board with the same commands you can type
+   at a terminal: `copperweft-app do …` and `lib …`.
+3. While it works, editing is locked. You can look around, zoom and switch
+   pages, write the next instruction ("Ask again" queues it), or press "Stop
+   the AI". The window reloads the project after each command, so you watch the
+   design change. "Open log" lists what the assistant says, the commands it
+   runs, the files and pages it reads and what failed, newest first; "Hide the
+   steps" folds the list down to its newest line.
 4. When it finishes, the lock is released. Fix things by hand or keep asking.
-   "Revert to before asking" undoes the whole run.
+   "Revert to before asking" puts the project back as it was before the last
+   instruction — including anything you changed by hand since.
 
 The guide given to the assistant is [docs/AI_DESIGN.md](docs/AI_DESIGN.md)
 (`copperweft-app guide` prints it). To use something other than `claude`, put
-the command in `COPPERWEFT_AI_COMMAND`; the instruction arrives on standard
-input, and each line the command prints is shown as a step while it runs.
+the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input,
+and each line the command prints is shown as a step while it runs.
 
 The default assistant is started with a fixed set of permissions: it may run
 `copperweft-app`, read and write files under the folder the project is in, and
@@ -136,57 +283,96 @@ read the web — nothing else, and nothing asks you for more while it works. To
 bring in a file a manufacturer publishes (a reference layout as a `.zip`, a
 datasheet PDF) it uses `copperweft-app fetch <https URL> <folder>`, which
 downloads over https into a folder under the current one and unpacks a `.zip`
-there. You can run it yourself the same way. From a terminal, `copperweft-app do myboard.cwft ai "<instruction>"` does
-the same.
+there. You can run it yourself the same way.
+
+## Status bar
+
+From left to right on the layout page: the result of the last action (hover for
+the whole text), "Selected N", the cursor position in millimetres, "Grid" (type
+a pitch; 0.05 mm at first), "Snap" with its four switches — "Pads", "Track
+ends", "Vias", "Grid" — and the zoom in pixels per millimetre.
+
+On the schematic page there is no grid or snap setting (symbols sit on a fixed
+1.27 mm grid), and the current tool is shown.
+
+## Keys
+
+Hover over "?" at the bottom of the tool strip for this list in the window.
+
+| Key | Layout | Schematic |
+|-----|--------|-----------|
+| X | Switch page | Switch page |
+| S / W | Select / route | Select / wire |
+| Z / O / K | Zone / board outline / keepout | — |
+| 1–9 | Layer (a via while routing) | — |
+| R / B | Rotate / flip the selected components | R rotates the symbol |
+| Del | Delete the selected tracks, vias and zones | Remove the component, or take the pin off its net |
+| Enter, right-click | Finish what is being drawn | Right-click cancels a wire |
+| Esc | Discard what is being drawn | Cancel the wire, or clear the selection |
+| F | Fit everything in view | The same |
+| Ctrl+Z / Ctrl+Shift+Z | Undo / redo | The same |
+| Ctrl+S / Ctrl+Shift+S | Save / save somewhere else | The same |
+| Ctrl+N / Ctrl+O | New / open | The same |
+
+## The same things from a terminal
+
+Everything the assistant does, it does through the command line, and so can
+you. `copperweft-app do <project.cwft> …` opens the project, makes one change,
+saves, and answers with one JSON value; an open window notices and reloads.
+
+| In the window | From a terminal (`copperweft-app do P …`) |
+|---------------|-------------------------------------------|
+| The counts in the top bar | `status` |
+| Wire, disconnect, add or remove a part, change a value | `circuit show`, and `circuit apply <circuit.json>` with the whole circuit |
+| "Rearrange the schematic"; drag a symbol | `schematic layout`; `schematic move <ref> <x> <y> [angle]` |
+| "Run ERC" | `circuit erc` |
+| "Make it this rectangle"; the outline tool | `board outline <w> <h>`; `board outline <outline.json>` |
+| "Change the number of layers" | `board layers <n>` |
+| "Default dimensions" | `board rules <rules.json>` |
+| Net ties | `board tie <a> <b> [<x> <y> [radius]]`, `board untie`, `board ties` |
+| Lock, unlock | `board lock <names…>`, `board unlock <names…>` |
+| Drag, R, B on components | `board place <placement.json>`; `board placement` lists |
+| "Place the rest" and "Accept" | `board autoplace` |
+| "Route the rest" and "Accept" | `board route [rounds]` |
+| The route tool | `board track …`, `board via <x> <y> <net>`, `board connect <pin> <pin> [width]` |
+| Del on copper | `board remove <names…>`, `board unroute [nets…]` |
+| The zone tool | `board zone <net> <layers>` (a plane over the whole board), `board zone add <zone.json>`, `board zone remove <names…>`, `board zones` |
+| The keepout tool | `board keepout <keepouts.json>`, `board keepout remove <names…>`, `board keepouts` |
+| The "Checks" tab | `board check` — says where each violation is, and what would stop the fabrication files |
+| "Fabrication files" | `fab <folder>` |
+| "Ask the AI" | `ai "<instruction>"` |
+| A page as a picture | `schematic png <out>`, `board png <out>`, `board png3d <out> [--turn <yaw> <pitch>] [--closer <times>]` |
+
+The two commands that stand for a proposal accept all of it at once. Only the
+command line has `board antenna <antenna.json>` (a printed inverted-F antenna
+with its keepouts), `board spread` (push components apart) and `board tidy`
+(shorten and straighten autorouted tracks; `board route` runs it too).
+
+In the files these commands take, a length is a string with its unit
+(`"1.27mm"`); a JSON number is refused. `copperweft-app guide` prints the whole
+description, and `copperweft-app guide <topic>` that of one command's file
+(`library`, `outline`, `zone`, `keepout`, `antenna`).
 
 ### Parts
 
 The part library sits next to the project as `library/`, in KiCad's formats
 (`symbols/*.kicad_sym`, `footprints.pretty/*.kicad_mod`) with a ledger,
 `parts.json`, that records where each part came from and the datasheet evidence
-for it. `lib --library <dir> verify` lists symbol pins that do not match
-footprint pads and parts with no evidence.
+for it.
 
-An assistant places keepouts with `board keepout <keepouts.json>` (a rectangle
-or a polygon, the layers, and what is kept out: tracks, vias, zone fill,
-components); `board keepouts` lists them, a person's and the antenna's
-included.
+| In the window (schematic page, "Components" tab) | From a terminal (`copperweft-app lib --library <dir> …`) |
+|--------------------------------------------------|-----------------------------------------------------------|
+| The list under "Add to the circuit from the library" | `list`, `search <word>`, `show <mpn>` |
+| "Import a KiCad part" | `import-symbols <file or URL> [names…]`, `import-footprint <file or URL>`, then `put-part <part.json>` |
+| — | `author-footprint …`, `author-symbol …`: draw a part from datasheet dimensions when there is nothing to download |
+| — | `verify`: pins and pads that do not match each other, parts with no datasheet, authored parts with no evidence, and anything in a footprint file that could not be read |
 
-In the window, the zone tool (the polygon in the tool rail) takes the net of
-the zone you are about to draw from the bar under it — any net, not only
-ground — and a zone drawn inside a zone of another net becomes an island in
-it. Two nets that may be joined can be tied in one place (`board tie <net>
-<net> <x> <y>`), so that a second touch elsewhere is still reported.
+## Examples
 
-What an assistant can do to a board from the command line matches what the
-window offers: an outline of any shape (`board outline <outline.json>`), zones
-of any shape beside the planes (`board zone add`, `board zones`, `board zone
-remove`), pairs of nets that may be joined (`board tie`), locking copper so
-that re-routing keeps it (`board lock`), a check that says where each violation
-is (`board check`), and the fabrication files (`fab <folder>`), refused — as
-the button is — while the board has no outline, or a short, a keepout
-violation or copper at the edge of the board remains. In the files these
-commands take, a length is a string with its unit (`"1.27mm"`); a bare number
-is refused. `copperweft-app guide` prints what the assistant is told,
-and `copperweft-app guide <topic>` the description of one command's file
-(`library`, `outline`, `zone`, `keepout`, `antenna`).
-
-KiCad parts can be imported from the window ("Components" tab → "Import a
-KiCad part") from a file or an `https` URL, or from a terminal with
-`lib --library <dir> import-symbols <where> [names…]` / `import-footprint <where>`.
-Parts that cannot be downloaded are drawn from datasheet dimensions with
-`lib --library <dir> author-footprint …` / `author-symbol …`.
-
-### A complete example
-
-[examples/nrf54l15-flash-ifa/](examples/nrf54l15-flash-ifa/) builds a 30 mm
-four-layer board (nRF54L15, MX25R512F flash, edge-clip debug pads, a printed
-inverted-F antenna) from commands alone:
-
-```sh
-cargo build --release -p copperweft-app
-sh examples/nrf54l15-flash-ifa/build.sh /tmp/ble/ble.cwft    # ends with 0 unrouted, 0 DRC errors
-```
+[examples/nrf54l15-flash-ifa/](examples/nrf54l15-flash-ifa/) builds the board
+in the pictures — 30 mm, four layers, an nRF54L15, an MX25R512F flash,
+edge-clip debug pads and a printed inverted-F antenna — from commands alone
+(see [Run it](#run-it)).
 
 [examples/loop-logger/](examples/loop-logger/) is a circuit with no
 radio in it: a module that measures four 4-20 mA current loops and answers on
@@ -235,7 +421,7 @@ files back as plain shapes and comparing what touches what with the netlist
 
 ```sh
 cargo test -p copperweft-app --release example_board::the_example_routes_completely -- --ignored   # seconds
-cargo test -p copperweft-app --release loop_logger -- --ignored --nocapture                 # 2, 4 and 6 layers; minutes
+cargo test -p copperweft-app --release loop_logger -- --ignored --nocapture                 # 2, 4 and 6 layers
 cargo test -p copperweft-app --release pattern_player -- --ignored --nocapture              # signals on inner layers; six layers route, four do not
 CW_FAB_CHECK=path/to/board.cwft \
   cargo test -p copperweft-app --release fab_check::a_project_reads_back_as_its_netlist -- --ignored --nocapture
@@ -247,6 +433,8 @@ writes every tab and tool to `target/shots/` as images:
 ```sh
 cargo test -p copperweft-app shots -- --ignored --nocapture
 ```
+
+The pictures on this page are made by the `png` commands in the table above.
 
 ### CI
 

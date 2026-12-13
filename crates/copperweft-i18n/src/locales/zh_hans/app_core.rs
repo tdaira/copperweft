@@ -183,8 +183,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Page: {page}", "页面：{page}"),
     (
-        "There is no schematic yet. Give an instruction from \"AI\" on the right, or load a circuit",
-        "尚无原理图。请从右侧的“AI”下达指令，或载入电路",
+        "There is no schematic yet. Give an instruction in \"AI\" below, or add parts from the \"Components\" tab",
+        "尚无原理图。请从下方的“AI”下达指令，或在“元件”选项卡中添加元件",
     ),
     (
         "Moved {reference} (automatic rearrangement will not move it)",

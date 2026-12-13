@@ -37,6 +37,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::layout::droppable;
 use copperweft_edit::{Author, Change, ChangeSet};
 use copperweft_geom::{Aabb, Point};
 use copperweft_i18n::tr;
@@ -180,35 +181,36 @@ impl App {
     }
 
     /// The changes that discard the machine-routed tracks and vias of these nets.
+    /// **Locked ones stay** (`board lock`): they count as copper that is kept.
     fn drop_machine_copper(&self, nets: &BTreeSet<NetId>) -> Vec<Change> {
         let on = |net: Option<NetId>| net.is_some_and(|net| nets.contains(&net));
         let tracks = self
             .board
             .tracks
             .iter()
-            .filter(|(_, track)| track.provenance.author == Author::AutoRoute && on(track.net))
+            .filter(|(_, track)| droppable(&track.provenance) && on(track.net))
             .map(|(id, _)| Change::RemoveTrack { id: *id });
         let vias = self
             .board
             .vias
             .iter()
-            .filter(|(_, via)| via.provenance.author == Author::AutoRoute && on(via.net))
+            .filter(|(_, via)| droppable(&via.provenance) && on(via.net))
             .map(|(id, _)| Change::RemoveVia { id: *id });
         tracks.chain(vias).collect()
     }
 
-    /// Whether this net has copper that is not the machine's (the person's tracks, the
-    /// antenna, zones).
+    /// Whether this net has copper that is not the machine's to discard (the person's
+    /// tracks, the antenna, locked machine tracks, zones).
     fn has_kept_copper(&self, net: NetId) -> bool {
         self.board
             .tracks
             .values()
-            .any(|track| track.net == Some(net) && track.provenance.author != Author::AutoRoute)
+            .any(|track| track.net == Some(net) && !droppable(&track.provenance))
             || self
                 .board
                 .vias
                 .values()
-                .any(|via| via.net == Some(net) && via.provenance.author != Author::AutoRoute)
+                .any(|via| via.net == Some(net) && !droppable(&via.provenance))
             || self.board.zones.values().any(|zone| zone.net == Some(net))
     }
 
