@@ -16,7 +16,7 @@ Reading, editing, checking and writing fabrication files all happen in one
 window.
 
 - **Schematic and layout are two views of one netlist.** Switch at any time
-  (the tabs in the top bar, or X). A component selected on one page is selected
+  (the tabs under the top bar, or X). A component selected on one page is selected
   on the other, and there is one undo history.
 - **Edit the circuit on the schematic.** With the wire tool (W), click two pins
   to put them on the same net. Wires are not drawn by hand: they are derived
@@ -53,7 +53,7 @@ cargo run -p copperweft-app -- --demo            # a small four-layer board to t
 cargo run -p copperweft-app -- myboard.cwft      # open a project, or create one with that name
 ```
 
-A new project starts on the schematic page.
+A project created by name this way starts on the schematic page; "New" (Ctrl+N) and a start with no argument begin with an empty board on the layout page.
 
 The window's text is available in English, Japanese, Simplified Chinese,
 Korean, Spanish, French, German and Brazilian Portuguese. It starts in your
@@ -153,7 +153,7 @@ components); `board keepouts` lists them, a person's and the antenna's
 included.
 
 In the window, the zone tool (the polygon in the tool rail) takes the net of
-the zone you are about to draw from the bar under it — any net, not only
+the zone you are about to draw from the tool bar at the top of the canvas ("Zone's net") — any net, not only
 ground — and a zone drawn inside a zone of another net becomes an island in
 it. Two nets that may be joined can be tied in one place (`board tie <net>
 <net> <x> <y>`), so that a second touch elsewhere is still reported.

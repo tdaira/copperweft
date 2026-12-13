@@ -17,7 +17,7 @@ A Bluetooth LE module on a 30 × 30 mm four-layer board.
 | Clock | a 32 MHz crystal and a 32.768 kHz crystal |
 | RF | a matching network of three inductors and three capacitors in a straight line from the ANT pin, and a printed inverted-F antenna |
 | Flash | an MX25R512F SPI flash memory with its decoupling capacitor and pull-up |
-| Debug | six pads for a clip that grips the edge of the board (SWD) |
+| Debug | six pads for a clip that grips the edge of the board (SWD), with a 1 kΩ resistor and a 3.9 pF capacitor |
 
 28 parts and 24 nets. Layer 2 is a GND plane and layer 3 a VDD plane; the top
 and the bottom are filled with GND.
