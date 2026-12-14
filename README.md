@@ -287,9 +287,11 @@ and each line the command prints is shown as a step while it runs.
 For a quick layout trial on a dense board, use `board route 1 fast`.
 It groups bus signals by connected devices within role priorities and limits
 negotiation to eight iterations per grid. It saves a draft without polishing.
-Before wiring, optionally name parts free to move and turn, e.g.
-`board route 1 fast R8 R9`. This compares two routed alternatives when a legal
-placement is available. The default keeps all parts fixed. Check the returned
+For one bounded repair, use `board route local`. It picks a 16 mm square
+containing a cluster of open nets. Only nets entirely inside it are eligible.
+`board route local R8 R9` also tries moving and turning R8 and R9 when all
+their connections are eligible. A rejected repair leaves the project untouched.
+A reduction in opens can carry additional warnings. Check the returned
 `moved`, opens and DRC results. Finish with `board route` or `board tidy`
 and recheck the board before fabrication.
 

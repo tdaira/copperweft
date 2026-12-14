@@ -57,6 +57,7 @@ mod kicad_part;
 mod lang;
 mod layout;
 mod library;
+mod local_route;
 mod paint;
 mod propose;
 mod route_progress;
@@ -1134,7 +1135,7 @@ impl App {
     }
 
     // Ok(false) means an empty proposal. Errors cannot be fixed by shifting the grid.
-    fn propose_phase(&mut self, phase: propose::Pass) -> Result<bool, ()> {
+    fn propose_phase(&mut self, phase: propose::Pass<'_>) -> Result<bool, ()> {
         let rules = self.rules.ruleset(&self.board.netlist);
         match propose::propose_routes(
             &self.board,

@@ -675,6 +675,14 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             };
             app.connect_pins(from, to, width)?
         }
+        ["route", "local", refs @ ..] => {
+            app.route_reporter.start(project);
+            let reply = app.route_local(refs)?;
+            if reply["accepted"] != true {
+                return Ok(reply);
+            }
+            reply
+        }
         ["route", rest @ ..] => {
             let (budget, fast, movable) = match rest {
                 [] => (None, false, &[][..]),

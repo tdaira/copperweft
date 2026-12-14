@@ -472,9 +472,10 @@ pub(crate) fn grid_phase(board: &Board) -> usize {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum Pass {
+pub(crate) enum Pass<'a> {
     Full(usize),
     Fast(usize),
+    Local(usize, &'a crate::local_route::Region),
 }
 
 /// What does not change during routing.
@@ -500,16 +501,20 @@ pub(crate) fn propose_routes(
     rules: &RuleSet,
     policy: &RolePolicy,
     (width, clearance): (Nm, Nm),
-    pass: Pass,
+    pass: Pass<'_>,
     progress: &crate::route_progress::Reporter,
 ) -> Result<(ChangeSet, usize), String> {
     use copperweft_autoroute::RouteGrid;
 
     let stackup = &board.stackup;
     let scene = Scene::gather(board, netlist, stackup).ok_or(tr!("The board is empty"))?;
-    let fast = matches!(pass, Pass::Fast(_));
-    let (Pass::Full(phase) | Pass::Fast(phase)) = pass;
-    let (specs, unroutable) = route_specs(&scene, netlist, rules, policy, width, clearance, fast);
+    let fast = !matches!(pass, Pass::Full(_));
+    let (Pass::Full(phase) | Pass::Fast(phase) | Pass::Local(phase, _)) = pass;
+    let (mut specs, unroutable) =
+        route_specs(&scene, netlist, rules, policy, width, clearance, fast);
+    if let Pass::Local(_, region) = pass {
+        specs.retain(|spec| region.nets.contains(&spec.id));
+    }
     let mut set = ChangeSet::new(tr!("Autoroute"), Author::AutoRoute);
     if specs.is_empty() {
         return Ok((set, unroutable));
@@ -551,7 +556,19 @@ pub(crate) fn propose_routes(
     let mut tracks: Vec<copperweft_model::Track> = Vec::new();
     let mut failed = unroutable;
     let mut emitted: Vec<Emit> = Vec::new();
-    for group in groups(&specs, scene.area, phase) {
+    for mut group in groups(&specs, scene.area, phase) {
+        if let Pass::Local(_, region) = pass {
+            // Preserve the full grid's phase relative to fine pitch pads. Keep
+            // a pitch inside the window for the edge of the copper.
+            let pitch = group.pitch;
+            let snap = |value: Nm, origin: Nm| {
+                origin + pitch * ((value - origin).as_nm().div_euclid(pitch.as_nm()) + 1)
+            };
+            let low = region.area.min();
+            group.origin = Point::new(snap(low.x, group.origin.x), snap(low.y, group.origin.y));
+            group.area =
+                Aabb::from_corners(group.origin, region.area.inflated(Nm::ZERO - pitch).max());
+        }
         failed += route_group(&ctx, &group, &mut copper, &mut tracks, &mut emitted)?;
     }
     // **Joints that a routed track passes through part-way.** Not moved when straightening.
