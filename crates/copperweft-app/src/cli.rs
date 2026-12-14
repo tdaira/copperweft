@@ -591,6 +591,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         ["layers"] => {
             return Ok(json!({
                 "layers": app.board.stackup.copper_count(),
+                "finish":app.board.stackup.finish,
                 "thickness": app.board.stackup.total_thickness().to_string(),
                 "copper": app
                     .board

@@ -473,22 +473,6 @@ impl App {
                 stack.dielectrics.len()
             )]);
         }
-        let sum = spec
-            .copper
-            .iter()
-            .chain(&spec.dielectrics)
-            .try_fold(0i64, |acc, t| {
-                if *t <= Nm::ZERO {
-                    None
-                } else {
-                    acc.checked_add(t.as_nm())
-                }
-            });
-        if sum.is_none() {
-            return Err(vec![
-                "layer thicknesses must be positive and their sum representable".into(),
-            ]);
-        }
         for (layer, t) in stack.copper.iter_mut().zip(spec.copper) {
             layer.thickness = t;
         }
@@ -515,7 +499,8 @@ impl App {
     ///
     /// **The top and the bottom stay where they are**: inner layers are added or
     /// removed between them, and what sits on the bottom moves with it. The
-    /// dielectrics become the standard 1.6 mm build for that number of layers.
+    /// finish and surviving copper thicknesses follow the layer mapping.
+    /// Preserve custom dielectric stacks from each face towards the centre.
     /// Refused while copper or a layer-scoped keepout sits on a layer that would
     /// disappear — nothing is thrown away to make the change possible.
     pub(crate) fn set_layer_count(&mut self, layers: u8) -> Result<Value, LayerRefusal> {
@@ -526,10 +511,51 @@ impl App {
         if layers == self.board.stackup.copper_count() {
             return Ok(json!({ "layers": layers, "changed": false }));
         }
-        self.apply_stack(copperweft_model::Stackup::standard(layers))
+        let old = &self.board.stackup;
+        let mut next = copperweft_model::Stackup::standard(layers);
+        next.finish = old.finish;
+        for layer in old.copper_layers() {
+            if let Some(dest) = old.layer_in(layer, &next) {
+                next.copper[usize::from(dest.0)].thickness =
+                    old.copper[usize::from(layer.0)].thickness;
+            }
+        }
+        let custom =
+            old.dielectrics != copperweft_model::Stackup::standard(old.copper_count()).dielectrics;
+        if custom {
+            // Add or remove gaps at the centre. An odd shared gap stays with the top.
+            let n = old.dielectrics.len().min(next.dielectrics.len());
+            let (top, bottom) = (n.div_ceil(2), n / 2);
+            let last = next.dielectrics.len() - bottom;
+            next.dielectrics[..top].clone_from_slice(&old.dielectrics[..top]);
+            next.dielectrics[last..]
+                .clone_from_slice(&old.dielectrics[old.dielectrics.len() - bottom..]);
+        }
+        let mut reply = self.apply_stack(next)?;
+        reply["stackup_review"] = json!(
+            "Check board layers before impedance or load calculations. New layers use standard values."
+        );
+        Ok(reply)
     }
 
     fn apply_stack(&mut self, stackup: copperweft_model::Stackup) -> Result<Value, LayerRefusal> {
+        let sum = stackup
+            .copper
+            .iter()
+            .map(|l| l.thickness)
+            .chain(stackup.dielectrics.iter().map(|l| l.thickness))
+            .try_fold(0i64, |acc, t| {
+                if t <= Nm::ZERO {
+                    None
+                } else {
+                    acc.checked_add(t.as_nm())
+                }
+            });
+        if sum.is_none() {
+            return Err(LayerRefusal::Edit(
+                "layer thicknesses must be positive and their sum representable".into(),
+            ));
+        }
         let layers = stackup.copper_count();
         if self.board.stackup == stackup {
             return Ok(json!({ "layers": layers, "changed": false }));

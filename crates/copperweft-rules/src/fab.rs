@@ -55,6 +55,11 @@ fn default_mask_gap() -> Nm {
 }
 
 impl FabProfile {
+    /// Minimum centre distance between two drills, regardless of net or via fill.
+    pub fn drill_spacing(&self, a: Nm, b: Nm) -> Nm {
+        (a + b) / 2 + self.min_hole_to_hole
+    }
+
     /// Minimum distance from an open via centre to the copper pad.
     /// A smaller mask opening never permits drilling the pad itself.
     pub fn via_pad_margin(&self, drill: Nm, expansion: Nm) -> Nm {

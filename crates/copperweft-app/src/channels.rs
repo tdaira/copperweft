@@ -22,7 +22,7 @@ struct Pad {
     dy: Nm,
     radius: Nm,
     net: Option<NetId>,
-    hole: bool,
+    hole: Option<Nm>,
     mask: Nm,
     count: usize,
     pitch: Nm,
@@ -153,7 +153,7 @@ impl App {
                     net: pins
                         .get(&copperweft_model::PinRef::new(&c.reference, &p.name))
                         .copied(),
-                    hole: p.kind.drill().is_some(),
+                    hole: p.kind.drill(),
                     mask: p.mask_margin(),
                     count: fp.pads.len(),
                     pitch,
@@ -203,7 +203,9 @@ fn escape(
             let s = Segment::new(p.at, b);
             for q in &placed {
                 let gap = port.gap.max(q.gap) + SLACK;
-                if b.distance(q.via) < rules.via_drill + rules.fab.min_hole_to_hole + SLACK {
+                if b.distance(q.via)
+                    < rules.fab.drill_spacing(rules.via_drill, rules.via_drill) + SLACK
+                {
                     return false;
                 }
                 if q.net == port.net {
@@ -223,6 +225,11 @@ fn escape(
             let gap = port.gap + SLACK;
             let steps = (s.length().as_nm() / STEP + 1).max(1);
             for q in &nearby {
+                if q.hole
+                    .is_some_and(|d| q.at.distance(b) < rules.fab.drill_spacing(d, rules.via_drill))
+                {
+                    return false;
+                }
                 if !rules.fab.filled_capped_vias
                     && q.gap(b) < rules.fab.via_pad_margin(rules.via_drill, q.mask)
                 {
@@ -623,7 +630,7 @@ impl App {
                 );
             }
         }
-        for p in pads.iter().filter(|p| p.hole) {
+        for p in pads.iter().filter(|p| p.hole.is_some()) {
             let r = p.radius + p.dx + p.dy + self.rules.clearance + SLACK;
             grid.disk(p.at, r + width / 2, r + widest / 2, u16::MAX);
         }
@@ -755,7 +762,7 @@ mod tests {
             dy: Nm::ZERO,
             radius: Nm::new(100_000),
             net: None,
-            hole: false,
+            hole: None,
             mask: Nm::ZERO,
             count: 16,
             pitch: Nm::new(500_000),

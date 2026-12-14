@@ -338,6 +338,7 @@ pub(crate) fn brief(
 /// that what it does can be shown while it does it ([`crate::ai_steps`]).
 pub(crate) fn command(
     provider: Provider,
+    network: bool,
     custom: Option<&[String]>,
     project: &Path,
     library: &Path,
@@ -364,6 +365,12 @@ pub(crate) fn command(
                 "--skip-git-repo-check",
                 "--sandbox",
                 "workspace-write",
+                "-c",
+                if network {
+                    "sandbox_workspace_write.network_access=true"
+                } else {
+                    "sandbox_workspace_write.network_access=false"
+                },
                 "--json",
                 "--model",
                 "gpt-6.3-astra",
@@ -525,6 +532,13 @@ fn run(
     }
 }
 
+fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    configured
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home.map(|p| p.join("Documents").join("Copperweft")))
+}
+
 impl App {
     /// Runs the AI with the instruction that was written.
     pub(crate) fn ai_start(&mut self) {
@@ -546,10 +560,17 @@ impl App {
         let astra = self.ai.provider == Provider::Astra;
         // An empty, untitled board gets its own directory. Never silently
         // relocate somebody's unsaved edits.
-        if astra && self.path.is_none() && !self.is_modified() {
-            let root = std::env::var_os("COPPERWEFT_OUTPUT_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("generated"));
+        let untitled = astra && self.path.is_none() && !self.is_modified();
+        if untitled {
+            let Some(root) = output_root(
+                std::env::var_os("COPPERWEFT_OUTPUT_DIR"),
+                std::env::home_dir(),
+            ) else {
+                self.status =
+                    "Cannot locate Documents. Set COPPERWEFT_OUTPUT_DIR or save the project first."
+                        .into();
+                return;
+            };
             let id = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
@@ -558,7 +579,10 @@ impl App {
             if let Err(why) =
                 std::fs::create_dir_all(&root).and_then(|()| std::fs::create_dir(&folder))
             {
-                self.status = why.to_string();
+                self.status = format!(
+                    "Cannot create {}: {why}. Set COPPERWEFT_OUTPUT_DIR or save the project first.",
+                    folder.display()
+                );
                 return;
             }
             self.path = Some(folder.join("Design.cwft"));
@@ -568,6 +592,9 @@ impl App {
             return;
         };
         let Ok(project) = std::path::absolute(project) else {
+            if untitled {
+                self.path = None;
+            }
             self.status = "Cannot resolve project path".into();
             return;
         };
@@ -577,8 +604,13 @@ impl App {
         self.workflow.note("human", instruction.clone());
         self.extra_edits += 1;
         self.save();
-        if self.is_modified() {
-            // The save failed (the reason is in status)
+        if self.save_failed || self.is_modified() {
+            // Failed attempts must not leave an untitled board dirty or bound to the failed path.
+            if untitled {
+                self.path = None;
+                self.workflow.log = history;
+                self.extra_edits -= 1;
+            }
             return;
         }
         let snapshot = snapshot_path(&project);
@@ -622,7 +654,13 @@ impl App {
             &tool,
             !astra && custom.is_none(),
         );
+        let network = astra
+            && std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref()
+                == Some(std::ffi::OsStr::new("1"));
         if astra {
+            if !network {
+                text.push_str("\nShell network access is disabled. Skip fetch and URL imports. Use local files or available search tools. Report missing datasheets and ask for them before relying on unverified pinouts.\n");
+            }
             text.push_str(
                 "\nUse the Copperweft CLI for every design change. Execute the requested design. \
                  Quote all paths. Write intermediate files in the current ai-work directory. \
@@ -632,6 +670,7 @@ impl App {
         }
         let command = command(
             self.ai.provider,
+            network,
             custom.as_deref(),
             &project,
             &library,
@@ -1329,6 +1368,7 @@ mod tests {
     fn the_default_command_runs_claude_headless_with_only_these_tools() {
         let built = command(
             Provider::Editor,
+            false,
             None,
             Path::new("/nowhere/ble.cwft"),
             Path::new("/nowhere/library"),
@@ -1350,11 +1390,26 @@ mod tests {
         );
     }
     #[test]
+    fn untitled_projects_use_the_home_directory_or_the_override() {
+        let home = PathBuf::from("/home/designer");
+        assert_eq!(
+            output_root(None, Some(home.clone())),
+            Some(home.join("Documents/Copperweft"))
+        );
+        assert_eq!(
+            output_root(Some("custom".into()), None),
+            Some(PathBuf::from("custom"))
+        );
+        assert!(output_root(None, None).is_none());
+    }
+
+    #[test]
     fn astra_runs_in_the_work_area_with_the_selected_project_and_library() {
         let project = Path::new("/boards/my design.cwft");
         let library = Path::new("/parts/library");
         let cmd = command(
             Provider::Astra,
+            true,
             Some(&["other".to_owned()]),
             project,
             library,
@@ -1365,6 +1420,7 @@ mod tests {
         for value in [
             "gpt-6.3-astra",
             "workspace-write",
+            "sandbox_workspace_write.network_access=true",
             "--json",
             "/boards/my design.cwft",
             "/parts/library",
@@ -1372,5 +1428,18 @@ mod tests {
             assert!(args.contains(&std::ffi::OsStr::new(value)));
         }
         assert!(!args.contains(&std::ffi::OsStr::new("/boards")));
+        let offline = command(
+            Provider::Astra,
+            false,
+            None,
+            project,
+            library,
+            Path::new("tool"),
+        );
+        assert!(
+            offline
+                .get_args()
+                .any(|s| s == "sandbox_workspace_write.network_access=false")
+        );
     }
 }

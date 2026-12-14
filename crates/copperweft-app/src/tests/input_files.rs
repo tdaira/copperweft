@@ -679,6 +679,24 @@ fn load_and_fabrication_rules_survive_reopening() {
 }
 
 #[test]
+fn changing_layer_count_retains_finish_and_custom_outer_layers() {
+    let project = with_board("preserve-stack");
+    let spec = json!({"copper":["0.07mm","0.018mm","0.018mm","0.05mm"],"dielectrics":["0.1mm","0.6mm","0.12mm"],"epsilon_r":[3.2,4.1,3.8],"finish":"enig"});
+    let path = written(&project, "stack.json", &spec);
+    tool(&project, &["board", "stackup", &path]);
+    let original = tool(&project, &["board", "layers"]);
+    tool(&project, &["board", "layers", "6"]);
+    let expanded = tool(&project, &["board", "layers"]);
+    assert_eq!(expanded["finish"], "enig");
+    assert_eq!(expanded["copper"][0]["thickness"], "0.07mm");
+    assert_eq!(expanded["copper"][5]["thickness"], "0.05mm");
+    assert_eq!(expanded["dielectrics"][4]["epsilon_r"], 3.8);
+    assert_eq!(expanded["dielectrics"][0]["thickness"], "0.1mm");
+    tool(&project, &["board", "layers", "4"]);
+    assert_eq!(tool(&project, &["board", "layers"]), original);
+}
+
+#[test]
 fn a_thin_stack_keeps_layer_count_and_rejects_bad_thicknesses() {
     let project = with_board("thin-board");
     let mut spec = json!({"copper":["0.035mm","0.018mm","0.018mm","0.035mm"],"dielectrics":["0.1mm","0.6mm","0.1mm"],"finish":"enig"});

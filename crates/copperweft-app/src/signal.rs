@@ -244,6 +244,8 @@ pub(crate) fn impedance(stack: &Stackup, layer: u8, width: Nm, gap: Nm) -> Resul
         (
             "symmetric stripline estimate",
             60. / d.epsilon_r.sqrt(),
+            // TI DP83816 Fig. 6-7, Eq. 6 defines H from trace to one plane.
+            // Only the single-ended expression uses the plane separation.
             1.9 * (2. * h + t),
             2. * (1. - 0.347 * (-2.9 * s / h).exp()),
         )
@@ -478,6 +480,18 @@ mod tests {
         );
         assert_eq!(crate::Rules::from_stored(&app.rules.stored()), app.rules);
     }
+    #[test]
+    fn symmetric_stripline_uses_one_dielectric_for_coupling() {
+        let mut stack = Stackup::standard(3);
+        for d in &mut stack.dielectrics {
+            d.thickness = Nm::new(200_000);
+            d.epsilon_r = 4.;
+        }
+        let z = impedance(&stack, 2, Nm::new(120_000), Nm::new(100_000)).unwrap();
+        assert!((z["differential_ohms"].as_f64().unwrap() - 101.52427).abs() < 0.0001);
+        assert_eq!(z["width_for_100_ohms"], "0.124592mm");
+    }
+
     #[test]
     fn microstrip_uses_outer_dielectric_only() {
         let mut stack = Stackup::standard(12);

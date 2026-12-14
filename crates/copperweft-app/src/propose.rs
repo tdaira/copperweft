@@ -721,7 +721,10 @@ fn route_group(
     let via_keepout = group
         .members
         .iter()
-        .map(|spec| spec.via.0 / 2 + spec.clearance + spec.width / 2)
+        .map(|spec| {
+            (spec.via.0 / 2 + spec.clearance + spec.width / 2)
+                .max(ctx.rules.fab.drill_spacing(spec.via.1, spec.via.1) / 2)
+        })
         .max()
         .unwrap_or(AutoRouteOptions::default().via_keepout);
     // Decide the order and route. Copper of the same net is claimed under its index in
@@ -830,7 +833,27 @@ fn route_group(
     }
     // Stubs are added only to the nets that were routed. **No half-finished copper is left
     // on a net that could not be routed.**
-    for routed in &report.routed {
+    // Negotiation uses discrete cells and permits overlap within a net.
+    // Check exact drill distances before committing any part of a routed tree.
+    let mut drills: Vec<(Point, Nm)> = Vec::new();
+    'trees: for routed in &report.routed {
+        let (diameter, drill) = group
+            .members
+            .iter()
+            .find(|spec| spec.id == routed.net)
+            .map_or((Nm::new(600_000), Nm::new(300_000)), |spec| spec.via);
+        let start = drills.len();
+        for via in &routed.vias {
+            if drills
+                .iter()
+                .any(|&(at, d)| at.distance(via.at) < ctx.rules.fab.drill_spacing(d, drill))
+            {
+                drills.truncate(start);
+                failed += 1;
+                continue 'trees;
+            }
+            drills.push((via.at, drill));
+        }
         // The shape of an escape has a meaning (straight out of the pad, then over to a
         // grid point). It is not straightened
         for stub in stubs.remove(&routed.net).unwrap_or_default() {
@@ -853,11 +876,6 @@ fn route_group(
             emitted.push(Emit::Track(tracks.len()));
             tracks.push(track);
         }
-        let (diameter, drill) = group
-            .members
-            .iter()
-            .find(|spec| spec.id == routed.net)
-            .map_or((Nm::new(600_000), Nm::new(300_000)), |spec| spec.via);
         // The grid reserves the full barrel. Only shorten the drill when the
         // process explicitly supports this exact transition.
         let bottom = ctx.scene.bottom;
@@ -873,7 +891,7 @@ fn route_group(
                 (from, to) = (CopperLayer::TOP, bottom);
             }
             copper.push(Copper {
-                kind: Kind::Via,
+                kind: Kind::Via(via.at, drill),
                 layers: span(from, to),
                 shapes: vec![disc(via.at, diameter)],
                 net: Some(routed.net),
@@ -968,41 +986,39 @@ fn plan_net(
             // **Do not add one to a pad that has already been dropped.** Otherwise
             // routing again after accepting stacks vias in the same place.
             let already = copper.iter().any(|item| {
-                item.kind == Kind::Via
+                matches!(item.kind, Kind::Via(..))
                     && item.net == Some(spec.id)
                     && item.shapes.iter().any(|shape| {
                         shape.contains_point(*at) != copperweft_geom::Containment::Outside
                     })
             });
-            if already {
+            let (diameter, drill) = spec.via;
+            if already
+                || !drill_exclusions(copper, &ctx.rules.fab, drill).any(|(_, near)| near(*at))
+            {
+                if !already {
+                    let mut via =
+                        copperweft_model::Via::new(*at, diameter, drill, CopperLayer::TOP, bottom);
+                    via.net = Some(spec.id);
+                    via.provenance.author = Author::AutoRoute;
+                    emitted.push(Emit::Now(Change::add_via(via)));
+                    // **A via goes through every layer.** On the inner layers and the bottom it
+                    // shows as this net's copper
+                    copper.push(Copper {
+                        kind: Kind::Via(*at, drill),
+                        layers: span(CopperLayer::TOP, bottom),
+                        shapes: vec![disc(*at, diameter)],
+                        net: Some(spec.id),
+                    });
+                }
                 plane_joined = true;
                 if anchor.is_none() && has_bottom {
-                    let land = land_of(*at, spec.via.0);
+                    // The back side of the via is not boxed in
+                    let land = land_of(*at, diameter);
                     anchor = Some((Terminal::new(*at, bottom, land, keep), false));
                 }
                 continue;
             }
-            let (diameter, drill) = spec.via;
-            let mut via =
-                copperweft_model::Via::new(*at, diameter, drill, CopperLayer::TOP, bottom);
-            via.net = Some(spec.id);
-            via.provenance.author = Author::AutoRoute;
-            emitted.push(Emit::Now(Change::add_via(via)));
-            // **A via goes through every layer.** On the inner layers and the bottom it
-            // shows as this net's copper
-            copper.push(Copper {
-                kind: Kind::Via,
-                layers: span(CopperLayer::TOP, bottom),
-                shapes: vec![disc(*at, diameter)],
-                net: Some(spec.id),
-            });
-            plane_joined = true;
-            if anchor.is_none() && has_bottom {
-                // The back side of the via is not boxed in
-                let land = land_of(*at, diameter);
-                anchor = Some((Terminal::new(*at, bottom, land, keep), false));
-            }
-            continue;
         }
         if on_plane_net {
             // **Nothing is added to a pad that is already connected to the plane.**
@@ -1245,7 +1261,7 @@ fn fill_grid(
                     forbidden.extend(item.shapes.iter().cloned());
                     continue;
                 }
-                Kind::Via => grown(&item.shapes, ROUND_MARGIN),
+                Kind::Via(..) => grown(&item.shapes, ROUND_MARGIN),
                 // **Pads are not on the grid.** The forbidden area is shrunk ([`ROW_TRIM`])
                 // because tracks through grid points line up exactly as the rules require,
                 // and that does not hold for the edge of a pad. Left shrunk, a track
@@ -1256,7 +1272,7 @@ fn fill_grid(
             };
             match request_of(item.net) {
                 Some(request) => {
-                    let is_terminal = matches!(item.kind, Kind::Pad(bounds,_) if request
+                    let is_terminal = matches!(item.kind, Kind::Pad(bounds,..) if request
                         .terminals
                         .iter()
                         .any(|terminal| terminal.layer == *layer && terminal.pad == bounds));
@@ -1543,9 +1559,9 @@ struct Copper {
 enum Kind {
     /// A pad (bounding box). On the layers where it was handed over as a terminal, the
     /// terminal claims it.
-    Pad(Aabb, Nm),
+    Pad(Aabb, Nm, Option<(Point, Nm)>),
     Track,
-    Via,
+    Via(Point, Nm),
     /// A track routed in this run (index into `tracks`). Its shape changes when it is
     /// straightened at the end.
     Routed(usize),
@@ -1569,20 +1585,36 @@ fn drill_exclusions<'a>(
     fab: &'a copperweft_rules::FabProfile,
     drill: Nm,
 ) -> impl Iterator<Item = (Aabb, impl Fn(Point) -> bool + 'a)> + 'a {
-    let pads = if fab.filled_capped_vias {
-        &[][..]
-    } else {
-        copper
-    };
-    pads.iter().filter_map(move |item| {
-        let Kind::Pad(bounds, mask) = item.kind else {
-            return None;
+    copper.iter().filter_map(move |item| {
+        let (pad, hole) = match item.kind {
+            Kind::Pad(bounds, mask, hole) => {
+                let pad = (!fab.filled_capped_vias).then(|| {
+                    (
+                        bounds,
+                        fab.via_pad_margin(drill, mask) + crate::POLYGON_SLACK,
+                    )
+                });
+                (pad, hole)
+            }
+            Kind::Via(at, d) => (None, Some((at, d))),
+            _ => return None,
         };
-        let margin = fab.via_pad_margin(drill, mask) + crate::POLYGON_SLACK;
-        Some((bounds.inflated(margin), move |at| {
-            item.shapes
-                .iter()
-                .any(|shape| copperweft_drc::within_pad_margin(shape, at, margin))
+        let mut area = Aabb::EMPTY;
+        if let Some((bounds, margin)) = pad {
+            area = bounds.inflated(margin);
+        }
+        if let Some((at, d)) = hole {
+            area = area.union(Aabb::from_point(at).inflated(fab.drill_spacing(d, drill)));
+        } else if pad.is_none() {
+            return None;
+        }
+        Some((area, move |at| {
+            hole.is_some_and(|(centre, d)| centre.distance(at) < fab.drill_spacing(d, drill))
+                || pad.is_some_and(|(_, margin)| {
+                    item.shapes
+                        .iter()
+                        .any(|shape| copperweft_drc::within_pad_margin(shape, at, margin))
+                })
         }))
     })
 }
@@ -1664,7 +1696,7 @@ fn board_copper(
                 });
             }
             out.push(Copper {
-                kind: Kind::Pad(bounds, pad.mask_margin()),
+                kind: Kind::Pad(bounds, pad.mask_margin(), pad.kind.drill().map(|d| (at, d))),
                 layers: pad.obstacle_layers(stackup, component.side),
                 shapes: vec![copperweft_geom::Polygon::new(
                     pad.outline_in_board(placement, Nm::new(2_000)),
@@ -1687,7 +1719,7 @@ fn board_copper(
     }
     for via in board.vias.values() {
         out.push(Copper {
-            kind: Kind::Via,
+            kind: Kind::Via(via.at, via.drill),
             layers: via.layers().collect(),
             shapes: vec![disc(via.at, via.diameter)],
             net: via.net,
@@ -1736,7 +1768,7 @@ fn fanout_copper(
             net: Some(net),
         },
         Copper {
-            kind: Kind::Via,
+            kind: Kind::Via(via.at, via.drill),
             layers: span(via.from, via.to),
             shapes: vec![disc(via.at, via.diameter)],
             net: Some(net),
@@ -2334,6 +2366,32 @@ fn grid_refusal(why: &GridError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn via_sites_respect_drill_edges_even_with_filled_vias() {
+        let mut fab = crate::Rules::default().fab;
+        let drill = mm("0.3").unwrap();
+        let origin = at("0", "0");
+        fab.min_hole_to_hole = mm("0.5").unwrap();
+        for filled in [true, false] {
+            fab.filled_capped_vias = filled;
+            for kind in [
+                Kind::Via(origin, drill),
+                Kind::Pad(Aabb::from_point(origin), Nm::ZERO, Some((origin, drill))),
+            ] {
+                let copper = [Copper {
+                    kind,
+                    layers: vec![CopperLayer::TOP],
+                    shapes: vec![],
+                    net: None,
+                }];
+                let (area, blocked) = drill_exclusions(&copper, &fab, drill).next().unwrap();
+                assert!(area.contains(at("0.75", "0")));
+                assert!(blocked(at("0.75", "0")));
+                assert!(!blocked(at("0.8", "0")));
+            }
+        }
+    }
 
     #[test]
     fn fast_pass_groups_bus_lanes_by_devices_before_name() {

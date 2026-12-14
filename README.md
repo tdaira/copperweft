@@ -263,7 +263,7 @@ The bar under the canvas is there on every page.
    "Ask the AI" (Cmd+Enter on macOS, Ctrl+Enter elsewhere). Both can work on the
    schematic and layout of the current project. Save any unnamed edits first.
    When Astra starts on a blank untitled board the app creates
-   `generated/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
+   `~/Documents/Copperweft/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
 2. The assistant changes the library, circuit and board with the same commands
    you can type at a terminal (`copperweft-app do …` and `lib …`). The request
    includes recent project messages. The model can read the design and library,
@@ -305,6 +305,10 @@ Astra uses `codex exec` and your local Codex login. On macOS Copperweft prefers
 the CLI bundled with ChatGPT in /Applications. Otherwise it uses `codex` on PATH.
 The app does not pass OPENAI_API_KEY or CODEX_API_KEY to this command. The
 session runs in the adjacent `ai-work` folder with workspace-write sandboxing.
+Shell network access is disabled by default. To allow outbound connections for
+all commands in Astra sessions, including datasheet downloads and URL imports,
+launch Copperweft with `COPPERWEFT_ASTRA_NETWORK=1`. Only enable this for trusted
+projects. Otherwise provide datasheets and library files locally.
 The project and its library are added as writable directories. Use a separate
 folder for each design when you want independent libraries and work files.
 The project backup does not include the adjacent library or work files.
