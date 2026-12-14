@@ -769,7 +769,7 @@ fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
     }
     assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
     window.settle(&mut app);
-    assert!(!window.texts().join(" ").contains("Local A64"));
+    assert!(window.find("Local").is_none());
     assert!(window.click_text(&mut app, "Claude Code"));
     window.settle(&mut app);
     assert_eq!(app.ai.provider, Provider::Editor);

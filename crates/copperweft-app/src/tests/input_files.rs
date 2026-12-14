@@ -722,7 +722,7 @@ fn the_window_edits_the_stack_and_previews_fanout_before_one_undoable_change() {
     window.settle(&mut app);
     assert!(window.click_text(&mut app, "Fanout"));
     window.settle(&mut app);
-    for (hint, text) in [("U1.A1", "U1.10"), ("-0.325 mm", "12"), ("0.325 mm", "12")] {
+    for (hint, text) in [("U1.A1", "U1.10"), ("Y (mm)", "12"), ("X (mm)", "12")] {
         assert!(
             window.click_text(&mut app, hint),
             "{hint}: {:?}",

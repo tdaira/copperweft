@@ -25,5 +25,5 @@
 /fab/
 /crates/*/fab/
 
-# A64 boards created from the AI dock
+# Projects created from the AI dock
 /generated/

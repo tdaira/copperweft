@@ -23,8 +23,7 @@ Reuse individual library parts. Only import an existing design if the user asks.
 For a complex board, apply the first verified functional block with `circuit apply`
 and inspect the saved result. Each application replaces the circuit, so carry
 forward every existing part and net. Continue through the remaining blocks,
-`circuit erc` and `schematic layout`. For a touchscreen system include display
-power, backlight, touch power, control bus, reset and interrupt connections.
+`circuit erc` and `schematic layout`. Check power, clocks, reset, control and data connections for each requested interface.
 
 When the user requests routing, continue with the Layout steps below regardless
 of the visible page. If routing fails, keep the saved design, inspect `board check`
@@ -279,7 +278,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
 | `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
 | `do P board impedance <layer> <width> <gap>` | Read-only estimate in ohms with suggested widths for 90 and 100 Ω pairs. Assumes adjacent reference planes and surface microstrip or symmetric stripline. Asymmetric inner geometry requires a field solver. |
-| `do P board signal <radius> <net>…` | Read-only planar totals and spread, sections without continuous adjacent filled ground under their centreline, and layer changes without a nearby ground via covering the full drill span. For example `board signal 1 DSI_D2P DSI_D2N`. Review antipads and unfilled zones. Branched totals and via stubs need separate timing analysis. |
+| `do P board signal <radius> <net>…` | Read-only planar totals and spread, sections without continuous adjacent filled ground under their centreline, and layer changes without a nearby ground via covering the full drill span. For example `board signal 1 DATA_P DATA_N`. Review antipads and unfilled zones. Branched totals and via stubs need separate timing analysis. |
 | `do P board fanout <file.json>` | Add locked SMD escapes and tracks together. Example `{"escapes":[{"pin":"U1.A1","via":["1mm","2mm"]}],"tracks":[{"net":"GND","layer":2,"points":[["1mm","2mm"],["3mm","2mm"]]}]}`. Optional `bends` before the via uses the same point format. Uses board rules. Run `board check --all` afterward. |
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |

@@ -294,8 +294,8 @@ impl App {
             egui::Grid::new("escape").show(ui, |ui| {
                 for (label, value, hint) in [
                     (tr!("SMD pin"), &mut fields.pin, "U1.A1"),
-                    ("Via X", &mut fields.x, "0.325 mm"),
-                    ("Via Y", &mut fields.y, "-0.325 mm"),
+                    ("Via X", &mut fields.x, "X (mm)"),
+                    ("Via Y", &mut fields.y, "Y (mm)"),
                 ] {
                     ui.label(label);
                     ui.add(

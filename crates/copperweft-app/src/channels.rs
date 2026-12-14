@@ -33,13 +33,18 @@ impl Pad {
         let y = ((p.y - self.at.y).abs() - self.dy).max(Nm::ZERO);
         Point::new(x, y).distance(Point::ORIGIN) - self.radius
     }
-    fn candidates(self, filled: bool) -> Vec<Point> {
+    fn candidates(self, via_radius: Nm, gap: Nm, filled: bool) -> Vec<Point> {
         let mut points = Vec::new();
         let mut push = |x: Nm, y: Nm| {
             points.push(Point::new(self.at.x + x, self.at.y + y).snap_to(Nm::new(STEP)));
         };
-        if self.pitch >= Nm::new(650000) && self.radius > Nm::ZERO {
-            let d = self.pitch / 2;
+        // A via fits at an array interstice if the diagonal separation
+        // clears the pad and land. Check the actual neighbours after snapping.
+        let d = self.pitch / 2;
+        let margin = via_radius + gap + SLACK;
+        if self.radius > Nm::ZERO
+            && Point::new(d, d).distance(Point::ORIGIN) >= self.radius + margin
+        {
             for x in [d, -d] {
                 for y in [d, -d] {
                     push(x, y);
@@ -53,8 +58,17 @@ impl Pad {
             } else {
                 self.at.y - self.center.y
             };
-            for size in [650000, 950000, -625000, 1100000, 1250000] {
-                let d = Nm::new(if s > Nm::ZERO { size } else { -size });
+            // Try staggered rows along the long axis of a peripheral pad.
+            let step = Nm::new((margin.as_nm() / STEP + 2) * STEP);
+            let first = self.dx.max(self.dy) + step;
+            for size in [
+                first,
+                first + step,
+                -first + Nm::new(STEP),
+                first + step * 3 / 2,
+                first + step * 2,
+            ] {
+                let d = if s > Nm::ZERO { size } else { -size };
                 if horizontal {
                     push(d, Nm::ZERO)
                 } else {
@@ -120,7 +134,7 @@ impl App {
                 } else {
                     Nm::ZERO
                 };
-                let pitch = if fp.pads.len() > 40 && radius > Nm::ZERO {
+                let pitch = if radius > Nm::ZERO && p.kind.drill().is_none() {
                     fp.pads
                         .iter()
                         .filter(|q| q.at != p.at)
@@ -180,7 +194,7 @@ fn escape(
         .iter()
         .filter(|q| q.at.distance(p.at) < Nm::new(7_000_000))
         .collect();
-    p.candidates(rules.fab.filled_capped_vias)
+    p.candidates(radius, port.gap, rules.fab.filled_capped_vias)
         .into_iter()
         .find(|&b| {
             if !limits.contains(b) || p.at.distance(b) > Nm::new(2_000_000) {
@@ -725,5 +739,30 @@ impl App {
             )]);
         }
         Ok(summary)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn array_escape_depends_on_pitch_and_land_clearance() {
+        let pad = Pad {
+            at: Point::ORIGIN,
+            center: Point::ORIGIN,
+            dx: Nm::ZERO,
+            dy: Nm::ZERO,
+            radius: Nm::new(100_000),
+            net: None,
+            hole: false,
+            mask: Nm::ZERO,
+            count: 16,
+            pitch: Nm::new(500_000),
+        };
+        let gap = Nm::new(80_000);
+        let between = Point::from_nm(250_000, 250_000);
+        assert_eq!(pad.candidates(Nm::new(125_000), gap, false)[0], between);
+        assert_ne!(pad.candidates(Nm::new(200_000), gap, false)[0], between);
     }
 }

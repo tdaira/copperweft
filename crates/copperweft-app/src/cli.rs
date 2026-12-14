@@ -500,13 +500,11 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             use crate::ai::Provider;
             let text = instruction.trim();
             let (command, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
-            match command {
-                "/astra" => {
-                    app.ai.provider = Provider::Astra;
-                    app.ai.instruction = rest.trim().to_owned();
-                }
-                "/a64" => return fail("Test only. Run examples/a64-phone/build.py directly."),
-                _ => app.ai.instruction = text.to_owned(),
+            if command == "/astra" {
+                app.ai.provider = Provider::Astra;
+                app.ai.instruction = rest.trim().to_owned();
+            } else {
+                app.ai.instruction = text.to_owned();
             }
             app.ai_start();
             if !app.ai.is_running() {
