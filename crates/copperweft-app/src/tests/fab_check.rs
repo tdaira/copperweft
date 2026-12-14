@@ -262,6 +262,7 @@ impl Copper {
             pieces,
             holes: drills
                 .iter()
+                .filter(|file| file.plated)
                 .flat_map(|file| file.holes.iter().map(|hole| (hole.at, file.layer_span)))
                 .collect(),
         };

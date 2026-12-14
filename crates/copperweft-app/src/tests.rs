@@ -828,6 +828,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         assert_eq!(failed, 0);
@@ -904,6 +905,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         assert!(!set.is_empty(), "nothing was proposed");
@@ -950,6 +952,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         let diff = copperweft_edit::diff(&board, &set);
@@ -972,6 +975,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&app.board),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1114,6 +1118,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         assert_eq!(
@@ -1193,6 +1198,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         assert!(set.is_empty(), "tried to reroute although it is connected");
@@ -1212,6 +1218,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&app.board),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1234,6 +1241,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&app.board),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -1255,6 +1263,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal")
     }
@@ -1341,6 +1350,7 @@ mod proposals {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&app.board),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -2309,6 +2319,7 @@ mod four_layer_by_hand {
             &app.rules.roles,
             app.rules.track_width,
             app.rules.clearance,
+            grid_phase(&app.board),
         )
         .expect("proposal");
         if !set.is_empty() {
@@ -3529,6 +3540,7 @@ mod fine_pitch {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         // **The 0.4 mm power track itself also gets out of the fine-pitch pins**: how thin
@@ -3814,6 +3826,7 @@ mod fine_pitch {
             &copperweft_rules::RolePolicy::default(),
             mmv("0.2"),
             mmv("0.15"),
+            grid_phase(&board),
         )
         .expect("proposal");
         assert_eq!(
@@ -4507,6 +4520,26 @@ mod layer_counts {
                 .all(|layer| *layer == CopperLayer(0) || *layer == CopperLayer(5)),
             "a track on a plane: {tracks:?}"
         );
+    }
+
+    #[test]
+    fn blocked_routes_try_each_grid_offset_within_the_round_budget() {
+        for budget in [2, 8] {
+            let mut app = walled(1);
+            let report = app.route_all(budget);
+            let phases: Vec<_> = report["rounds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|round| round["pass"] == 1)
+                .map(|round| round["phase"].as_u64().unwrap())
+                .collect();
+            assert_eq!(
+                phases,
+                (0..budget.min(4) as u64).collect::<Vec<_>>(),
+                "{report}"
+            );
+        }
     }
 
     /// A one-layer board has no other side: the walled net is left unrouted instead of

@@ -75,9 +75,31 @@ pub(crate) const TOPICS: [(&str, &str); 5] = [
     ("antenna", include_str!("../../../docs/ai/antenna.md")),
 ];
 
+const A64_EXAMPLE: &str = "Allwinner A64、タッチパネル付きスマホの小型12層基板を生成";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Provider {
+    #[default]
+    Editor,
+    Astra,
+}
+
+impl Provider {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Editor if std::env::var_os("COPPERWEFT_AI_COMMAND").is_some() => {
+                "Custom · COPPERWEFT_AI_COMMAND"
+            }
+            Self::Editor => "Claude Code",
+            Self::Astra => "GPT-6.3 Astra",
+        }
+    }
+}
+
 /// State of the bar for talking with the AI.
 #[derive(Default)]
 pub(crate) struct AiPanel {
+    pub(crate) provider: Provider,
     /// The instruction being written.
     pub(crate) instruction: String,
     running: Option<Run>,
@@ -98,7 +120,13 @@ pub(crate) struct AiPanel {
     pub(crate) past_steps_open: bool,
 }
 
+struct Generation {
+    project: PathBuf,
+    instruction: String,
+}
+
 struct Run {
+    generation: Option<Generation>,
     receiver: mpsc::Receiver<Finished>,
     started: Instant,
     /// The page the person was looking at when they asked.
@@ -472,6 +500,61 @@ impl App {
             self.status = tr!("Write an instruction for the AI").into();
             return;
         }
+        let generate = self.ai.provider == Provider::Astra;
+        // Never redirect queued edits to a different document.
+        if self
+            .ai
+            .running
+            .as_ref()
+            .is_some_and(|r| generate || r.generation.is_some())
+        {
+            self.status = "Wait for the current job before switching projects.".into();
+            return;
+        }
+        if generate {
+            if self.is_modified() {
+                self.status = "Save your edits before generating a new A64 project.".into();
+                return;
+            }
+            let root = std::env::var_os("COPPERWEFT_OUTPUT_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("generated"));
+            let Ok(root) = std::path::absolute(root) else {
+                self.status = "Cannot resolve the output directory.".into();
+                return;
+            };
+            let id = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let out = root.join(format!("A64-{id}"));
+            let project = out.join("A64.cwft");
+            let tool = std::env::current_exe().unwrap_or_else(|_| "copperweft-app".into());
+            let script =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/a64-phone/prompt.py");
+            let mut cmd = Command::new("python3");
+            cmd.args(["-B", "-u"])
+                .arg(script)
+                .arg(&out)
+                .arg(&tool)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            let text = instruction.clone();
+            let generation = Generation {
+                project: project.clone(),
+                instruction,
+            };
+            self.launch_ai(
+                cmd,
+                text,
+                &project,
+                &out.join("library"),
+                &tool,
+                Some(generation),
+            );
+            return;
+        }
         if self.ai.is_running() {
             // **More can be asked while it is working.** Handed over in order once it is free
             self.ai.queue.push_back(instruction);
@@ -531,18 +614,32 @@ impl App {
             custom.is_none(),
         );
         let command = command(custom.as_deref(), &project, &library, &tool);
+        self.launch_ai(command, text, &project, &library, &tool, None);
+    }
+
+    fn launch_ai(
+        &mut self,
+        command: Command,
+        text: String,
+        project: &Path,
+        library: &Path,
+        tool: &Path,
+        generation: Option<Generation>,
+    ) {
+        let page = self.workflow.page;
         let (sender, receiver) = mpsc::channel();
         let child = Arc::new(Mutex::new(None));
         let stopped = Arc::new(AtomicBool::new(false));
         let (slot, flag) = (Arc::clone(&child), Arc::clone(&stopped));
         // The steps of this run. Those of the one before are let go
         self.ai.steps = Steps::default();
-        let listener = Listener::new(Arc::clone(&self.ai.steps), &project, &library, &tool);
+        let listener = Listener::new(Arc::clone(&self.ai.steps), project, library, tool);
         std::thread::spawn(move || {
             // If the window closed first, nobody is receiving
             let _ = sender.send(run(command, &text, &slot, &flag, listener));
         });
         self.ai.running = Some(Run {
+            generation,
             receiver,
             started: Instant::now(),
             page,
@@ -598,8 +695,8 @@ impl App {
         };
         let page = run.page;
         let seconds = run.started.elapsed().as_secs();
-        self.ai.running = None;
-        self.ai_finish(page, &finished, seconds);
+        let generation = self.ai.running.take().and_then(|r| r.generation);
+        self.ai_finish(page, &finished, seconds, generation);
     }
 
     /// Waits until the AI finishes (including every waiting instruction). Used
@@ -607,11 +704,47 @@ impl App {
     pub(crate) fn ai_wait(&mut self) {
         while let Some(run) = self.ai.running.take() {
             let finished = run.receiver.recv().unwrap_or_else(|_| Finished::lost());
-            self.ai_finish(run.page, &finished, run.started.elapsed().as_secs());
+            self.ai_finish(
+                run.page,
+                &finished,
+                run.started.elapsed().as_secs(),
+                run.generation,
+            );
         }
     }
 
-    fn ai_finish(&mut self, page: Page, finished: &Finished, seconds: u64) {
+    fn ai_finish(
+        &mut self,
+        page: Page,
+        finished: &Finished,
+        seconds: u64,
+        generation: Option<Generation>,
+    ) {
+        if let Some(job) = generation {
+            if !finished.ok()
+                || !copperweft_project::is_project(&job.project)
+                || copperweft_project::read(&job.project).is_err()
+                || self.is_modified()
+            {
+                self.status = format!("Astra · {} {}", finished.text, job.project.display());
+                if self.ai.instruction.is_empty() {
+                    self.ai.instruction = job.instruction;
+                }
+                return;
+            }
+            let mut next = Self::open(Some(job.project.clone()), false);
+            next.ai = std::mem::take(&mut self.ai);
+            next.workflow.note("human", job.instruction);
+            next.workflow.note("ai", finished.text.clone());
+            next.extra_edits += 1;
+            next.save();
+            next.fit();
+            if !next.is_modified() {
+                next.status = format!("A64 · {} s · {}", seconds, job.project.display());
+            }
+            self.replace_with(next);
+            return;
+        }
         let Some(project) = self.path.clone() else {
             return;
         };
@@ -718,6 +851,7 @@ impl App {
     pub(crate) fn ai_dock(&mut self, ui: &mut egui::Ui) {
         let page = self.workflow.page;
         let running = self.ai.is_running();
+        let generating = running && self.ai.provider != Provider::Editor;
         let count = self.workflow.log.len();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
@@ -758,11 +892,27 @@ impl App {
             } else {
                 let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
                 ui.painter().circle_filled(dot.center(), 4.0, theme::OK);
-                ui.label(egui::RichText::new("AI").size(12.5).strong())
-                    .on_hover_text(tr!(
-                        "Runs with the local `claude` command (replaceable through the \
-                         environment variable COPPERWEFT_AI_COMMAND)"
-                    ));
+                ui.strong("AI");
+            }
+            ui.add_enabled_ui(!running, |ui| {
+                egui::ComboBox::from_id_salt("ai_provider")
+                    .width(210.0)
+                    .selected_text(self.ai.provider.label())
+                    .show_ui(ui, |ui| {
+                        for provider in [Provider::Editor, Provider::Astra] {
+                            let choice = ui.selectable_value(&mut self.ai.provider, provider, provider.label());
+                            if provider == Provider::Editor {
+                                choice.on_hover_text(tr!("Runs with the local `claude` command (replaceable through the environment variable COPPERWEFT_AI_COMMAND)"));
+                            }
+                        }
+                    });
+            });
+            if self.ai.provider == Provider::Astra && !running {
+                let connection = if std::env::var_os("OPENAI_API_KEY").is_some_and(|key| !key.is_empty()) { "OpenAI API" } else { "Codex CLI" };
+                ui.weak(format!("A64 · {connection}"));
+                if self.ai.instruction.trim().is_empty() && ui.small_button(tr!("Use example")).clicked() {
+                    self.ai.instruction = A64_EXAMPLE.into();
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.ai.log_open {
@@ -840,26 +990,29 @@ impl App {
                 });
         }
         ui.horizontal(|ui| {
-            let send = if running {
+            let astra = self.ai.provider == Provider::Astra;
+            let send = if astra {
+                tr!("Generate board")
+            } else if running {
                 tr!("Ask again")
             } else {
                 tr!("Ask the AI")
             };
-            let buttons = if running { 110.0 } else { 220.0 };
+            let buttons = if running || astra { 120.0 } else { 260.0 };
             // **The next instruction can be written while the AI works.** Editing
             // is locked, but what you want to say can be queued up
-            let typed = ui.add(
+            let typed = ui.add_enabled(!generating,
                 egui::TextEdit::multiline(&mut self.ai.instruction)
                     .desired_rows(2)
                     .desired_width((ui.available_width() - buttons).max(120.0))
-                    .hint_text(match page {
+                    .hint_text(if astra { A64_EXAMPLE } else { match page {
                         Page::Schematic => tr!(
                             "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)"
                         ),
                         Page::Layout => tr!(
                             "Instruction for the layout (e.g. move the crystal a little closer to the SoC)"
                         ),
-                    }),
+                    }}),
             );
             let by_key = typed.has_focus()
                 && ui.input(|input| {
@@ -867,8 +1020,8 @@ impl App {
                 });
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Max), |ui| {
                 if ui
-                    .add(theme::primary(send))
-                    .on_hover_text(if running {
+                    .add_enabled(!generating, theme::primary(send))
+                    .on_hover_text(if astra { tr!("Generate board") } else if running {
                         tr!("Hand this instruction over when the AI is free (Cmd+Enter)")
                     } else {
                         tr!(
@@ -877,11 +1030,11 @@ impl App {
                         )
                     })
                     .clicked()
-                    || by_key
+                    || (!generating && by_key)
                 {
                     self.ai_start();
                 }
-                if !running
+                if !running && !astra
                     && ui
                         .button(tr!("Revert to before asking"))
                         .on_hover_text(tr!(

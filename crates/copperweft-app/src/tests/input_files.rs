@@ -625,3 +625,93 @@ fn rules_saved_without_the_newer_fields_still_load() {
     // What is written now reads back as it was
     assert_eq!(crate::Rules::from_stored(&rules.stored()), rules);
 }
+
+#[test]
+fn fanout_is_saved_once_or_not_at_all() {
+    let project = with_board("fanout-batch");
+    let first = json!({"pin":"U1.10","via":["12mm","12mm"]});
+    let bad = written(
+        &project,
+        "bad.json",
+        &json!({"escapes":[first,first],"tracks":[]}),
+    );
+    let before = tool(&project, &["status"]);
+    assert!(try_tool(&project, &["board", "fanout", &bad]).is_err());
+    assert_eq!(before, tool(&project, &["status"]));
+    let good = written(
+        &project,
+        "good.json",
+        &json!({"escapes":[first],"tracks":[]}),
+    );
+    let result = tool(&project, &["board", "fanout", &good]);
+    assert_eq!(result["vias"], 1);
+    assert_eq!(
+        count(&tool(&project, &["status"]), "tracks"),
+        count(&before, "tracks") + 1
+    );
+}
+
+#[test]
+fn a_thin_stack_keeps_layer_count_and_rejects_bad_thicknesses() {
+    let project = with_board("thin-board");
+    let mut spec = json!({"copper":["0.035mm","0.018mm","0.018mm","0.035mm"],"dielectrics":["0.1mm","0.6mm","0.1mm"],"finish":"enig"});
+    let path = written(&project, "stack.json", &spec);
+    tool(&project, &["board", "stackup", &path]);
+    assert_eq!(tool(&project, &["board", "layers"])["thickness"], "0.906mm");
+    for bad in [json!(["0.1mm"]), json!(["0.1mm", "0mm", "0.1mm"])] {
+        spec["dielectrics"] = bad;
+        written(&project, "stack.json", &spec);
+        assert!(try_tool(&project, &["board", "stackup", &path]).is_err());
+    }
+    assert_eq!(tool(&project, &["board", "layers"])["thickness"], "0.906mm");
+}
+
+#[test]
+fn the_window_edits_the_stack_and_previews_fanout_before_one_undoable_change() {
+    use crate::inspector::Tab;
+    let project = with_board("stack-and-fanout");
+    let mut app = App::open(Some(project), false);
+    let mut window = shot::Window::new(1440.0, 1550.0);
+    app.tab = Tab::Overview;
+    window.settle(&mut app);
+    for label in ["Layer stack", "HASL", "ENIG", "Apply stack"] {
+        assert!(
+            window.click_text(&mut app, label),
+            "{label}: {:?}",
+            window.texts()
+        );
+        window.settle(&mut app);
+    }
+    assert_eq!(
+        app.board.stackup.finish,
+        copperweft_model::SurfaceFinish::Enig
+    );
+    app.editor.undo(&mut app.board);
+    assert_eq!(
+        app.board.stackup.finish,
+        copperweft_model::SurfaceFinish::Hasl
+    );
+    app.tab = Tab::Auto;
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Fanout"));
+    window.settle(&mut app);
+    for (hint, text) in [("U1.A1", "U1.10"), ("-0.325 mm", "12"), ("0.325 mm", "12")] {
+        assert!(
+            window.click_text(&mut app, hint),
+            "{hint}: {:?}",
+            window.texts()
+        );
+        window.type_text(&mut app, text);
+        window.settle(&mut app);
+    }
+    let counts = |app: &App| (app.board.tracks.len(), app.board.vias.len());
+    let before = counts(&app);
+    assert!(window.click_text(&mut app, "Preview fanout"));
+    window.settle(&mut app);
+    assert_eq!(counts(&app), before);
+    assert!(app.proposal.is_some(), "{}", app.status);
+    assert!(window.click_text(&mut app, "Accept"));
+    assert_eq!(counts(&app), (before.0 + 1, before.1 + 1));
+    app.editor.undo(&mut app.board);
+    assert_eq!(counts(&app), before);
+}

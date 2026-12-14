@@ -46,6 +46,7 @@ mod board_tools;
 mod chrome;
 mod circuit;
 mod cli;
+mod dense;
 mod design;
 mod fetch;
 mod headless;
@@ -68,7 +69,6 @@ mod view3d;
 
 use library::{catalogue, demo_board};
 use paint::{narrow, paint, to_egui};
-use propose::propose_routes;
 
 fn main() -> eframe::Result {
     // **The tools that open no window.** The AI works on the design from here (`cli.rs`).
@@ -225,6 +225,7 @@ struct App {
     /// The number of copper layers being chosen in the overview, until it is
     /// applied. `None` shows the board's own number.
     layers_typed: Option<u8>,
+    board_tools: dense::BoardTools,
     /// The board coordinate under the cursor (after snapping). `None` outside the board.
     cursor: Option<copperweft_geom::Point>,
     /// The tab open in the right panel.
@@ -880,6 +881,7 @@ impl App {
             cursor: None,
             outline_mm: ["30".into(), "30".into()],
             layers_typed: None,
+            board_tools: Default::default(),
             tab: inspector::Tab::default(),
             canvas_rect: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 768.0)),
             box_from: None,
@@ -938,7 +940,7 @@ impl App {
             };
             let placement = component.transform();
             for pad in &footprint.pads {
-                let layers = pad.copper_layers(&stackup, component.side);
+                let layers = pad.obstacle_layers(&stackup, component.side);
                 if layers.is_empty() {
                     continue;
                 }
@@ -1118,14 +1120,25 @@ impl App {
 
     /// Has the machine route the rest, and holds it **as a proposal** (not in the board yet).
     fn propose(&mut self) {
+        let start = propose::grid_phase(&self.board);
+        for offset in 0..4 {
+            if self.propose_phase((start + offset) % 4) != Ok(false) {
+                break;
+            }
+        }
+    }
+
+    // Ok(false) means an empty proposal. Errors cannot be fixed by shifting the grid.
+    fn propose_phase(&mut self, phase: usize) -> Result<bool, ()> {
         let rules = self.rules.ruleset(&self.board.netlist);
-        match propose_routes(
+        match propose::propose_routes(
             &self.board,
             &self.board.netlist,
             &rules,
             &self.rules.roles,
             self.editor.track_width(),
             self.rules.clearance,
+            phase,
         ) {
             Ok((set, failed)) if set.is_empty() => {
                 self.proposal = None;
@@ -1133,6 +1146,9 @@ impl App {
                     "Nothing to route ({failed} could not be routed)",
                     failed = failed
                 );
+                if failed == 0 {
+                    return Err(());
+                }
             }
             Ok((set, failed)) => {
                 let proposal = Proposal::new(&self.board, set, failed);
@@ -1142,8 +1158,10 @@ impl App {
             Err(why) => {
                 self.proposal = None;
                 self.status = tr!("Cannot route: {why}", why = why);
+                return Err(());
             }
         }
+        Ok(self.proposal.is_some())
     }
 
     /// Puts the proposal into the board. **A person's copper is not touched**:

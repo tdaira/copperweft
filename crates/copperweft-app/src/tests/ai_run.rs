@@ -729,3 +729,44 @@ fn the_reply_of_a_streamed_run_is_its_report() {
     assert_eq!(steps, ["one", "two"]);
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
+
+#[test]
+fn generation_preserves_an_unsaved_board() {
+    let mut app = App::open(None, false);
+    app.extra_edits += 1;
+    app.ai.provider = crate::ai::Provider::Astra;
+    app.ai.instruction = "A64".into();
+    app.ai_start();
+    assert!(!app.ai.is_running());
+    assert!(app.is_modified());
+    assert_eq!(app.ai.instruction, "A64");
+    assert!(app.status.contains("Save your edits"));
+}
+
+#[test]
+fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
+    use crate::ai::Provider;
+    let mut app = App::open(None, false);
+    let mut window = shot::Window::new(1200.0, 800.0);
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Claude Code"));
+    window.settle(&mut app);
+    if std::env::var_os("CW_SHOT").is_some() {
+        window.save("provider-picker");
+    }
+    assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
+    window.settle(&mut app);
+    assert_eq!(app.ai.provider, Provider::Astra);
+    assert!(window.click_text(&mut app, "Use example"));
+    window.settle(&mut app);
+    let draft = app.ai.instruction.clone();
+    assert!(draft.starts_with("Allwinner A64"));
+    assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
+    window.settle(&mut app);
+    assert!(!window.texts().join(" ").contains("Local A64"));
+    assert!(window.click_text(&mut app, "Claude Code"));
+    window.settle(&mut app);
+    assert_eq!(app.ai.provider, Provider::Editor);
+    assert_eq!(app.ai.instruction, draft);
+    assert!(window.broken_shapes().is_empty());
+}

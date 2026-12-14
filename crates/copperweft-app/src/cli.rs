@@ -26,9 +26,9 @@ use crate::design::Page;
 
 /// The commands under `do <project> board`. **The one list**: the usage of `do`
 /// and of `board` both say it.
-const BOARD_COMMANDS: &str = "board commands: outline / layers / rules / place / placement / autoplace / spread / \
+const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
-     ties / lock / unlock / connect / route / unroute / via / track / remove / copper / \
+     ties / lock / unlock / connect / route / unroute / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
@@ -71,7 +71,7 @@ fn open_library(root: &Path) -> Result<Library, Vec<String>> {
     Library::open(root).map_err(|why| vec![format!("library {}: {why}", root.display())])
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, Vec<String>> {
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, Vec<String>> {
     let text = std::fs::read_to_string(path).map_err(|why| vec![format!("{path}: {why}")])?;
     serde_json::from_str(&text).map_err(|why| vec![format!("{path}: {why}")])
 }
@@ -496,12 +496,27 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             if app.path.as_ref().is_none_or(|path| !path.exists()) {
                 save(&mut app)?;
             }
-            app.ai.instruction = (*instruction).to_owned();
+            // Legacy terminal syntax stays out of the window's prompt field.
+            use crate::ai::Provider;
+            let text = instruction.trim();
+            let (command, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+            match command {
+                "/astra" => {
+                    app.ai.provider = Provider::Astra;
+                    app.ai.instruction = rest.trim().to_owned();
+                }
+                "/a64" => return fail("Test only. Run examples/a64-phone/build.py directly."),
+                _ => app.ai.instruction = text.to_owned(),
+            }
+            let original = app.path.clone();
             app.ai_start();
             if !app.ai.is_running() {
                 return fail(app.status);
             }
             app.ai_wait();
+            if app.ai.provider != Provider::Editor && original == app.path {
+                return fail(app.status);
+            }
             let last = app.workflow.log.last();
             Ok(json!({
                 "page": app.workflow.page.key(),
@@ -605,6 +620,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                 .map_err(|_| vec![format!("`{count}` is not a number of layers")])?;
             app.set_layer_count(count).map_err(|why| why.lines())?
         }
+        ["stackup", path] => {
+            let spec: crate::layout::StackSpec = read_json(path)?;
+            app.set_stack_spec(spec)?
+        }
         ["rules", path] => {
             let spec: crate::layout::RulesSpec = read_json(path)?;
             app.set_rules(&spec)
@@ -666,6 +685,15 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
+        ["fanout", path] => {
+            let set = app.fanout_changes(read_json(path)?)?;
+            let diff = copperweft_edit::diff(&app.board, &set);
+            app.editor
+                .apply_changes(&mut app.board, &set)
+                .map_err(|why| vec![why.to_string()])?;
+            app.refill_zones();
+            json!({"vias": diff.added_vias, "tracks": diff.added_tracks})
+        }
         ["via", x, y, net] => {
             app.add_via(copperweft_geom::Point::new(length(x)?, length(y)?), net)?
         }

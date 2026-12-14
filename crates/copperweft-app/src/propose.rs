@@ -442,7 +442,7 @@ fn groups<'a>(specs: &'a [RouteSpec], area: Aabb, phase: usize) -> Vec<Group<'a>
 /// routing again would get stuck in the same places, however many times it is pressed.
 /// The number is decided by the count of machine copper, so **the same board gives the
 /// same proposal**.
-fn grid_phase(board: &Board) -> usize {
+pub(crate) fn grid_phase(board: &Board) -> usize {
     let machine = |author: Author| author == Author::AutoRoute;
     let tracks = board
         .tracks
@@ -482,6 +482,7 @@ pub(crate) fn propose_routes(
     policy: &RolePolicy,
     width: Nm,
     clearance: Nm,
+    phase: usize,
 ) -> Result<(ChangeSet, usize), String> {
     use copperweft_autoroute::RouteGrid;
 
@@ -527,7 +528,7 @@ pub(crate) fn propose_routes(
     let mut tracks: Vec<copperweft_model::Track> = Vec::new();
     let mut failed = unroutable;
     let mut emitted: Vec<Emit> = Vec::new();
-    for group in groups(&specs, scene.area, grid_phase(board)) {
+    for group in groups(&specs, scene.area, phase) {
         failed += route_group(&ctx, &group, &mut copper, &mut tracks, &mut emitted)?;
     }
     // **Joints that a routed track passes through part-way.** Not moved when straightening.
@@ -1558,7 +1559,7 @@ fn board_copper(
             }
             out.push(Copper {
                 kind: Kind::Pad(bounds),
-                layers: pad.copper_layers(stackup, component.side),
+                layers: pad.obstacle_layers(stackup, component.side),
                 shapes: vec![copperweft_geom::Polygon::new(
                     pad.outline_in_board(placement, Nm::new(2_000)),
                 )],

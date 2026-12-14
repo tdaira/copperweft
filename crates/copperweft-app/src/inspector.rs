@@ -721,6 +721,7 @@ impl App {
         if change {
             self.set_layer_count_told(wanted);
         }
+        self.stackup_panel(ui);
     }
 
     /// The field for choosing a net (the selected net is one, shared by all tabs).
@@ -1460,6 +1461,7 @@ impl App {
                 self.propose();
             }
         });
+        self.fanout_panel(ui);
         if self.proposal.is_none() {
             return;
         }

@@ -31,6 +31,66 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::antenna::{self, AntennaSpec};
 
+/// Finished layer thicknesses from top to bottom for the current layer count.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StackSpec {
+    pub(crate) copper: Vec<Nm>,
+    pub(crate) dielectrics: Vec<Nm>,
+    pub(crate) finish: copperweft_model::SurfaceFinish,
+}
+
+impl From<&copperweft_model::Stackup> for StackSpec {
+    fn from(stack: &copperweft_model::Stackup) -> Self {
+        Self {
+            copper: stack.copper.iter().map(|l| l.thickness).collect(),
+            dielectrics: stack.dielectrics.iter().map(|l| l.thickness).collect(),
+            finish: stack.finish,
+        }
+    }
+}
+
+/// A via per escape and additional routed polylines. Pad coordinates
+/// and nets are resolved from the placed board, including bottom-side flips.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fanout {
+    #[serde(default)]
+    escapes: Vec<Escape>,
+    #[serde(default)]
+    tracks: Vec<Polyline>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Escape {
+    pin: String,
+    via: [Nm; 2],
+    #[serde(default)]
+    bends: Vec<[Nm; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Polyline {
+    net: String,
+    layer: u8,
+    points: Vec<[Nm; 2]>,
+}
+
+impl Fanout {
+    pub(crate) fn single(pin: String, via: [Nm; 2]) -> Self {
+        Self {
+            escapes: vec![Escape {
+                pin,
+                via,
+                bends: Vec::new(),
+            }],
+            tracks: Vec::new(),
+        }
+    }
+}
+
 /// The command the copper and keepouts the antenna drew are marked with ([`Provenance::tool`]). When redrawing, the previous ones are removed by it.
 pub(crate) const ANTENNA_MARK: &str = "antenna";
 /// The names of the antenna strip's keepouts (inner layers and back; front).
@@ -315,7 +375,10 @@ impl App {
     }
 
     /// The centre of the pad of a pin (`U1.3`), and its net.
-    fn pad_of(&self, text: &str) -> Result<(Point, Option<NetId>), Vec<String>> {
+    fn pad_of(
+        &self,
+        text: &str,
+    ) -> Result<(Point, Option<NetId>, Option<copperweft_model::CopperLayer>), Vec<String>> {
         let Some((reference, pad)) = pin_of(text) else {
             return Err(vec![format!(
                 "pin {text} is not in the form `reference designator.pin number`"
@@ -324,11 +387,10 @@ impl App {
         let Some((_, component)) = self.board.component_by_reference(reference) else {
             return Err(vec![format!("there is no component {reference}")]);
         };
-        let at = self
+        let held = self
             .board
             .footprint_of(component)
-            .and_then(|footprint| footprint.pads.iter().find(|held| held.name == pad))
-            .map(|held| component.transform().apply(held.at))
+            .and_then(|footprint| footprint.pad(pad))
             .ok_or_else(|| vec![format!("{reference} has no pad {pad}")])?;
         let net = self
             .board
@@ -340,7 +402,9 @@ impl App {
                     .any(|pin| pin.pin.reference == reference && pin.pin.pad == pad)
             })
             .map(|(id, _)| id);
-        Ok((at, net))
+        let surface = matches!(held.kind, copperweft_model::PadKind::Smd)
+            .then(|| self.board.stackup.copper_for_side(component.side));
+        Ok((component.transform().apply(held.at), net, surface))
     }
 
     /// Makes the outline a rectangle of this size. **It stays centred where the
@@ -364,6 +428,43 @@ impl App {
         }))
     }
 
+    pub(crate) fn set_stack_spec(&mut self, spec: StackSpec) -> Result<Value, Vec<String>> {
+        let mut stack = self.board.stackup.clone();
+        if spec.copper.len() != stack.copper.len()
+            || spec.dielectrics.len() != stack.dielectrics.len()
+        {
+            return Err(vec![format!(
+                "expected {} copper and {} dielectric thicknesses",
+                stack.copper.len(),
+                stack.dielectrics.len()
+            )]);
+        }
+        let sum = spec
+            .copper
+            .iter()
+            .chain(&spec.dielectrics)
+            .try_fold(0i64, |acc, t| {
+                if *t <= Nm::ZERO {
+                    None
+                } else {
+                    acc.checked_add(t.as_nm())
+                }
+            });
+        if sum.is_none() {
+            return Err(vec![
+                "layer thicknesses must be positive and their sum representable".into(),
+            ]);
+        }
+        for (layer, t) in stack.copper.iter_mut().zip(spec.copper) {
+            layer.thickness = t;
+        }
+        for (layer, t) in stack.dielectrics.iter_mut().zip(spec.dielectrics) {
+            layer.thickness = t;
+        }
+        stack.finish = spec.finish;
+        self.apply_stack(stack).map_err(|why| why.lines())
+    }
+
     /// Changes the number of copper layers, as one step that can be undone.
     ///
     /// **The top and the bottom stay where they are**: inner layers are added or
@@ -376,11 +477,18 @@ impl App {
         if layers == 0 || layers > most {
             return Err(LayerRefusal::OutOfRange);
         }
-        let before = self.board.stackup.clone();
-        if layers == before.copper_count() {
+        if layers == self.board.stackup.copper_count() {
             return Ok(json!({ "layers": layers, "changed": false }));
         }
-        let stackup = copperweft_model::Stackup::standard(layers);
+        self.apply_stack(copperweft_model::Stackup::standard(layers))
+    }
+
+    fn apply_stack(&mut self, stackup: copperweft_model::Stackup) -> Result<Value, LayerRefusal> {
+        let layers = stackup.copper_count();
+        if self.board.stackup == stackup {
+            return Ok(json!({ "layers": layers, "changed": false }));
+        }
+        let before = self.board.stackup.clone();
         let blocked = copperweft_edit::layers_in_the_way(&self.board, &stackup);
         if !blocked.is_empty() {
             return Err(LayerRefusal::InTheWay(blocked));
@@ -896,28 +1004,84 @@ impl App {
     /// the position yourself (dropping a decoupling capacitor's GND to the
     /// inner-layer zone, and the like).
     pub(crate) fn add_via(&mut self, at: Point, net: &str) -> Result<Value, Vec<String>> {
-        let id = self.net_named(net)?;
-        let via = self.board.vias.insert(
-            Via::through(
-                at,
-                self.rules.via_diameter,
-                self.rules.via_drill,
-                &self.board.stackup,
-            )
-            .with_net(id)
-            .with_provenance(
-                Provenance::generated(Author::Agent)
-                    .with_rationale(format!("named via: {net}"))
-                    .locked(),
-            ),
-        );
+        let via = self.named_via(at, net)?;
+        let via = self.board.vias.insert(via);
         self.proposal = None;
         self.refill_zones();
-        Ok(json!({
-            "via": format!("via#{via}"),
-            "net": net,
-            "at": [at.x.to_string(), at.y.to_string()],
-        }))
+        Ok(
+            json!({"via": format!("via#{via}"), "net": net, "at": [at.x.to_string(), at.y.to_string()]}),
+        )
+    }
+
+    /// Build the entire batch before changing the board. The window can
+    /// preview it and the CLI applies it in one edit, refilling planes once.
+    pub(crate) fn fanout_changes(
+        &self,
+        batch: Fanout,
+    ) -> Result<copperweft_edit::ChangeSet, Vec<String>> {
+        use copperweft_edit::{Change, ChangeSet};
+        let mut set = ChangeSet::new(copperweft_i18n::tr!("Fanout"), Author::Agent);
+        let width = self.rules.track_width;
+        let point = |[x, y]: [Nm; 2]| Point::new(x, y);
+        let mut used = BTreeSet::new();
+        let mut sites: BTreeSet<_> = self.board.vias.values().map(|v| v.at).collect();
+
+        for escape in batch.escapes {
+            let (start, net, layer) = self.pad_of(&escape.pin)?;
+            let net = net
+                .and_then(|id| self.board.netlist.get(id))
+                .ok_or_else(|| vec![format!("{} has no net", escape.pin)])?
+                .name
+                .clone();
+            let Some(layer) = layer else {
+                return Err(vec![format!("{} needs one surface pad", escape.pin)]);
+            };
+            let end = point(escape.via);
+            if !sites.insert(end) || !used.insert(escape.pin.clone()) || start == end {
+                return Err(vec![format!(
+                    "duplicate pin, occupied via or zero escape at {}",
+                    escape.pin
+                )]);
+            }
+            let mut path = vec![start];
+            path.extend(escape.bends.into_iter().map(point));
+            path.push(end);
+            set.push(Change::add_track(self.named_track(
+                &net,
+                layer.0 + 1,
+                width,
+                path,
+            )?));
+            set.push(Change::add_via(self.named_via(end, &net)?));
+        }
+        for track in batch.tracks {
+            set.push(Change::add_track(self.named_track(
+                &track.net,
+                track.layer,
+                width,
+                track.points.into_iter().map(point).collect(),
+            )?));
+        }
+        if set.is_empty() {
+            return Err(vec!["Empty fanout".into()]);
+        }
+        Ok(set)
+    }
+
+    fn named_via(&self, at: Point, net: &str) -> Result<Via, Vec<String>> {
+        let id = self.net_named(net)?;
+        Ok(Via::through(
+            at,
+            self.rules.via_diameter,
+            self.rules.via_drill,
+            &self.board.stackup,
+        )
+        .with_net(id)
+        .with_provenance(
+            Provenance::generated(Author::Agent)
+                .with_rationale(format!("named via: {net}"))
+                .locked(),
+        ))
     }
 
     /// Draws one track along a named list of points. **The router is not allowed to touch it** (it survives re-routing).
@@ -928,6 +1092,23 @@ impl App {
         width: Nm,
         points: Vec<Point>,
     ) -> Result<Value, Vec<String>> {
+        let track = self.named_track(net, layer, width, points)?;
+        let length = track.length();
+        let track = self.board.tracks.insert(track);
+        self.proposal = None;
+        self.refill_zones();
+        Ok(
+            json!({"track": format!("track#{track}"), "net": net, "layer": layer, "length": length.to_string()}),
+        )
+    }
+
+    fn named_track(
+        &self,
+        net: &str,
+        layer: u8,
+        width: Nm,
+        points: Vec<Point>,
+    ) -> Result<Track, Vec<String>> {
         let id = self.net_named(net)?;
         let layers = self.board.stackup.copper_count();
         if layer == 0 || layer > layers {
@@ -941,10 +1122,7 @@ impl App {
         if width <= Nm::ZERO {
             return Err(vec!["the track's width must be greater than 0".into()]);
         }
-        let length = points
-            .windows(2)
-            .fold(Nm::ZERO, |sum, pair| sum + pair[0].distance(pair[1]));
-        let track = self.board.tracks.insert(
+        Ok(
             Track::new(points, width, copperweft_model::CopperLayer(layer - 1))
                 .with_net(id)
                 .with_provenance(
@@ -952,15 +1130,7 @@ impl App {
                         .with_rationale(format!("named track: {net}"))
                         .locked(),
                 ),
-        );
-        self.proposal = None;
-        self.refill_zones();
-        Ok(json!({
-            "track": format!("track#{track}"),
-            "net": net,
-            "layer": layer,
-            "length": length.to_string(),
-        }))
+        )
     }
 
     /// Removes tracks and vias by the names the checks use (`track#12`, `via#3`).
@@ -1248,7 +1418,7 @@ impl App {
                 "there is no outline. Set it with `board outline` first".into(),
             ]);
         };
-        let (feed_pad, feed_net) = self.pad_of(&spec.feed_to)?;
+        let (feed_pad, feed_net, _) = self.pad_of(&spec.feed_to)?;
         let Some(feed_net) = feed_net else {
             return Err(vec![format!(
                 "{} is not connected to any net",
@@ -1461,8 +1631,8 @@ impl App {
         to: &str,
         width: Nm,
     ) -> Result<Value, Vec<String>> {
-        let (start, net_a) = self.pad_of(from)?;
-        let (end, net_b) = self.pad_of(to)?;
+        let (start, net_a, _) = self.pad_of(from)?;
+        let (end, net_b, _) = self.pad_of(to)?;
         let (Some(net), true) = (net_a, net_a == net_b) else {
             return Err(vec![format!("{from} and {to} are not on the same net")]);
         };
@@ -1506,6 +1676,7 @@ impl App {
             }
         };
         for pass in 1..=PASSES {
+            let mut stalled = 0;
             for round in 1..=rounds {
                 let round_started = std::time::Instant::now();
                 self.invalidate_drc();
@@ -1514,23 +1685,31 @@ impl App {
                 if before == 0 {
                     break;
                 }
-                self.propose();
+                // When no copper was added the default phase would repeat forever.
+                // Try the remaining half-cell offsets within the same round budget.
+                let phase = (crate::propose::grid_phase(&self.board) + stalled) % 4;
+                let result = self.propose_phase(phase);
                 let Some(proposal) = self.proposal.as_ref() else {
-                    log.push(json!({ "pass": pass, "round": round, "stopped": self.status }));
-                    break;
+                    log.push(json!({ "pass": pass, "round": round, "phase":phase, "stopped": self.status }));
+                    stalled += 1;
+                    if result.is_err() || stalled == 4 {
+                        break;
+                    }
+                    continue;
                 };
                 let (tracks, vias, failed) = (
                     proposal.diff.added_tracks,
                     proposal.diff.added_vias,
                     proposal.failed,
                 );
+                stalled = 0;
                 self.accept_proposal();
                 self.invalidate_drc();
                 self.refresh_drc();
                 log.push(json!({
                     "pass": pass,
                     "round": round,
-                    "added_tracks": tracks,
+                    "phase":phase, "added_tracks": tracks,
                     "added_vias": vias,
                     "failed": failed,
                     "unrouted_before": before,

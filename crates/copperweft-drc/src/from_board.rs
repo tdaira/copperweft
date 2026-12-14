@@ -148,7 +148,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
                 // **SMD is on one side, through-hole is on every layer.** With only the
                 // component's side, the connection through the hole to an inner plane or to
                 // a zone on the back is not seen, and GND splits into islands.
-                pad_layers(pad, component.side, &board.stackup),
+                pad.obstacle_layers(&board.stackup, component.side),
             )
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
@@ -275,22 +275,6 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
     }
 
     items
-}
-
-/// The layers a pad's copper is on. SMD is the one layer of its side (allowing for a
-/// flipped component), through-hole is every layer.
-/// A non-plated hole has no copper, but is put on the component's side for the hole checks.
-fn pad_layers(
-    pad: &copperweft_model::Pad,
-    side: copperweft_model::Side,
-    stackup: &copperweft_model::Stackup,
-) -> Vec<CopperLayer> {
-    match pad.kind {
-        copperweft_model::PadKind::ThroughHole { .. } | copperweft_model::PadKind::Smd => {
-            pad.copper_layers(stackup, side)
-        }
-        copperweft_model::PadKind::NonPlated { .. } => vec![stackup.copper_for_side(side)],
-    }
 }
 
 #[cfg(test)]

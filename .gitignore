@@ -24,3 +24,6 @@
 # Fabrication files written by a run that had no project to put them beside
 /fab/
 /crates/*/fab/
+
+# A64 boards created from the AI dock
+/generated/
