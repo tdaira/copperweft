@@ -4857,6 +4857,122 @@ mod example_board;
 mod example_library;
 mod input_files;
 mod kicad_import;
+mod area_arrays {
+    use super::*;
+    use copperweft_geom::{Aabb, Contour};
+    use copperweft_model::{Component, Footprint, Net, NetPin, Pad, PadShape, PinRef};
+
+    /// A 6 × 6 ball grid array at 1.27mm, every ball on a net of its own that ends
+    /// on a pad of a ring of 36 pads around it (the pad that lies in the ball's
+    /// direction, so that the nets need not cross).
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "angles of positions a few millimetres from the origin"
+    )]
+    fn an_array_and_its_pads() -> (Board, copperweft_model::Netlist) {
+        let mut board = Board::new();
+        board.outline.push(Contour::from_aabb(Aabb::from_corners(
+            pt("-20", "-20"),
+            pt("20", "20"),
+        )));
+        let pitch = mmv("1.27");
+        let mut array = Footprint::new("BGA36");
+        let mut balls: Vec<(String, f64)> = Vec::new();
+        for (row, letter) in (0..6i64).zip(["A", "B", "C", "D", "E", "F"]) {
+            for col in 0..6i64 {
+                let name = format!("{letter}{}", col + 1);
+                // Half a pitch off the centre: an even number of rows and columns
+                let at = copperweft_geom::Point::new(
+                    pitch * (2 * col - 5) / 2,
+                    pitch * (5 - 2 * row) / 2,
+                );
+                array.pads.push(Pad::smd(
+                    name.clone(),
+                    PadShape::Circle {
+                        diameter: mmv("0.5"),
+                    },
+                    at,
+                ));
+                balls.push((name, (at.y.as_nm() as f64).atan2(at.x.as_nm() as f64)));
+            }
+        }
+        let array = board.footprints.insert(array);
+        board
+            .components
+            .insert(Component::new("U1", array, pt("0", "0")));
+        let mut land = Footprint::new("LAND");
+        land.pads.push(Pad::smd(
+            "1",
+            PadShape::Rect {
+                width: mmv("0.8"),
+                height: mmv("0.8"),
+            },
+            pt("0", "0"),
+        ));
+        let land = board.footprints.insert(land);
+        balls.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let mut netlist = copperweft_model::Netlist::new();
+        for (index, (ball, _)) in balls.iter().enumerate() {
+            // 36 pads on a circle of radius 15mm, at the middle of each ball's share
+            let angle = -std::f64::consts::PI + (index as f64 + 0.5) * std::f64::consts::TAU / 36.0;
+            let at = copperweft_geom::Point::new(
+                Nm::new((15_000_000.0 * angle.cos()) as i64),
+                Nm::new((15_000_000.0 * angle.sin()) as i64),
+            );
+            let reference = format!("P{index}");
+            board
+                .components
+                .insert(Component::new(reference.clone(), land, at));
+            netlist.add(Net::new(format!("S_{ball}")).with_pins([
+                NetPin::new(PinRef::new("U1", ball.as_str())),
+                NetPin::new(PinRef::new(reference, "1")),
+            ]));
+        }
+        (board, netlist)
+    }
+
+    /// **Every ball of an array is led out, the inner ones through a via beside the
+    /// ball, and none through a via in its own land.** The grid alone gets a ball
+    /// inside the array out only by drilling its land.
+    #[test]
+    fn the_balls_of_an_array_are_led_out_without_a_via_in_a_land() {
+        let (board, netlist) = an_array_and_its_pads();
+        let rules = ruleset_for(&netlist);
+        let (set, failed) = propose_routes(
+            &board,
+            &netlist,
+            &rules,
+            &copperweft_rules::RolePolicy::default(),
+            mmv("0.2"),
+            mmv("0.15"),
+        )
+        .expect("proposal");
+        assert_eq!(failed, 0, "{failed} of 36 nets were not routed");
+
+        let mut after = board.clone();
+        after.netlist = netlist.clone();
+        copperweft_edit::apply(&mut after, &set).expect("apply");
+        let items = copperweft_drc::items(
+            &after,
+            &after.netlist,
+            &copperweft_drc::BoardItems::default(),
+        );
+        assert!(copperweft_drc::ratsnest(&items).is_empty(), "not connected");
+        let report = copperweft_drc::check(&copperweft_drc::DrcInput::new(&items, &rules, 4));
+        let errors: Vec<String> = report.errors().map(|v| v.message.clone()).collect();
+        assert!(errors.is_empty(), "{errors:#?}");
+        // The four balls in the middle have two rows around them: no track reaches
+        // them on the top, so each has a via, and it stands between the balls
+        let beside: Vec<_> = after
+            .vias
+            .values()
+            .filter(|via| via.at.x.abs() < mmv("1.3") && via.at.y.abs() < mmv("1.3"))
+            .collect();
+        assert!(beside.len() >= 4, "{} vias under the array", beside.len());
+    }
+}
+
 mod pages;
 mod sheet_editing;
 mod tidy_routing;

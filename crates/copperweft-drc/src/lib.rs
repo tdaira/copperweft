@@ -577,10 +577,25 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
         }
 
         for j in index.neighbours(input.items, i, min_hole_to_hole) {
+            let b = &input.items[j];
+            if a.kind == ItemKind::Via && via_in_land(a, hole_a, b) {
+                report.push(Violation {
+                    constraint: "via_in_pad",
+                    source: "built-in".to_owned(),
+                    severity: Severity::Error,
+                    message: tr!(
+                        "{via} is drilled in the land of {pad}: the hole draws the solder away (move it off the land, or have the fab fill and cap it)",
+                        via = a.reference,
+                        pad = b.reference
+                    ),
+                    location: hole_a.at,
+                    layer: b.layers.first().copied(),
+                    items: vec![a.reference.clone(), b.reference.clone()],
+                });
+            }
             if j <= i {
                 continue;
             }
-            let b = &input.items[j];
             let Some(hole_b) = b.hole else { continue };
 
             // The distance between the edges of the holes
@@ -605,6 +620,36 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
             }
         }
     }
+}
+
+/// Whether the hole of `via` is drilled in the surface-mount land `pad`.
+///
+/// **A land much larger than the via is left alone**: a row of vias in the exposed
+/// pad of a QFN is how its heat reaches the planes, and its solder has a whole pad
+/// to hold on to. From twice the via's land in both directions the land counts as
+/// such a pad.
+fn via_in_land(via: &DrcItem, hole: Hole, pad: &DrcItem) -> bool {
+    if pad.kind != ItemKind::Pad
+        || pad.hole.is_some()
+        || !pad.layers.iter().any(|layer| via.layers.contains(layer))
+    {
+        return false;
+    }
+    let land = via.width.unwrap_or(hole.diameter);
+    let area = pad.aabb();
+    if area.width().min(area.height()) >= land * 2 {
+        return false;
+    }
+    if !area.inflated(hole.diameter / 2).contains(hole.at) {
+        return false;
+    }
+    copperweft_geom::offset(
+        &pad.shape,
+        hole.diameter / 2,
+        copperweft_geom::JoinStyle::CLEARANCE,
+    )
+    .iter()
+    .any(|shape| shape.contains_point(hole.at) != copperweft_geom::Containment::Outside)
 }
 
 /// Whether copper is too close to the board edge.
@@ -1473,6 +1518,49 @@ mod tests {
             "{:?}",
             report.violations
         );
+    }
+
+    fn via_at(x: &str, y: &str) -> DrcItem {
+        let (x, y) = (mm(x).unwrap(), mm(y).unwrap());
+        let half = mm("0.225").unwrap();
+        DrcItem::new(ItemRef::Via(1), ItemKind::Via, vec![CopperLayer(0)])
+            .with_shape(vec![Polygon::new(Contour::from_aabb(Aabb::from_corners(
+                Point::new(x - half, y - half),
+                Point::new(x + half, y + half),
+            )))])
+            .with_net("A", DEFAULT_CLASS)
+            .with_width(mm("0.45").unwrap())
+            .with_hole(Hole {
+                at: Point::new(x, y),
+                diameter: mm("0.2").unwrap(),
+                plated: true,
+            })
+    }
+
+    fn via_in_pad(items: &[DrcItem]) -> usize {
+        let rules = rules();
+        check(&DrcInput::new(items, &rules, 4))
+            .violations
+            .iter()
+            .filter(|v| v.constraint == "via_in_pad")
+            .count()
+    }
+
+    /// **A via drilled in a solder land is an error, on its own net too**: the hole
+    /// draws the solder away from the joint.
+    #[test]
+    fn a_via_in_a_small_land_is_reported() {
+        let land = part_pad("R1", "1", "A", square("0", "0", "0.5", "0.6"));
+        assert_eq!(via_in_pad(&[land.clone(), via_at("0.25", "0.3")]), 1);
+        // Beside the land, joined to it by its rim only, the hole is outside
+        assert_eq!(via_in_pad(&[land, via_at("0.85", "0.3")]), 0);
+    }
+
+    /// The exposed pad of a QFN takes its vias: it is many times the size of one.
+    #[test]
+    fn a_via_in_a_large_pad_is_left_alone() {
+        let pad = part_pad("U1", "49", "A", square("0", "0", "4", "4"));
+        assert_eq!(via_in_pad(&[pad, via_at("2", "2")]), 0);
     }
 
     #[test]

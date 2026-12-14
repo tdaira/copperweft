@@ -24,6 +24,8 @@ use copperweft_model::{Board, CopperLayer, NetId, NetRole};
 use copperweft_rules::{DEFAULT_CLASS, RolePolicy, RuleSet};
 use copperweft_units::Nm;
 
+mod array_exit;
+
 /// How much narrower than the grid pitch the forbidden area is made.
 ///
 /// # Why shrink it
@@ -522,13 +524,49 @@ pub(crate) fn propose_routes(
     // **The board's copper is held in this one list.** Copper added in this run (fanouts,
     // escapes, routed tracks, vias) goes into the same list, so later decisions always
     // see the board as it is now.
-    let mut copper = board_copper(board, netlist, stackup);
+    let arrays = array_exit::find(board);
+    let mut copper = board_copper(board, netlist, stackup, &arrays);
+    // **No via in a surface-mount land**, the net's own included: the hole draws the
+    // solder away from the joint. A land much larger than the via (the exposed pad of
+    // a QFN, which is dropped to its plane through vias) is left out, as the check of
+    // the same name leaves it out: from twice the via's land in both directions.
+    let all_layers: Vec<CopperLayer> = stackup.copper_layers().collect();
+    let largest_land = specs
+        .iter()
+        .map(|spec| spec.via.0)
+        .max()
+        .unwrap_or(Nm::ZERO);
+    for component in board.components.values() {
+        let Some(footprint) = board.footprints.get(component.footprint) else {
+            continue;
+        };
+        let placement = component.transform();
+        for pad in &footprint.pads {
+            let land = pad.bounds_in_board(placement);
+            if pad.kind == copperweft_model::PadKind::Smd
+                && land.width().min(land.height()) < largest_land * 2
+            {
+                copper.push(Copper {
+                    kind: Kind::NoVia,
+                    hole: None,
+                    layers: all_layers.clone(),
+                    shapes: vec![Polygon::new(
+                        pad.outline_in_board(placement, Nm::new(2_000)),
+                    )],
+                    net: None,
+                });
+            }
+        }
+    }
     // The routed tracks. They are straightened at the end and then written out.
     let mut tracks: Vec<copperweft_model::Track> = Vec::new();
     let mut failed = unroutable;
     let mut emitted: Vec<Emit> = Vec::new();
-    for group in groups(&specs, scene.area, grid_phase(board)) {
-        failed += route_group(&ctx, &group, &mut copper, &mut tracks, &mut emitted)?;
+    let groups = groups(&specs, scene.area, grid_phase(board));
+    // The ways out of the area arrays are drawn before any grid is searched
+    let arrays = array_exit::plan(&ctx, &groups, arrays, &mut copper, &mut emitted);
+    for group in &groups {
+        failed += route_group(&ctx, group, &arrays, &mut copper, &mut tracks, &mut emitted)?;
     }
     // **Joints that a routed track passes through part-way.** Not moved when straightening.
     let mut anchors: Vec<(NetId, Point)> = Vec::new();
@@ -591,6 +629,7 @@ enum Emit {
 fn route_group(
     ctx: &Context<'_>,
     group: &Group<'_>,
+    arrays: &array_exit::Arrays,
     copper: &mut Vec<Copper>,
     tracks: &mut Vec<copperweft_model::Track>,
     emitted: &mut Vec<Emit>,
@@ -605,7 +644,7 @@ fn route_group(
     // were routed.
     let mut stubs: BTreeMap<NetId, Vec<copperweft_model::Track>> = BTreeMap::new();
     for spec in &group.members {
-        match plan_net(ctx, group, spec, copper, emitted) {
+        match plan_net(ctx, group, spec, arrays, copper, emitted) {
             Planned::Connected => {}
             Planned::Unreachable => {
                 if std::env::var_os("CW_ROUTE_WHY").is_some() {
@@ -618,8 +657,18 @@ fn route_group(
             }
             Planned::Route { terminals, escapes } => {
                 stubs.insert(spec.id, escapes);
+                // A new via stays the fab's distance from the holes the net has
+                let least = ctx.rules.fab.min_hole_to_hole;
+                let holes = copper
+                    .iter()
+                    .filter(|item| item.net == Some(spec.id))
+                    .filter_map(|item| item.hole)
+                    .map(|(at, drill)| (at, (drill + spec.via.1) / 2 + least))
+                    .collect();
                 requests.push(
-                    NetToRoute::new(spec.id, terminals, spec.width).with_clearance(spec.clearance),
+                    NetToRoute::new(spec.id, terminals, spec.width)
+                        .with_clearance(spec.clearance)
+                        .with_holes(holes),
                 );
             }
         }
@@ -681,6 +730,13 @@ fn route_group(
         .map(|spec| spec.via.0 / 2 + spec.clearance + spec.width / 2)
         .max()
         .unwrap_or(AutoRouteOptions::default().via_keepout);
+    let hole_spacing = group
+        .members
+        .iter()
+        .map(|spec| spec.via.1)
+        .max()
+        .unwrap_or(Nm::ZERO)
+        + ctx.rules.fab.min_hole_to_hole;
     // Decide the order and route. Copper of the same net is claimed under its index in
     // that order (the autorouter uses the order of the requests as the net numbers).
     let route_in = |order: &[NetToRoute]| {
@@ -704,6 +760,7 @@ fn route_group(
         AutoRouter::new(grid, RouteCost::for_pitch(group.pitch))
             .with_options(AutoRouteOptions {
                 via_keepout,
+                hole_spacing,
                 max_iterations: MAX_ITERATIONS,
             })
             .route(order)
@@ -780,6 +837,7 @@ fn route_group(
         for stub in stubs.remove(&routed.net).unwrap_or_default() {
             copper.push(Copper {
                 kind: Kind::Track,
+                hole: None,
                 layers: vec![stub.layer],
                 shapes: stroke(&stub.points, stub.width),
                 net: Some(routed.net),
@@ -790,6 +848,7 @@ fn route_group(
             let track = machine_track(track.points.clone(), track.width, track.layer, routed.net);
             copper.push(Copper {
                 kind: Kind::Routed(tracks.len()),
+                hole: None,
                 layers: vec![track.layer],
                 shapes: stroke(&track.points, track.width),
                 net: Some(routed.net),
@@ -809,6 +868,7 @@ fn route_group(
         for via in &routed.vias {
             copper.push(Copper {
                 kind: Kind::Via,
+                hole: Some((via.at, drill)),
                 layers: span(CopperLayer::TOP, bottom),
                 shapes: vec![disc(via.at, diameter)],
                 net: Some(routed.net),
@@ -843,6 +903,7 @@ fn plan_net(
     ctx: &Context<'_>,
     group: &Group<'_>,
     spec: &RouteSpec,
+    arrays: &array_exit::Arrays,
     copper: &mut Vec<Copper>,
     emitted: &mut Vec<Emit>,
 ) -> Planned {
@@ -897,7 +958,15 @@ fn plan_net(
         // **A boxed-in centre pad is dropped to the plane with a via inside the pad.**
         // The thermal pad of a QFN is surrounded by pins on all four sides and cannot get
         // out on the surface layer.
-        if on_plane_net && around.is_some_and(|around| around.is_central(*bounds)) {
+        //
+        // **Only in a pad that can take the hole**: at least twice the via's land in
+        // both directions, which is where the check stops calling it a via in a land.
+        // A narrower centre pad (the 0.2mm strip under a USON) is led out past its
+        // end like any other pin.
+        if on_plane_net
+            && around.is_some_and(|around| around.is_central(*bounds))
+            && bounds.width().min(bounds.height()) >= spec.via.0 * 2
+        {
             // **Do not add one to a pad that has already been dropped.** Otherwise
             // routing again after accepting stacks vias in the same place.
             let already = copper.iter().any(|item| {
@@ -925,6 +994,7 @@ fn plan_net(
             // shows as this net's copper
             copper.push(Copper {
                 kind: Kind::Via,
+                hole: Some((*at, drill)),
                 layers: span(CopperLayer::TOP, bottom),
                 shapes: vec![disc(*at, diameter)],
                 net: Some(spec.id),
@@ -947,11 +1017,27 @@ fn plan_net(
             // **If it is not connected, drop it to the plane with a via just outside
             // (fanout).** A thick power tree on the top becomes a wall across the paths of
             // the signals.
-            let dropped = if on_plane {
+            // A ball of an area array has its via already ([`array_exit`])
+            let ball_via = match arrays.exit(*at) {
+                Some(array_exit::Exit::Plane { via, diameter }) => Some((*via, *diameter)),
+                _ => None,
+            };
+            let dropped = if on_plane || ball_via.is_some() || arrays.is_ball(*at) {
                 None
             } else {
                 fanout(ctx, group, spec, *at, *bounds, on, copper)
             };
+            if let Some((via, diameter)) = ball_via {
+                plane_joined = true;
+                if has_bottom && anchor.as_ref().is_none_or(|(_, is_pad)| *is_pad) {
+                    let land = land_of(via, diameter);
+                    anchor = Some((Terminal::new(via, bottom, land, keep), false));
+                }
+                if anchor.is_none() {
+                    anchor = Some((Terminal::new(*at, on, *bounds, keep), true));
+                }
+                continue;
+            }
             if on_plane || dropped.is_some() {
                 plane_joined = true;
                 if let Some((stub, via)) = dropped {
@@ -976,7 +1062,23 @@ fn plan_net(
         {
             continue;
         }
-        match escape(ctx, group, spec, *at, *bounds, on, copper) {
+        // **A ball of an area array is entered at the end of its way out**
+        // ([`array_exit`]), on the layer that way ends on.
+        if let Some(array_exit::Exit::Signal { tip, layer, shape }) = arrays.exit(*at)
+            && group.layers.contains(layer)
+        {
+            let keepout = grown(shape, keep);
+            terminals.push(
+                Terminal::new(*tip, *layer, *bounds, keep).with_copper(shape.clone(), keepout),
+            );
+            continue;
+        }
+        let escape = if arrays.is_ball(*at) {
+            None
+        } else {
+            escape(ctx, group, spec, *at, *bounds, on, copper)
+        };
+        match escape {
             Some(escape) => {
                 let line = stroke(&escape.path, escape.width);
                 let mut shape = line.clone();
@@ -987,6 +1089,7 @@ fn plan_net(
                 // So that escapes and fanouts decided later avoid this escape
                 copper.push(Copper {
                     kind: Kind::Escape,
+                    hole: None,
                     layers: vec![on],
                     shapes: line,
                     net: Some(spec.id),
@@ -1157,6 +1260,21 @@ fn fill_grid(
         // an antenna keepout), and the terminal would come out as "blocked".
         let mut forbidden: Vec<Polygon> = Vec::new();
         let mut mine: BTreeMap<NetId, Vec<Polygon>> = BTreeMap::new();
+        if index == 0 {
+            // Where no via may be centred: those areas, grown by the largest land
+            let land = group
+                .members
+                .iter()
+                .map(|spec| spec.via.0 / 2)
+                .max()
+                .unwrap_or(Nm::ZERO);
+            let no_via: Vec<Polygon> = copper
+                .iter()
+                .filter(|item| item.kind == Kind::NoVia)
+                .flat_map(|item| grown(&item.shapes, land))
+                .collect();
+            grid.forbid_vias(&copperweft_autoroute::Forbidden::new(no_via));
+        }
         for item in copper.iter().filter(|item| item.layers.contains(layer)) {
             // A margin is added to round edges (see [`ROUND_MARGIN`] for why)
             let shapes = match item.kind {
@@ -1454,6 +1572,19 @@ struct Copper {
     /// `None` means it belongs to no net (an obstacle to everyone).
     net: Option<NetId>,
     kind: Kind,
+    /// The hole drilled in it (centre, diameter): a via, a through-hole pad.
+    hole: Option<(Point, Nm)>,
+}
+
+/// Whether a hole of `drill` at `at` keeps the fab's distance from every hole
+/// already there, **those of its own net included**: two vias of one net side by
+/// side are no short, and the web between their holes still breaks in the drill.
+fn holes_apart(ctx: &Context<'_>, copper: &[Copper], at: Point, drill: Nm) -> bool {
+    let least = ctx.rules.fab.min_hole_to_hole;
+    copper
+        .iter()
+        .filter_map(|item| item.hole)
+        .all(|(there, other)| at.distance(there) >= (drill + other) / 2 + least)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1485,6 +1616,7 @@ fn board_copper(
     board: &Board,
     netlist: &copperweft_model::Netlist,
     stackup: &copperweft_model::Stackup,
+    arrays: &array_exit::Arrays,
 ) -> Vec<Copper> {
     let all: Vec<CopperLayer> = stackup.copper_layers().collect();
     // **Look at the netlist that was passed in.** Looking at the one the board holds, when
@@ -1519,8 +1651,11 @@ fn board_copper(
             // No lane is reserved for two-pin chip components. Escapes choose their
             // direction by looking at the surrounding copper, so it is not needed, and the
             // lanes of tightly packed 0201s would cover each other's pads.
+            // Nor for a ball of an area array: its way out is drawn from the array
+            // ([`array_exit`]), and a lane from every ball would cover the whole of it.
             if net.is_some()
                 && footprint.pads.len() > 2
+                && !arrays.is_ball(at)
                 && gap < ESCAPE_LANE_GAP
                 && !bounds.contains(component.at)
             {
@@ -1547,6 +1682,7 @@ fn board_copper(
                 };
                 out.push(Copper {
                     kind: Kind::Lane,
+                    hole: None,
                     layers: pad.copper_layers(stackup, component.side),
                     shapes: copperweft_geom::stroke_open(
                         &[at, end],
@@ -1558,6 +1694,7 @@ fn board_copper(
             }
             out.push(Copper {
                 kind: Kind::Pad(bounds),
+                hole: pad.kind.drill().map(|drill| (at, drill)),
                 layers: pad.copper_layers(stackup, component.side),
                 shapes: vec![copperweft_geom::Polygon::new(
                     pad.outline_in_board(placement, Nm::new(2_000)),
@@ -1569,6 +1706,7 @@ fn board_copper(
     for track in board.tracks.values() {
         out.push(Copper {
             kind: Kind::Track,
+            hole: None,
             layers: vec![track.layer],
             shapes: copperweft_geom::stroke_open(
                 &track.points,
@@ -1581,6 +1719,7 @@ fn board_copper(
     for via in board.vias.values() {
         out.push(Copper {
             kind: Kind::Via,
+            hole: Some((via.at, via.drill)),
             layers: all.clone(),
             shapes: vec![disc(via.at, via.diameter)],
             net: via.net,
@@ -1594,6 +1733,7 @@ fn board_copper(
         if keepout.rules.forbids_vias() {
             out.push(Copper {
                 kind: Kind::NoVia,
+                hole: None,
                 layers: all.clone(),
                 shapes: shape(),
                 net: None,
@@ -1602,6 +1742,7 @@ fn board_copper(
         if keepout.rules.forbids_tracks() {
             out.push(Copper {
                 kind: Kind::NoTrack,
+                hole: None,
                 layers: all
                     .iter()
                     .copied()
@@ -1624,12 +1765,14 @@ fn fanout_copper(
     [
         Copper {
             kind: Kind::Track,
+            hole: None,
             layers: vec![stub.layer],
             shapes: stroke(&stub.points, stub.width),
             net: Some(net),
         },
         Copper {
             kind: Kind::Via,
+            hole: Some((via.at, via.drill)),
             layers: span(via.from, via.to),
             shapes: vec![disc(via.at, via.diameter)],
             net: Some(net),
@@ -1725,7 +1868,8 @@ fn fanout(
             .any(|shape| shape.contains_point(point) != copperweft_geom::Containment::Outside)
     };
     let via_fits = |point: copperweft_geom::Point| {
-        inside(&planes, point)
+        holes_apart(ctx, copper, point, drill)
+            && inside(&planes, point)
             && (outline.is_none() || inside(&inside_board, point))
             && !grown
                 .iter()
@@ -1896,6 +2040,8 @@ fn path_is_clear(
     copper
         .iter()
         .filter(|item| item.net != Some(net) && item.layers.contains(&on))
+        // An area where no via may go does not stop a track
+        .filter(|item| item.kind != Kind::NoVia)
         .filter(|item| lanes || item.kind != Kind::Lane)
         .all(|item| {
             let clearance = theirs

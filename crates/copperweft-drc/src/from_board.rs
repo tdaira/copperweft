@@ -152,6 +152,15 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             )
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
+            // **The hole goes with the pad.** Without it the checks of drill size and
+            // of the distance between holes have nothing to measure.
+            if let Some(drill) = pad.kind.drill() {
+                item = item.with_hole(crate::Hole {
+                    at: placement.apply(pad.at),
+                    diameter: drill,
+                    plated: matches!(pad.kind, copperweft_model::PadKind::ThroughHole { .. }),
+                });
+            }
             if let Some((net, role, connectivity)) =
                 by_pin.get(&(component.reference.clone(), pad.name.clone()))
             {
@@ -237,13 +246,20 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             .copper_layers()
             .filter(|layer| *layer >= via.from.min(via.to) && *layer <= via.from.max(via.to))
             .collect();
-        let mut item = DrcItem::new(ItemRef::Via(id.raw()), ItemKind::Via, span).with_shape(vec![
-            Polygon::new(circle_contour(
+        let mut item = DrcItem::new(ItemRef::Via(id.raw()), ItemKind::Via, span)
+            .with_shape(vec![Polygon::new(circle_contour(
                 via.at,
                 via.diameter / 2,
                 options.arc_tolerance,
-            )),
-        ]);
+            ))])
+            // **The land and the hole go with the via**: the checks of via diameter,
+            // annular ring, drill size and distance between holes measure these.
+            .with_width(via.diameter)
+            .with_hole(crate::Hole {
+                at: via.at,
+                diameter: via.drill,
+                plated: true,
+            });
         if let Some((net, role, connectivity)) = net_of(via.net) {
             item = tag(item, &net, role, connectivity);
         }
@@ -528,6 +544,22 @@ mod tests {
             .find(|item| matches!(item.reference, ItemRef::Via(_)))
             .expect("via");
         assert_eq!(via.layers.len(), 4, "{:?}", via.layers);
+    }
+
+    /// **A via carries its land and its hole.** Without them the checks of annular
+    /// ring, drill size and distance between holes pass every board.
+    #[test]
+    fn a_via_carries_its_land_and_its_hole() {
+        let (board, netlist) = a_board();
+        let on_board = board.vias.values().next().expect("a via on the board");
+        let items = items(&board, &netlist, &BoardItems::default());
+        let via = items
+            .iter()
+            .find(|item| matches!(item.reference, ItemRef::Via(_)))
+            .expect("via");
+        assert_eq!(via.width, Some(on_board.diameter));
+        let hole = via.hole.expect("the via has no hole");
+        assert_eq!((hole.at, hole.diameter), (on_board.at, on_board.drill));
     }
 
     /// **Use the fill.** Entered as the outline, the antipads become copper and give false shorts.

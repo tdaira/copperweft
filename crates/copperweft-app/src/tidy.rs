@@ -340,6 +340,51 @@ impl App {
             }
         }
 
+        // **A pin's drop to its plane is not a candidate.** The short track from a pad
+        // to a via beside it, on a net that has a zone, and that via: taking either
+        // away cuts the pin off its plane, so the answer is known, and asking costs a
+        // check of the whole net against its plane — for each of the hundreds of
+        // supply pins under a ball grid array, minutes in all.
+        let plane_nets: std::collections::BTreeSet<copperweft_model::NetId> = self
+            .board
+            .zones
+            .values()
+            .filter_map(|zone| zone.net)
+            .collect();
+        let same = |a: Point, b: Point| a == b;
+        let mut drop_tracks: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
+        let mut drop_vias: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
+        for (id, track) in self.board.tracks.iter() {
+            let Some(net) = track.net.filter(|net| plane_nets.contains(net)) else {
+                continue;
+            };
+            if !machine(track) || track.points.len() != 2 {
+                continue;
+            }
+            let (first, last) = (track.points[0], track.points[1]);
+            let on_pad = |at: Point| {
+                anchors
+                    .iter()
+                    .any(|(of, pad)| *of == Some(net) && same(*pad, at))
+            };
+            let via_at = |at: Point| {
+                self.board
+                    .vias
+                    .iter()
+                    .find(|(_, via)| via.net == Some(net) && same(via.at, at))
+                    .map(|(id, _)| id.raw())
+            };
+            let via = match (on_pad(first), on_pad(last)) {
+                (true, false) => via_at(last),
+                (false, true) => via_at(first),
+                _ => None,
+            };
+            if let Some(via) = via {
+                drop_tracks.insert(id.raw());
+                drop_vias.insert(via);
+            }
+        }
+
         // Where each net stands, measured the first time one of its tracks or vias is tried
         let mut standing: BTreeMap<Option<copperweft_model::NetId>, (usize, usize, usize)> =
             BTreeMap::new();
@@ -352,7 +397,7 @@ impl App {
                 .board
                 .tracks
                 .iter()
-                .filter(|(_, track)| machine(track))
+                .filter(|(id, track)| machine(track) && !drop_tracks.contains(&id.raw()))
                 .map(|(id, track)| (length(&track.points), *id))
                 .collect();
             ids.sort_by_key(|(long, id)| (std::cmp::Reverse(*long), id.raw()));
@@ -382,7 +427,7 @@ impl App {
                 .board
                 .tracks
                 .iter()
-                .filter(|(_, track)| machine(track))
+                .filter(|(id, track)| machine(track) && !drop_tracks.contains(&id.raw()))
                 .map(|(id, _)| *id)
                 .collect();
             for id in ids {
@@ -481,8 +526,10 @@ impl App {
                 .board
                 .vias
                 .iter()
-                .filter(|(_, via)| {
-                    via.provenance.author == Author::AutoRoute && !via.provenance.locked
+                .filter(|(id, via)| {
+                    via.provenance.author == Author::AutoRoute
+                        && !via.provenance.locked
+                        && !drop_vias.contains(&id.raw())
                 })
                 .map(|(id, _)| *id)
                 .collect();

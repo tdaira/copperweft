@@ -294,6 +294,37 @@ values from the board house's capability table, and do not lower them to make an
 Limits that differ from the standard ones are named "Custom" unless `name` is written. The reply's
 `fab`, and the `fab` of `board check`, say the limits in force.
 
+**The holes are checked too.** A drill below `min_drill`, a ring of copper around a hole thinner
+than `min_annular_ring` and two holes closer than `min_hole_to_hole` — two vias of one net
+included — are errors (`hole_size`, `annular_width`, `hole_to_hole`). So is **a via drilled in a
+surface-mount land** (`via_in_pad`), on its own net as well: the hole draws the solder away. Only
+a land at least twice the via's land in both directions may carry vias (the exposed pad of a QFN).
+When you place a via by name beside a pin, put it clear of the land and join it with a short track.
+
+#### A ball grid array
+
+`board route` leads the balls of an area array out by itself before it searches: the outer row
+straight out, the next between two lands of the outer row, the rest through a via between four
+balls and out on another layer. What that needs from you:
+
+- **A via that fits between the balls.** With `p` the ball pitch, `d` the land of a ball and `c`
+  the clearance: the via's land is at most `1.41 × p − d − 2c`, and a track passes between two
+  such vias only if the land is at most `p − (track_width + 2c)`. For 0.8mm that is a 0.45mm via
+  at 0.1mm track and clearance; for 0.65mm, a 0.33mm via at 0.09mm. Set `fab` to what the
+  board house really makes at those sizes (`min_hole_to_hole` below `p − via_drill`), or every
+  pair of vias under the part is an error
+- **Enough signal layers.** The top takes the two outer rows of balls and each further signal
+  layer one more row. Count the rows that carry signals and set `board layers` before you route.
+  A ball that is left is reported as not routed — add a layer; do not place a via on its land
+- **Planes that survive between the vias.** `board zone <net> <layers>` keeps 0.2mm from other
+  nets, and under a 0.65mm array that cuts supply vias off their plane (`unconnected` on a via
+  and a piece of the zone). Add those planes with `board zone add` instead: the whole board as a
+  rectangle 0.5mm inside the outline, `clearance` equal to the clearance of the rules and
+  `min_width` equal to `fab.min_track_width`
+- The part must sit at 0°, 90°, 180° or 270°, and its balls on one square lattice. A pitch of
+  0.5mm or less has no room for a through via between the balls, and this program draws no other
+  kind: say so and stop, do not shrink the via below what the fab makes
+
 ```json
 { "parts": [
     { "ref": "U1", "x": "5.2mm", "y": "-3.8mm", "rotation": 180, "locked": true,

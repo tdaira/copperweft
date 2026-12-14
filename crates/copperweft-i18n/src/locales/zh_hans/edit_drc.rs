@@ -39,6 +39,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{a} 与 {b} 的孔间距为 {distance}，小于最小值 {limit}",
     ),
     (
+        "{via} is drilled in the land of {pad}: the hole draws the solder away (move it off the land, or have the fab fill and cap it)",
+        "{via} 钻在 {pad} 的焊盘内：孔会吸走焊锡（请移出焊盘，或要求板厂塞孔并盖帽电镀）",
+    ),
+    (
         "{item} is within {clearance} of the board edge",
         "{item} 距板边不足 {clearance}",
     ),

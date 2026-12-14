@@ -129,6 +129,9 @@ pub struct RouteGrid {
     /// Over a pad, only that pad's net can pass.
     /// Otherwise other nets would cut through the pad copper.
     reserved: Vec<u32>,
+    /// The places no via may be centred on, whatever is free around them (one entry
+    /// per column and row: a via goes through every layer).
+    no_via: Vec<bool>,
     /// The cells the pad copper itself lies on. **The owner does not change.**
     ///
     /// If the negotiation over clearance areas ([`RouteGrid::claim`]) took these away,
@@ -172,6 +175,7 @@ impl RouteGrid {
             layers,
             blocked: vec![false; nodes],
             reserved: vec![UNRESERVED; nodes],
+            no_via: vec![false; cols * rows],
             owned: vec![false; nodes],
             touch: None,
         })
@@ -333,6 +337,23 @@ impl RouteGrid {
             }
             if forbidden.intersects_aabb(self.touch_area(node)) {
                 self.blocked[node] = true;
+            }
+        }
+    }
+
+    /// Forbids a via centred inside the regions, **the net's own pad included**.
+    ///
+    /// A via is otherwise allowed on the pad of its own net
+    /// ([`Self::via_room_in`]). On the land of a ball grid array that is a hole
+    /// in a solder land, and under a keepout it is a via where none may be; the
+    /// caller passes those areas, grown by the radius of the via's land.
+    pub fn forbid_vias(&mut self, forbidden: &Forbidden) {
+        if forbidden.is_empty() {
+            return;
+        }
+        for site in 0..self.plane() {
+            if !self.no_via[site] && forbidden.intersects_aabb(self.touch_area(site)) {
+                self.no_via[site] = true;
             }
         }
     }
@@ -645,6 +666,9 @@ impl RouteGrid {
     /// the same at every place, and the search asks about thousands of places.
     pub fn via_room_in(&self, node: usize, net: u32, footprint: &[(isize, isize)]) -> bool {
         let (col, row, _) = self.split(node);
+        if self.no_via[row * self.cols + col] {
+            return false;
+        }
         for &(dx, dy) in footprint {
             let (Some(near_col), Some(near_row)) =
                 (col.checked_add_signed(dx), row.checked_add_signed(dy))
@@ -727,6 +751,9 @@ impl RouteGrid {
     }
 
     fn disc_is_free(&self, col: usize, row: usize, footprint: &[(isize, isize)]) -> bool {
+        if self.no_via[row * self.cols + col] {
+            return false;
+        }
         for &(dx, dy) in footprint {
             let (Some(near_col), Some(near_row)) =
                 (col.checked_add_signed(dx), row.checked_add_signed(dy))

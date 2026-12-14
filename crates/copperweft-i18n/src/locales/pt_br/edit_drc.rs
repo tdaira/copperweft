@@ -45,6 +45,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Os furos de {a} e {b} estão a {distance} um do outro, menos que o mínimo {limit}",
     ),
     (
+        "{via} is drilled in the land of {pad}: the hole draws the solder away (move it off the land, or have the fab fill and cap it)",
+        "{via} está furada na ilha de {pad}: o furo puxa a solda (mova-a para fora da ilha ou peça ao fabricante para preencher e tampar)",
+    ),
+    (
         "{item} is within {clearance} of the board edge",
         "{item} está a menos de {clearance} da borda da placa",
     ),

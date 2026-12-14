@@ -45,6 +45,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{a}와(과) {b}의 홀 간격 {distance}이(가) 최솟값 {limit}보다 작습니다",
     ),
     (
+        "{via} is drilled in the land of {pad}: the hole draws the solder away (move it off the land, or have the fab fill and cap it)",
+        "{via}가 {pad}의 랜드 안에 뚫려 있습니다. 구멍이 땜납을 빨아들입니다(랜드 밖으로 옮기거나 제조사에 충전·캡 도금을 지정하세요)",
+    ),
+    (
         "{item} is within {clearance} of the board edge",
         "{item}이(가) 기판 가장자리에서 {clearance} 이내에 있습니다",
     ),

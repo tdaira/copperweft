@@ -354,6 +354,9 @@ pub(crate) struct Search {
     /// the time a search took.
     room: Vec<bool>,
     room_stamp: Vec<u32>,
+    /// The holes the net being routed already has, each with the least distance
+    /// from its centre to the centre of another hole ([`Search::keep_from_holes`]).
+    holes: Vec<(copperweft_geom::Point, Nm)>,
     generation: u32,
     heap: BinaryHeap<Reverse<(u64, u32)>>,
 }
@@ -367,6 +370,7 @@ impl Search {
             target: vec![0; nodes],
             room: vec![false; nodes],
             room_stamp: vec![0; nodes],
+            holes: Vec::new(),
             generation: 0,
             heap: BinaryHeap::new(),
         }
@@ -380,6 +384,17 @@ impl Search {
     ///
     /// Both the sources and the targets are **sets**, in order to handle nets with several terminals.
     /// With the whole tree built so far as the sources, the next terminal connects to the nearest branch.
+    /// The holes of the net the next searches are for.
+    ///
+    /// **A via is kept the fab's distance from the holes of its own net too.** Other
+    /// nets' holes are far enough by the clearance of their lands; two vias of one net
+    /// may stand land to land, and the web between their holes then breaks in the
+    /// drill. A via exactly on one of these holes is that hole used again, and is
+    /// allowed.
+    pub(crate) fn keep_from_holes(&mut self, holes: Vec<(copperweft_geom::Point, Nm)>) {
+        self.holes = holes;
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn find(
         &mut self,
@@ -568,10 +583,26 @@ impl Search {
             let land_memory = congestion.land_memory(site);
             // In a free place this is just a table lookup. Even where it is blocked,
             // **the via can be placed if the only thing in the way is the net's own pad** (dog-bone).
-            let can_via = via_sites.get(site).copied().unwrap_or(false) || {
+            let can_via = if self.holes.is_empty() {
+                via_sites.get(site).copied().unwrap_or(false) || {
+                    if self.room_stamp[site] != generation {
+                        self.room_stamp[site] = generation;
+                        self.room[site] = grid.via_room_in(node, net, &footprint);
+                    }
+                    self.room[site]
+                }
+            } else {
+                // With holes to keep away from, the whole answer is worked out once
+                // per place
                 if self.room_stamp[site] != generation {
                     self.room_stamp[site] = generation;
-                    self.room[site] = grid.via_room_in(node, net, &footprint);
+                    let at = grid.position(node);
+                    self.room[site] = (via_sites.get(site).copied().unwrap_or(false)
+                        || grid.via_room_in(node, net, &footprint))
+                        && self.holes.iter().all(|(hole, least)| {
+                            let apart = at.distance(*hole);
+                            apart >= *least || apart == Nm::ZERO
+                        });
                 }
                 self.room[site]
             };

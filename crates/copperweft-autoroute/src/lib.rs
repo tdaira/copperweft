@@ -123,6 +123,9 @@ pub struct NetToRoute {
     pub width: Nm,
     /// The distance to keep from other nets. Used to check that the grid pitch is sufficient.
     pub clearance: Nm,
+    /// The holes this net already has on the board (vias, through-hole pads), each
+    /// with the least distance from its centre to the centre of a new via.
+    pub holes: Vec<(Point, Nm)>,
 }
 
 impl NetToRoute {
@@ -132,7 +135,14 @@ impl NetToRoute {
             terminals,
             width,
             clearance: Nm::new(150_000),
+            holes: Vec::new(),
         }
+    }
+
+    /// The holes the net already has, and how far a new via stays from each.
+    pub fn with_holes(mut self, holes: Vec<(Point, Nm)>) -> Self {
+        self.holes = holes;
+        self
     }
 
     pub fn with_clearance(mut self, clearance: Nm) -> Self {
@@ -248,6 +258,9 @@ pub struct AutoRouteOptions {
     /// A via's land is larger than a cell. Placing a via after looking at one cell only
     /// makes it collide with a neighbouring pad or track.
     pub via_keepout: Nm,
+    /// The least distance between the centres of two vias of one net: the drill
+    /// diameter and the fab's distance between holes. Zero does not check.
+    pub hole_spacing: Nm,
 }
 
 /// The number of cells one search may expand. A safeguard against persisting forever.
@@ -273,6 +286,7 @@ impl Default for AutoRouteOptions {
             max_iterations: 30,
             // Half of the 0.45 land + the 0.15 clearance + half of the 0.15 track width
             via_keepout: Nm::new(450_000),
+            hole_spacing: Nm::ZERO,
         }
     }
 }
@@ -599,7 +613,11 @@ impl AutoRouter {
                 at: terminal.at,
             });
         }
-        Ok(NetPlan { id, anchors })
+        Ok(NetPlan {
+            id,
+            anchors,
+            holes: net.holes.clone(),
+        })
     }
 
     /// Routes one net as a tree.
@@ -656,8 +674,17 @@ impl AutoRouter {
         let mut tree = root.1;
         let mut remaining = places;
         let mut paths: Vec<Vec<usize>> = Vec::new();
+        // The holes of this net: those on the board, and the vias of the paths found
+        // so far
+        let mut holes = plan.holes.clone();
+        let spacing = self.options.hole_spacing;
 
         while !remaining.is_empty() {
+            search.keep_from_holes(if spacing > Nm::ZERO {
+                holes.clone()
+            } else {
+                Vec::new()
+            });
             let targets: Vec<usize> = remaining
                 .iter()
                 .flat_map(|(_, nodes)| nodes.iter().copied())
@@ -705,6 +732,11 @@ impl AutoRouter {
             let (_, nodes) = remaining.remove(done);
             tree.extend(nodes);
             tree.extend(path.iter().copied());
+            for pair in path.windows(2) {
+                if self.grid.layer_of(pair[0]) != self.grid.layer_of(pair[1]) {
+                    holes.push((self.grid.position(pair[1]), spacing));
+                }
+            }
             paths.push(path);
         }
 
@@ -805,11 +837,15 @@ impl AutoRouter {
                     } else {
                         run.clear();
                     }
-                    vias.push(ProposedVia {
-                        at,
-                        from: layer,
-                        to: node_layer,
-                    });
+                    // **One hole, one via.** A later path of the net that changes
+                    // layer where an earlier one did uses the same hole
+                    if !vias.iter().any(|via: &ProposedVia| via.at == at) {
+                        vias.push(ProposedVia {
+                            at,
+                            from: layer,
+                            to: node_layer,
+                        });
+                    }
                     layer = node_layer;
                     run.push(at);
                     continue;
@@ -853,6 +889,7 @@ struct Anchor {
 struct NetPlan {
     id: u32,
     anchors: Vec<Anchor>,
+    holes: Vec<(Point, Nm)>,
 }
 
 /// How many iterations may pass without the best state getting better before the
@@ -1543,6 +1580,24 @@ mod tests {
         ];
         let report = AutoRouter::new(two_layer_grid(), RouteCost::default()).route(&request);
         assert!(report.failed.is_empty(), "{:?}", report.failed);
+    }
+
+    /// **Where no via may go, none goes, the net's own pad included.**
+    #[test]
+    fn no_via_is_placed_where_vias_are_forbidden() {
+        let mut grid = two_layer_grid();
+        let square = Polygon::new(copperweft_geom::Contour::from_aabb(Aabb::from_corners(
+            p("9", "9"),
+            p("11", "11"),
+        )));
+        grid.forbid_vias(&Forbidden::new(vec![square]));
+        let sites = grid.via_sites(mm("0.45").unwrap());
+        let inside = grid.nearest(p("10", "10"), 0).expect("node");
+        let outside = grid.nearest(p("5", "5"), 0).expect("node");
+        assert!(!sites[inside], "a via is allowed inside the forbidden area");
+        assert!(sites[outside], "a via is refused on open board");
+        let footprint = grid.via_footprint(mm("0.45").unwrap());
+        assert!(!grid.via_room_in(inside, 0, &footprint));
     }
 
     /// A via's land is larger than a cell. Placing it after looking at one cell only makes it collide with its neighbour.

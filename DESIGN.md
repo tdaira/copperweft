@@ -293,8 +293,18 @@ and the via dropped on it).
 
 **DRC** (`copperweft-drc`) runs continuously while drawing. It checks
 clearance (with role-pair conditions), track width, via diameter, annular
-ring, hole size, hole-to-hole spacing, edge clearance, keepouts and disallowed
-layers, and unconnected pins. Shapes are indexed in an R-tree.
+ring, hole size, hole-to-hole spacing, vias drilled in a solder land, edge
+clearance, keepouts and disallowed layers, and unconnected pins. Shapes are
+indexed in an R-tree.
+
+A via and a through-hole pad carry their hole into the checks, so the drill
+size, the annular ring and the distance between two holes are measured on the
+board itself — the distance between holes of one net too, since the web of
+laminate between them breaks in the drill whatever they are connected to. **A
+via drilled in a surface-mount land is an error** (`via_in_pad`), on its own
+net as well: the hole draws the solder away from the joint. A land at least
+twice the via's land in both directions is left out: that is the exposed pad
+of a QFN, whose vias are how its heat reaches the planes.
 
 Two nets that are joined on purpose are a net tie (`NetTie`), and **a net tie
 has a place**. `NetTie::place` is a circle; the clearance check leaves out
@@ -333,7 +343,10 @@ routes what is left:
    tightest layer restriction, then priority, then name;
 2. build the obstacles: pads, every track and via already on the board,
    keepouts, the outline — not zone fills, which are refilled afterwards;
-3. escape pins of fine-pitch parts (in `propose`);
+3. lead the pins out of what the grid cannot leave (in `propose`): the pins
+   of a fine-pitch part get a short track straight out to a grid point, and
+   **the balls of an area array get their way out drawn from the array
+   itself** (below);
 4. search a uniform grid with A* — eight directions, a via cost for changing
    layer, a preferred direction per layer. The grid has the signal layers of
    the board: the top, the bottom, and **every inner layer with no zone on
@@ -347,6 +360,35 @@ routes what is left:
    trading the same few cells back and forth, and the nets left over are
    reported as not routed;
 6. straighten the result.
+
+**Area arrays.** Under a ball grid array the places a via or a track fits
+are fixed by the balls — a via in the middle of four balls, a track between
+two rows of balls or two rows of vias — and they repeat at the ball pitch,
+not at the grid's. Most of those channels hold no grid point, and the search
+got a ball inside the array out only by dropping a via on the ball's own
+land. So a footprint whose lands sit on one square lattice (at least four
+rows and columns, a third of it filled) is led out before any grid is built
+(`propose/array_exit.rs`): a ball of the outer row straight out on its own
+layer; a ball one row in between two lands of the outer row; a ball further
+in through a via in the middle of four balls (a dog-bone) and out on another
+layer along its own column or row, between two rows of vias. A ball of a net
+that has a plane gets the via alone. The balls are taken from the outer row
+inwards, in each row the supply balls first (a via is all they can use);
+every candidate is checked against the copper already there and the first
+that fits is taken, so a channel on a layer goes to the outermost ball that
+needs it and the balls further in move to the next layer. The search is
+handed the end of each way out, one pitch outside the array. Roughly, the
+top layer takes the two outer rows and every further signal layer one more
+row; a ball with no way out is reported as not routed, and the board needs
+another signal layer, a smaller via or a narrower track.
+
+**No via in a land.** The router places no via on a surface-mount land
+smaller than twice the via's land, its own net's included, nor under a
+keepout that forbids vias; and a via it places keeps the fab's hole-to-hole
+distance from the other holes of its net (other nets' holes are kept away by
+the clearance of their lands). A pad at the centre of a part is dropped to
+its plane through a via in the pad only when the pad is large enough to take
+one; a narrower one is led out past its end.
 
 `CW_ROUTE_WHY=1` prints why each net that failed did, `CW_ROUTE_PROGRESS=1`
 prints each round and each tidying as it ends, and `CW_ROUTE_TRACE=1` prints
@@ -803,10 +845,20 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
 
 - Hand routing does not push existing copper aside, and bend points of a drawn
   track cannot be dragged afterwards.
-- The autorouter has no global routing stage; dense BGA fan-out is beyond it.
+- The autorouter has no global routing stage. The balls of an area array are
+  led out along straight channels, one ring of balls a layer after the two the
+  top takes; it does not weave two tracks through one channel, lead a ball out
+  towards the centre of the array, or handle a staggered or mixed-pitch array
+  (those are routed like any other part, and will not get out). Every via goes
+  through the board, so an array whose balls leave no room for a through via
+  between them (0.5 mm pitch and below, in practice) cannot be led out at all.
   It routes signals on the top, the bottom and the inner layers that carry no
   zone; it does not route across a plane. A fine-pitch supply pin with signals
-  on both neighbouring pins can be left without a via to its plane. Routing and
+  on both neighbouring pins can be left without a via to its plane. A plane
+  made by `board zone <net> <layers>` keeps 0.2 mm from other nets' copper,
+  which under an array of 0.65 mm pitch joins the clearance holes of
+  neighbouring vias and cuts a supply via off its plane; there the plane has to
+  be added with `board zone add` and the clearance of the rules. Routing and
   tidying a 75-part six-layer board (`examples/loop-logger`) takes about ten
   seconds, and an 82-part one with a 35-line memory bus on four signal layers
   (`examples/pattern-player`) two to three minutes, measured with a release

@@ -45,6 +45,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "{a} と {b} の穴の間隔 {distance} が下限 {limit} 未満です",
     ),
     (
+        "{via} is drilled in the land of {pad}: the hole draws the solder away (move it off the land, or have the fab fill and cap it)",
+        "{via} が {pad} のランドの中に開いています。穴がはんだを吸い込みます（ランドの外へ移すか、穴埋め・蓋めっきを指定してください）",
+    ),
+    (
         "{item} is within {clearance} of the board edge",
         "{item} が基板端から {clearance} 以内にあります",
     ),
