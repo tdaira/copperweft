@@ -254,6 +254,9 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
     // **Every island is called by the zone's board ID**, as tracks and vias are: it
     // is the name `board zones` lists and `board zone remove` takes
     for (id, zone) in board.zones.iter() {
+        if !wanted(zone.net) {
+            continue;
+        }
         // **If there is a fill, use it.** Entered as the outline, the places that were
         // cut out as antipads are treated as copper and give false shorts.
         let shapes: Vec<Polygon> = match &zone.filled {
@@ -261,9 +264,6 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             None => vec![Polygon::new(zone.outline.clone())],
         };
         for shape in shapes {
-            if !wanted(zone.net) {
-                continue;
-            }
             let mut item =
                 DrcItem::new(ItemRef::Zone(id.raw()), ItemKind::Zone, zone.layers.clone())
                     .with_shape(vec![shape]);

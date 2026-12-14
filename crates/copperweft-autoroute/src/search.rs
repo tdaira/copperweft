@@ -489,15 +489,15 @@ impl Search {
         // Reused working storage. Allocating it for every step would by itself be heavier than the search.
         let mut extra: Vec<usize> = Vec::with_capacity(2);
 
-        while let Some(Reverse((_, packed))) = self.heap.pop() {
+        while let Some(Reverse((queued, packed))) = self.heap.pop() {
             let state = packed as usize;
             let node = state / DIRS;
             let dir = state % DIRS;
             // If the f at the time of popping and the current dist differ, the state was already processed by a shorter path.
-            if !self.seen(state) {
+            let here = self.dist[state];
+            if queued != here.saturating_add(heuristic(node)) {
                 continue;
             }
-            let here = self.dist[state];
             if self.target[node] == generation {
                 return Some(self.unwind(state));
             }

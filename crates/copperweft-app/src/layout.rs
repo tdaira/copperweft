@@ -1658,7 +1658,7 @@ impl App {
     /// nothing and the detours, and that is the room a net that was boxed in needs. On a board
     /// a step denser than the example (`examples/nrf54l15-flash-ifa`), the first pass left six
     /// connections and the pass after tidying routed them all.
-    pub(crate) fn route_all(&mut self, rounds: usize) -> Value {
+    pub(crate) fn route_all(&mut self, rounds: usize, fast: bool) -> Value {
         /// How many times "route, then tidy" is run at most.
         const PASSES: usize = 4;
         self.drc.on = true;
@@ -1676,6 +1676,7 @@ impl App {
             }
         };
         for pass in 1..=PASSES {
+            let mut added = false;
             let mut stalled = 0;
             for round in 1..=rounds {
                 self.route_reporter.round(pass, round);
@@ -1690,7 +1691,11 @@ impl App {
                 // When no copper was added the default phase would repeat forever.
                 // Try the remaining half-cell offsets within the same round budget.
                 let phase = (crate::propose::grid_phase(&self.board) + stalled) % 4;
-                let result = self.propose_phase(phase);
+                let result = self.propose_phase(if fast {
+                    crate::propose::Pass::Fast(phase)
+                } else {
+                    crate::propose::Pass::Full(phase)
+                });
                 let Some(proposal) = self.proposal.as_ref() else {
                     log.push(json!({ "pass": pass, "round": round, "phase":phase, "stopped": self.status }));
                     stalled += 1;
@@ -1706,6 +1711,7 @@ impl App {
                 );
                 stalled = 0;
                 self.accept_proposal();
+                added = true;
                 self.route_reporter
                     .step(crate::route_progress::Stage::Check, 0, 0);
                 self.invalidate_drc();
@@ -1725,6 +1731,11 @@ impl App {
                 if let Some(last) = log.last() {
                     tell(last);
                 }
+            }
+            // A quick trial leaves the expensive final polish to board tidy.
+            // A later pass that added nothing has already had its cleanup.
+            if fast || (pass > 1 && !added) {
+                break;
             }
             // **Once routing is done, the unneeded bends are removed.** The router turns its path on the grid
             // straight into tracks, so a 45° right after a 90°, and steps of less than 0.1mm, are left behind ([`crate::tidy`])

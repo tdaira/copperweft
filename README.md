@@ -284,6 +284,15 @@ the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input
 (it says where to read the guide),
 and each line the command prints is shown as a step while it runs.
 
+For a quick layout trial on a dense board, use `board route 1 fast`.
+It groups bus signals by connected devices within role priorities and limits
+negotiation to eight iterations per grid. It saves a draft without polishing.
+Before wiring, optionally name parts free to move and turn, e.g.
+`board route 1 fast R8 R9`. This compares two routed alternatives when a legal
+placement is available. The default keeps all parts fixed. Check the returned
+`moved`, opens and DRC results. Finish with `board route` or `board tidy`
+and recheck the board before fabrication.
+
 During an AI-run `board route` or `board tidy`, the bar shows the current
 stage, work items examined and the last available unrouted and DRC error
 counts. The bar is for the current iteration only. Retries and cleanup

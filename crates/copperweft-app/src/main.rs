@@ -1127,14 +1127,14 @@ impl App {
     fn propose(&mut self) {
         let start = propose::grid_phase(&self.board);
         for offset in 0..4 {
-            if self.propose_phase((start + offset) % 4) != Ok(false) {
+            if self.propose_phase(propose::Pass::Full((start + offset) % 4)) != Ok(false) {
                 break;
             }
         }
     }
 
     // Ok(false) means an empty proposal. Errors cannot be fixed by shifting the grid.
-    fn propose_phase(&mut self, phase: usize) -> Result<bool, ()> {
+    fn propose_phase(&mut self, phase: propose::Pass) -> Result<bool, ()> {
         let rules = self.rules.ruleset(&self.board.netlist);
         match propose::propose_routes(
             &self.board,

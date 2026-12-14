@@ -827,7 +827,7 @@ mod proposals {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -904,7 +904,7 @@ mod proposals {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -951,7 +951,7 @@ mod proposals {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -974,7 +974,7 @@ mod proposals {
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&app.board),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -1117,7 +1117,7 @@ mod proposals {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -1197,7 +1197,7 @@ mod proposals {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -1217,7 +1217,7 @@ mod proposals {
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&app.board),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -1240,7 +1240,7 @@ mod proposals {
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&app.board),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -1262,7 +1262,7 @@ mod proposals {
             &rules,
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal")
@@ -1349,7 +1349,7 @@ mod proposals {
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&app.board),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -2318,7 +2318,7 @@ mod four_layer_by_hand {
             &app.rules.ruleset(&app.board.netlist),
             &app.rules.roles,
             (app.rules.track_width, app.rules.clearance),
-            grid_phase(&app.board),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -3539,7 +3539,7 @@ mod fine_pitch {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -3825,7 +3825,7 @@ mod fine_pitch {
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
             (mmv("0.2"), mmv("0.15")),
-            grid_phase(&board),
+            crate::propose::Pass::Full(grid_phase(&board)),
             &Default::default(),
         )
         .expect("proposal");
@@ -4526,7 +4526,7 @@ mod layer_counts {
     fn blocked_routes_try_each_grid_offset_within_the_round_budget() {
         for budget in [2, 8] {
             let mut app = walled(1);
-            let report = app.route_all(budget);
+            let report = app.route_all(budget, false);
             let phases: Vec<_> = report["rounds"]
                 .as_array()
                 .unwrap()

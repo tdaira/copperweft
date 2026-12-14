@@ -59,6 +59,8 @@ struct RouteSpec {
     layers: Vec<CopperLayer>,
     /// The smaller, the earlier it is routed.
     priority: u8,
+    // Bus lanes linking the same devices belong together even when named differently.
+    bus: BTreeSet<String>,
     /// The via's (land diameter, hole diameter).
     via: (Nm, Nm),
 }
@@ -302,7 +304,7 @@ fn class_of(rules: &RuleSet, name: &str) -> Option<copperweft_rules::ResolvedNet
 /// Builds the per-net conditions from the roles. Returns (conditions, the number of nets
 /// that cannot be routed because of their layer restriction).
 ///
-/// The order is: tightest layer restriction first → priority → name.
+/// Tightest layer restriction first, then role priority, optional bus grouping and name.
 fn route_specs(
     scene: &Scene,
     netlist: &copperweft_model::Netlist,
@@ -310,6 +312,7 @@ fn route_specs(
     policy: &RolePolicy,
     width: Nm,
     clearance: Nm,
+    group_buses: bool,
 ) -> (Vec<RouteSpec>, usize) {
     let default_class = rules.net_classes.resolve(DEFAULT_CLASS).ok();
     let mut specs = Vec::new();
@@ -367,6 +370,13 @@ fn route_specs(
             clearance: net_clearance,
             layers,
             priority: policy.priority_of(role),
+            bus: netlist
+                .get(id)
+                .filter(|n| group_buses && n.role == NetRole::Bus)
+                .into_iter()
+                .flat_map(|n| &n.pins)
+                .map(|p| p.pin.reference.clone())
+                .collect(),
         });
     }
     specs.sort_by(|a, b| {
@@ -374,6 +384,7 @@ fn route_specs(
             .len()
             .cmp(&b.layers.len())
             .then(a.priority.cmp(&b.priority))
+            .then_with(|| a.bus.cmp(&b.bus))
             .then(a.name.cmp(&b.name))
     });
     (specs, unroutable)
@@ -460,8 +471,15 @@ pub(crate) fn grid_phase(board: &Board) -> usize {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Pass {
+    Full(usize),
+    Fast(usize),
+}
+
 /// What does not change during routing.
 struct Context<'a> {
+    fast: bool,
     progress: &'a crate::route_progress::Reporter,
     board: &'a Board,
     rules: &'a RuleSet,
@@ -482,19 +500,22 @@ pub(crate) fn propose_routes(
     rules: &RuleSet,
     policy: &RolePolicy,
     (width, clearance): (Nm, Nm),
-    phase: usize,
+    pass: Pass,
     progress: &crate::route_progress::Reporter,
 ) -> Result<(ChangeSet, usize), String> {
     use copperweft_autoroute::RouteGrid;
 
     let stackup = &board.stackup;
     let scene = Scene::gather(board, netlist, stackup).ok_or(tr!("The board is empty"))?;
-    let (specs, unroutable) = route_specs(&scene, netlist, rules, policy, width, clearance);
+    let fast = matches!(pass, Pass::Fast(_));
+    let (Pass::Full(phase) | Pass::Fast(phase)) = pass;
+    let (specs, unroutable) = route_specs(&scene, netlist, rules, policy, width, clearance, fast);
     let mut set = ChangeSet::new(tr!("Autoroute"), Author::AutoRoute);
     if specs.is_empty() {
         return Ok((set, unroutable));
     }
     let ctx = Context {
+        fast,
         progress,
         board,
         rules,
@@ -707,7 +728,7 @@ fn route_group(
         AutoRouter::new(grid, RouteCost::for_pitch(group.pitch))
             .with_options(AutoRouteOptions {
                 via_keepout,
-                max_iterations: MAX_ITERATIONS,
+                max_iterations: if ctx.fast { 8 } else { MAX_ITERATIONS },
             })
             .route_with_progress(order, |iteration, index| {
                 ctx.progress.step(
@@ -726,7 +747,7 @@ fn route_group(
     // net, and one reordering does not settle it.
     let mut order = requests.clone();
     for _ in 0..REORDER_ROUNDS {
-        if report.failed.is_empty() {
+        if ctx.fast || report.failed.is_empty() {
             break;
         }
         let stuck: BTreeSet<NetId> = report.failed.iter().map(|(net, _)| *net).collect();
@@ -734,6 +755,13 @@ fn route_group(
             .iter()
             .cloned()
             .partition(|request| stuck.contains(&request.net));
+        if first
+            .iter()
+            .map(|r| r.net)
+            .eq(order.iter().take(first.len()).map(|r| r.net))
+        {
+            break; // Replaying the identical deterministic search cannot help.
+        }
         order = first.into_iter().chain(rest).collect();
         let again = route_in(&order);
         if again.failed.len() >= report.failed.len() {
@@ -2235,6 +2263,48 @@ fn grid_refusal(why: &GridError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fast_pass_groups_bus_lanes_by_devices_before_name() {
+        use copperweft_model::{Net, NetPin, PinRef};
+        let mut board = Board::new();
+        board
+            .outline
+            .push(copperweft_geom::Contour::from_aabb(Aabb::from_corners(
+                at("0", "0"),
+                at("10", "10"),
+            )));
+        let mut scene = Scene::gather(&board, &board.netlist, &board.stackup).unwrap();
+        for (name, other) in [("A", "U2"), ("B", "U3"), ("C", "U2")] {
+            let net = Net::new(name).with_role(NetRole::Bus).with_pins([
+                NetPin::new(PinRef::new("U1", name)),
+                NetPin::new(PinRef::new(other, name)),
+            ]);
+            scene.ids.insert(name.into(), board.netlist.add(net));
+            scene.unfinished.insert(name.into());
+            scene.pads.insert(
+                name.into(),
+                vec![(at("1", "1"), Aabb::EMPTY), (at("5", "5"), Aabb::EMPTY)],
+            );
+        }
+        let order = |group| {
+            route_specs(
+                &scene,
+                &board.netlist,
+                &RuleSet::default(),
+                &RolePolicy::default(),
+                Nm::new(100_000),
+                Nm::new(100_000),
+                group,
+            )
+            .0
+            .into_iter()
+            .map(|s| s.name)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(order(false), ["A", "B", "C"]);
+        assert_eq!(order(true), ["A", "C", "B"]);
+    }
 
     /// Every reason the grid can refuse has its own sentence, with the number
     /// that goes with it (the status bar shows this, not the error's `Display`).

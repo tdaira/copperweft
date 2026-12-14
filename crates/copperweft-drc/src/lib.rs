@@ -416,7 +416,7 @@ fn joined_without_net(a: &DrcItem, b: &DrcItem) -> bool {
 }
 
 /// The largest clearance the rules and net classes can require. Used as the search radius of the index.
-fn max_clearance(input: &DrcInput<'_>) -> Nm {
+pub fn max_clearance(input: &DrcInput<'_>) -> Nm {
     let from_classes = input
         .rules
         .net_classes
@@ -762,14 +762,16 @@ fn connected_components(items: &[DrcItem], members: &[usize]) -> BTreeMap<usize,
         root
     }
 
+    // A plane may contain thousands of vertices. Scan it once per pass.
+    let bounds: Vec<_> = members.iter().map(|&i| items[i].aabb()).collect();
     for (a_pos, &a) in members.iter().enumerate() {
-        for &b in &members[a_pos + 1..] {
+        for (b_pos, &b) in members.iter().enumerate().skip(a_pos + 1) {
             if items[a].shares_layer(&items[b]).is_none() {
                 continue;
             }
             // Copper that touches is considered connected.
             // The clearance test is "distance < required value", so it cannot be used with 0 (see the documentation of shapes_touch).
-            if !items[a].aabb().intersects(items[b].aabb()) {
+            if !bounds[a_pos].intersects(bounds[b_pos]) {
                 continue;
             }
             if shapes_touch(&items[a].shape, &items[b].shape) {
@@ -803,6 +805,25 @@ pub fn islands(items: &[DrcItem]) -> BTreeMap<usize, usize> {
         .values()
         .flat_map(|members| connected_components(items, members))
         .collect()
+}
+
+/// Counts (missing joins including manual copper, unconnected automatic items).
+/// Uses the same islands as the ratsnest and connectivity check, without constructing
+/// a spanning tree or formatting diagnostics for every trial edit.
+pub fn connectivity_counts(items: &[DrcItem]) -> (usize, usize) {
+    let mut nets = BTreeMap::<&str, BTreeMap<usize, usize>>::new();
+    for (i, root) in islands(items) {
+        if let Some(net) = items[i].net.as_deref() {
+            *nets.entry(net).or_default().entry(root).or_default() +=
+                usize::from(items[i].connectivity.report_unconnected_as_error());
+        }
+    }
+    nets.values().fold((0, 0), |(joins, errors), groups| {
+        (
+            joins + groups.len().saturating_sub(1),
+            errors + groups.values().sum::<usize>() - groups.values().max().copied().unwrap_or(0),
+        )
+    })
 }
 
 /// **Ratsnest** -- the thin lines that join what is not yet connected by copper.
@@ -1876,6 +1897,7 @@ mod tests {
         };
         let items = vec![at("0", "1", 1), at("5", "6", 2), at("10", "11", 3)];
         assert_eq!(ratsnest(&items).len(), 2);
+        assert_eq!(connectivity_counts(&items), (2, unconnected(&items).len()));
     }
 
     /// ★ An item a person connects by hand (`Manual`) gets no line, as it gets no

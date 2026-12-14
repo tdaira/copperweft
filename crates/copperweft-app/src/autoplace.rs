@@ -2,11 +2,12 @@
 //!
 //! # What the machine may move
 //!
-//! **Only the components that are not placed yet**: those still piled on one
+//! By default, **only the components that are not placed yet**: those still piled on one
 //! another, and those waiting outside the outline. A component on the board is
 //! where somebody put it, and the board does not record whether that somebody
 //! was a person, so everything on the board is treated as fixed. The placer
 //! sees the fixed components as obstacles and as the other ends of the nets.
+//! The CLI can opt specific unwired parts into a competing placement trial.
 //!
 //! # Only the placer's own geometry is trusted
 //!
@@ -365,6 +366,149 @@ fn handed_back(v: Vec2, side: Side) -> Vec2 {
 const NO_NET: copperweft_model::NetId = copperweft_model::NetId::from_raw(0);
 
 impl App {
+    /// CLI only. Compare two actual routes from the same starting copper. No
+    /// intermediate placement is saved. The budget applies to each alternative.
+    pub(crate) fn route_with_placement(
+        &mut self,
+        rounds: usize,
+        refs: &[&str],
+    ) -> Result<Value, Vec<String>> {
+        let started = std::time::Instant::now();
+        let mut allowed = BTreeSet::new();
+        for name in refs {
+            let Some((id, part)) = self
+                .board
+                .components
+                .iter()
+                .find(|(_, p)| p.reference == *name)
+            else {
+                return Err(vec![format!("unknown component {name}")]);
+            };
+            if part.provenance.is_modification_protected() {
+                return Err(vec![format!("protected component {name}")]);
+            }
+            allowed.insert(*id);
+        }
+        // A pin already attached to fixed copper must never be pulled away.
+        // Conservatively exclude every part sharing a routed or manual net.
+        let wired: BTreeSet<_> = self
+            .board
+            .tracks
+            .values()
+            .filter_map(|t| t.net)
+            .chain(self.board.vias.values().filter_map(|v| v.net))
+            .collect();
+        for (id, net) in self.board.netlist.iter() {
+            if wired.contains(&id)
+                || net.manually_connected_pins().next().is_some()
+                || matches!(net.role, copperweft_model::NetRole::Rf)
+            {
+                allowed.retain(|part| {
+                    self.board.components.get(*part).is_some_and(|p| {
+                        !net.pins.iter().any(|pin| pin.pin.reference == p.reference)
+                    })
+                });
+            }
+        }
+        let initial = self.board.clone();
+        let mut fixed = self.route_all(rounds, true);
+        fixed["moved"] = json!([]);
+        // When the fixed layout failed, focus the placer on the endpoints of
+        // those open nets. Otherwise compete on via count and track length.
+        if !self.drc.rats.is_empty() {
+            let open: BTreeSet<_> = self
+                .drc
+                .rats
+                .iter()
+                .flat_map(|(a, b)| [*a, *b])
+                .filter_map(|at| self.net_under(at))
+                .collect();
+            allowed.retain(|id| {
+                initial.components.get(*id).is_some_and(|p| {
+                    open.iter()
+                        .filter_map(|n| initial.netlist.get(*n))
+                        .any(|net| net.pins.iter().any(|pin| pin.pin.reference == p.reference))
+                })
+            });
+        }
+        let Some(placed) = self
+            .board_box()
+            .filter(|_| !allowed.is_empty() && rounds > 0)
+            .and_then(|area| propose_placement(&initial, &allowed, area))
+            .filter(|p| p.troubled == 0 && !p.set.is_empty())
+        else {
+            return Ok(fixed);
+        };
+        // Compare actual rule findings, so fixing one clearance error never
+        // pays for a new one elsewhere on the board.
+        let defects = |app: &App| {
+            let (_, report) = app.drc_report();
+            report
+                .violations
+                .into_iter()
+                .filter(|v| v.constraint != "unconnected")
+                .collect::<Vec<_>>()
+        };
+        let previous = defects(self);
+        let mut trial = initial;
+        copperweft_edit::apply(&mut trial, &placed.set).map_err(|e| vec![e.to_string()])?;
+        let stationary = std::mem::replace(&mut self.board, trial);
+        self.invalidate_drc();
+        let legal = self.placement_report().as_object().is_some_and(|report| {
+            report
+                .values()
+                .all(|v| v.as_array().is_some_and(Vec::is_empty))
+        });
+        if !legal {
+            self.board = stationary;
+            return Ok(fixed);
+        }
+        self.refill_zones();
+        let mut candidate = self.route_all(rounds, true);
+        let cost = |board: &Board, report: &Value| {
+            (
+                report["unrouted"].as_u64(),
+                board.vias.len(),
+                board
+                    .tracks
+                    .values()
+                    .map(|t| i128::from(t.length().as_nm()))
+                    .sum::<i128>(),
+            )
+        };
+        let count = |report: &Value, key: &str| report[key].as_u64().unwrap_or(0);
+        let better = cost(&self.board, &candidate) < cost(&stationary, &fixed)
+            && count(&candidate, "drc_errors") <= count(&fixed, "drc_errors")
+            && count(&candidate, "drc_warnings") <= count(&fixed, "drc_warnings")
+            && defects(self).iter().all(|v| previous.contains(v));
+        let mut result = if better {
+            candidate["moved"] =
+                json!(
+                allowed
+                    .iter()
+                    .filter_map(|id| {
+                        let old = stationary.components.get(*id)?;
+                        let new = self.board.components.get(*id)?;
+                        if new.at == old.at && new.rotation == old.rotation { return None; }
+                        Some(json!({
+                            "ref":new.reference,"x":new.at.x.to_string(),"y":new.at.y.to_string(),
+                            "rotation":new.rotation.as_mdeg()/1000
+                        }))
+                    })
+                    .collect::<Vec<_>>()
+            );
+            candidate
+        } else {
+            self.board = stationary;
+            self.invalidate_drc();
+            self.refresh_drc();
+            fixed
+        };
+        result["placement_trial_accepted"] = json!(better);
+        result["seconds"] = json!(started.elapsed().as_secs_f64());
+        Ok(result)
+    }
+
     /// Has the machine place the components not placed yet, and holds the
     /// result **as a proposal** (not in the board yet).
     pub(crate) fn propose_placement(&mut self) -> Option<Placed> {
@@ -743,6 +887,54 @@ mod tests {
         assert_eq!(app.status, "Nothing to place");
         app.editor.undo(&mut app.board);
         assert_eq!(app.parts_to_place(), 3);
+    }
+
+    fn trial_board() -> App {
+        let mut app = App::open(None, true);
+        let mut board = Board::new();
+        board.outline.push(Contour::from_aabb(outline()));
+        let fp = board.footprints.insert(lopsided());
+        board
+            .components
+            .insert(Component::new("U1", fp, pt("-6", "-5")));
+        board
+            .components
+            .insert(Component::new("R1", fp, pt("6", "6")));
+        board.netlist.add(Net::new("DATA").with_pins([
+            NetPin::new(PinRef::new("U1", "2")),
+            NetPin::new(PinRef::new("R1", "1")),
+        ]));
+        app.board = board;
+        app
+    }
+
+    #[test]
+    fn competing_placement_shortens_a_routed_connection() {
+        let mut app = trial_board();
+        let anchor = id_of(&app.board, "U1");
+        let result = app.route_with_placement(1, &["R1"]).unwrap();
+        assert_eq!(result["placement_trial_accepted"], true, "{result}");
+        assert_eq!(result["moved"][0]["ref"], "R1");
+        assert_eq!(app.board.components.get(anchor).unwrap().at, pt("-6", "-5"));
+        assert_eq!(result["unrouted"], 0);
+        assert_eq!(result["drc_errors"], 0);
+    }
+
+    #[test]
+    fn adaptive_routing_respects_locks_and_existing_tracks() {
+        let mut app = trial_board();
+        let id = id_of(&app.board, "R1");
+        app.board.components.get_mut(id).unwrap().provenance.locked = true;
+        let before = app.board.clone();
+        assert!(app.route_with_placement(1, &["R1"]).is_err());
+        assert_eq!(app.board, before);
+        app.board.components.get_mut(id).unwrap().provenance.locked = false;
+        app.route_all(1, true);
+        assert!(!app.board.tracks.is_empty());
+        let before = app.board.clone();
+        let report = app.route_with_placement(1, &["R1"]).unwrap();
+        assert_eq!(report["moved"], json!([]));
+        assert_eq!(app.board, before);
     }
 
     /// ★ The command does the same and accepts it, and says what it did.

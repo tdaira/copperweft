@@ -254,6 +254,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board lock <name>…` / `board unlock <name>…` | Locks or unlocks by name: `track#N`, `via#N`, `zone#N`, `net:<net>` (all of a net's tracks and vias), or a reference designator. **Locked tracks and vias survive `board unroute`** and follow a component that `board place` moves; a locked zone is neither removed nor replaced by a new plane |
 | `do P board connect <pin> <pin> [width]` | Joins two pins by name (on the top layer; the width is the rules' track width if not written. The router does not touch the result) |
 | `do P board route [rounds]` | Autoroutes what is left, then tidies, up to four times over (`rounds`: how many routing attempts each time, 8 if not written). Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
+| `do P board route [rounds] fast [refs...]` | Trial routing, 2 rounds by default, 8 negotiation iterations per grid, one pass, no final tidy. Respects role priorities and groups bus nets connecting the same devices. With explicit movable references (e.g. `board route 1 fast R8 C9`), compares the original layout with a second placement and rotation trial from the same starting copper. Reports accepted changes in `moved`. Locked and human-edited parts are rejected. Parts on pre-wired, manual or RF nets stay put. A trial can still have open nets and DRC errors. |
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
 | `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
@@ -357,7 +358,13 @@ the circuit** (see "Going back and forth between schematic and layout" above).
 3. `board spread` → `board antenna` (if needed) → `board zone` (the planes) → `board zone add`
    (a pour or an island, if the circuit calls for one) → `board tie` (if two nets are joined on purpose)
 4. `board connect` the tracks whose path carries meaning (RF tracks and the like)
-5. `board route`. If nets remain unrouted, look at where it is congested with
+5. For dense boards or BGAs, start with `board route 1 fast` and inspect the result.
+   When exploring placement, specify only parts whose position and orientation are free
+   **before routing them**. Keep connectors, mechanical features, crystals, decoupling,
+   RF and other layout-critical parts fixed. A second trial can double search time.
+   Grouping a bus does not guarantee length matching or differential impedance.
+   Finish with `board route` for remaining connections or `board tidy` if already routed,
+   then `board check`. If nets remain unrouted, look at where it is congested with
    `board png --around`, fix the positions and route again. **The autorouted tracks that
    `board place` discards are only those of the nets that have a pin of a moved component**
    (`moved` and `dropped_tracks` in the reply). The tracks of the other nets remain, so check

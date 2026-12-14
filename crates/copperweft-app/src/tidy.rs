@@ -34,9 +34,9 @@
 //! a person's tracks, the path itself means something).
 
 use crate::route_progress::Stage;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use copperweft_geom::{Aabb, Point};
+use copperweft_geom::Point;
 use copperweft_model::{Author, Track};
 use copperweft_units::Nm;
 use serde_json::{Value, json};
@@ -137,60 +137,6 @@ fn bends(tracks: &BTreeMap<u64, Vec<Point>>) -> usize {
 }
 
 impl App {
-    /// The check counts without the zones.
-    fn tidy_score(&self) -> Score {
-        let mut items = copperweft_drc::items(
-            &self.board,
-            &self.board.netlist,
-            &copperweft_drc::BoardItems::default(),
-        );
-        items.retain(|item| item.kind != copperweft_rules::ItemKind::Zone);
-        let rules = self.rules.ruleset(&self.board.netlist);
-        let outline = copperweft_drc::BoardOutline::new(self.board.outline.clone());
-        let report = copperweft_drc::check(
-            &copperweft_drc::DrcInput::new(&items, &rules, self.board.stackup.copper_count())
-                .with_outline(&outline),
-        );
-        Score {
-            errors: report.errors().count(),
-            unrouted: copperweft_drc::ratsnest_of_all_copper(&items).len(),
-            warnings: report.warnings().count(),
-        }
-    }
-
-    /// [`Self::tidy_score`] of what moving one track can change: the copper within reach of
-    /// `area` (where the track is and where it would be), and all of the track's own net.
-    ///
-    /// **The same counts go up or down as on the whole board.** A track moved comes too
-    /// close only to what is beside it, and breaks only its own net's connection; every
-    /// other violation and every other open connection is there before and after. Checking
-    /// the whole board for each candidate shape is the number of bends times the size of
-    /// the board, which does not finish on a board of a hundred nets.
-    fn tidy_score_near(&self, net: copperweft_model::NetId, area: Aabb) -> Score {
-        let Some(name) = self.board.netlist.get(net).map(|net| net.name.as_str()) else {
-            return self.tidy_score();
-        };
-        let mut items = copperweft_drc::items(
-            &self.board,
-            &self.board.netlist,
-            &copperweft_drc::BoardItems::default()
-                .of_net(name)
-                .and_within(area),
-        );
-        items.retain(|item| item.kind != copperweft_rules::ItemKind::Zone);
-        let rules = self.rules.ruleset(&self.board.netlist);
-        let outline = copperweft_drc::BoardOutline::new(self.board.outline.clone());
-        let report = copperweft_drc::check(
-            &copperweft_drc::DrcInput::new(&items, &rules, self.board.stackup.copper_count())
-                .with_outline(&outline),
-        );
-        Score {
-            errors: report.errors().count(),
-            unrouted: copperweft_drc::ratsnest_of_all_copper(&items).len(),
-            warnings: report.warnings().count(),
-        }
-    }
-
     /// The copper of one net as the checks see it, zones included.
     fn items_of(&self, net: Option<copperweft_model::NetId>) -> Vec<copperweft_drc::DrcItem> {
         let Some(name) = net
@@ -216,10 +162,7 @@ impl App {
     /// board. The whole board is still checked once at the end, and everything put back if it got worse.
     fn prune_score(&self, net: Option<copperweft_model::NetId>) -> (usize, usize) {
         let items = self.items_of(net);
-        (
-            copperweft_drc::ratsnest_of_all_copper(&items).len(),
-            copperweft_drc::unconnected(&items).len(),
-        )
+        copperweft_drc::connectivity_counts(&items)
     }
 
     /// [`Self::prune_score`] and [`Self::firm_unrouted`] together: what a removal must not make worse.
@@ -268,7 +211,7 @@ impl App {
                 via.diameter = hair;
             }
         }
-        let unrouted = copperweft_drc::ratsnest_of_all_copper(&self.items_of(net)).len();
+        let unrouted = copperweft_drc::connectivity_counts(&self.items_of(net)).0;
         for (id, width) in widths {
             if let Some(track) = self.board.tracks.get_mut(id) {
                 track.width = width;
@@ -346,14 +289,18 @@ impl App {
             BTreeMap::new();
         let (mut removed_tracks, mut removed_vias, mut trimmed) = (0usize, 0usize, 0usize);
         let mut trimmed_ids: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
+        // Until the final refill every prune decision reads just its own net.
+        // Revisit only nets that changed in the preceding sweep.
+        let mut revisit: Option<BTreeSet<_>> = None;
         loop {
-            let mut changed = false;
+            let active = |net| revisit.as_ref().is_none_or(|nets| nets.contains(&net));
+            let mut changed = BTreeSet::new();
             // 1. Tracks whose removal does not change connectivity. **Longest first** (of a loop, the shorter one stays)
             let mut ids: Vec<(Nm, copperweft_model::TrackId)> = self
                 .board
                 .tracks
                 .iter()
-                .filter(|(_, track)| machine(track))
+                .filter(|(_, track)| machine(track) && active(track.net))
                 .map(|(id, track)| (length(&track.points), *id))
                 .collect();
             ids.sort_by_key(|(long, id)| (std::cmp::Reverse(*long), id.raw()));
@@ -374,7 +321,7 @@ impl App {
                     standing.insert(net, kept);
                     removed_tracks += 1;
                     trimmed_ids.remove(&id.raw());
-                    changed = true;
+                    changed.insert(net);
                 } else {
                     self.board.tracks.insert_with_id(*id, track);
                 }
@@ -384,7 +331,7 @@ impl App {
                 .board
                 .tracks
                 .iter()
-                .filter(|(_, track)| machine(track))
+                .filter(|(_, track)| machine(track) && active(track.net))
                 .map(|(id, _)| *id)
                 .collect();
             let total = ids.len();
@@ -476,7 +423,7 @@ impl App {
                             break;
                         }
                         trimmed_ids.insert(id.raw());
-                        changed = true;
+                        changed.insert(net);
                     }
                 }
             }
@@ -486,7 +433,9 @@ impl App {
                 .vias
                 .iter()
                 .filter(|(_, via)| {
-                    via.provenance.author == Author::AutoRoute && !via.provenance.locked
+                    active(via.net)
+                        && via.provenance.author == Author::AutoRoute
+                        && !via.provenance.locked
                 })
                 .map(|(id, _)| *id)
                 .collect();
@@ -507,14 +456,15 @@ impl App {
                 if let Some(kept) = self.prunes(net, before) {
                     standing.insert(net, kept);
                     removed_vias += 1;
-                    changed = true;
+                    changed.insert(net);
                 } else {
                     self.board.vias.insert_with_id(id, via);
                 }
             }
-            if !changed {
+            if changed.is_empty() {
                 break;
             }
+            revisit = Some(changed);
         }
         trimmed += trimmed_ids.len();
 
@@ -679,17 +629,18 @@ impl App {
         };
         let bends_before = bends(&shape(self));
 
-        // How far a track's neighbourhood reaches: further than any clearance a rule asks for
-        let reach = Nm::new(3_000_000);
-        let around = |shapes: [&[Point]; 2], width: Nm| -> Aabb {
-            shapes
-                .iter()
-                .flat_map(|points| points.iter())
-                .fold(Aabb::EMPTY, |bounds, at| {
-                    bounds.union(Aabb::from_corners(*at, *at))
-                })
-                .inflated(reach + width / 2)
-        };
+        // A rejoin never leaves the original path's bounding box. Cache the
+        // other copper for the duration of one track, keeping its entire net
+        // for connectivity and the rule clearance on its layer for geometry.
+        let rules = self.rules.ruleset(&self.board.netlist);
+        let outline = copperweft_drc::BoardOutline::new(self.board.outline.clone());
+        let layers = self.board.stackup.copper_count();
+        let reach =
+            copperweft_drc::max_clearance(&copperweft_drc::DrcInput::new(&[], &rules, layers));
+        let mut copper =
+            copperweft_drc::items(&self.board, &self.board.netlist, &Default::default());
+        copper.retain(|item| item.kind != copperweft_rules::ItemKind::Zone);
+        let mut bounds: Vec<_> = copper.iter().map(copperweft_drc::DrcItem::aabb).collect();
         // The fixed tracks and their new shapes
         let mut tidied: BTreeMap<u64, Vec<Point>> = BTreeMap::new();
         for (index, raw) in original.keys().enumerate() {
@@ -705,35 +656,70 @@ impl App {
             if plain.len() >= 2 {
                 now = plain;
             }
-            let (net, width) = match self.board.tracks.get(id) {
-                Some(track) => (track.net, track.width),
-                None => continue,
+            if now.len() <= 2 && now == first {
+                continue;
+            }
+            let Some(slot) = copper
+                .iter()
+                .position(|item| item.reference == copperweft_drc::ItemRef::Track(*raw))
+            else {
+                continue;
             };
-            // Until no candidate can be taken
+            let own = &copper[slot];
+            let area = bounds[slot].inflated(reach + original[raw].width);
+            let mut nearby: Vec<_> = copper
+                .iter()
+                .zip(&bounds)
+                .filter(|(item, bb)| {
+                    item.net == own.net || (bb.intersects(area) && item.shares_layer(own).is_some())
+                })
+                .map(|(item, _)| item.clone())
+                .collect();
+            let Some(at) = nearby
+                .iter()
+                .position(|item| item.reference == own.reference)
+            else {
+                continue;
+            };
+            let score = |items: &mut [copperweft_drc::DrcItem], path: &[Point]| {
+                items[at].path = path.to_vec();
+                items[at].shape = copperweft_geom::stroke_open(
+                    path,
+                    original[raw].width,
+                    copperweft_geom::CapStyle::Round,
+                );
+                let report = copperweft_drc::check(
+                    &copperweft_drc::DrcInput::new(items, &rules, layers).with_outline(&outline),
+                );
+                Score {
+                    errors: report.errors().count(),
+                    warnings: report.warnings().count(),
+                    unrouted: copperweft_drc::connectivity_counts(items).0,
+                }
+            };
+            let mut before = None;
             'again: loop {
                 for made in candidates(&now) {
                     self.route_reporter
                         .step(Stage::Bends, index, original.len());
-                    // Both shapes are judged over the same neighbourhood: the one that
-                    // holds the track as it is and as it would be
-                    let area = around([&now, &made], width);
-                    let score_of = |app: &App| match net {
-                        Some(net) => app.tidy_score_near(net, area),
-                        None => app.tidy_score(),
-                    };
-                    if let Some(track) = self.board.tracks.get_mut(id) {
-                        track.points.clone_from(&now);
-                    }
-                    let before = score_of(self);
-                    if let Some(track) = self.board.tracks.get_mut(id) {
-                        track.points.clone_from(&made);
-                    }
-                    if score_of(self).no_worse_than(before) {
+                    let previous = *before.get_or_insert_with(|| score(&mut nearby, &now));
+                    let after = score(&mut nearby, &made);
+                    if after.no_worse_than(previous) {
                         now = made;
+                        before = Some(after);
                         continue 'again;
                     }
                 }
                 break;
+            }
+            if now != first {
+                copper[slot].path.clone_from(&now);
+                copper[slot].shape = copperweft_geom::stroke_open(
+                    &now,
+                    original[raw].width,
+                    copperweft_geom::CapStyle::Round,
+                );
+                bounds[slot] = copper[slot].aabb();
             }
             if let Some(track) = self.board.tracks.get_mut(id) {
                 track.points.clone_from(&now);

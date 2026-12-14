@@ -676,15 +676,26 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             app.connect_pins(from, to, width)?
         }
         ["route", rest @ ..] => {
-            let rounds = match rest {
-                [] => 8,
-                [rounds] => rounds
-                    .parse::<usize>()
-                    .map_err(|why| vec![format!("rounds {rounds}: {why}")])?,
-                _ => return fail("board route [rounds]"),
+            let (budget, fast, movable) = match rest {
+                [] => (None, false, &[][..]),
+                ["fast", refs @ ..] => (None, true, refs),
+                [n, "fast", refs @ ..] => (Some(n), true, refs),
+                [n] => (Some(n), false, &[][..]),
+                _ => return fail("board route [rounds] [fast [refs...]]"),
             };
+            let rounds = budget
+                .map(|n| {
+                    n.parse::<usize>()
+                        .map_err(|why| vec![format!("rounds {n}: {why}")])
+                })
+                .transpose()?
+                .unwrap_or(if fast { 2 } else { 8 });
             app.route_reporter.start(project);
-            app.route_all(rounds)
+            if movable.is_empty() {
+                app.route_all(rounds, fast)
+            } else {
+                app.route_with_placement(rounds, movable)?
+            }
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
