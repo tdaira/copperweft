@@ -297,7 +297,8 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
                 options.mask_expansion,
                 copperweft_geom::JoinStyle::CLEARANCE,
             );
-            let on_top = component.side == copperweft_model::Side::Top;
+            // The side the pad is on, which is not always the component's
+            let on_top = pad_on_layer(component.side, pad, CopperLayer::TOP, &board.stackup);
             let through = matches!(pad.kind, copperweft_model::PadKind::ThroughHole { .. });
             // **A through-hole pad is open on both sides.** It has copper on both, and it
             // is soldered from the side opposite the component: with the opening on the
@@ -474,17 +475,11 @@ fn pad_on_layer(
     layer: CopperLayer,
     stackup: &Stackup,
 ) -> bool {
-    match pad.kind {
-        copperweft_model::PadKind::ThroughHole { .. } => true,
-        _ => {
-            layer
-                == if side == copperweft_model::Side::Top {
-                    CopperLayer::TOP
-                } else {
-                    stackup.bottom()
-                }
-        }
-    }
+    // **The pad's own side, seen from the component's.** A footprint may have
+    // surface pads on the side opposite its body (the contacts of an edge clip are on
+    // both faces): written on the component's side, they were missing from the other
+    // face's copper and doubled on this one.
+    pad.copper_layers(stackup, side).contains(&layer)
 }
 
 #[cfg(test)]
@@ -684,6 +679,53 @@ mod tests {
             let sheet = crate::gerber::read_layer(&files[name]).expect(name);
             assert!(!sheet.primitives.is_empty(), "{name} has no copper at all");
         }
+    }
+
+    /// **A pad on the far side of its footprint is written on that side.** The contacts
+    /// of an edge clip are on both faces of the board; the ones on the back were written
+    /// on the front, and a track that ended on one ended on nothing.
+    #[test]
+    fn a_pad_on_the_other_side_of_its_footprint_is_on_that_side() {
+        let count = |board: &Board| -> Vec<usize> {
+            let files = package(board, &ExportOptions::default()).expect("output");
+            [
+                "copper_top_l1.gbr",
+                "copper_bottom_l4.gbr",
+                "soldermask_top.gbr",
+                "soldermask_bottom.gbr",
+                "solderpaste_top.gbr",
+                "solderpaste_bottom.gbr",
+            ]
+            .iter()
+            .map(|name| {
+                crate::gerber::read_layer(&files[*name])
+                    .expect(name)
+                    .primitives
+                    .len()
+            })
+            .collect()
+        };
+        let before = count(&a_board());
+        let mut board = a_board();
+        let mut contact = Footprint::new("CONTACT");
+        let mut pad = Pad::smd(
+            "1",
+            PadShape::Rect {
+                width: mmv("1"),
+                height: mmv("1"),
+            },
+            p("0", "0"),
+        );
+        pad.side = copperweft_model::Side::Bottom;
+        contact.pads.push(pad);
+        let contact = board.footprints.insert(contact);
+        board
+            .components
+            .insert(Component::new("J1", contact, p("-5", "-5")));
+        let after = count(&board);
+        // One more piece on each of the bottom sheets, none on the top ones
+        let more: Vec<usize> = after.iter().zip(&before).map(|(a, b)| a - b).collect();
+        assert_eq!(more, [0, 1, 0, 1, 0, 1]);
     }
 
     /// **No paste on through holes.** The solder would fall into the hole.
