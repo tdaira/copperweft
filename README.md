@@ -305,10 +305,11 @@ Astra uses `codex exec` and your local Codex login. On macOS Copperweft prefers
 the CLI bundled with ChatGPT in /Applications. Otherwise it uses `codex` on PATH.
 The app does not pass OPENAI_API_KEY or CODEX_API_KEY to this command. The
 session runs in the adjacent `ai-work` folder with workspace-write sandboxing.
-Shell network access is disabled by default. To allow outbound connections for
-all commands in Astra sessions, including datasheet downloads and URL imports,
-launch Copperweft with `COPPERWEFT_ASTRA_NETWORK=1`. Only enable this for trusted
-projects. Otherwise provide datasheets and library files locally.
+Astra shell commands have outbound network access by default, including for
+datasheet downloads and URL imports. This applies to all shell commands in
+the session. For offline work, launch Copperweft with
+`COPPERWEFT_ASTRA_NETWORK=0` and provide files locally. Leaving the variable
+unset or setting it to `1` enables access. Other values disable it.
 The project and its library are added as writable directories. Use a separate
 folder for each design when you want independent libraries and work files.
 The project backup does not include the adjacent library or work files.

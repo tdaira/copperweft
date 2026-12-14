@@ -532,6 +532,10 @@ fn run(
     }
 }
 
+fn astra_network(setting: Option<&std::ffi::OsStr>) -> bool {
+    setting.is_none_or(|value| value == "1")
+}
+
 fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
     configured
         .filter(|p| !p.is_empty())
@@ -654,9 +658,8 @@ impl App {
             &tool,
             !astra && custom.is_none(),
         );
-        let network = astra
-            && std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref()
-                == Some(std::ffi::OsStr::new("1"));
+        let network =
+            astra && astra_network(std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref());
         if astra {
             if !network {
                 text.push_str("\nShell network access is disabled. Skip fetch and URL imports. Use local files or available search tools. Report missing datasheets and ask for them before relying on unverified pinouts.\n");
@@ -1409,7 +1412,7 @@ mod tests {
         let library = Path::new("/parts/library");
         let cmd = command(
             Provider::Astra,
-            true,
+            astra_network(None),
             Some(&["other".to_owned()]),
             project,
             library,
@@ -1428,9 +1431,11 @@ mod tests {
             assert!(args.contains(&std::ffi::OsStr::new(value)));
         }
         assert!(!args.contains(&std::ffi::OsStr::new("/boards")));
+        assert!(astra_network(Some("1".as_ref())));
+        assert!(!astra_network(Some("invalid".as_ref())));
         let offline = command(
             Provider::Astra,
-            false,
+            astra_network(Some("0".as_ref())),
             None,
             project,
             library,
