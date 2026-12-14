@@ -652,6 +652,33 @@ fn fanout_is_saved_once_or_not_at_all() {
 }
 
 #[test]
+fn load_and_fabrication_rules_survive_reopening() {
+    let project = with_board("load-rules");
+    let spec = json!({"loads":{"VDD":{"milliamps":1200,"rise_c":10}},
+        "fab":{"auto_via_spans":[[1,2],[2,3]],"min_via_to_track":"0.21mm","filled_capped_vias":true,"min_via_to_mask":"0.12mm","enig_up_to":"0.25mm"}});
+    let path = written(&project, "loads.json", &spec);
+    tool(&project, &["board", "rules", &path]);
+    let app = App::open(Some(project.clone()), false);
+    assert_eq!(app.rules.fab.auto_via_spans, [[1, 2], [2, 3]]);
+    assert_eq!(app.rules.fab.min_via_to_track, mmv("0.21"));
+    assert_eq!(app.rules.fab.min_via_to_mask, mmv("0.12"));
+    assert!(app.rules.fab.filled_capped_vias);
+    assert_eq!(app.rules.loads["VDD"].milliamps.get(), 1200);
+    for bad in [
+        json!({"fab":{"min_via_to_mask":"-0.01mm"}}),
+        json!({"fab":{"auto_via_spans":[[1,99]]}}),
+        json!({"loads":{"DOES_NOT_EXIST":{"milliamps":1,"rise_c":10}}}),
+    ] {
+        let invalid = written(&project, "invalid.json", &bad);
+        assert!(try_tool(&project, &["board", "rules", &invalid]).is_err());
+    }
+    let before = tool(&project, &["status"]);
+    let _ = tool(&project, &["board", "signal", "1", "VDD"]);
+    let _ = tool(&project, &["board", "impedance", "1", "0.12", "0.1"]);
+    assert_eq!(before, tool(&project, &["status"]));
+}
+
+#[test]
 fn a_thin_stack_keeps_layer_count_and_rejects_bad_thicknesses() {
     let project = with_board("thin-board");
     let mut spec = json!({"copper":["0.035mm","0.018mm","0.018mm","0.035mm"],"dielectrics":["0.1mm","0.6mm","0.1mm"],"finish":"enig"});
@@ -713,5 +740,17 @@ fn the_window_edits_the_stack_and_previews_fanout_before_one_undoable_change() {
     assert!(window.click_text(&mut app, "Accept"));
     assert_eq!(counts(&app), (before.0 + 1, before.1 + 1));
     app.editor.undo(&mut app.board);
+    assert_eq!(counts(&app), before);
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Signal & power"));
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Estimate impedance"));
+    window.settle(&mut app);
+    assert!(
+        window
+            .texts()
+            .iter()
+            .any(|s| s.contains("differential_ohms"))
+    );
     assert_eq!(counts(&app), before);
 }

@@ -222,6 +222,13 @@ fn is_zero_angle(a: &Angle) -> bool {
 }
 
 impl Pad {
+    /// Default expansion of each solder mask aperture in fabrication output.
+    pub const DEFAULT_MASK_EXPANSION: Nm = Nm::new(50_000);
+
+    pub fn mask_margin(&self) -> Nm {
+        self.mask_expansion.unwrap_or(Self::DEFAULT_MASK_EXPANSION)
+    }
+
     pub fn smd(name: impl Into<String>, shape: PadShape, at: Point) -> Self {
         Self {
             name: name.into(),

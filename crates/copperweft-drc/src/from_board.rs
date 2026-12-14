@@ -152,6 +152,16 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             )
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
+            item.mask_expansion = pad.mask_margin();
+            if let Some(diameter) = pad.kind.drill() {
+                item.hole = Some(crate::Hole {
+                    at: placement.apply(pad.at),
+                    diameter,
+                    plated: pad.kind.is_connectable(),
+                });
+            } else if let copperweft_model::PadShape::Circle { diameter } = pad.shape {
+                item.round_smd = Some((diameter, board.stackup.finish));
+            }
             if let Some((net, role, connectivity)) =
                 by_pin.get(&(component.reference.clone(), pad.name.clone()))
             {
@@ -244,6 +254,12 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
                 options.arc_tolerance,
             )),
         ]);
+        item.width = Some(via.diameter);
+        item.hole = Some(crate::Hole {
+            at: via.at,
+            diameter: via.drill,
+            plated: true,
+        });
         if let Some((net, role, connectivity)) = net_of(via.net) {
             item = tag(item, &net, role, connectivity);
         }

@@ -204,12 +204,19 @@ fn filled_mm2(zone: &Zone) -> f64 {
 /// from the fab not working, or is not what was drawn — a track outside the
 /// outline is milled away. Unrouted connections do not stop it (output is
 /// sometimes wanted midway).
-pub(crate) const FAB_STOPPERS: [&str; 5] = [
+pub(crate) const FAB_STOPPERS: [&str; 12] = [
     "clearance",
     "keepout",
     "edge_clearance",
     "fab_track_width",
     "fab_clearance",
+    "hole_size",
+    "hole_to_hole",
+    "annular_width",
+    "via_to_track",
+    "via_in_pad",
+    "via_to_mask",
+    "fab_finish",
 ];
 
 /// What a board without an outline is blocked by, in the list of [`fab_blockers`].
@@ -649,7 +656,10 @@ impl App {
         }
         copperweft_fab::export::write_package(
             &self.board,
-            &copperweft_fab::export::ExportOptions::default(),
+            &copperweft_fab::export::ExportOptions {
+                filled_capped_vias: self.rules.fab.filled_capped_vias,
+                ..Default::default()
+            },
             dir,
         )
         .map_err(FabRefusal::Write)
@@ -719,6 +729,77 @@ mod tests {
         netlist.add(Net::new("GND"));
         app.board.netlist = netlist;
         app
+    }
+
+    #[test]
+    fn channel_route_connects_and_preserves_existing_copper() {
+        let mut app = board();
+        app.set_layer_count(2).map_err(|e| e.lines()).unwrap();
+        assert!(app.route_channels().is_err());
+        app.set_layer_count(4).map_err(|e| e.lines()).unwrap();
+        let check = app.route_channels().unwrap();
+        assert_eq!(check["unrouted"], 0);
+        assert_eq!(check["drc_errors"], 0);
+        let count = app.board.tracks.len();
+        assert!(count > 0);
+        assert!(app.route_channels().is_err());
+        assert!(app.build_recipe(std::path::Path::new("."), "a64").is_err());
+        assert_eq!(count, app.board.tracks.len());
+    }
+
+    #[test]
+    fn open_drills_respect_pad_and_mask_even_on_their_own_net() {
+        use copperweft_model::Via;
+        // A ends at -4.6. With 0.15 radius, 0.05 expansion and 0.05
+        // clearance, the first legal centre is -4.35.
+        for (x, expected) in [
+            ("-5", "via_in_pad"),
+            ("-4.46", "via_in_pad"),
+            ("-4.36", "via_to_mask"),
+            ("-4.35", ""),
+        ] {
+            let mut app = board();
+            let net = app.net_named("N1").unwrap();
+            let via =
+                Via::through(pt(x, "0"), mmv("0.6"), mmv("0.3"), &app.board.stackup).with_net(net);
+            app.board.add_via(via);
+            let blockers = app.board_check()["fab_blocked_by"].clone();
+            if expected.is_empty() {
+                assert_eq!(blockers, json!([]));
+            } else {
+                assert_eq!(blockers, json!([{"rule":expected,"count":1}]));
+                assert!(app.fab_refusal().is_some());
+            }
+            app.rules.fab.filled_capped_vias = true;
+            assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+        }
+    }
+
+    #[test]
+    fn buried_vias_miss_surface_pads_and_filling_never_waives_a_short() {
+        use copperweft_model::Via;
+        let mut app = board();
+        let net = app.net_named("N2").unwrap();
+        let mut via = Via::new(
+            pt("-5", "0"),
+            mmv("0.6"),
+            mmv("0.3"),
+            CopperLayer(1),
+            CopperLayer(2),
+        )
+        .with_net(net);
+        app.board.add_via(via.clone());
+        assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+        app.board.vias.retain(|_, _| false);
+        via.from = CopperLayer(0);
+        app.board.add_via(via);
+        app.rules.fab.filled_capped_vias = true;
+        assert!(
+            !app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 
     fn zone_spec(text: &str) -> ZoneSpec {

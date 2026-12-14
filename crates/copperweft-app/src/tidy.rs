@@ -632,7 +632,7 @@ impl App {
         // A rejoin never leaves the original path's bounding box. Cache the
         // other copper for the duration of one track, keeping its entire net
         // for connectivity and the rule clearance on its layer for geometry.
-        let rules = self.rules.ruleset(&self.board.netlist);
+        let rules = self.rules.board_rules(&self.board);
         let outline = copperweft_drc::BoardOutline::new(self.board.outline.clone());
         let layers = self.board.stackup.copper_count();
         let reach =

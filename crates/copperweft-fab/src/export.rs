@@ -44,17 +44,19 @@ pub struct ExportOptions {
     /// The date, so that the output is reproducible.
     pub creation_date: Option<String>,
     pub title: String,
+    pub filled_capped_vias: bool,
 }
 
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
-            mask_expansion: Nm::new(50_000),
+            mask_expansion: copperweft_model::Pad::DEFAULT_MASK_EXPANSION,
             arc_tolerance: Nm::new(1_000),
             silk_height: Nm::new(800_000),
             silk_width: Nm::new(120_000),
             creation_date: None,
             title: "Copperweft".into(),
+            filled_capped_vias: false,
         }
     }
 }
@@ -235,7 +237,7 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             };
             let placement = component.transform();
             for pad in &footprint.pads {
-                if !pad_on_layer(component.side, pad, *layer, stackup) {
+                if !pad.copper_layers(stackup, component.side).contains(layer) {
                     continue;
                 }
                 sheet.push(Primitive::Region {
@@ -294,10 +296,10 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             );
             let opening = copperweft_geom::offset(
                 std::slice::from_ref(&copper),
-                options.mask_expansion,
+                pad.mask_expansion.unwrap_or(options.mask_expansion),
                 copperweft_geom::JoinStyle::CLEARANCE,
             );
-            let on_top = component.side == copperweft_model::Side::Top;
+            let on_top = component.side == pad.side;
             let through = pad.kind.drill().is_some();
             // **A through-hole pad is open on both sides.** It has copper on both, and it
             // is soldered from the side opposite the component: with the opening on the
@@ -435,6 +437,9 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     }
     out.insert("board.gbrjob".into(), write_job(&job));
 
+    if options.filled_capped_vias {
+        out.insert("copperweft-via-process.txt".into(), "REQUIRED: Fill and copper-cap all vias, including via-in-pad. Confirm this process with the fabricator before production.\n".into());
+    }
     Ok(out)
 }
 
@@ -456,7 +461,8 @@ pub fn write_package(
             let name = entry.file_name().to_string_lossy().into_owned();
             let ours = (name.starts_with("copper_") && name.ends_with(".gbr"))
                 || (name.starts_with("drill_") && name.ends_with(".xln"))
-                || name == "PnP_bottom.txt";
+                || name == "PnP_bottom.txt"
+                || name == "copperweft-via-process.txt";
             if ours && !files.contains_key(&name) {
                 std::fs::remove_file(entry.path()).map_err(err)?;
             }
@@ -472,30 +478,6 @@ pub fn write_package(
 
 fn err(why: impl std::fmt::Display) -> String {
     why.to_string()
-}
-
-/// Whether this pad's copper is on this layer.
-///
-/// **A through-hole pad is on every layer.** If it were on one side only,
-/// copper that should be connected on the back would vanish from the output.
-fn pad_on_layer(
-    side: copperweft_model::Side,
-    pad: &copperweft_model::Pad,
-    layer: CopperLayer,
-    stackup: &Stackup,
-) -> bool {
-    match pad.kind {
-        copperweft_model::PadKind::ThroughHole { .. } => true,
-        copperweft_model::PadKind::NonPlated { .. } => false,
-        _ => {
-            layer
-                == if side == copperweft_model::Side::Top {
-                    CopperLayer::TOP
-                } else {
-                    stackup.bottom()
-                }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -616,6 +598,7 @@ mod tests {
             "copper_inner_l5.gbr",
             "drill_1_6.xln",
             "PnP_bottom.txt",
+            "copperweft-via-process.txt",
             "notes.txt",
         ] {
             std::fs::write(dir.join(name), "left by an earlier export").expect("writes");

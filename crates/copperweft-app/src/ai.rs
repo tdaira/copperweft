@@ -301,7 +301,7 @@ pub(crate) fn brief(
          step you take on screen, together with what you say and each command you run. \
          If they think it is not going well, they stop you partway.\n\
          - Before a step that takes a while, say in one short line what you are about to do\n\
-         - Proceed in small steps (place → look at the picture → route). Do not bundle everything into one long step\n\
+         - Proceed in small steps (place → look at the picture → route). An installed board build recipe may run as a single step\n\
          - Do not rebuild anything you were not asked to. Leave components the person moved earlier and tracks the person drew \
          as they are unless instructed otherwise\n\
          - If a tool refuses with \"someone else rewrote it\", read the current state again \
@@ -312,7 +312,13 @@ pub(crate) fn brief(
          - Guide: `{tool} guide` {guide}\n\n\
          {limits}\
          Put dimension tables and circuit files (JSON) in `{work}`.\n\
-         Start by looking at the current state with `status`.\n\
+         Start by looking at the current state with `status`. \
+         On an empty project with a64_recipe_available=true, for an A64 touchscreen phone like the original \
+         (215 parts, 197 nets, 62 x 48 mm, 12 layers), use `board build a64` first unless requirements conflict. \
+         Never enable filled_capped_vias without explicit user approval. If A64 escape fails with open vias, \
+         explain the need for a different layout or a confirmed filled and copper-capped process. \
+         This reuses the local circuit and placement and computes new copper. Skip part sourcing for this regeneration. \
+         Verify with `circuit erc` and `board check`, report warnings and unconnected pins. Never reroute a completed build.\n\
          What the person checks: {check}\n",
         label = page.label(),
         key = page.key(),
@@ -621,7 +627,7 @@ impl App {
                 "\nUse the Copperweft CLI for every design change. Execute the requested design. \
                  Quote all paths. Write intermediate files in the current ai-work directory. \
                  Do not run nested AI commands. Run circuit erc and, when there is a board, \
-                 board check --all. Report results and remaining work in the user's language.\n",
+                 board check. Use --all for detailed diagnostics as needed. Report results and remaining work in the user's language.\n",
             );
         }
         let command = command(
@@ -1229,6 +1235,11 @@ mod tests {
             false,
         );
         assert!(!other.contains("What you can run"), "{other}");
+        for prompt in [&text, &other] {
+            assert!(
+                prompt.contains("a64_recipe_available=true") && prompt.contains("board build a64")
+            );
+        }
         // Only the default command has the guide in its system prompt
         assert!(
             text.contains("`/bin/copperweft-app guide` (the same text is in the system prompt)"),

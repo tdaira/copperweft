@@ -28,7 +28,7 @@ use crate::design::Page;
 /// and of `board` both say it.
 const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
-     ties / lock / unlock / connect / route / unroute / fanout / via / track / remove / copper / \
+     ties / lock / unlock / connect / build / route / unroute / signal / impedance / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
@@ -399,6 +399,8 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
         ["status"] => {
             let mut app = open(project)?;
             let mut reply = status(&mut app);
+            reply["a64_recipe_available"] =
+                json!(crate::channels::recipe_path(library_root, "a64").is_ok());
             // Not fatal, and nothing is updated: the names are for the reader to act on
             reply["footprints_differ_from_library"] = json!(
                 crate::sheet_edit::footprints_differing_from_library(&app.board, library_root)
@@ -527,7 +529,7 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
                 "status": app.status,
             }))
         }
-        ["board", rest @ ..] => board(project, rest),
+        ["board", rest @ ..] => board(project, library_root, rest),
         // The files a board house is sent. Refused while a short or a keepout violation remains
         ["fab", folder] => {
             let mut app = open(project)?;
@@ -558,9 +560,13 @@ fn show_tab(app: &mut App, name: &str) -> Result<(), Vec<String>> {
 }
 
 /// The board commands.
-fn board(project: &Path, words: &[&str]) -> Outcome {
+fn board(project: &Path, library_root: &Path, words: &[&str]) -> Outcome {
     let mut app = open(project)?;
     let result = match words {
+        ["build", name] => {
+            app.route_reporter.start(project);
+            app.build_recipe(library_root, name)?
+        }
         ["outline", width, height] => app.set_outline(length(width)?, length(height)?)?,
         ["outline", path] => {
             let spec: crate::board_tools::OutlineSpec = read_json(path)?;
@@ -612,6 +618,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                     .map(|layer| json!({
                         "name": layer.name,
                         "thickness": layer.thickness.to_string(),
+                        "epsilon_r": layer.epsilon_r,
                     }))
                     .collect::<Vec<_>>(),
             }));
@@ -626,10 +633,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             let spec: crate::layout::StackSpec = read_json(path)?;
             app.set_stack_spec(spec)?
         }
-        ["rules", path] => {
-            let spec: crate::layout::RulesSpec = read_json(path)?;
-            app.set_rules(&spec)
-        }
+        ["rules", path] => app.set_rules(&read_json(path)?)?,
         ["place", path] => {
             let spec: crate::layout::PlacementSpec = read_json(path)?;
             app.place_parts(&spec)?
@@ -675,6 +679,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             };
             app.connect_pins(from, to, width)?
         }
+        ["route", "channels"] => {
+            app.route_reporter.start(project);
+            app.route_channels()?
+        }
         ["route", "local", refs @ ..] => {
             app.route_reporter.start(project);
             let reply = app.route_local(refs)?;
@@ -707,6 +715,17 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
+        ["signal", radius, names @ ..] => return app.signal_report(names, length(radius)?),
+        ["impedance", layer, width, gap] => {
+            return crate::signal::impedance(
+                &app.board.stackup,
+                layer
+                    .parse()
+                    .map_err(|_| vec!["invalid layer".to_owned()])?,
+                length(width)?,
+                length(gap)?,
+            );
+        }
         ["fanout", path] => {
             let set = app.fanout_changes(read_json(path)?)?;
             let diff = copperweft_edit::diff(&app.board, &set);
@@ -714,7 +733,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                 .apply_changes(&mut app.board, &set)
                 .map_err(|why| vec![why.to_string()])?;
             app.refill_zones();
-            json!({"vias": diff.added_vias, "tracks": diff.added_tracks})
+            json!({"vias": diff.added_vias, "tracks": diff.added_tracks,"changes":set.len()})
         }
         ["via", x, y, net] => {
             app.add_via(copperweft_geom::Point::new(length(x)?, length(y)?), net)?
@@ -913,6 +932,7 @@ fn status(app: &mut App) -> Value {
         "vias": app.board.vias.len(),
         "zones": app.board.zones.len(),
         "has_outline": !app.board.outline.is_empty(),
+        "filled_capped_vias":app.rules.fab.filled_capped_vias,
     })
 }
 

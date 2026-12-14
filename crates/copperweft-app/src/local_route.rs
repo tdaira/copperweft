@@ -13,7 +13,7 @@ pub(crate) struct Region {
     pub nets: BTreeSet<NetId>,
 }
 
-struct Check {
+pub(crate) struct Check {
     opens: BTreeMap<String, usize>,
     bounds: BTreeMap<String, Aabb>,
     defects: Vec<copperweft_drc::Violation>,
@@ -22,7 +22,7 @@ struct Check {
 }
 
 impl Check {
-    fn of(app: &App) -> Self {
+    pub(crate) fn of(app: &App) -> Self {
         let (items, report) = app.drc_report();
         let mut bounds = BTreeMap::new();
         let mut roots: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
@@ -67,8 +67,11 @@ impl Check {
     // Like the global router, distinguish advisory warnings from errors.
     // For equal connectivity prefer fewer warnings before length or via count.
     fn improves(&self, old: &Self) -> bool {
-        self.cost < old.cost
-            && self.errors <= old.errors
+        self.cost < old.cost && self.preserves(old)
+    }
+
+    pub(crate) fn preserves(&self, old: &Self) -> bool {
+        self.errors <= old.errors
             && self
                 .opens
                 .iter()

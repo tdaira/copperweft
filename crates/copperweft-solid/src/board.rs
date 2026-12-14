@@ -294,7 +294,7 @@ fn openings(board: &Board, side: Side, options: &ExportOptions) -> Vec<Polygon> 
             let outline = Polygon::new(pad.outline_in_board(placement, ARC_TOLERANCE));
             open.extend(copperweft_geom::offset(
                 std::slice::from_ref(&outline),
-                options.mask_expansion,
+                pad.mask_expansion.unwrap_or(options.mask_expansion),
                 copperweft_geom::JoinStyle::CLEARANCE,
             ));
         }

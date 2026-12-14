@@ -1132,6 +1132,9 @@ impl App {
                 tr!("Minimum annular ring"),
                 tr!("Edge clearance"),
                 tr!("Hole-to-hole spacing"),
+                tr!("Via drill to track"),
+                tr!("ENIG for round pads ≤"),
+                tr!("Via drill to mask opening"),
             ];
             for ((name, text), limit) in names
                 .into_iter()
@@ -1140,6 +1143,10 @@ impl App {
             {
                 length_field_named(ui, name, 144.0, text, limit);
             }
+            ui.checkbox(
+                &mut fab.filled_capped_vias,
+                tr!("Filled and copper-capped vias (via-in-pad)"),
+            );
             let standard = copperweft_rules::FabProfile::default();
             let back = ui
                 .add_enabled(
@@ -1462,6 +1469,7 @@ impl App {
             }
         });
         self.fanout_panel(ui);
+        self.signal_panel(ui);
         if self.proposal.is_none() {
             return;
         }

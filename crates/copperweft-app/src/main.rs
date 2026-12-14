@@ -43,6 +43,7 @@ mod ai_steps;
 mod antenna;
 mod autoplace;
 mod board_tools;
+mod channels;
 mod chrome;
 mod circuit;
 mod cli;
@@ -63,6 +64,7 @@ mod propose;
 mod route_progress;
 mod share;
 mod sheet_edit;
+mod signal;
 #[cfg(test)]
 mod tests;
 mod theme;
@@ -195,7 +197,7 @@ struct App {
     rules: Rules,
     rule_text: [String; 4],
     /// The fabrication limits being typed, in the order of [`Rules::fab_limits`].
-    fab_text: [String; 6],
+    fab_text: [String; 9],
     /// The per-role clearance and track width being typed. Empty: the role
     /// has none of its own.
     role_text: std::collections::BTreeMap<copperweft_model::NetRole, [String; 2]>,
@@ -341,6 +343,7 @@ impl Proposal {
 /// on screen but tracks are still routed with the old one**. A person edits them in one place.
 #[derive(Debug, Clone, PartialEq)]
 struct Rules {
+    loads: std::collections::BTreeMap<String, copperweft_rules::Load>,
     clearance: Nm,
     track_width: Nm,
     via_diameter: Nm,
@@ -370,6 +373,7 @@ struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            loads: Default::default(),
             clearance: Nm::new(150_000),
             track_width: Nm::new(200_000),
             via_diameter: Nm::new(600_000),
@@ -464,13 +468,13 @@ impl Rules {
 
     /// The fabrication limits as the fields of the "Rules" tab show them, in
     /// the order of [`Self::fab_limits`].
-    fn fab_text(&self) -> [String; 6] {
+    fn fab_text(&self) -> [String; 9] {
         let mut fab = self.fab.clone();
         Self::fab_limits(&mut fab).map(|limit| millimetres(*limit))
     }
 
-    /// The six limits of a profile, in the order the window lists them.
-    fn fab_limits(fab: &mut copperweft_rules::FabProfile) -> [&mut Nm; 6] {
+    /// The limits of a profile, in the order the window lists them.
+    fn fab_limits(fab: &mut copperweft_rules::FabProfile) -> [&mut Nm; 9] {
         [
             &mut fab.min_track_width,
             &mut fab.min_clearance,
@@ -478,6 +482,9 @@ impl Rules {
             &mut fab.min_annular_ring,
             &mut fab.min_edge_clearance,
             &mut fab.min_hole_to_hole,
+            &mut fab.min_via_to_track,
+            &mut fab.enig_up_to,
+            &mut fab.min_via_to_mask,
         ]
     }
 
@@ -523,17 +530,14 @@ impl Rules {
     /// derived from net roles (`copperweft_rules::RolePolicy`).
     /// **The numbers on screen live on as the default class**, so nets with no role
     /// are checked with these values as before.
-    fn ruleset(&self, netlist: &copperweft_model::Netlist) -> copperweft_rules::RuleSet {
-        // **Build it from the saved form.** If the screen and saving took different paths,
-        // "fixed but not saved" and "saved but not in effect" would happen.
-        self.stored()
-            .resolve(netlist)
-            .unwrap_or_else(|_| copperweft_rules::RuleSet::new())
+    fn board_rules(&self, board: &Board) -> copperweft_rules::RuleSet {
+        self.stored().for_board(board).unwrap_or_default()
     }
 
     /// The form that can be saved.
     fn stored(&self) -> copperweft_rules::StoredRules {
         copperweft_rules::StoredRules {
+            loads: self.loads.clone(),
             default_class: copperweft_rules::NetClass::new(copperweft_rules::DEFAULT_CLASS)
                 .with_clearance(self.clearance)
                 .with_track_width(self.track_width)
@@ -551,6 +555,7 @@ impl Rules {
     fn from_stored(stored: &copperweft_rules::StoredRules) -> Self {
         let fallback = Self::default();
         Self {
+            loads: stored.loads.clone(),
             clearance: stored.default_class.clearance.unwrap_or(fallback.clearance),
             track_width: stored
                 .default_class
@@ -656,7 +661,7 @@ fn run_drc(
         &board.netlist,
         &copperweft_drc::BoardItems::default(),
     );
-    let rules = rules.ruleset(&board.netlist);
+    let rules = rules.board_rules(board);
     // **Pass the board outline.** Without it, the check of clearance to the board edge is skipped entirely
     // (the router avoids the edge, but nobody was looking at tracks and vias placed by name)
     let outline = copperweft_drc::BoardOutline::new(board.outline.clone());
@@ -716,7 +721,10 @@ fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
                         "keepout" => tr!("Keepout"),
                         "fab_track_width" => tr!("Fab minimum track width"),
                         "fab_clearance" => tr!("Fab minimum clearance"),
-                        _ => tr!("Board edge"),
+                        "edge_clearance" => tr!("Board edge"),
+                        "via_in_pad" => tr!("Via drill in SMD pad"),
+                        "via_to_mask" => tr!("Via drill to mask opening"),
+                        other => other,
                     };
                     tr!("{label} violations: {count}", label = label, count = *count)
                 }))
@@ -965,7 +973,7 @@ impl App {
         // falls just short for nets whose role gives them a wide clearance (power 0.2mm, RF 0.3mm),
         // and DRC reports a violation. Take the wider of the two, and add the amount by which
         // approximating circles with polygons cuts inward (a few µm).
-        let ruleset = self.rules.ruleset(&self.board.netlist);
+        let ruleset = self.rules.board_rules(&self.board);
         // Rules scoped to outer or inner layers ask which layer is the bottom one
         let layer_count = self.board.stackup.copper_count();
         let netlist = &self.board.netlist;
@@ -1055,6 +1063,9 @@ impl App {
                 }
             }
             for (_, via) in self.board.vias.iter() {
+                if !layers.iter().any(|&layer| via.connects(layer)) {
+                    continue;
+                }
                 let shape = copperweft_geom::Polygon::new(copperweft_model::circle_contour(
                     via.at,
                     via.diameter / 2,
@@ -1136,7 +1147,7 @@ impl App {
 
     // Ok(false) means an empty proposal. Errors cannot be fixed by shifting the grid.
     fn propose_phase(&mut self, phase: propose::Pass<'_>) -> Result<bool, ()> {
-        let rules = self.rules.ruleset(&self.board.netlist);
+        let rules = self.rules.board_rules(&self.board);
         match propose::propose_routes(
             &self.board,
             &self.board.netlist,
@@ -2606,7 +2617,7 @@ impl App {
                     .and_then(|net| self.board.netlist.get(net))
                     .and_then(|net| {
                         self.rules
-                            .ruleset(&self.board.netlist)
+                            .board_rules(&self.board)
                             .net_classes
                             .assigned_class(&net.name)
                             .map(str::to_owned)

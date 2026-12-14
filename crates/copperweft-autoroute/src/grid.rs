@@ -124,6 +124,8 @@ pub struct RouteGrid {
     layers: Vec<LayerPlan>,
     /// The impassable cells. The length is `cols * rows * layers`.
     blocked: Vec<bool>,
+    /// Drill-only exclusion, independent of track ownership.
+    no_via: Vec<bool>,
     /// The net that may pass through this cell. [`UNRESERVED`] means no restriction.
     ///
     /// Over a pad, only that pad's net can pass.
@@ -171,6 +173,7 @@ impl RouteGrid {
             rows,
             layers,
             blocked: vec![false; nodes],
+            no_via: vec![false; cols * rows],
             reserved: vec![UNRESERVED; nodes],
             owned: vec![false; nodes],
             touch: None,
@@ -486,6 +489,21 @@ impl RouteGrid {
         }
     }
 
+    /// Reserve drill sites without blocking surface tracks and pad terminals.
+    pub fn block_vias_in(&mut self, area: Aabb, blocked: impl Fn(Point) -> bool) {
+        let Some((x0, y0, x1, y1)) = self.cell_range(area) else {
+            return;
+        };
+        for row in y0..=y1 {
+            for col in x0..=x1 {
+                let i = row * self.cols + col;
+                if blocked(self.position(i)) {
+                    self.no_via[i] = true;
+                }
+            }
+        }
+    }
+
     /// The indices of the cells the area touches. `None` if the area is outside the grid.
     fn cell_range(&self, area: Aabb) -> Option<(usize, usize, usize, usize)> {
         let low = |value: Nm, origin: Nm| -> i64 {
@@ -644,6 +662,9 @@ impl RouteGrid {
     /// Takes the via's footprint ([`Self::via_footprint`]) already worked out: it is
     /// the same at every place, and the search asks about thousands of places.
     pub fn via_room_in(&self, node: usize, net: u32, footprint: &[(isize, isize)]) -> bool {
+        if self.no_via[node % self.plane()] {
+            return false;
+        }
         let (col, row, _) = self.split(node);
         for &(dx, dy) in footprint {
             let (Some(near_col), Some(near_row)) =
@@ -720,7 +741,8 @@ impl RouteGrid {
         let mut sites = vec![false; self.plane()];
         for row in 0..self.rows {
             for col in 0..self.cols {
-                sites[row * self.cols + col] = self.disc_is_free(col, row, &footprint);
+                sites[row * self.cols + col] =
+                    !self.no_via[row * self.cols + col] && self.disc_is_free(col, row, &footprint);
             }
         }
         sites
@@ -1032,6 +1054,18 @@ mod tests {
         assert!(!Preferred::Vertical.favours(1, 0));
         assert!(Preferred::Any.favours(1, 0));
         assert!(Preferred::Any.favours(0, 1));
+    }
+
+    #[test]
+    fn pad_exclusion_blocks_both_via_searches_but_leaves_tracks_passable() {
+        let mut grid = fine_grid();
+        let i = grid.nearest(p("5", "5"), 0).unwrap();
+        let centre = grid.position(i);
+        grid.block_vias_in(grid.cell_area(i), |at| at == centre);
+        assert!(grid.is_passable(i, 1));
+        assert!(!grid.via_sites(Nm::ZERO)[i]);
+        assert!(!grid.via_room_in(i, 1, &[(0, 0)]));
+        assert!(grid.via_sites(Nm::ZERO)[i + 1]);
     }
 
     /// Even on a fine grid, a via can be placed where there is free space.
