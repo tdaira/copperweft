@@ -124,6 +124,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("SMD pin", "表面実装端子"),
     ("Preview fanout", "引き出し配線をプレビュー"),
     ("Import fanout JSON", "引き出し配線の JSON を読込"),
+    ("Checking redundant tracks", "不要な配線を確認中"),
+    ("Trimming tracks", "配線を短縮中"),
+    ("Checking vias", "ビアを確認中"),
+    ("Reducing bends", "曲がりを削減中"),
+    ("Pass {pass} · Round {round}", "第{pass}パス · {round}回目"),
+    (
+        "Last check · {left} unrouted · {errors} DRC errors",
+        "直近の検査 · 未配線 {left} · DRC エラー {errors}",
+    ),
     ("Ask the AI", "AI に頼む"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

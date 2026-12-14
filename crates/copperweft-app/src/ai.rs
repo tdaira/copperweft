@@ -667,8 +667,8 @@ impl App {
     ///
     /// Only the AI process is stopped. **If a tool the AI ran is in the middle of
     /// writing, that one step is allowed to finish writing** — cutting it off
-    /// would leave a half-written project. Every tool is short (a few seconds of
-    /// routing at most).
+    /// would leave a half-written project. Routing can take much longer than
+    /// other commands.
     pub(crate) fn ai_stop(&mut self) {
         let Some(run) = &self.ai.running else {
             return;
@@ -933,6 +933,9 @@ impl App {
                 }
             });
         });
+        if let Some(progress) = self.route_snapshot {
+            progress.show(ui);
+        }
         if self.ai.log_open {
             egui::Frame::new()
                 .fill(theme::BASE)

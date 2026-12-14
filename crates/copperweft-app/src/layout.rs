@@ -1678,10 +1678,12 @@ impl App {
         for pass in 1..=PASSES {
             let mut stalled = 0;
             for round in 1..=rounds {
+                self.route_reporter.round(pass, round);
                 let round_started = std::time::Instant::now();
                 self.invalidate_drc();
                 self.refresh_drc();
                 let before = self.drc.rats.len();
+                self.route_reporter.checked(before, self.drc.marks.len());
                 if before == 0 {
                     break;
                 }
@@ -1704,8 +1706,12 @@ impl App {
                 );
                 stalled = 0;
                 self.accept_proposal();
+                self.route_reporter
+                    .step(crate::route_progress::Stage::Check, 0, 0);
                 self.invalidate_drc();
                 self.refresh_drc();
+                self.route_reporter
+                    .checked(self.drc.rats.len(), self.drc.marks.len());
                 log.push(json!({
                     "pass": pass,
                     "round": round,

@@ -169,6 +169,7 @@ impl crate::App {
             return;
         }
         self.stamp_checked = Some(Instant::now());
+        self.route_snapshot = crate::route_progress::Snapshot::read(&project);
         self.pull(&project);
     }
 

@@ -121,6 +121,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("SMD pin", "贴片引脚"),
     ("Preview fanout", "预览扇出"),
     ("Import fanout JSON", "导入扇出 JSON"),
+    ("Checking redundant tracks", "检查冗余走线"),
+    ("Trimming tracks", "缩短走线"),
+    ("Checking vias", "检查过孔"),
+    ("Reducing bends", "减少拐角"),
+    (
+        "Pass {pass} · Round {round}",
+        "第 {pass} 遍 · 第 {round} 轮",
+    ),
+    (
+        "Last check · {left} unrouted · {errors} DRC errors",
+        "上次检查 · {left} 处未布线 · {errors} 个 DRC 错误",
+    ),
     ("Ask the AI", "请求 AI"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

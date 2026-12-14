@@ -304,7 +304,17 @@ impl AutoRouter {
     }
 
     /// Routes the nets. **Does not modify the board; returns a proposal.**
-    pub fn route(mut self, nets: &[NetToRoute]) -> AutoRouteReport {
+    pub fn route(self, nets: &[NetToRoute]) -> AutoRouteReport {
+        self.route_with_progress(nets, |_, _| {})
+    }
+
+    /// As in [Self::route], reporting the iteration and the number of net
+    /// slots already examined in this iteration. The order may rotate.
+    pub fn route_with_progress(
+        mut self,
+        nets: &[NetToRoute],
+        mut progress: impl FnMut(usize, usize),
+    ) -> AutoRouteReport {
         let mut report = AutoRouteReport::default();
 
         // Open each terminal's pad for its own net only.
@@ -404,6 +414,7 @@ impl AutoRouter {
             // The shift is determined by the iteration number alone, so the result is reproducible.
             let count = plans.len().max(1);
             for step in 0..plans.len() {
+                progress(iteration, step);
                 let index = (step + iteration) % count;
                 let Some(plan) = &plans[index] else { continue };
                 // **A net that could not be reached once will never be reached.**
@@ -967,7 +978,10 @@ mod tests {
             ],
             mm("0.1").unwrap(),
         )];
-        let report = AutoRouter::new(two_layer_grid(), RouteCost::default()).route(&request);
+        let mut events = Vec::new();
+        let report = AutoRouter::new(two_layer_grid(), RouteCost::default())
+            .route_with_progress(&request, |iteration, slot| events.push((iteration, slot)));
+        assert_eq!(events.first(), Some(&(1, 0)));
         assert!(report.failed.is_empty(), "{:?}", report.failed);
         assert_eq!(report.routed.len(), 1);
         assert_eq!(report.via_count(), 0, "same layer, so no via is needed");

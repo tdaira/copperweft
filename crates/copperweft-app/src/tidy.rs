@@ -33,6 +33,7 @@
 //! Both ends of a track stay where they are. Only tracks the machine routed are touched (for tracks placed by name, antennas and
 //! a person's tracks, the path itself means something).
 
+use crate::route_progress::Stage;
 use std::collections::BTreeMap;
 
 use copperweft_geom::{Aabb, Point};
@@ -356,7 +357,8 @@ impl App {
                 .map(|(id, track)| (length(&track.points), *id))
                 .collect();
             ids.sort_by_key(|(long, id)| (std::cmp::Reverse(*long), id.raw()));
-            for (_, id) in &ids {
+            for (index, (_, id)) in ids.iter().enumerate() {
+                self.route_reporter.step(Stage::Prune, index, ids.len());
                 let Some(net) = self.board.tracks.get(*id).map(|track| track.net) else {
                     continue;
                 };
@@ -385,7 +387,9 @@ impl App {
                 .filter(|(_, track)| machine(track))
                 .map(|(id, _)| *id)
                 .collect();
-            for id in ids {
+            let total = ids.len();
+            for (index, id) in ids.into_iter().enumerate() {
+                self.route_reporter.step(Stage::Trim, index, total);
                 for from_start in [false, true] {
                     while let Some(track) = self.board.tracks.get(id) {
                         let net = track.net;
@@ -486,7 +490,9 @@ impl App {
                 })
                 .map(|(id, _)| *id)
                 .collect();
-            for id in ids {
+            let total = ids.len();
+            for (index, id) in ids.into_iter().enumerate() {
+                self.route_reporter.step(Stage::Vias, index, total);
                 let Some(net) = self.board.vias.get(id).map(|via| via.net) else {
                     continue;
                 };
@@ -686,7 +692,9 @@ impl App {
         };
         // The fixed tracks and their new shapes
         let mut tidied: BTreeMap<u64, Vec<Point>> = BTreeMap::new();
-        for raw in original.keys() {
+        for (index, raw) in original.keys().enumerate() {
+            self.route_reporter
+                .step(Stage::Bends, index, original.len());
             let id = copperweft_model::Id::from_raw(*raw);
             let Some(mut now) = self.board.tracks.get(id).map(|track| track.points.clone()) else {
                 continue;
@@ -704,6 +712,8 @@ impl App {
             // Until no candidate can be taken
             'again: loop {
                 for made in candidates(&now) {
+                    self.route_reporter
+                        .step(Stage::Bends, index, original.len());
                     // Both shapes are judged over the same neighbourhood: the one that
                     // holds the track as it is and as it would be
                     let area = around([&now, &made], width);
@@ -758,6 +768,7 @@ impl App {
         let mut left = 0usize;
         let mut groups = vec![all];
         while let Some(group) = groups.pop() {
+            self.route_reporter.step(Stage::Check, 0, 0);
             if group.is_empty() {
                 continue;
             }

@@ -683,6 +683,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                     .map_err(|why| vec![format!("rounds {rounds}: {why}")])?,
                 _ => return fail("board route [rounds]"),
             };
+            app.route_reporter.start(project);
             app.route_all(rounds)
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
@@ -717,7 +718,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["remove", names @ ..] if !names.is_empty() => app.remove_copper(names)?,
         ["copper", net] => return app.copper_of(net),
-        ["tidy"] => app.tidy_routing(),
+        ["tidy"] => {
+            app.route_reporter.start(project);
+            app.tidy_routing()
+        }
         ["check"] | ["check", "--all"] => {
             let mut report = app.board_check_listing(words.len() == 2);
             if let Some(map) = report.as_object_mut() {

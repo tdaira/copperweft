@@ -130,6 +130,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("SMD pin", "Broche CMS"),
     ("Preview fanout", "Aperçu du routage"),
     ("Import fanout JSON", "Importer le JSON"),
+    (
+        "Checking redundant tracks",
+        "Vérification des pistes superflues",
+    ),
+    ("Trimming tracks", "Raccourcissement des pistes"),
+    ("Checking vias", "Vérification des vias"),
+    ("Reducing bends", "Réduction des coudes"),
+    ("Pass {pass} · Round {round}", "Passe {pass} · Tour {round}"),
+    (
+        "Last check · {left} unrouted · {errors} DRC errors",
+        "Dernier contrôle · {left} non routées · {errors} erreurs DRC",
+    ),
     ("Ask the AI", "Demander à l'IA"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

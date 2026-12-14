@@ -826,9 +826,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(failed, 0);
@@ -903,9 +903,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         assert!(!set.is_empty(), "nothing was proposed");
@@ -950,9 +950,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         let diff = copperweft_edit::diff(&board, &set);
@@ -973,9 +973,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&app.board),
+            &Default::default(),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1116,9 +1116,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(
@@ -1196,9 +1196,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         assert!(set.is_empty(), "tried to reroute although it is connected");
@@ -1216,9 +1216,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&app.board),
+            &Default::default(),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1239,9 +1239,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&app.board),
+            &Default::default(),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -1261,9 +1261,9 @@ mod proposals {
             &netlist,
             &rules,
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal")
     }
@@ -1348,9 +1348,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&app.board),
+            &Default::default(),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -2317,9 +2317,9 @@ mod four_layer_by_hand {
             &app.board.netlist,
             &app.rules.ruleset(&app.board.netlist),
             &app.rules.roles,
-            app.rules.track_width,
-            app.rules.clearance,
+            (app.rules.track_width, app.rules.clearance),
             grid_phase(&app.board),
+            &Default::default(),
         )
         .expect("proposal");
         if !set.is_empty() {
@@ -3538,9 +3538,9 @@ mod fine_pitch {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         // **The 0.4 mm power track itself also gets out of the fine-pitch pins**: how thin
@@ -3824,9 +3824,9 @@ mod fine_pitch {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
             grid_phase(&board),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(
@@ -4885,7 +4885,7 @@ mod preview_3d;
 
 mod ai_run;
 mod circuit_apply;
-mod example;
+pub(crate) mod example;
 mod example_board;
 mod example_library;
 mod input_files;

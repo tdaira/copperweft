@@ -284,6 +284,12 @@ the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input
 (it says where to read the guide),
 and each line the command prints is shown as a step while it runs.
 
+During an AI-run `board route` or `board tidy`, the bar shows the current
+stage, work items examined and the last available unrouted and DRC error
+counts. The bar is for the current iteration only. Retries and cleanup
+restart it. Progress messages in the adjacent `ai-work` folder are temporary.
+The board on the canvas changes when the command saves its result.
+
 Astra uses `codex exec` and your local Codex login. On macOS Copperweft prefers
 the CLI bundled with ChatGPT in /Applications. Otherwise it uses `codex` on PATH.
 The app does not pass OPENAI_API_KEY or CODEX_API_KEY to this command. The

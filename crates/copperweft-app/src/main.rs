@@ -59,6 +59,7 @@ mod layout;
 mod library;
 mod paint;
 mod propose;
+mod route_progress;
 mod share;
 mod sheet_edit;
 #[cfg(test)]
@@ -283,6 +284,8 @@ struct App {
     revision: u64,
     /// When the project's revision was last looked at.
     stamp_checked: Option<std::time::Instant>,
+    route_reporter: route_progress::Reporter,
+    route_snapshot: Option<route_progress::Snapshot>,
     /// The revision for which the person was told "rewritten elsewhere". The same thing is not said repeatedly.
     stale_told: u64,
     /// The name when running as a tool (such as `board route 8`).
@@ -913,6 +916,8 @@ impl App {
             saved_extra: 0,
             revision: 0,
             stamp_checked: None,
+            route_reporter: Default::default(),
+            route_snapshot: None,
             stale_told: 0,
             writer: None,
         }
@@ -1136,9 +1141,9 @@ impl App {
             &self.board.netlist,
             &rules,
             &self.rules.roles,
-            self.editor.track_width(),
-            self.rules.clearance,
+            (self.editor.track_width(), self.rules.clearance),
             phase,
+            &self.route_reporter,
         ) {
             Ok((set, failed)) if set.is_empty() => {
                 self.proposal = None;

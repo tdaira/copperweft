@@ -130,6 +130,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("SMD pin", "SMD 핀"),
     ("Preview fanout", "팬아웃 미리 보기"),
     ("Import fanout JSON", "팬아웃 JSON 가져오기"),
+    ("Checking redundant tracks", "중복 배선 확인 중"),
+    ("Trimming tracks", "배선 단축 중"),
+    ("Checking vias", "비아 확인 중"),
+    ("Reducing bends", "굽힘 줄이는 중"),
+    ("Pass {pass} · Round {round}", "{pass}단계 · {round}회차"),
+    (
+        "Last check · {left} unrouted · {errors} DRC errors",
+        "최근 검사 · 미배선 {left} · DRC 오류 {errors}",
+    ),
     ("Ask the AI", "AI에게 요청"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

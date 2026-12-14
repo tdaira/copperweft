@@ -462,6 +462,7 @@ pub(crate) fn grid_phase(board: &Board) -> usize {
 
 /// What does not change during routing.
 struct Context<'a> {
+    progress: &'a crate::route_progress::Reporter,
     board: &'a Board,
     rules: &'a RuleSet,
     scene: &'a Scene,
@@ -480,9 +481,9 @@ pub(crate) fn propose_routes(
     netlist: &copperweft_model::Netlist,
     rules: &RuleSet,
     policy: &RolePolicy,
-    width: Nm,
-    clearance: Nm,
+    (width, clearance): (Nm, Nm),
     phase: usize,
+    progress: &crate::route_progress::Reporter,
 ) -> Result<(ChangeSet, usize), String> {
     use copperweft_autoroute::RouteGrid;
 
@@ -494,6 +495,7 @@ pub(crate) fn propose_routes(
         return Ok((set, unroutable));
     }
     let ctx = Context {
+        progress,
         board,
         rules,
         scene: &scene,
@@ -707,7 +709,13 @@ fn route_group(
                 via_keepout,
                 max_iterations: MAX_ITERATIONS,
             })
-            .route(order)
+            .route_with_progress(order, |iteration, index| {
+                ctx.progress.step(
+                    crate::route_progress::Stage::Search(iteration),
+                    index,
+                    order.len(),
+                )
+            })
     };
     let mut report = route_in(&requests);
     // **Reroute the stranded nets first.** In a congested area, the tracks routed first
@@ -1345,7 +1353,10 @@ fn straighten(
         .into_iter()
         .max_by_key(Polygon::area_2x)
     });
+    let total = tracks.len();
     for (index, track) in tracks.iter_mut().enumerate() {
+        ctx.progress
+            .step(crate::route_progress::Stage::Bends, index, total);
         let Some(net) = track.net else { continue };
         // Tracks of only two points are looked at too. A single segment from a pad centre
         // to a grid point is at an odd angle
