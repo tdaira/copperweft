@@ -55,8 +55,8 @@ mod transform;
 mod triangulate;
 
 pub use boolean::{
-    CapStyle, FillRule, JoinStyle, difference, intersection, offset, polygons_touch, shapes_touch,
-    stroke_open, stroke_segment, union, union_all, xor,
+    CapStyle, FillRule, JoinStyle, Prepared, difference, intersection, offset, polygons_touch,
+    shapes_touch, stroke_open, stroke_segment, union, union_all, xor,
 };
 pub use contour::{Containment, Contour, Polygon};
 pub use point::{Aabb, Point, Vec2};

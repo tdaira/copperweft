@@ -788,45 +788,64 @@ fn check_connectivity(items: &[DrcItem], report: &mut DrcReport) {
     }
 }
 
-/// Groups copper that overlaps into one cluster (union-find).
+/// Groups copper that overlaps into one cluster (union-find). **Item index → the
+/// lowest index of its cluster.**
+///
+/// Only pieces whose bounds overlap are compared (they are taken in order of their
+/// left edge), and two already in one cluster are not compared again; the bounds
+/// are worked out once ([`copperweft_geom::Prepared`]). Every piece against every
+/// other, with the bounds of a plane's fill walked again for each, was minutes on a
+/// supply net of several hundred pins.
 fn connected_components(items: &[DrcItem], members: &[usize]) -> BTreeMap<usize, usize> {
-    let mut parent: BTreeMap<usize, usize> = members.iter().map(|&i| (i, i)).collect();
-
-    fn find(parent: &mut BTreeMap<usize, usize>, node: usize) -> usize {
+    fn find(parent: &mut [usize], node: usize) -> usize {
         let mut root = node;
-        while parent[&root] != root {
-            root = parent[&root];
+        while parent[root] != root {
+            root = parent[root];
         }
         // Path compression
         let mut current = node;
-        while parent[&current] != root {
-            let next = parent[&current];
-            parent.insert(current, root);
+        while parent[current] != root {
+            let next = parent[current];
+            parent[current] = root;
             current = next;
         }
         root
     }
 
-    for (a_pos, &a) in members.iter().enumerate() {
-        for &b in &members[a_pos + 1..] {
-            if items[a].shares_layer(&items[b]).is_none() {
+    let shapes: Vec<copperweft_geom::Prepared<'_>> = members
+        .iter()
+        .map(|&item| copperweft_geom::Prepared::new(&items[item].shape))
+        .collect();
+    let mut parent: Vec<usize> = (0..members.len()).collect();
+    let mut order: Vec<usize> = (0..members.len())
+        .filter(|&at| !shapes[at].bounds().is_empty())
+        .collect();
+    order.sort_by_key(|&at| (shapes[at].bounds().min().x, at));
+    for (position, &a) in order.iter().enumerate() {
+        let right = shapes[a].bounds().max().x;
+        for &b in &order[position + 1..] {
+            if shapes[b].bounds().min().x > right {
+                break;
+            }
+            if items[members[a]].shares_layer(&items[members[b]]).is_none() {
+                continue;
+            }
+            let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+            if ra == rb {
                 continue;
             }
             // Copper that touches is considered connected.
             // The clearance test is "distance < required value", so it cannot be used with 0 (see the documentation of shapes_touch).
-            if !items[a].aabb().intersects(items[b].aabb()) {
-                continue;
-            }
-            if shapes_touch(&items[a].shape, &items[b].shape) {
-                let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
-                if ra != rb {
-                    parent.insert(ra, rb);
-                }
+            if shapes[a].touches(&shapes[b]) {
+                // The lower index stays the root: `members` is in ascending order
+                parent[ra.max(rb)] = ra.min(rb);
             }
         }
     }
 
-    members.iter().map(|&i| (i, find(&mut parent, i))).collect()
+    (0..members.len())
+        .map(|at| (members[at], members[find(&mut parent, at)]))
+        .collect()
 }
 
 /// Copper islands. **Item index → the index of the representative of its island**

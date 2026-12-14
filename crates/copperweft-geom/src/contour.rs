@@ -258,6 +258,41 @@ impl Polygon {
         }
     }
 
+    /// The bounds of each hole, in the order of [`Polygon::holes`]: what
+    /// [`Polygon::contains_point_knowing`] wants.
+    pub fn hole_bounds(&self) -> Vec<Aabb> {
+        self.holes.iter().map(Contour::aabb).collect()
+    }
+
+    /// [`Polygon::contains_point`], given the bounds of the holes
+    /// ([`Polygon::hole_bounds`]). **The same answer, exactly**: a hole whose bounds
+    /// the point is outside of cannot hold it, and is not walked.
+    ///
+    /// The fill of a plane under a ball grid array has a hole for every via, a
+    /// thousand and more, and asking where a point is walked them all: for each of
+    /// the net's vias in turn, that was most of what checking a board of that size
+    /// took.
+    pub fn contains_point_knowing(&self, p: Point, hole_bounds: &[Aabb]) -> Containment {
+        debug_assert_eq!(hole_bounds.len(), self.holes.len());
+        match self.outer.contains_point(p) {
+            Containment::Outside => Containment::Outside,
+            Containment::Boundary => Containment::Boundary,
+            Containment::Inside => {
+                for (hole, bounds) in self.holes.iter().zip(hole_bounds) {
+                    if !bounds.contains(p) {
+                        continue;
+                    }
+                    match hole.contains_point(p) {
+                        Containment::Inside => return Containment::Outside,
+                        Containment::Boundary => return Containment::Boundary,
+                        Containment::Outside => {}
+                    }
+                }
+                Containment::Inside
+            }
+        }
+    }
+
     pub fn transformed(&self, t: Transform) -> Polygon {
         Polygon {
             outer: self.outer.transformed(t),

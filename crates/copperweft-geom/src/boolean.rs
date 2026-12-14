@@ -659,7 +659,71 @@ mod tests {
 /// Reconstruction being lenient by just 1nm fuses two nets into one,
 /// and the checking side reports that as "not connected" (745 cases, measured).
 pub fn polygons_touch(a: &Polygon, b: &Polygon) -> bool {
-    if !a.aabb().intersects(b.aabb()) {
+    touch(
+        (a, a.aabb(), &a.hole_bounds()),
+        (b, b.aabb(), &b.hole_bounds()),
+    )
+}
+
+/// Shapes with their bounds worked out, **for testing one against many**
+/// ([`Prepared::touches`], which answers as [`shapes_touch`] does).
+///
+/// Finding what is connected to what compares each piece of a net's copper with the
+/// others near it. The bounds of a plane's fill are a walk over all its vertices,
+/// and so is finding out which of its holes a point is in; done again for every via
+/// of the net, the two were nearly all of the time the check of a large board took.
+#[derive(Debug, Clone)]
+pub struct Prepared<'a> {
+    polygons: &'a [Polygon],
+    bounds: Vec<Aabb>,
+    holes: Vec<Vec<Aabb>>,
+    all: Aabb,
+}
+
+impl<'a> Prepared<'a> {
+    pub fn new(polygons: &'a [Polygon]) -> Self {
+        let bounds: Vec<Aabb> = polygons.iter().map(Polygon::aabb).collect();
+        Self {
+            polygons,
+            holes: polygons.iter().map(Polygon::hole_bounds).collect(),
+            all: bounds
+                .iter()
+                .fold(Aabb::EMPTY, |all, bounds| all.union(*bounds)),
+            bounds,
+        }
+    }
+
+    /// The bounds of all the polygons together.
+    pub fn bounds(&self) -> Aabb {
+        self.all
+    }
+
+    /// Whether any polygon of one touches any of the other.
+    pub fn touches(&self, other: &Prepared<'_>) -> bool {
+        if !self.all.intersects(other.all) {
+            return false;
+        }
+        (0..self.polygons.len()).any(|left| {
+            (0..other.polygons.len()).any(|right| {
+                touch(
+                    (&self.polygons[left], self.bounds[left], &self.holes[left]),
+                    (
+                        &other.polygons[right],
+                        other.bounds[right],
+                        &other.holes[right],
+                    ),
+                )
+            })
+        })
+    }
+}
+
+/// [`polygons_touch`], each polygon with its bounds and the bounds of its holes.
+fn touch(
+    (a, a_bounds, a_holes): (&Polygon, Aabb, &[Aabb]),
+    (b, b_bounds, b_holes): (&Polygon, Aabb, &[Aabb]),
+) -> bool {
+    if !a_bounds.intersects(b_bounds) {
         return false;
     }
     // **The cheap answers first.** The result is "the contours intersect, or a point of one
@@ -668,12 +732,14 @@ pub fn polygons_touch(a: &Polygon, b: &Polygon) -> bool {
     // comparing every edge with every edge first made the connectivity check of a board
     // with full planes take seconds (a plane's fill has thousands of edges).
     if let Some(point) = a.outer().points().first()
-        && b.contains_point(*point).is_inside_or_boundary()
+        && b.contains_point_knowing(*point, b_holes)
+            .is_inside_or_boundary()
     {
         return true;
     }
     if let Some(point) = b.outer().points().first()
-        && a.contains_point(*point).is_inside_or_boundary()
+        && a.contains_point_knowing(*point, a_holes)
+            .is_inside_or_boundary()
     {
         return true;
     }
@@ -686,11 +752,11 @@ pub fn polygons_touch(a: &Polygon, b: &Polygon) -> bool {
             .filter(|edge| Aabb::from_corners(edge.start, edge.end).intersects(other))
             .collect()
     };
-    let edges_a = edges_near(a, b.aabb());
+    let edges_a = edges_near(a, b_bounds);
     if edges_a.is_empty() {
         return false;
     }
-    let edges_b = edges_near(b, a.aabb());
+    let edges_b = edges_near(b, a_bounds);
     // Few edges: compare them all
     if edges_a.len().saturating_mul(edges_b.len()) <= 4_096 {
         return edges_a
@@ -703,7 +769,7 @@ pub fn polygons_touch(a: &Polygon, b: &Polygon) -> bool {
     // lets them go. Every edge against every edge, exactly, was most of the time a net
     // with a pour took to be checked for being in one piece. The strips run across x; an
     // edge is in every strip it reaches, so two edges that intersect share at least one.
-    let (bounds_a, bounds_b) = (a.aabb(), b.aabb());
+    let (bounds_a, bounds_b) = (a_bounds, b_bounds);
     let low = bounds_a.min().x.as_nm().max(bounds_b.min().x.as_nm());
     let high = bounds_a.max().x.as_nm().min(bounds_b.max().x.as_nm());
     const STRIPS: i64 = 256;
@@ -753,6 +819,75 @@ mod touch_tests {
 
     fn box_at(x0: &str, y0: &str, x1: &str, y1: &str) -> Polygon {
         Polygon::new(Contour::from_aabb(Aabb::from_corners(p(x0, y0), p(x1, y1))))
+    }
+
+    /// A plate with a grid of square holes, as the fill of a plane under a ball
+    /// grid array is.
+    fn perforated() -> Polygon {
+        let mut plate = box_at("0", "0", "10", "10");
+        for row in 0..9 {
+            for col in 0..9 {
+                let (x, y) = (
+                    Nm::new(1_000_000 * (col + 1)),
+                    Nm::new(1_000_000 * (row + 1)),
+                );
+                let half = Nm::new(200_000);
+                plate.add_hole(Contour::from_aabb(Aabb::from_corners(
+                    Point::new(x - half, y - half),
+                    Point::new(x + half, y + half),
+                )));
+            }
+        }
+        plate
+    }
+
+    /// **Knowing the bounds of the holes changes no answer**: in a hole, on its
+    /// edge, on its corner, between holes, outside.
+    #[test]
+    fn a_point_test_that_knows_the_holes_answers_the_same() {
+        let plate = perforated();
+        let bounds = plate.hole_bounds();
+        for x in (-2..=102).map(|step| Nm::new(100_000 * step)) {
+            for y in (-2..=102).map(|step| Nm::new(100_000 * step)) {
+                let point = Point::new(x, y);
+                assert_eq!(
+                    plate.contains_point_knowing(point, &bounds),
+                    plate.contains_point(point),
+                    "at {point:?}"
+                );
+            }
+        }
+    }
+
+    /// **Prepared shapes touch exactly when the shapes do**: a piece in a hole (no),
+    /// one that reaches from a hole into the plate (yes), one on the plate (yes),
+    /// one beside it (no).
+    #[test]
+    fn prepared_shapes_touch_as_the_shapes_do() {
+        let plate = [perforated()];
+        let pieces = [
+            box_at("0.9", "0.9", "1.1", "1.1"),
+            box_at("0.9", "0.9", "1.5", "1.1"),
+            box_at("1.4", "1.4", "1.6", "1.6"),
+            box_at("10.5", "1", "11", "2"),
+            box_at("9.9", "4", "12", "5"),
+        ];
+        let expected = [false, true, true, false, true];
+        let prepared = Prepared::new(&plate);
+        for (piece, expected) in pieces.iter().zip(expected) {
+            let piece = std::slice::from_ref(piece);
+            assert_eq!(shapes_touch(&plate, piece), expected, "{piece:?}");
+            assert_eq!(
+                prepared.touches(&Prepared::new(piece)),
+                expected,
+                "{piece:?}"
+            );
+            assert_eq!(
+                Prepared::new(piece).touches(&prepared),
+                expected,
+                "{piece:?}"
+            );
+        }
     }
 
     #[test]

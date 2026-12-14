@@ -83,6 +83,9 @@ pub struct Terminal {
     /// (copper + clearance + half the width).
     pub shape: Vec<Polygon>,
     pub keepout: Vec<Polygon>,
+    /// Joined to the net's other `joined` terminals already, by something the grid
+    /// does not show ([`Terminal::joined`]).
+    pub joined: bool,
 }
 
 impl Terminal {
@@ -95,7 +98,23 @@ impl Terminal {
             access: pad.inflated(clearance),
             shape: Vec::new(),
             keepout: Vec::new(),
+            joined: false,
         }
+    }
+
+    /// Marks the terminal as **connected already to every other terminal of the net
+    /// marked so**: the vias of a supply net that stand in its plane.
+    ///
+    /// The search starts from all of them at once, so each terminal that is left
+    /// goes to the nearest. Without the mark the pins of a supply net that found no
+    /// room for a via of their own are made into one tree with one of the vias, and
+    /// the tree crosses the board for a connection the plane has made already. One
+    /// that cannot be reached on the grid is left out rather than failing the net:
+    /// it is somewhere to arrive, not something to connect.
+    #[must_use]
+    pub fn joined(mut self) -> Self {
+        self.joined = true;
+        self
     }
 
     /// Supplies the actual shape of the copper.
@@ -490,6 +509,11 @@ impl AutoRouter {
                     started.elapsed().as_secs_f64()
                 );
             }
+            if trace && iteration == 1 {
+                for failure in failures.iter().flatten() {
+                    eprintln!("    not routed in the first iteration: {failure:?}");
+                }
+            }
             if overused == 0 {
                 break;
             }
@@ -604,13 +628,26 @@ impl AutoRouter {
                 .ok_or(NetFailure::UnknownLayer(terminal.layer))?;
             // The pad is larger than a cell, so even if the centre is blocked,
             // shifting a little finds a free cell on the net's own copper.
-            let node = self
-                .grid
-                .access_point(terminal.at, layer, id, ACCESS_RINGS)
-                .ok_or(NetFailure::TerminalBlocked { at: terminal.at })?;
+            let Some(node) = self.grid.access_point(terminal.at, layer, id, ACCESS_RINGS) else {
+                if terminal.joined {
+                    continue;
+                }
+                return Err(NetFailure::TerminalBlocked { at: terminal.at });
+            };
             anchors.push(Anchor {
                 node,
                 at: terminal.at,
+                joined: terminal.joined,
+            });
+        }
+        // The first terminal is the root of the tree: one that needs connecting if
+        // there is one ([`AutoRouter::solve`])
+        if let Some(first) = anchors.iter().position(|anchor| !anchor.joined) {
+            anchors.swap(0, first);
+        }
+        if anchors.is_empty() {
+            return Err(NetFailure::TerminalBlocked {
+                at: net.terminals.first().map_or(Point::ORIGIN, |t| t.at),
             });
         }
         Ok(NetPlan {
@@ -659,20 +696,56 @@ impl AutoRouter {
             let (col, row, _) = self.grid.split(node);
             (col, row)
         };
-        let mut places: Vec<(Point, Vec<usize>)> = Vec::new();
+        let mut places: Vec<(Point, Vec<usize>, bool)> = Vec::new();
+        // By position: a supply net brings a place for every via in its plane, and
+        // looking through them all for each is the square of that
+        let mut index = std::collections::BTreeMap::<(usize, usize), usize>::new();
         for anchor in &plan.anchors {
-            match places
-                .iter_mut()
-                .find(|(_, nodes)| place_of(nodes[0]) == place_of(anchor.node))
-            {
-                Some((_, nodes)) => nodes.push(anchor.node),
-                None => places.push((anchor.at, vec![anchor.node])),
+            match index.get(&place_of(anchor.node)) {
+                Some(&place) => {
+                    places[place].1.push(anchor.node);
+                    places[place].2 |= anchor.joined;
+                }
+                None => {
+                    index.insert(place_of(anchor.node), places.len());
+                    places.push((anchor.at, vec![anchor.node], anchor.joined));
+                }
             }
         }
-        // The place of the first terminal is the root of the tree.
-        let root = places.remove(0);
-        let mut tree = root.1;
-        let mut remaining = places;
+        // The place of the first terminal is the root of the tree. **The places
+        // joined already ([`Terminal::joined`]) are one place together**: reaching any
+        // of them settles them all, and all enter the tree at once, so what is left
+        // after that goes to the nearest of them.
+        //
+        // They are not where the search starts. The first terminal is a pin, and the
+        // way out of a pin boxed in by its neighbours is found from the pin: the
+        // cells around it are open to a path that begins there, not to one arriving.
+        let together: Vec<usize> = places
+            .iter()
+            .filter(|(_, _, joined)| *joined)
+            .flat_map(|(_, nodes, _)| nodes.iter().copied())
+            .collect();
+        let joined_at = places
+            .iter()
+            .find(|(_, _, joined)| *joined)
+            .map(|(at, _, _)| *at);
+        let mut remaining: Vec<(Point, Vec<usize>)> = places
+            .into_iter()
+            .filter(|(_, _, joined)| !*joined)
+            .map(|(at, nodes, _)| (at, nodes))
+            .collect();
+        if remaining.is_empty() {
+            // Nothing but places joined already: there is nothing to lay
+            return Ok(Solution {
+                paths: Vec::new(),
+                occupied: Vec::new(),
+                anchors: plan.anchors.clone(),
+            });
+        }
+        let mut tree = remaining.remove(0).1;
+        if let Some(at) = joined_at {
+            remaining.push((at, together));
+        }
         let mut paths: Vec<Vec<usize>> = Vec::new();
         // The holes of this net: those on the board, and the vias of the paths found
         // so far
@@ -718,6 +791,18 @@ impl AutoRouter {
                 if path.is_some() {
                     break;
                 }
+            }
+            if path.is_none() && std::env::var_os("CW_ROUTE_TRACE").is_some() {
+                eprintln!(
+                    "    net {}: {} paths laid, tree of {} cells, left to reach: {:?}",
+                    plan.id,
+                    paths.len(),
+                    tree.len(),
+                    remaining
+                        .iter()
+                        .map(|(at, nodes)| (*at, nodes.len()))
+                        .collect::<Vec<_>>()
+                );
             }
             let path = path.ok_or(NetFailure::Unreachable {
                 from: first.at,
@@ -883,6 +968,8 @@ struct Anchor {
     node: usize,
     /// The real coordinates of the terminal. **Ending at a point rounded to the grid does not reach the pad.**
     at: Point,
+    /// [`Terminal::joined`].
+    joined: bool,
 }
 
 #[derive(Debug)]
@@ -1059,6 +1146,56 @@ mod tests {
         // A daisy chain (2,10)→(18,10)→(10,18) is at least 16 + 11.3 = 27.3mm.
         // A tree needs only about 16 + 8 = 24mm.
         assert!(length < mm("26").unwrap(), "it is a daisy chain: {length}");
+    }
+
+    /// **Terminals joined already are where the others arrive, not something to
+    /// connect.** Two vias of a supply net 16mm apart stand in the same plane; a pin
+    /// beside one of them goes to that one, and no track is laid between the two.
+    #[test]
+    fn a_pin_goes_to_the_nearest_of_the_terminals_joined_already() {
+        let ids = nets(1);
+        let request = vec![NetToRoute::new(
+            ids[0],
+            vec![
+                terminal("2", "10", CopperLayer(0)).joined(),
+                terminal("18", "10", CopperLayer(0)).joined(),
+                terminal("17", "12", CopperLayer(0)),
+            ],
+            mm("0.1").unwrap(),
+        )];
+        let report = AutoRouter::new(two_layer_grid(), RouteCost::default()).route(&request);
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        let length = report.routed[0].length();
+        assert!(
+            length < mm("3").unwrap(),
+            "the joined terminals were connected to each other: {length}"
+        );
+    }
+
+    /// A joined terminal the grid cannot reach is left out; the net does not fail
+    /// for it.
+    #[test]
+    fn a_joined_terminal_that_is_walled_in_does_not_fail_the_net() {
+        let mut grid = two_layer_grid();
+        let wall = Polygon::new(Contour::from_aabb(Aabb::from_corners(
+            p("1", "9"),
+            p("3", "11"),
+        )));
+        let forbidden = Forbidden::new(vec![wall]);
+        grid.block_from(0, &forbidden);
+        let ids = nets(1);
+        let request = vec![NetToRoute::new(
+            ids[0],
+            vec![
+                terminal("17", "12", CopperLayer(0)),
+                terminal("2", "10", CopperLayer(0)).joined(),
+                terminal("18", "10", CopperLayer(0)).joined(),
+            ],
+            mm("0.1").unwrap(),
+        )];
+        let report = AutoRouter::new(grid, RouteCost::default()).route(&request);
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert!(report.routed[0].length() < mm("3").unwrap());
     }
 
     #[test]

@@ -51,6 +51,11 @@ const TOUCH_MARGIN: Nm = Nm::new(1_000);
 /// rerouted, so one iteration is cheap. It stops early once no overlap is left.
 const MAX_ITERATIONS: usize = 2_000;
 
+/// From how many pins of a supply net left without a via of their own they are
+/// led each to the nearest via in the plane, instead of into one tree
+/// ([`Terminal::joined`]).
+const SEEDS_FROM: usize = 16;
+
 /// The conditions for routing one net. **Decided by its role.**
 struct RouteSpec {
     name: String,
@@ -475,6 +480,42 @@ struct Context<'a> {
     /// The finest group's (pitch, forbidden area). **A neighbouring escape is usually in
     /// this group**, so the neckdown width is decided against it.
     finest: (Nm, Nm),
+    /// Per net and via radius, where the centre of a via of the net is inside the
+    /// fill of its plane ([`Context::plane_room`]).
+    plane_rooms: std::cell::RefCell<PlaneRooms>,
+}
+
+/// Per net and via radius (nm): the area the centre of a via may stand in.
+type PlaneRooms = BTreeMap<(NetId, i64), std::rc::Rc<Vec<Polygon>>>;
+
+impl Context<'_> {
+    /// The fill of the net's plane in which a whole via of `radius` fits (the fill
+    /// shrunk by the radius). **Worked out once for a net**: a plane under a ball
+    /// grid array has a hole for every via, and shrinking it again for each of the
+    /// net's pins took longer than routing the board.
+    fn plane_room(&self, spec: &RouteSpec, radius: Nm) -> std::rc::Rc<Vec<Polygon>> {
+        self.plane_rooms
+            .borrow_mut()
+            .entry((spec.id, radius.as_nm()))
+            .or_insert_with(|| {
+                std::rc::Rc::new(
+                    self.scene
+                        .planes
+                        .get(&spec.name)
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|(_, shapes)| {
+                            copperweft_geom::offset(
+                                shapes,
+                                -radius,
+                                copperweft_geom::JoinStyle::CLEARANCE,
+                            )
+                        })
+                        .collect(),
+                )
+            })
+            .clone()
+    }
 }
 
 pub(crate) fn propose_routes(
@@ -519,6 +560,7 @@ pub(crate) fn propose_routes(
             })
             .min()
             .unwrap_or((width + clearance, clearance + width / 2)),
+        plane_rooms: std::cell::RefCell::default(),
     };
 
     // **The board's copper is held in this one list.** Copper added in this run (fanouts,
@@ -656,6 +698,13 @@ fn route_group(
                 failed += 1;
             }
             Planned::Route { terminals, escapes } => {
+                if std::env::var_os("CW_ROUTE_TRACE").is_some() && terminals.len() > 8 {
+                    eprintln!(
+                        "  {}: {} places left for the search to join",
+                        spec.name,
+                        terminals.len()
+                    );
+                }
                 stubs.insert(spec.id, escapes);
                 // A new via stays the fab's distance from the holes the net has
                 let least = ctx.rules.fab.min_hole_to_hole;
@@ -942,6 +991,47 @@ fn plan_net(
     // around it, so that is preferred)
     let mut anchor: Option<(Terminal, bool)> = None;
     let mut plane_joined = false;
+    // **Every place that stands in the plane already**: the vias dropped beside the
+    // pins, and the pads the plane or a track has reached. A pin that found no room
+    // for a via of its own is led to the nearest of them
+    // ([`Terminal::joined`]), not made into one tree with all the others like it.
+    //
+    // **Each with the piece of the plane it stands in.** A pour on a signal layer is
+    // in pieces, and a via in one piece is not joined to a via in another: only the
+    // places of the piece that holds the most of them are taken as joined.
+    let mut seeds: Vec<(Terminal, Vec<usize>)> = Vec::new();
+    let pieces_at = |at: Point| -> Vec<usize> {
+        ctx.scene
+            .planes
+            .get(&spec.name)
+            .into_iter()
+            .flatten()
+            .filter(|(_, shapes)| {
+                shapes.iter().any(|shape| {
+                    shape.aabb().contains(at)
+                        && shape.contains_point(at) != copperweft_geom::Containment::Outside
+                })
+            })
+            .map(|(root, _)| *root)
+            .collect()
+    };
+    let seed_via =
+        |seeds: &mut Vec<(Terminal, Vec<usize>)>, via: Point, diameter: Nm, on: CopperLayer| {
+            // **A point, with no room asked around it.** The via's land is on the grid as
+            // the net's copper already; a terminal the size of the land would claim the
+            // clearance around it a second time, and where that meets the room of a
+            // neighbouring pad the cells go to neither, the pad's way out among them.
+            let _ = diameter;
+            let point = Aabb::from_point(via);
+            let pieces = pieces_at(via);
+            seeds.push((
+                Terminal::new(via, on, point, Nm::ZERO).joined(),
+                pieces.clone(),
+            ));
+            if has_bottom && bottom != on {
+                seeds.push((Terminal::new(via, bottom, point, Nm::ZERO).joined(), pieces));
+            }
+        };
     for (at, bounds) in pads {
         let around = ctx.scene.around.get(&key(*at));
         // **Connect on a layer where the pad has copper.** Waiting on the top for the SMD
@@ -978,6 +1068,7 @@ fn plan_net(
             });
             if already {
                 plane_joined = true;
+                seed_via(&mut seeds, *at, spec.via.0, on);
                 if anchor.is_none() && has_bottom {
                     let land = land_of(*at, spec.via.0);
                     anchor = Some((Terminal::new(*at, bottom, land, keep), false));
@@ -1000,6 +1091,7 @@ fn plan_net(
                 net: Some(spec.id),
             });
             plane_joined = true;
+            seed_via(&mut seeds, *at, diameter, on);
             if anchor.is_none() && has_bottom {
                 // The back side of the via is not boxed in
                 let land = land_of(*at, diameter);
@@ -1027,8 +1119,21 @@ fn plan_net(
             } else {
                 fanout(ctx, group, spec, *at, *bounds, on, copper)
             };
+            if std::env::var_os("CW_ROUTE_TRACE").is_some()
+                && !on_plane
+                && ball_via.is_none()
+                && dropped.is_none()
+            {
+                eprintln!(
+                    "  {}: no via to the plane beside the pad at {:?} (ball {})",
+                    spec.name,
+                    at,
+                    arrays.is_ball(*at)
+                );
+            }
             if let Some((via, diameter)) = ball_via {
                 plane_joined = true;
+                seed_via(&mut seeds, via, diameter, on);
                 if has_bottom && anchor.as_ref().is_none_or(|(_, is_pad)| *is_pad) {
                     let land = land_of(via, diameter);
                     anchor = Some((Terminal::new(via, bottom, land, keep), false));
@@ -1041,6 +1146,7 @@ fn plan_net(
             if on_plane || dropped.is_some() {
                 plane_joined = true;
                 if let Some((stub, via)) = dropped {
+                    seed_via(&mut seeds, via.at, via.diameter, on);
                     if has_bottom && anchor.as_ref().is_none_or(|(_, is_pad)| *is_pad) {
                         let land = land_of(via.at, via.diameter);
                         anchor = Some((Terminal::new(via.at, bottom, land, keep), false));
@@ -1073,6 +1179,24 @@ fn plan_net(
             );
             continue;
         }
+        // **Or at the via beside it**, when that is all the way out it has: on the
+        // top and on the bottom, one place for the search.
+        if let Some(array_exit::Exit::Plane { via, diameter }) = arrays.exit(*at) {
+            let land = land_of(*via, *diameter);
+            let shape = vec![disc(*via, *diameter)];
+            let keepout = grown(&shape, keep);
+            for layer in [Some(on), has_bottom.then_some(bottom)]
+                .into_iter()
+                .flatten()
+                .filter(|layer| group.layers.contains(layer))
+            {
+                terminals.push(
+                    Terminal::new(*via, layer, land, keep)
+                        .with_copper(shape.clone(), keepout.clone()),
+                );
+            }
+            continue;
+        }
         let escape = if arrays.is_ball(*at) {
             None
         } else {
@@ -1101,11 +1225,32 @@ fn plan_net(
     }
     // If pads that did not reach the plane are left, connect them to the plane side's
     // representative
-    if plane_joined
-        && !terminals.is_empty()
-        && let Some((anchor, _)) = anchor
-    {
-        terminals.push(anchor);
+    if plane_joined && !terminals.is_empty() {
+        let mut held: BTreeMap<usize, usize> = BTreeMap::new();
+        for piece in seeds.iter().flat_map(|(_, pieces)| pieces) {
+            *held.entry(*piece).or_default() += 1;
+        }
+        // The piece with the most places; of two with as many, the first
+        let main = held
+            .iter()
+            .max_by_key(|(piece, count)| (**count, std::cmp::Reverse(**piece)))
+            .map(|(piece, _)| *piece);
+        let joined: Vec<Terminal> = seeds
+            .into_iter()
+            .filter(|(_, pieces)| main.is_some_and(|main| pieces.contains(&main)))
+            .map(|(terminal, _)| terminal)
+            .collect();
+        // **Only where the pins left are many.** A handful is joined into one tree
+        // with one of the vias, as it always was: the tree's tracks cross the board
+        // and are what reaches a pin boxed in on its own layer, which a short track
+        // to the nearest via does not always do. Past that number the tree is what
+        // does not get laid: the hundred capacitors of a supply net under a
+        // connector contend with every signal on the way.
+        if joined.is_empty() || terminals.len() < SEEDS_FROM {
+            terminals.extend(anchor.map(|(anchor, _)| anchor));
+        } else {
+            terminals.extend(joined);
+        }
     }
     if terminals.len() < 2 {
         Planned::Connected
@@ -1797,7 +1942,6 @@ fn fanout(
     copper: &[Copper],
 ) -> Option<(copperweft_model::Track, copperweft_model::Via)> {
     let around = ctx.scene.around.get(&key(at));
-    let plane_islands = &ctx.scene.planes;
     let outline = ctx.board.outline.first();
     let (pitch, origin) = (group.pitch, group.origin);
     const STEP: Nm = Nm::new(100_000);
@@ -1823,9 +1967,20 @@ fn fanout(
     // **The clearance is the larger of the two nets'**: a via of a 0.127mm net placed
     // 0.197mm from a switch node's track (whose class asks for 0.2mm) is a violation, and
     // the via is the one that came too close.
+    // **Only the copper within reach of this pad.** Growing every piece of copper on
+    // the board for each supply pin is the number of supply pins times the size of the
+    // board: a board with a thousand decoupling pins did not finish in twenty minutes.
+    let within = {
+        let far = FARTHEST + bounds.width().max(bounds.height()) + diameter + Nm::new(1_000_000);
+        Aabb::from_corners(
+            Point::new(at.x - far, at.y - far),
+            Point::new(at.x + far, at.y + far),
+        )
+    };
     let grown: Vec<(copperweft_geom::Aabb, Vec<copperweft_geom::Polygon>)> = copper
         .iter()
         .filter(|item| item.net != Some(spec.id))
+        .filter(|item| bounds_of(&item.shapes).intersects(within))
         .map(|item| {
             let theirs = item
                 .net
@@ -1845,14 +2000,7 @@ fn fanout(
         })
         .collect();
     // The same net's plane fill in which the whole via fits (shrunk by the radius)
-    let planes: Vec<copperweft_geom::Polygon> = plane_islands
-        .get(&spec.name)
-        .into_iter()
-        .flatten()
-        .flat_map(|(_, shapes)| {
-            copperweft_geom::offset(shapes, -radius, copperweft_geom::JoinStyle::CLEARANCE)
-        })
-        .collect();
+    let planes = ctx.plane_room(spec, radius);
     let inside_board: Vec<copperweft_geom::Polygon> = outline
         .map(|outline| {
             copperweft_geom::offset(

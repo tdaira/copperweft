@@ -57,6 +57,8 @@ pub(super) struct Ball {
     out: (i64, i64),
     /// How many rows in from that side (0 is the outer row).
     depth: i64,
+    /// The extent of the array (of the centres of its balls).
+    array: Aabb,
 }
 
 /// What was decided for one ball.
@@ -149,6 +151,9 @@ pub(super) fn find(board: &Board) -> Arrays {
         if cols < fewest || rows < fewest || count * 3 < cols * rows {
             continue;
         }
+        let array = pads
+            .iter()
+            .fold(Aabb::EMPTY, |all, (at, _)| all.extended(*at));
         for ((at, _), (col, row)) in pads.iter().zip(&places) {
             // The nearest side. Ties go to the first of left, right, down, up, so the
             // four sectors do not depend on the order of the lands.
@@ -168,6 +173,7 @@ pub(super) fn find(board: &Board) -> Arrays {
                     pitch: Nm::new(pitch),
                     out,
                     depth,
+                    array,
                 },
             );
         }
@@ -361,9 +367,20 @@ pub(super) fn plan(
         // The four places for a via: outward first
         let sites = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
         if job.plane {
-            for (along, sideways) in sites {
-                let site = step(at, along, sideways);
-                if via_is_clear(ctx, copper, site, spec.via, spec.id)
+            // **Inside the fill of the net's plane**: a via outside it (the next
+            // supply's part of a split plane) reaches nothing
+            let room = ctx.plane_room(spec, diameter / 2);
+            let places: Vec<Point> = sites
+                .iter()
+                .map(|(along, sideways)| step(at, *along, *sideways))
+                .chain(free_places(&arrays, at, &ball))
+                .collect();
+            for site in places {
+                let on_plane = room.iter().any(|shape| {
+                    shape.contains_point(site) != copperweft_geom::Containment::Outside
+                });
+                if on_plane
+                    && via_is_clear(ctx, copper, site, spec.via, spec.id)
                     && fits(copper, &[at, site], job.on)
                 {
                     lay(copper, emitted, vec![at, site], job.on);
@@ -483,8 +500,70 @@ pub(super) fn plan(
                 }
             }
         }
+        if arrays.exits.contains_key(&key(at)) {
+            continue;
+        }
+        // 4. A via and no more: where the array has a place with no ball beside this
+        //    one (the empty middle of a memory, the rows left out of a processor's
+        //    array), and failing that between four balls. The search leaves the via
+        //    on whichever layer it finds a way; between the vias of a full array it
+        //    seldom does, in the open middle of a sparse one it does.
+        let places: Vec<Point> = free_places(&arrays, at, &ball)
+            .into_iter()
+            .chain(
+                sites
+                    .iter()
+                    .map(|(along, sideways)| step(at, *along, *sideways)),
+            )
+            .collect();
+        for site in places {
+            if !via_is_clear(ctx, copper, site, spec.via, spec.id)
+                || !fits(copper, &[at, site], job.on)
+            {
+                continue;
+            }
+            lay(copper, emitted, vec![at, site], job.on);
+            let via = via_at(site);
+            copper.push(Copper {
+                kind: Kind::Via,
+                hole: Some((site, drill)),
+                layers: span(via.from, via.to),
+                shapes: vec![disc(site, diameter)],
+                net: Some(spec.id),
+            });
+            emitted.push(Emit::Now(Change::add_via(via)));
+            arrays.exits.insert(
+                key(at),
+                Exit::Plane {
+                    via: site,
+                    diameter,
+                },
+            );
+            break;
+        }
     }
     arrays
+}
+
+/// The places of the array next to `at` that hold no ball: straight neighbours
+/// first, then the diagonal ones. A via stands there with a whole pitch to each of
+/// the balls around, where between four balls it has 0.7 of one — on a pitch of
+/// 0.5mm the only place a drilled via fits at all.
+fn free_places(arrays: &Arrays, at: Point, ball: &Ball) -> Vec<Point> {
+    [
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (1, -1),
+        (-1, 1),
+        (-1, -1),
+    ]
+    .into_iter()
+    .map(|(dx, dy)| Point::new(at.x + ball.pitch * dx, at.y + ball.pitch * dy))
+    .filter(|place| ball.array.contains(*place) && !arrays.is_ball(*place))
+    .collect()
 }
 
 /// The way out a ball already has on the board.
