@@ -687,6 +687,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["remove", names @ ..] if !names.is_empty() => app.remove_copper(names)?,
         ["copper", net] => return app.copper_of(net),
+        ["lengths", prefixes @ ..] => return Ok(app.net_lengths(prefixes)),
         ["tidy"] => app.tidy_routing(),
         ["check"] | ["check", "--all"] => {
             let mut report = app.board_check_listing(words.len() == 2);

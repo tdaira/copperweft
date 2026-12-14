@@ -256,6 +256,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
 | `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
+| `do P board lengths [prefix…]` | How long the tracks of each net are, for the nets whose names begin with one of the prefixes (all nets with tracks if none): `length` and `vias` per net, `shortest`, `longest` and `spread` over them, and `pairs`: for each `X_P` / `X_N` the two lengths and their `skew`. **A measurement only**: nothing matches lengths for you, and a net with a branch gives the sum of all its tracks |
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
 | `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
@@ -321,6 +322,18 @@ balls and out on another layer. What that needs from you:
   and a piece of the zone). Add those planes with `board zone add` instead: the whole board as a
   rectangle 0.5mm inside the outline, `clearance` equal to the clearance of the rules and
   `min_width` equal to `fab.min_track_width`
+- **A split supply layer: each supply under the balls it feeds.** A supply ball gets its via
+  only inside the fill of its own plane. Where the plane ends short of a ball (one ball of a
+  3.3V rail in the middle of the core supply's), the ball gets a via and a track to the plane on
+  a signal layer; it works, and each one costs a channel. Draw the rectangles of `board zone add`
+  from the ball map, not from where the regulators are
+- **Room around what the supplies need.** The vias of the supply pins are placed before any
+  signal is routed, each beside its pad: leave about 0.5mm free on one side of every decoupling
+  capacitor, and 2.5mm between the pins of a 0.4mm QFN and the nearest part, or the pins behind
+  it have no way out
+- **A net that is reported as not routed may be joined in part.** When one pin cannot be reached
+  the rest of the net is still laid. Read `unrouted_pairs` of `board check` to see which pins
+  are left, and move what stands in front of them
 - The part must sit at 0°, 90°, 180° or 270°, and its balls on one square lattice. A pitch of
   0.5mm or less has no room for a through via between the balls, and this program draws no other
   kind: say so and stop, do not shrink the via below what the fab makes

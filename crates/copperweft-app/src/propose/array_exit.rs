@@ -73,6 +73,10 @@ pub(super) enum Exit {
     },
     /// A via beside the ball, on the ball's net: the plane takes it from there.
     Plane { via: Point, diameter: Nm },
+    /// A via beside the ball and no more: the search goes on from the via, on
+    /// whichever layer it finds a way. Also what a supply ball gets where its plane
+    /// is not under it (the next supply's part of a split plane).
+    Via { via: Point, diameter: Nm },
 }
 
 /// The area arrays of a board, and the way out of each of their balls.
@@ -330,7 +334,14 @@ pub(super) fn plan(
         // A way out that the board already has (routing again after accepting): the
         // track that leaves the land, and beyond a via at its end, the track that
         // leaves the via.
-        if let Some(exit) = existing(ctx.board, spec.id, at, job.on) {
+        let in_plane = |via: Point, diameter: Nm| {
+            job.plane
+                && ctx
+                    .plane_room(spec, diameter / 2)
+                    .iter()
+                    .any(|shape| shape.contains_point(via) != copperweft_geom::Containment::Outside)
+        };
+        if let Some(exit) = existing(ctx.board, spec.id, at, job.on, &in_plane) {
             arrays.exits.insert(key(at), exit);
             continue;
         }
@@ -366,6 +377,22 @@ pub(super) fn plan(
         };
         // The four places for a via: outward first
         let sites = [(1, 1), (1, -1), (-1, 1), (-1, -1)];
+        // A via of this net that already stands at one of them, and that a track
+        // from the ball reaches
+        let shared = |copper: &[Copper], at: Point| -> Option<Point> {
+            sites
+                .iter()
+                .map(|(along, sideways)| step(at, *along, *sideways))
+                .find(|site| {
+                    copper.iter().any(|item| {
+                        item.kind == Kind::Via
+                            && item.net == Some(spec.id)
+                            && item
+                                .hole
+                                .is_some_and(|(centre, _)| key(centre) == key(*site))
+                    }) && fits(copper, &[at, *site], job.on)
+                })
+        };
         if job.plane {
             // **Inside the fill of the net's plane**: a via outside it (the next
             // supply's part of a split plane) reaches nothing
@@ -403,7 +430,30 @@ pub(super) fn plan(
                     break;
                 }
             }
-            continue;
+            // **Or the via of a neighbour on the same net**: each place between four
+            // balls is wanted by all four, and taken in order, the places around a
+            // ball deep in the array are sometimes all gone. Two balls of a supply on
+            // one via is what a person does there too.
+            if !arrays.exits.contains_key(&key(at))
+                && let Some(site) = shared(copper, at)
+                && room.iter().any(|shape| {
+                    shape.contains_point(site) != copperweft_geom::Containment::Outside
+                })
+            {
+                lay(copper, emitted, vec![at, site], job.on);
+                arrays.exits.insert(
+                    key(at),
+                    Exit::Plane {
+                        via: site,
+                        diameter,
+                    },
+                );
+            }
+            // **With no place in its plane, it is led out as a signal is**: the plane
+            // is not under this ball, and a track has to take it there
+            if arrays.exits.contains_key(&key(at)) {
+                continue;
+            }
         }
         // Where a line along `out` through `through` ends: one pitch past the outer
         // row — past the vias that the supply balls of that row have outside it, whose
@@ -534,12 +584,25 @@ pub(super) fn plan(
             emitted.push(Emit::Now(Change::add_via(via)));
             arrays.exits.insert(
                 key(at),
-                Exit::Plane {
+                Exit::Via {
                     via: site,
                     diameter,
                 },
             );
             break;
+        }
+        // Or the via a neighbour of the same net was given
+        if !arrays.exits.contains_key(&key(at))
+            && let Some(site) = shared(copper, at)
+        {
+            lay(copper, emitted, vec![at, site], job.on);
+            arrays.exits.insert(
+                key(at),
+                Exit::Via {
+                    via: site,
+                    diameter,
+                },
+            );
         }
     }
     arrays
@@ -567,7 +630,13 @@ fn free_places(arrays: &Arrays, at: Point, ball: &Ball) -> Vec<Point> {
 }
 
 /// The way out a ball already has on the board.
-fn existing(board: &Board, net: NetId, at: Point, on: CopperLayer) -> Option<Exit> {
+fn existing(
+    board: &Board,
+    net: NetId,
+    at: Point,
+    on: CopperLayer,
+    in_plane: &dyn Fn(Point, Nm) -> bool,
+) -> Option<Exit> {
     let same = |a: Point, b: Point| key(a) == key(b);
     // The far end of a track of this net that starts at `from` on `layer`
     let leaves = |from: Point, layer: Option<CopperLayer>| {
@@ -616,7 +685,11 @@ fn existing(board: &Board, net: NetId, at: Point, on: CopperLayer) -> Option<Exi
                     layer: track.layer,
                     shape: stroke(&track.points, track.width),
                 }),
-                None => Some(Exit::Plane {
+                None if in_plane(via.at, via.diameter) => Some(Exit::Plane {
+                    via: via.at,
+                    diameter: via.diameter,
+                }),
+                None => Some(Exit::Via {
                     via: via.at,
                     diameter: via.diameter,
                 }),

@@ -346,7 +346,15 @@ routes what is left:
 3. lead the pins out of what the grid cannot leave (in `propose`): the pins
    of a fine-pitch part get a short track straight out to a grid point, and
    **the balls of an area array get their way out drawn from the array
-   itself** (below);
+   itself** (below). Then every pin of a net with a plane that the plane has
+   not reached gets a short track and a via beside it — for all such nets,
+   before any signal is searched: a via beside the pad is the one thing a
+   decoupling capacitor needs, and after the signals of a dense board the
+   place for it is under somebody's track. In a fine-pitch row the via stands
+   on the pin's own line, close to the pad, where its land is as far from the
+   lines of the neighbouring pins as it can be; and the short track of a pin
+   whose lane holds such vias is drawn on past them, so that it does not end
+   in the pocket between two lands;
 4. search a uniform grid with A* — eight directions, a via cost for changing
    layer, a preferred direction per layer. The grid has the signal layers of
    the board: the top, the bottom, and **every inner layer with no zone on
@@ -361,6 +369,21 @@ routes what is left:
    reported as not routed;
 6. straighten the result.
 
+`board route` tidies after each attempt (`tidy`): copper that joins nothing
+is removed, tracks that meet end to end are merged, bends that need not be
+there are taken out — and all three again, up to three times, until a pass
+finds nothing: taking a bend out can leave a track end with nothing to hold.
+
+A net is joined place by place, each to the nearest of what is joined
+already. **When one place cannot be reached, what was joined is kept**: the
+net is reported as not routed, the places left start a tree of their own if
+they reach each other, and the copper of all of it is written out. One pin
+walled in by its neighbours used to cost a supply every pin it has. For a net
+with a plane and sixteen or more pins left without a via of their own, the
+vias already standing in the plane are one place together
+(`Terminal::joined`): each pin left over goes to the nearest of them instead
+of into one tree across the board.
+
 **Area arrays.** Under a ball grid array the places a via or a track fits
 are fixed by the balls — a via in the middle of four balls, a track between
 two rows of balls or two rows of vias — and they repeat at the ball pitch,
@@ -372,8 +395,16 @@ rows and columns, a third of it filled) is led out before any grid is built
 layer; a ball one row in between two lands of the outer row; a ball further
 in through a via in the middle of four balls (a dog-bone) and out on another
 layer along its own column or row, between two rows of vias. A ball of a net
-that has a plane gets the via alone. The balls are taken from the outer row
-inwards, in each row the supply balls first (a via is all they can use);
+that has a plane gets the via alone, inside the fill of its plane (two
+neighbouring balls of the net share one when the places around the second
+are taken); where
+the array has a place with no ball beside the ball (the open middle of a
+memory, the rows left out of a processor's array) the via may stand there,
+with a whole pitch around it. A supply ball that its plane does not reach —
+the plane of a split layer ends short of some of the balls it feeds — and a
+signal ball with no channel left are given a via beside them and nothing
+more, and the search goes on from the via on whichever layer has a way. The
+balls are taken from the outer row inwards, in each row the supply balls first (a via is all they can use);
 every candidate is checked against the copper already there and the first
 that fits is taken, so a channel on a layer goes to the outermost ball that
 needs it and the balls further in move to the next layer. The search is

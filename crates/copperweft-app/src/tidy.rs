@@ -677,17 +677,74 @@ impl App {
 
     /// Tidies the tracks the machine routed (`board tidy`). Removes the unneeded copper, merges tracks that join end to end
     /// into one, and then removes the unneeded bends.
+    ///
+    /// **Until a pass finds nothing more** (three passes at most). Taking a bend out
+    /// can leave the end of a track with nothing to hold, and trimming that end can
+    /// let two tracks be merged and the bend between them go: one pass does not
+    /// always see the end of it, and tidying a tidied board must change nothing.
     pub(crate) fn tidy_routing(&mut self) -> Value {
-        let pruned = self.prune_dead_copper();
-        let merged = self.merge_chains();
-        let mut report = self.straighten_bends();
-        if let (Some(map), Some(pruned)) = (report.as_object_mut(), pruned.as_object()) {
-            for (key, value) in pruned {
-                map.insert(key.clone(), value.clone());
+        const PASSES: usize = 3;
+        const COUNTED: [&str; 5] = [
+            "removed_tracks",
+            "removed_vias",
+            "trimmed_tracks",
+            "changed",
+            "prune_seconds",
+        ];
+        let mut whole: Option<Value> = None;
+        for _ in 0..PASSES {
+            let pruned = self.prune_dead_copper();
+            let merged = self.merge_chains();
+            let mut report = self.straighten_bends();
+            if let (Some(map), Some(pruned)) = (report.as_object_mut(), pruned.as_object()) {
+                for (key, value) in pruned {
+                    map.insert(key.clone(), value.clone());
+                }
+                map.insert("merged_tracks".into(), json!(merged));
             }
-            map.insert("merged_tracks".into(), json!(merged));
+            let did = |key: &str| report[key].as_u64().unwrap_or(0);
+            let nothing = merged == 0
+                && did("removed_tracks")
+                    + did("removed_vias")
+                    + did("trimmed_tracks")
+                    + did("changed")
+                    == 0;
+            match whole.as_mut() {
+                None => whole = Some(report),
+                Some(whole) => {
+                    // The counts of the passes are added up; the board is described
+                    // as the last pass left it, the bends as the first found them
+                    let before = whole["bends_before"].clone();
+                    let mut sums: Vec<(&str, u64)> = COUNTED
+                        .iter()
+                        .map(|key| (*key, whole[*key].as_u64().unwrap_or(0) + did(key)))
+                        .collect();
+                    sums.push((
+                        "merged_tracks",
+                        whole["merged_tracks"].as_u64().unwrap_or(0) + merged as u64,
+                    ));
+                    let seconds = whole["seconds"].as_u64().unwrap_or(0)
+                        + report["seconds"].as_u64().unwrap_or(0);
+                    let reverted = whole["reverted"].as_bool().unwrap_or(false)
+                        || report["reverted"].as_bool().unwrap_or(false);
+                    *whole = report;
+                    if let Some(map) = whole.as_object_mut() {
+                        map.insert("bends_before".into(), before);
+                        for (key, sum) in sums {
+                            if map.contains_key(key) {
+                                map.insert(key.into(), json!(sum));
+                            }
+                        }
+                        map.insert("seconds".into(), json!(seconds));
+                        map.insert("reverted".into(), json!(reverted));
+                    }
+                }
+            }
+            if nothing {
+                break;
+            }
         }
-        report
+        whole.unwrap_or_else(|| json!({}))
     }
 
     /// Removes unneeded bends from the tracks the machine routed.

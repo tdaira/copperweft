@@ -483,7 +483,13 @@ struct Context<'a> {
     /// Per net and via radius, where the centre of a via of the net is inside the
     /// fill of its plane ([`Context::plane_room`]).
     plane_rooms: std::cell::RefCell<PlaneRooms>,
+    /// Per net and pad: the via that [`drop_supplies`] put beside the pad, before any
+    /// signal was routed.
+    dropped: std::cell::RefCell<Dropped>,
 }
+
+/// Per net and pad position: the stub and the via that take the pad to its plane.
+type Dropped = BTreeMap<(NetId, (i64, i64)), copperweft_model::Via>;
 
 /// Per net and via radius (nm): the area the centre of a via may stand in.
 type PlaneRooms = BTreeMap<(NetId, i64), std::rc::Rc<Vec<Polygon>>>;
@@ -561,6 +567,7 @@ pub(crate) fn propose_routes(
             .min()
             .unwrap_or((width + clearance, clearance + width / 2)),
         plane_rooms: std::cell::RefCell::default(),
+        dropped: std::cell::RefCell::default(),
     };
 
     // **The board's copper is held in this one list.** Copper added in this run (fanouts,
@@ -607,6 +614,8 @@ pub(crate) fn propose_routes(
     let groups = groups(&specs, scene.area, grid_phase(board));
     // The ways out of the area arrays are drawn before any grid is searched
     let arrays = array_exit::plan(&ctx, &groups, arrays, &mut copper, &mut emitted);
+    // And so are the vias that take the pins of the supplies to their planes
+    drop_supplies(&ctx, &groups, &arrays, &mut copper, &mut emitted);
     for group in &groups {
         failed += route_group(&ctx, group, &arrays, &mut copper, &mut tracks, &mut emitted)?;
     }
@@ -654,6 +663,70 @@ pub(crate) fn propose_routes(
         });
     }
     Ok((set, failed))
+}
+
+/// Puts the via beside every pin of a supply that its plane has not reached, **before
+/// any signal is routed**.
+///
+/// Taken net by net as the groups come up, the supplies came after the signals of the
+/// groups before them, and on a dense board the place beside a decoupling capacitor
+/// was by then under a signal's track: the pin was left to the search, on the
+/// surface, across the board. A via beside the pad is the one thing these pins
+/// need, and nothing else can stand in for it, so they take their places first —
+/// as the balls of an area array do ([`array_exit::plan`]).
+fn drop_supplies(
+    ctx: &Context<'_>,
+    groups: &[Group<'_>],
+    arrays: &array_exit::Arrays,
+    copper: &mut Vec<Copper>,
+    emitted: &mut Vec<Emit>,
+) {
+    for group in groups {
+        for spec in &group.members {
+            if !ctx.plane_nets.contains(&spec.id) {
+                continue;
+            }
+            let Some(pads) = ctx.scene.pads.get(&spec.name) else {
+                continue;
+            };
+            let plane_roots: BTreeSet<usize> = ctx
+                .scene
+                .planes
+                .get(&spec.name)
+                .into_iter()
+                .flatten()
+                .map(|(root, _)| *root)
+                .collect();
+            for (at, bounds) in pads {
+                let around = ctx.scene.around.get(&key(*at));
+                let Some(on) = around
+                    .and_then(|around| around.layers.iter().find(|l| group.layers.contains(l)))
+                    .copied()
+                else {
+                    continue;
+                };
+                // A centre pad takes its via inside itself, and a ball has its own
+                // way out: both are decided elsewhere
+                let central = around.is_some_and(|around| around.is_central(*bounds))
+                    && bounds.width().min(bounds.height()) >= spec.via.0 * 2;
+                let on_plane = ctx
+                    .scene
+                    .island
+                    .get(&key(*at))
+                    .is_some_and(|root| plane_roots.contains(root));
+                if central || on_plane || arrays.is_ball(*at) {
+                    continue;
+                }
+                let Some((stub, via)) = fanout(ctx, group, spec, *at, *bounds, on, copper) else {
+                    continue;
+                };
+                copper.extend(fanout_copper(&stub, &via, spec.id));
+                emitted.push(Emit::Now(Change::add_track(stub)));
+                emitted.push(Emit::Now(Change::add_via(via.clone())));
+                ctx.dropped.borrow_mut().insert((spec.id, key(*at)), via);
+            }
+        }
+    }
 }
 
 /// The upper limit on how many times stranded nets are moved to the front and rerouted.
@@ -823,7 +896,14 @@ fn route_group(
     // net, and one reordering does not settle it.
     let mut order = requests.clone();
     for _ in 0..REORDER_ROUNDS {
-        if report.failed.is_empty() {
+        // **Only for what the order can change.** A pin that cannot be reached is
+        // walled in by the obstacles, whichever net goes first; routing the group
+        // again for it takes as long as the first time and ends the same
+        if !report
+            .failed
+            .iter()
+            .any(|(_, why)| matches!(why, copperweft_autoroute::NetFailure::Congested { .. }))
+        {
             break;
         }
         let stuck: BTreeSet<NetId> = report.failed.iter().map(|(net, _)| *net).collect();
@@ -878,8 +958,10 @@ fn route_group(
             }
         }
     }
-    // Stubs are added only to the nets that were routed. **No half-finished copper is left
-    // on a net that could not be routed.**
+    // Stubs are added only to the nets that have a path. A net of which one part could
+    // not be reached is among them: what was joined is kept (and the net is still
+    // counted as not routed); the stub of the pin left out is a dead end, which tidying
+    // takes away.
     for routed in &report.routed {
         // The shape of an escape has a meaning (straight out of the pad, then over to a
         // grid point). It is not straightened
@@ -1114,14 +1196,17 @@ fn plan_net(
                 Some(array_exit::Exit::Plane { via, diameter }) => Some((*via, *diameter)),
                 _ => None,
             };
-            let dropped = if on_plane || ball_via.is_some() || arrays.is_ball(*at) {
-                None
-            } else {
-                fanout(ctx, group, spec, *at, *bounds, on, copper)
-            };
+            let before = ctx.dropped.borrow().get(&(spec.id, key(*at))).cloned();
+            let dropped =
+                if on_plane || ball_via.is_some() || before.is_some() || arrays.is_ball(*at) {
+                    None
+                } else {
+                    fanout(ctx, group, spec, *at, *bounds, on, copper)
+                };
             if std::env::var_os("CW_ROUTE_TRACE").is_some()
                 && !on_plane
                 && ball_via.is_none()
+                && before.is_none()
                 && dropped.is_none()
             {
                 eprintln!(
@@ -1131,6 +1216,7 @@ fn plan_net(
                     arrays.is_ball(*at)
                 );
             }
+            let ball_via = ball_via.or(before.map(|via| (via.at, via.diameter)));
             if let Some((via, diameter)) = ball_via {
                 plane_joined = true;
                 seed_via(&mut seeds, via, diameter, on);
@@ -1181,7 +1267,7 @@ fn plan_net(
         }
         // **Or at the via beside it**, when that is all the way out it has: on the
         // top and on the bottom, one place for the search.
-        if let Some(array_exit::Exit::Plane { via, diameter }) = arrays.exit(*at) {
+        if let Some(array_exit::Exit::Via { via, diameter }) = arrays.exit(*at) {
             let land = land_of(*via, *diameter);
             let shape = vec![disc(*via, *diameter)];
             let keepout = grown(&shape, keep);
@@ -1290,6 +1376,50 @@ fn escape(
         .into_iter()
         .max_by_key(Polygon::area_2x)
     });
+    // **Past the vias that stand in the pin's lane.** The supply pins of the row have
+    // their vias already, a little way out; a pin between two of them that stops
+    // short of the vias ends in a pocket — a land on either side, and no grid point in
+    // the gap between them. How far out the farthest of those lands reaches
+    // (measured from the pad, along the way out)
+    let along = |point: Point| (point.x - at.x) * outward.0 + (point.y - at.y) * outward.1;
+    // (a pad with no neighbour has no spacing: any figure will do for it)
+    let lane = around.spacing.min(ESCAPE_LANE_REACH) * 2;
+    let behind = ESCAPE_LANE_REACH + Nm::new(1_500_000);
+    let lands: Option<Nm> = copper
+        .iter()
+        .filter(|item| {
+            item.kind == Kind::Via && item.net != Some(spec.id) && item.layers.contains(&on)
+        })
+        .filter_map(|item| {
+            let (centre, _) = item.hole?;
+            let across = ((centre.x - at.x) * outward.1 - (centre.y - at.y) * outward.0).abs();
+            let out = along(centre);
+            (out > Nm::ZERO && out <= behind && across <= lane)
+                .then(|| out + bounds_of(&item.shapes).width() / 2)
+        })
+        .max();
+    let longer = |escape: &Escape| -> Option<Escape> {
+        let target = lands? + spec.clearance + spec.width;
+        let reached = along(escape.tip);
+        // Only a way out that goes outward, at the full width (a narrowed one is a
+        // neck-down, and has a longest length)
+        if reached <= Nm::ZERO || target <= reached || escape.width < spec.width {
+            return None;
+        }
+        let (gap, pitch) = ((target - reached).as_nm(), group.pitch.as_nm());
+        let steps = (gap + pitch - 1) / pitch;
+        let end = Point::new(
+            escape.tip.x + group.pitch * steps * outward.0,
+            escape.tip.y + group.pitch * steps * outward.1,
+        );
+        let mut path = escape.path.clone();
+        path.push(end);
+        Some(Escape {
+            path,
+            tip: end,
+            width: escape.width,
+        })
+    };
     [outward, (outward.1, outward.0), (-outward.1, -outward.0)]
         .into_iter()
         .filter_map(|direction| {
@@ -1313,6 +1443,8 @@ fn escape(
             let other = other_side(&escape, group.pitch);
             std::iter::once(escape).chain(other)
         })
+        // The longer one first, where there is something to get past
+        .flat_map(|escape| longer(&escape).into_iter().chain(std::iter::once(escape)))
         .filter(|escape| {
             inside.as_ref().is_none_or(|inside| {
                 escape.path.iter().all(|point| {
@@ -2090,6 +2222,27 @@ fn fanout(
         && around.gap < ESCAPE_LANE_GAP
         && !around.is_central(bounds)
     {
+        // **On the pin's own line first, close to the pad.** There the land of the via
+        // is as far from the lines of the two neighbouring pins as it can be, and
+        // their ways out pass it on either side. Moved over to a grid row, it
+        // stands up to half a pitch nearer one of them and closes that pin's way out:
+        // the supply pins of a 0.4mm row walled in the signals between them.
+        // (a round distance: the tracks that go on from the via turn at 45°, and from a
+        // place that is not on a whole micrometre they cannot do so exactly)
+        const ROUND: i64 = 10_000;
+        let mut reach = Nm::new(((half + radius + clearance).as_nm() + ROUND - 1) / ROUND * ROUND);
+        let near = reach + Nm::new(1_200_000);
+        while reach <= near {
+            let point = Point::new(at.x + reach * direction.0, at.y + reach * direction.1);
+            if via_fits(point)
+                && let Some(width) = widths(&[at, point])
+                    .into_iter()
+                    .find(|width| stub_fits(&[at, point], *width))
+            {
+                return dropped(vec![at, point], width);
+            }
+            reach += STEP;
+        }
         let reach = half + spec.clearance + spec.width + pitch;
         let leave = leave_pad(at, direction, reach, (pitch, origin));
         let tip = *leave.last().unwrap_or(&at);

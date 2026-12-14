@@ -4871,6 +4871,18 @@ mod area_arrays {
         reason = "angles of positions a few millimetres from the origin"
     )]
     fn an_array_and_its_pads() -> (Board, copperweft_model::Netlist) {
+        an_array_with(false)
+    }
+
+    /// [`an_array_and_its_pads`]; with `supply`, the four balls in the middle are one
+    /// net, `VCC`, with a pad at the top edge of the board and a plane on the back
+    /// that lies along that edge only — not under the array.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "angles of positions a few millimetres from the origin"
+    )]
+    fn an_array_with(supply: bool) -> (Board, copperweft_model::Netlist) {
         let mut board = Board::new();
         board.outline.push(Contour::from_aabb(Aabb::from_corners(
             pt("-20", "-20"),
@@ -4921,6 +4933,9 @@ mod area_arrays {
                 Nm::new((15_000_000.0 * angle.sin()) as i64),
             );
             let reference = format!("P{index}");
+            if supply && ["C3", "C4", "D3", "D4"].contains(&ball.as_str()) {
+                continue;
+            }
             board
                 .components
                 .insert(Component::new(reference.clone(), land, at));
@@ -4929,7 +4944,69 @@ mod area_arrays {
                 NetPin::new(PinRef::new(reference, "1")),
             ]));
         }
+        if supply {
+            board
+                .components
+                .insert(Component::new("PV", land, pt("0", "18")));
+            let vcc = netlist.add(
+                Net::new("VCC").with_pins(
+                    ["C3", "C4", "D3", "D4"]
+                        .into_iter()
+                        .map(|ball| NetPin::new(PinRef::new("U1", ball)))
+                        .chain([NetPin::new(PinRef::new("PV", "1"))]),
+                ),
+            );
+            let mut plane = copperweft_model::Zone::new(
+                Contour::from_aabb(Aabb::from_corners(pt("-19", "16.5"), pt("19", "19.5"))),
+                vec![CopperLayer(1)],
+                mmv("0.2"),
+                mmv("0.2"),
+            );
+            plane.net = Some(vcc);
+            board.zones.insert(plane);
+            board.netlist = netlist.clone();
+            let mut app = App::with(board, None, String::new());
+            app.refill_zones();
+            board = app.board;
+        }
         (board, netlist)
+    }
+
+    /// **A supply ball with no plane under it is led to the plane by a track.** The
+    /// plane of a split layer ends short of some of the balls it feeds; a via beside
+    /// such a ball reaches nothing by itself, and the search goes on from it.
+    #[test]
+    fn a_supply_ball_off_its_plane_is_led_to_it() {
+        let (board, netlist) = an_array_with(true);
+        let rules = ruleset_for(&netlist);
+        let (set, failed) = propose_routes(
+            &board,
+            &netlist,
+            &rules,
+            &copperweft_rules::RolePolicy::default(),
+            mmv("0.2"),
+            mmv("0.15"),
+        )
+        .expect("proposal");
+        assert_eq!(failed, 0, "{failed} nets were not routed");
+        let mut after = board.clone();
+        after.netlist = netlist.clone();
+        copperweft_edit::apply(&mut after, &set).expect("apply");
+        let items = copperweft_drc::items(
+            &after,
+            &after.netlist,
+            &copperweft_drc::BoardItems::default(),
+        );
+        let open = copperweft_drc::ratsnest(&items);
+        assert!(open.is_empty(), "{} pairs are not connected", open.len());
+        // The pad at the edge has its via in the plane, beside it
+        assert!(
+            after
+                .vias
+                .values()
+                .any(|via| via.at.y > mmv("16.5") && via.at.x.abs() < mmv("2")),
+            "no via beside the pad over the plane"
+        );
     }
 
     /// **Every ball of an array is led out, the inner ones through a via beside the
@@ -4970,6 +5047,51 @@ mod area_arrays {
             .filter(|via| via.at.x.abs() < mmv("1.3") && via.at.y.abs() < mmv("1.3"))
             .collect();
         assert!(beside.len() >= 4, "{} vias under the array", beside.len());
+    }
+}
+
+mod lengths {
+    use super::*;
+    use copperweft_model::{Net, Track};
+
+    /// `board lengths` adds up the tracks of each net asked for, and sets the two
+    /// halves of a pair side by side.
+    #[test]
+    fn the_lengths_of_a_pair_and_their_skew_are_reported() {
+        let mut board = Board::new();
+        let mut netlist = copperweft_model::Netlist::new();
+        let positive = netlist.add(Net::new("CK_P"));
+        let negative = netlist.add(Net::new("CK_N"));
+        let other = netlist.add(Net::new("RESET"));
+        board.netlist = netlist;
+        let mut lay = |net, from: (&str, &str), to: (&str, &str)| {
+            board.tracks.insert(
+                Track::segment(
+                    pt(from.0, from.1),
+                    pt(to.0, to.1),
+                    mmv("0.1"),
+                    CopperLayer(0),
+                )
+                .with_net(net),
+            );
+        };
+        lay(positive, ("0", "0"), ("10", "0"));
+        lay(positive, ("10", "0"), ("10", "2"));
+        lay(negative, ("0", "1"), ("9", "1"));
+        lay(other, ("0", "5"), ("30", "5"));
+        let app = App::with(board, None, String::new());
+
+        let told = app.net_lengths(&["CK_"]);
+        assert_eq!(told["nets"].as_array().map(Vec::len), Some(2), "{told}");
+        assert_eq!(told["longest"], "12mm");
+        assert_eq!(told["spread"], "3mm");
+        assert_eq!(told["pairs"][0]["pair"], "CK");
+        assert_eq!(told["pairs"][0]["skew"], "3mm");
+        // With no prefix, every net that has a track
+        assert_eq!(
+            app.net_lengths(&[])["nets"].as_array().map(Vec::len),
+            Some(3)
+        );
     }
 }
 

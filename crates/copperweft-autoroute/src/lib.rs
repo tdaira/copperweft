@@ -493,7 +493,10 @@ impl AutoRouter {
 
             // "Less contention" comes first, "more nets routed" second.
             let overused = congestion.overused();
-            let unrouted = solutions.iter().filter(|entry| entry.is_none()).count();
+            let unrouted = solutions
+                .iter()
+                .filter(|entry| entry.as_ref().is_none_or(|found| found.stranded.is_some()))
+                .count();
             let score = (overused, unrouted);
             if best
                 .as_ref()
@@ -594,7 +597,12 @@ impl AutoRouter {
 
         for (index, net) in nets.iter().enumerate() {
             match (solutions[index].take(), failures[index].take()) {
-                (Some(solution), _) => report.routed.push(self.finish(net, &solution)),
+                (Some(solution), _) => {
+                    report.routed.push(self.finish(net, &solution));
+                    if let Some(failure) = solution.stranded {
+                        report.failed.push((net.net, failure));
+                    }
+                }
                 (None, Some(failure)) => report.failed.push((net.net, failure)),
                 (None, None) => {}
             }
@@ -654,6 +662,7 @@ impl AutoRouter {
             id,
             anchors,
             holes: net.holes.clone(),
+            parts: std::cell::RefCell::new(None),
         })
     }
 
@@ -729,107 +738,167 @@ impl AutoRouter {
             .iter()
             .find(|(_, _, joined)| *joined)
             .map(|(at, _, _)| *at);
-        let mut remaining: Vec<(Point, Vec<usize>)> = places
+        let mut all: Vec<(Point, Vec<usize>)> = places
             .into_iter()
             .filter(|(_, _, joined)| !*joined)
             .map(|(at, nodes, _)| (at, nodes))
             .collect();
-        if remaining.is_empty() {
+        if all.is_empty() {
             // Nothing but places joined already: there is nothing to lay
             return Ok(Solution {
                 paths: Vec::new(),
                 occupied: Vec::new(),
                 anchors: plan.anchors.clone(),
+                stranded: None,
             });
         }
-        let mut tree = remaining.remove(0).1;
         if let Some(at) = joined_at {
-            remaining.push((at, together));
+            all.push((at, together));
         }
+        // **Which places reach which is found once.** It is decided by the obstacles,
+        // which do not change between the iterations (congestion is a cost, not a
+        // wall). A place that cannot be reached is found by searching the whole
+        // board; doing that again in every iteration, for every place left of every
+        // net with one walled-in pin, took longer than the routing.
+        let key_of = |nodes: &[usize]| place_of(nodes[0]);
+        let known = plan.parts.borrow().clone();
+        let queue: Vec<Vec<(Point, Vec<usize>)>> = match &known {
+            Some(parts) => parts
+                .iter()
+                .map(|part| {
+                    all.iter()
+                        .filter(|(_, nodes)| part.contains(&key_of(nodes)))
+                        .cloned()
+                        .collect()
+                })
+                .collect(),
+            None => vec![all],
+        };
+        let mut parts: Parts = Vec::new();
         let mut paths: Vec<Vec<usize>> = Vec::new();
+        // Why a part of the net could not be joined to the rest, if one could not
+        let mut stranded: Option<NetFailure> = queue.get(1).and_then(|part| {
+            Some(NetFailure::Unreachable {
+                from: first.at,
+                to: part.first()?.0,
+            })
+        });
         // The holes of this net: those on the board, and the vias of the paths found
         // so far
         let mut holes = plan.holes.clone();
         let spacing = self.options.hole_spacing;
 
-        while !remaining.is_empty() {
-            search.keep_from_holes(if spacing > Nm::ZERO {
-                holes.clone()
-            } else {
-                Vec::new()
-            });
-            let targets: Vec<usize> = remaining
-                .iter()
-                .flat_map(|(_, nodes)| nodes.iter().copied())
-                .collect();
-            // Search only around the terminals first. If nothing is found, route again over the whole board.
-            let near = Window::around(
-                tree.iter()
-                    .chain(&targets)
-                    .map(|&node| {
-                        let (col, row, _) = self.grid.split(node);
-                        (col, row)
-                    })
-                    .collect::<Vec<_>>(),
-                WINDOW_MARGIN.saturating_mul(iteration),
-            );
-            let mut path = None;
-            for window in [near, Window::UNBOUNDED] {
-                path = search.find(
-                    &self.grid,
-                    &self.cost,
-                    congestion,
-                    plan.id,
-                    &tree,
-                    &targets,
-                    via_sites,
-                    self.options.via_keepout,
-                    window,
-                    penalty,
-                    EXPANSION_LIMIT,
+        for mut remaining in queue {
+            if remaining.is_empty() {
+                continue;
+            }
+            let (_, nodes) = remaining.remove(0);
+            let mut part = vec![key_of(&nodes)];
+            let mut tree = nodes;
+            while !remaining.is_empty() {
+                search.keep_from_holes(if spacing > Nm::ZERO {
+                    holes.clone()
+                } else {
+                    Vec::new()
+                });
+                let targets: Vec<usize> = remaining
+                    .iter()
+                    .flat_map(|(_, nodes)| nodes.iter().copied())
+                    .collect();
+                // Search only around the terminals first. If nothing is found, route again over the whole board.
+                let near = Window::around(
+                    tree.iter()
+                        .chain(&targets)
+                        .map(|&node| {
+                            let (col, row, _) = self.grid.split(node);
+                            (col, row)
+                        })
+                        .collect::<Vec<_>>(),
+                    WINDOW_MARGIN.saturating_mul(iteration),
                 );
-                if path.is_some() {
-                    break;
+                let mut path = None;
+                for window in [near, Window::UNBOUNDED] {
+                    path = search.find(
+                        &self.grid,
+                        &self.cost,
+                        congestion,
+                        plan.id,
+                        &tree,
+                        &targets,
+                        via_sites,
+                        self.options.via_keepout,
+                        window,
+                        penalty,
+                        EXPANSION_LIMIT,
+                    );
+                    if path.is_some() {
+                        break;
+                    }
                 }
-            }
-            if path.is_none() && std::env::var_os("CW_ROUTE_TRACE").is_some() {
-                eprintln!(
-                    "    net {}: {} paths laid, tree of {} cells, left to reach: {:?}",
-                    plan.id,
-                    paths.len(),
-                    tree.len(),
-                    remaining
-                        .iter()
-                        .map(|(at, nodes)| (*at, nodes.len()))
-                        .collect::<Vec<_>>()
-                );
-            }
-            let path = path.ok_or(NetFailure::Unreachable {
-                from: first.at,
-                to: remaining[0].0,
-            })?;
-            let reached = *path.last().expect("the path is not empty");
-            // The place that was reached is settled. Its nodes, front and back, enter the tree together.
-            let done = remaining
-                .iter()
-                .position(|(_, nodes)| nodes.contains(&reached))
-                .expect("the node reached is one of the targets");
-            let (_, nodes) = remaining.remove(done);
-            tree.extend(nodes);
-            tree.extend(path.iter().copied());
-            for pair in path.windows(2) {
-                if self.grid.layer_of(pair[0]) != self.grid.layer_of(pair[1]) {
-                    holes.push((self.grid.position(pair[1]), spacing));
+                if path.is_none() && std::env::var_os("CW_ROUTE_TRACE").is_some() {
+                    eprintln!(
+                        "    net {}: {} paths laid, tree of {} cells, left to reach: {:?}",
+                        plan.id,
+                        paths.len(),
+                        tree.len(),
+                        remaining
+                            .iter()
+                            .map(|(at, nodes)| (*at, nodes.len()))
+                            .collect::<Vec<_>>()
+                    );
                 }
+                let Some(path) = path else {
+                    // **What was joined so far is kept.** One pin walled in by its
+                    // neighbours used to cost the whole net: a supply of twenty pins was
+                    // left with none of them joined, for the one that could not be.
+                    //
+                    // Nothing that is left can be reached from the tree. The places left
+                    // may still reach each other, so the next of them starts a tree of
+                    // its own; the net is reported as not routed all the same.
+                    stranded.get_or_insert(NetFailure::Unreachable {
+                        from: first.at,
+                        to: remaining[0].0,
+                    });
+                    parts.push(std::mem::take(&mut part));
+                    let (_, nodes) = remaining.remove(0);
+                    part.push(key_of(&nodes));
+                    tree = nodes;
+                    continue;
+                };
+                let reached = *path.last().expect("the path is not empty");
+                // The place that was reached is settled. Its nodes, front and back, enter the tree together.
+                let done = remaining
+                    .iter()
+                    .position(|(_, nodes)| nodes.contains(&reached))
+                    .expect("the node reached is one of the targets");
+                let (_, nodes) = remaining.remove(done);
+                part.push(key_of(&nodes));
+                tree.extend(nodes);
+                tree.extend(path.iter().copied());
+                for pair in path.windows(2) {
+                    if self.grid.layer_of(pair[0]) != self.grid.layer_of(pair[1]) {
+                        holes.push((self.grid.position(pair[1]), spacing));
+                    }
+                }
+                paths.push(path);
             }
-            paths.push(path);
+            parts.push(part);
+        }
+        if known.is_none() {
+            *plan.parts.borrow_mut() = Some(parts);
         }
 
+        if let Some(failure) = &stranded
+            && paths.is_empty()
+        {
+            return Err(failure.clone());
+        }
         let occupied = self.occupied_cells(&paths);
         Ok(Solution {
             paths,
             occupied,
             anchors: plan.anchors.clone(),
+            stranded,
         })
     }
 
@@ -977,7 +1046,13 @@ struct NetPlan {
     id: u32,
     anchors: Vec<Anchor>,
     holes: Vec<(Point, Nm)>,
+    /// The places of the net, in the parts that can be joined: learnt the first time
+    /// the net is searched ([`AutoRouter::solve`]).
+    parts: std::cell::RefCell<Option<Parts>>,
 }
+
+/// The places of a net (column and row of each), grouped by what can reach what.
+type Parts = Vec<Vec<(usize, usize)>>;
 
 /// How many iterations may pass without the best state getting better before the
 /// negotiation is taken to have stalled ([`AutoRouter::route`]).
@@ -999,6 +1074,9 @@ struct Solution {
     occupied: Vec<usize>,
     /// The attachment of each terminal. Used to connect through to the pad when writing out.
     anchors: Vec<Anchor>,
+    /// Why a part of the net is not joined to the rest. **The net is not routed**,
+    /// but the copper of what was joined is written out.
+    stranded: Option<NetFailure>,
 }
 
 /// The area where a track of width `width` can be placed and still **not stick out of the pad copper**.
@@ -1196,6 +1274,41 @@ mod tests {
         let report = AutoRouter::new(grid, RouteCost::default()).route(&request);
         assert!(report.failed.is_empty(), "{:?}", report.failed);
         assert!(report.routed[0].length() < mm("3").unwrap());
+    }
+
+    /// One terminal behind a wall: the net is reported as not routed, and the
+    /// terminals on this side of the wall are joined all the same.
+    #[test]
+    fn what_can_be_joined_is_joined_when_one_terminal_cannot_be_reached() {
+        let mut grid = two_layer_grid();
+        let wall = Polygon::new(Contour::from_aabb(Aabb::from_corners(
+            p("13", "-1"),
+            p("15", "21"),
+        )));
+        let forbidden = Forbidden::new(vec![wall]);
+        grid.block_from(0, &forbidden);
+        grid.block_from(1, &forbidden);
+        let ids = nets(1);
+        let request = vec![NetToRoute::new(
+            ids[0],
+            vec![
+                terminal("2", "10", CopperLayer(0)),
+                terminal("18", "10", CopperLayer(0)),
+                terminal("8", "10", CopperLayer(0)),
+            ],
+            mm("0.1").unwrap(),
+        )];
+        let report = AutoRouter::new(grid, RouteCost::default()).route(&request);
+        assert!(
+            matches!(report.failed[..], [(_, NetFailure::Unreachable { .. })]),
+            "{:?}",
+            report.failed
+        );
+        let length = report.routed[0].length();
+        assert!(
+            length >= mm("6").unwrap() && length < mm("8").unwrap(),
+            "the two terminals before the wall are not joined: {length}"
+        );
     }
 
     #[test]

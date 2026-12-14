@@ -1016,6 +1016,67 @@ impl App {
 
     /// Lists a net's copper (tracks and vias) by name, layer, points and who placed it.
     /// Material for deciding what to remove and where to add when fixing by hand.
+    /// How long the tracks of each net are (`board lengths`): the nets whose names
+    /// begin with one of `prefixes`, every net with tracks if none is given.
+    ///
+    /// **A measurement, not a rule.** Nothing in the program matches lengths; this
+    /// says how far apart the lines of a bus, and the two halves of a pair, came
+    /// out. For a net of two pins the figure is the length of the connection; for a
+    /// net with a branch it is the sum of all of it. A via counts as nothing.
+    pub(crate) fn net_lengths(&self, prefixes: &[&str]) -> Value {
+        let mut rows: std::collections::BTreeMap<String, (Nm, usize)> =
+            std::collections::BTreeMap::new();
+        let mut id_of: std::collections::BTreeMap<NetId, String> =
+            std::collections::BTreeMap::new();
+        for (id, net) in self.board.netlist.iter() {
+            if prefixes.is_empty() || prefixes.iter().any(|prefix| net.name.starts_with(prefix)) {
+                id_of.insert(id, net.name.clone());
+            }
+        }
+        for (_, track) in self.board.tracks.iter() {
+            if let Some(name) = track.net.and_then(|id| id_of.get(&id)) {
+                rows.entry(name.clone()).or_default().0 += track.length();
+            }
+        }
+        for (_, via) in self.board.vias.iter() {
+            if let Some(name) = via.net.and_then(|id| id_of.get(&id)) {
+                rows.entry(name.clone()).or_default().1 += 1;
+            }
+        }
+        let shortest = rows.values().map(|(length, _)| *length).min();
+        let longest = rows.values().map(|(length, _)| *length).max();
+        // The two halves of a pair: the same name ending in _P and in _N
+        let pairs: Vec<Value> = rows
+            .iter()
+            .filter_map(|(name, (positive, _))| {
+                let stem = name.strip_suffix("_P")?;
+                let (negative, _) = rows.get(&format!("{stem}_N"))?;
+                Some(json!({
+                    "pair": stem,
+                    "p": positive.to_string(),
+                    "n": negative.to_string(),
+                    "skew": (*positive - *negative).abs().to_string(),
+                }))
+            })
+            .collect();
+        json!({
+            "nets": rows
+                .iter()
+                .map(|(name, (length, vias))| json!({
+                    "net": name,
+                    "length": length.to_string(),
+                    "vias": vias,
+                }))
+                .collect::<Vec<_>>(),
+            "shortest": shortest.map(|length| length.to_string()),
+            "longest": longest.map(|length| length.to_string()),
+            "spread": shortest
+                .zip(longest)
+                .map(|(shortest, longest)| (longest - shortest).to_string()),
+            "pairs": pairs,
+        })
+    }
+
     pub(crate) fn copper_of(&self, net: &str) -> Result<Value, Vec<String>> {
         let id = self.net_named(net)?;
         let who = |provenance: &Provenance| match provenance.author {
