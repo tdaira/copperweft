@@ -1,0 +1,13 @@
+{
+ "net": "PS",
+ "layers": [
+  5
+ ],
+ "x": "-10.1mm",
+ "y": "-4.2mm",
+ "width": "13.8mm",
+ "height": "15.6mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "PS under what it feeds"
+}

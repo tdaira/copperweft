@@ -1,0 +1,100 @@
+{
+ "kind": "pads",
+ "body": [
+  "15mm",
+  "14mm"
+ ],
+ "pads": [
+  {
+   "name": "1",
+   "x": "-3.85mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "2",
+   "x": "-2.75mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "3",
+   "x": "-1.65mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "4",
+   "x": "-0.55mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "5",
+   "x": "0.55mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "6",
+   "x": "1.65mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "7",
+   "x": "2.75mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "8",
+   "x": "3.85mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "CD",
+   "x": "5.6mm",
+   "y": "0mm",
+   "width": "0.7mm",
+   "height": "1.5mm"
+  },
+  {
+   "name": "SH",
+   "x": "-7mm",
+   "y": "-3mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  },
+  {
+   "name": "SH",
+   "x": "7mm",
+   "y": "-3mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  },
+  {
+   "name": "SH",
+   "x": "-7mm",
+   "y": "-10mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  },
+  {
+   "name": "SH",
+   "x": "7mm",
+   "y": "-10mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "mpn": "BATTERY_3P",
+ "manufacturer": "(generic)",
+ "description": "Battery connector, three contacts",
+ "category": "connector",
+ "symbol": "BATTERY_3P",
+ "footprint": "BATTERY_3P",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

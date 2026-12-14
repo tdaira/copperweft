@@ -1,0 +1,2850 @@
+{
+ "part": "A64",
+ "manufacturer": "Allwinner",
+ "source": {
+  "url": "https://files.pine64.org/doc/datasheet/pine64/A64_Datasheet_V1.1.pdf",
+  "title": "A64 Datasheet",
+  "revision": "1.1 (Jun.26,2015)",
+  "pages": {
+   "pin_table": [
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "mux_table": [
+    23,
+    24,
+    25,
+    26
+   ],
+   "signal_description": [
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "pin_map": [
+    62
+   ],
+   "package": [
+    63
+   ],
+   "power": [
+    33,
+    34
+   ],
+   "crystals": [
+    34,
+    35
+   ],
+   "peak_current": [
+    35,
+    36
+   ],
+   "power_sequence": [
+    58,
+    59,
+    60
+   ]
+  }
+ },
+ "package": {
+  "type": "FBGA",
+  "balls": 396,
+  "pitch_mm": 0.65,
+  "body_mm": [
+   15,
+   15
+  ],
+  "ball_diameter_mm": 0.3,
+  "ball_pad_opening_mm": 0.27,
+  "rows": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G",
+   "H",
+   "J",
+   "K",
+   "L",
+   "M",
+   "N",
+   "P",
+   "R",
+   "T",
+   "U",
+   "V",
+   "W",
+   "Y",
+   "AA",
+   "AB",
+   "AC"
+  ],
+  "columns": 23
+ },
+ "note": "Balls A1 and A23 are in the pin map (p. 62) as GND but not in Table 4-1; they are included here as GND.",
+ "pins": [
+  {
+   "ball": "A1",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "A2",
+   "name": "SDQ22",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "A4",
+   "name": "SDQ26",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "A5",
+   "name": "SDQ27",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "A7",
+   "name": "SDQ28",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "A8",
+   "name": "SDQ29",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "A11",
+   "name": "AGND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "A13",
+   "name": "EAROUTN",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "A14",
+   "name": "LINEINR",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "A16",
+   "name": "KEYADC",
+   "group": "ADC",
+   "functions": []
+  },
+  {
+   "ball": "A17",
+   "name": "MICIN2N",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "A19",
+   "name": "PL2",
+   "group": "PL",
+   "functions": [
+    "S_UART_TX",
+    "S_PL_EINT2"
+   ]
+  },
+  {
+   "ball": "A20",
+   "name": "PL4",
+   "group": "PL",
+   "functions": [
+    "S_JTAG_MS",
+    "S_PL_EINT4"
+   ]
+  },
+  {
+   "ball": "A22",
+   "name": "USB0-DP",
+   "group": "USB",
+   "functions": []
+  },
+  {
+   "ball": "A23",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "B1",
+   "name": "SDQ20",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B2",
+   "name": "SDQ21",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B3",
+   "name": "SDQ23",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B4",
+   "name": "SDQ25",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B5",
+   "name": "SDQS3N",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B6",
+   "name": "SDQS3P",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B7",
+   "name": "SDQM3",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B8",
+   "name": "SDQ30",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B9",
+   "name": "SDQ31",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "B10",
+   "name": "MIC-DET",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B11",
+   "name": "VRA2",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B12",
+   "name": "VRA1",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B13",
+   "name": "EAROUTP",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B14",
+   "name": "LINEINL",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B15",
+   "name": "MICIN1P",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B16",
+   "name": "MICIN1N",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B17",
+   "name": "MICIN2P",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "B18",
+   "name": "X32KFOUT",
+   "group": "RTC",
+   "functions": []
+  },
+  {
+   "ball": "B19",
+   "name": "X32KOUT",
+   "group": "RTC",
+   "functions": []
+  },
+  {
+   "ball": "B20",
+   "name": "PL6",
+   "group": "PL",
+   "functions": [
+    "S_JTAG_DO",
+    "S_PL_EINT6"
+   ]
+  },
+  {
+   "ball": "B21",
+   "name": "PL8",
+   "group": "PL",
+   "functions": [
+    "S_TWI_CSK",
+    "S_PL_EINT8"
+   ]
+  },
+  {
+   "ball": "B22",
+   "name": "USB0-DM",
+   "group": "USB",
+   "functions": []
+  },
+  {
+   "ball": "B23",
+   "name": "USB1-DP",
+   "group": "USB",
+   "functions": []
+  },
+  {
+   "ball": "C2",
+   "name": "SDQM2",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C3",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "C4",
+   "name": "SA9",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C5",
+   "name": "SDQ24",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C6",
+   "name": "SBA2",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C7",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "C8",
+   "name": "SWE",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C9",
+   "name": "SCAS",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "C10",
+   "name": "HP-FB",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C11",
+   "name": "VRP",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C12",
+   "name": "HPOUTR",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C13",
+   "name": "HPOUTL",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C14",
+   "name": "PHONEINN",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C16",
+   "name": "LINEOUTN/R",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "C17",
+   "name": "PL1",
+   "group": "PL",
+   "functions": [
+    "S_RSB_SDA",
+    "S_TWI_SDA",
+    "S_PL_EINT1"
+   ]
+  },
+  {
+   "ball": "C18",
+   "name": "X32KIN",
+   "group": "RTC",
+   "functions": []
+  },
+  {
+   "ball": "C19",
+   "name": "PL7",
+   "group": "PL",
+   "functions": [
+    "S_JTAG_DI",
+    "S_PL_EINT7"
+   ]
+  },
+  {
+   "ball": "C20",
+   "name": "PL11",
+   "group": "PL",
+   "functions": [
+    "S_CIR_RX",
+    "S_PL_EINT11"
+   ]
+  },
+  {
+   "ball": "C22",
+   "name": "USB1-DM",
+   "group": "USB",
+   "functions": []
+  },
+  {
+   "ball": "D1",
+   "name": "SDQS2N",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D2",
+   "name": "SDQS2P",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D3",
+   "name": "SA8",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D5",
+   "name": "SODT0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D7",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "D8",
+   "name": "SBA0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D10",
+   "name": "SRST",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "D11",
+   "name": "HP-DET",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "D13",
+   "name": "HBIAS",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "D14",
+   "name": "PHONEINP",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "D16",
+   "name": "LINEOUTP/L",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "D17",
+   "name": "PL0",
+   "group": "PL",
+   "functions": [
+    "S_RSB_SCK",
+    "S_TWI_SCK",
+    "S_PL_EINT0"
+   ]
+  },
+  {
+   "ball": "D19",
+   "name": "PL5",
+   "group": "PL",
+   "functions": [
+    "S_JTAG_CK",
+    "S_PL_EINT5"
+   ]
+  },
+  {
+   "ball": "D20",
+   "name": "PL9",
+   "group": "PL",
+   "functions": [
+    "S_TWI_SDA",
+    "S_PL_EINT9"
+   ]
+  },
+  {
+   "ball": "D21",
+   "name": "PL10",
+   "group": "PL",
+   "functions": [
+    "S_PWM",
+    "S_PL_EINT10"
+   ]
+  },
+  {
+   "ball": "D22",
+   "name": "PL12",
+   "group": "PL",
+   "functions": [
+    "S_PL_EINT12"
+   ]
+  },
+  {
+   "ball": "D23",
+   "name": "HTX2P",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "E1",
+   "name": "SDQ19",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E2",
+   "name": "SDQ18",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E3",
+   "name": "SDQ16",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E4",
+   "name": "SA7",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E5",
+   "name": "SCS0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E7",
+   "name": "SODT1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E8",
+   "name": "SA13",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "E10",
+   "name": "CPN",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "E11",
+   "name": "CPP",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "E13",
+   "name": "CPVDD",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "E14",
+   "name": "MBIAS",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "E16",
+   "name": "PHONEOUTP",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "E17",
+   "name": "RESET",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "E19",
+   "name": "PL3",
+   "group": "PL",
+   "functions": [
+    "S_UART_RX",
+    "S_PL_EINT3"
+   ]
+  },
+  {
+   "ball": "E20",
+   "name": "HSDA",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "E21",
+   "name": "HHPD",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "E22",
+   "name": "HTX2N",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "E23",
+   "name": "HTX1P",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "F2",
+   "name": "SDQ17",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "F3",
+   "name": "SA6",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "F7",
+   "name": "SRAS",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "F12",
+   "name": "CPVEE",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "F16",
+   "name": "PHONEOUTN",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "F17",
+   "name": "FEL",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "F21",
+   "name": "HCEC",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "F22",
+   "name": "HTX1N",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "G1",
+   "name": "SDQ1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "G2",
+   "name": "SCKP",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "G3",
+   "name": "SCKN",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "G4",
+   "name": "SA5",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "G5",
+   "name": "SVREF",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "G6",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "G7",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "G8",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "G9",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "G11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "G13",
+   "name": "VEE",
+   "group": "AUDIO",
+   "functions": []
+  },
+  {
+   "ball": "G14",
+   "name": "AVCC",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "G16",
+   "name": "RTC-VIO",
+   "group": "RTC",
+   "functions": []
+  },
+  {
+   "ball": "G18",
+   "name": "NMI",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "G19",
+   "name": "HSIC-DAT",
+   "group": "HSIC",
+   "functions": []
+  },
+  {
+   "ball": "G20",
+   "name": "PC5",
+   "group": "PC",
+   "functions": [
+    "NAND_RE",
+    "SDC2_CLK"
+   ]
+  },
+  {
+   "ball": "G21",
+   "name": "HSCL",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "G22",
+   "name": "HTX0P",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "G23",
+   "name": "HTX0N",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "H1",
+   "name": "SDQ5",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "H2",
+   "name": "SDQ4",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "H3",
+   "name": "SDQ2",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "H4",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "H5",
+   "name": "SCS1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "H6",
+   "name": "SCKE1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "H13",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "H14",
+   "name": "TEST",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "H15",
+   "name": "VDD-CPUS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "H16",
+   "name": "VCC-RTC",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "H19",
+   "name": "HSIC-STR",
+   "group": "HSIC",
+   "functions": []
+  },
+  {
+   "ball": "H20",
+   "name": "PC11",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ3",
+    "SDC2_D3"
+   ]
+  },
+  {
+   "ball": "H22",
+   "name": "HTXCP",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "H23",
+   "name": "HTXCN",
+   "group": "HDMI",
+   "functions": []
+  },
+  {
+   "ball": "J2",
+   "name": "SDQM0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "J3",
+   "name": "SCKE0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "J8",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "J9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "J10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "J11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "J12",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "J13",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "J14",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "J15",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "J16",
+   "name": "VCC-PL",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "J21",
+   "name": "PC14",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ6",
+    "SDC2_D6"
+   ]
+  },
+  {
+   "ball": "K1",
+   "name": "SDQ3",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "K2",
+   "name": "SDQS0N",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "K3",
+   "name": "SDQS0P",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "K4",
+   "name": "SA14",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "K5",
+   "name": "SA12",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "K6",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "K7",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "K8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K13",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "K14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "K16",
+   "name": "VCC-HSIC",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "K18",
+   "name": "PC1",
+   "group": "PC",
+   "functions": [
+    "NAND_ALE",
+    "SDC2_DS",
+    "SPI0_MISO"
+   ]
+  },
+  {
+   "ball": "K19",
+   "name": "PC6",
+   "group": "PC",
+   "functions": [
+    "NAND_RB0",
+    "SDC2_CMD"
+   ]
+  },
+  {
+   "ball": "K20",
+   "name": "PC10",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ2",
+    "SDC2_D2"
+   ]
+  },
+  {
+   "ball": "K22",
+   "name": "X24MIN",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "K23",
+   "name": "X24MOUT",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "L1",
+   "name": "SDQ6",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "L2",
+   "name": "SDQ7",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "L3",
+   "name": "SDQ0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "L4",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L5",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L6",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L7",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L8",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L13",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L15",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "L16",
+   "name": "VCC-USB",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "L19",
+   "name": "PC9",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ1",
+    "SDC2_D1"
+   ]
+  },
+  {
+   "ball": "L20",
+   "name": "PC13",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ5",
+    "SDC2_D5"
+   ]
+  },
+  {
+   "ball": "L22",
+   "name": "MDSI-D3N",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "L23",
+   "name": "MDSI-D3P",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "M2",
+   "name": "SDQ15",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "M3",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M4",
+   "name": "SA10",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "M8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M13",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "M14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "M15",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "M16",
+   "name": "HVCC",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "M21",
+   "name": "PC8",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ0",
+    "SDC2_D0"
+   ]
+  },
+  {
+   "ball": "M22",
+   "name": "MDSI-D2P",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "N1",
+   "name": "SDQ14",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "N2",
+   "name": "SDQ13",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "N3",
+   "name": "SDQ12",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "N4",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N5",
+   "name": "SA2",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "N6",
+   "name": "SA3",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "N7",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N8",
+   "name": "VCC-DRAM",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N13",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N15",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "N16",
+   "name": "VCC-PLL",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N18",
+   "name": "VDD-EFUSE",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N19",
+   "name": "VCC-MDSI",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "N20",
+   "name": "PC16",
+   "group": "PC",
+   "functions": [
+    "NAND_DQS",
+    "SDC2_RST"
+   ]
+  },
+  {
+   "ball": "N22",
+   "name": "MDSI-D2N",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "N23",
+   "name": "MDSI-CKP",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "P1",
+   "name": "SDQS1P",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "P2",
+   "name": "SDQS1N",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "P3",
+   "name": "SDQM1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "P5",
+   "name": "SA0",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "P6",
+   "name": "SA4",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "P7",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P13",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "P14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "P16",
+   "name": "VDD-EFUSEBP",
+   "group": "OTHER",
+   "functions": []
+  },
+  {
+   "ball": "P18",
+   "name": "PC12",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ4",
+    "SDC2_D4"
+   ]
+  },
+  {
+   "ball": "P19",
+   "name": "PC3",
+   "group": "PC",
+   "functions": [
+    "NAND_CE1",
+    "SPI0_CS"
+   ]
+  },
+  {
+   "ball": "P20",
+   "name": "PC2",
+   "group": "PC",
+   "functions": [
+    "NAND_CLE",
+    "SPI0_CLK"
+   ]
+  },
+  {
+   "ball": "P22",
+   "name": "MDSI-D1P",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "P23",
+   "name": "MDSI-CKN",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "R2",
+   "name": "SDQ11",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "R3",
+   "name": "SBA1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "R4",
+   "name": "SA1",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "R5",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R6",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R7",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R13",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "R14",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "R15",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "R16",
+   "name": "VCC-PC",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "R21",
+   "name": "PC15",
+   "group": "PC",
+   "functions": [
+    "NAND_DQ7",
+    "SDC2_D7"
+   ]
+  },
+  {
+   "ball": "R22",
+   "name": "MDSI-D1N",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "T1",
+   "name": "SDQ10",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "T2",
+   "name": "SDQ9",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "T3",
+   "name": "SDQ8",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "T4",
+   "name": "SA15",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "T6",
+   "name": "VDD-CPUXFB",
+   "group": "OTHER",
+   "functions": []
+  },
+  {
+   "ball": "T8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T10",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T13",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "T14",
+   "name": "VCC-IO",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "T15",
+   "name": "VDD-SYS",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "T17",
+   "name": "VCC-PG",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "T19",
+   "name": "PC7",
+   "group": "PC",
+   "functions": [
+    "NAND_RB1"
+   ]
+  },
+  {
+   "ball": "T20",
+   "name": "PC4",
+   "group": "PC",
+   "functions": [
+    "NAND_CE0"
+   ]
+  },
+  {
+   "ball": "T21",
+   "name": "PC0",
+   "group": "PC",
+   "functions": [
+    "NAND_WE",
+    "SPI0_MOSI"
+   ]
+  },
+  {
+   "ball": "T22",
+   "name": "MDSI-D0P",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "T23",
+   "name": "MDSI-D0N",
+   "group": "MIPI-DSI",
+   "functions": []
+  },
+  {
+   "ball": "U1",
+   "name": "SZQ",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "U2",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U4",
+   "name": "SA11",
+   "group": "DRAM",
+   "functions": []
+  },
+  {
+   "ball": "U5",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U6",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "U7",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U9",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U11",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U12",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "U15",
+   "name": "VCC-IO",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "U16",
+   "name": "VCC-PD",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "U18",
+   "name": "VCC-PE",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "U19",
+   "name": "PG2",
+   "group": "PG",
+   "functions": [
+    "SDC1_D0",
+    "PG_EINT2"
+   ]
+  },
+  {
+   "ball": "U20",
+   "name": "PG1",
+   "group": "PG",
+   "functions": [
+    "SDC1_CMD",
+    "PG_EINT1"
+   ]
+  },
+  {
+   "ball": "U21",
+   "name": "PG9",
+   "group": "PG",
+   "functions": [
+    "UART1_CTS",
+    "PG_EINT9"
+   ]
+  },
+  {
+   "ball": "U22",
+   "name": "PG13",
+   "group": "PG",
+   "functions": [
+    "AIF3_DIN",
+    "PCM1_DIN",
+    "PG_EINT13"
+   ]
+  },
+  {
+   "ball": "U23",
+   "name": "PG7",
+   "group": "PG",
+   "functions": [
+    "UART1_RX",
+    "PG_EINT7"
+   ]
+  },
+  {
+   "ball": "V2",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "V3",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "V4",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "V5",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "V6",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "V8",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "V9",
+   "name": "PB0",
+   "group": "PB",
+   "functions": [
+    "UART2_TX",
+    "JTAG_MS0",
+    "PB_EINT0"
+   ]
+  },
+  {
+   "ball": "V10",
+   "name": "PB8",
+   "group": "PB",
+   "functions": [
+    "UART0_TX",
+    "PB_EINT8"
+   ]
+  },
+  {
+   "ball": "V14",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  },
+  {
+   "ball": "V17",
+   "name": "PD8",
+   "group": "PD",
+   "functions": [
+    "LCD_D12",
+    "RGMII_RXD3/RMII_NULL",
+    "CCIR_D4"
+   ]
+  },
+  {
+   "ball": "V18",
+   "name": "PD4",
+   "group": "PD",
+   "functions": [
+    "LCD_D6",
+    "UART4_RTS",
+    "CCIR_D0"
+   ]
+  },
+  {
+   "ball": "V21",
+   "name": "PG0",
+   "group": "PG",
+   "functions": [
+    "SDC1_CLK",
+    "PG_EINT0"
+   ]
+  },
+  {
+   "ball": "V22",
+   "name": "PG3",
+   "group": "PG",
+   "functions": [
+    "SDC1_D1",
+    "PG_EINT3"
+   ]
+  },
+  {
+   "ball": "W1",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "W3",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "W4",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "W5",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "W7",
+   "name": "PB4",
+   "group": "PB",
+   "functions": [
+    "AIF2_SYNC",
+    "PCM0_SYNC",
+    "SIM_CLK",
+    "PB_EINT4"
+   ]
+  },
+  {
+   "ball": "W8",
+   "name": "PB6",
+   "group": "PB",
+   "functions": [
+    "AIF2_DOUT",
+    "PCM0_DOUT",
+    "SIM_RST",
+    "PB_EINT6"
+   ]
+  },
+  {
+   "ball": "W9",
+   "name": "PF3",
+   "group": "PF",
+   "functions": [
+    "SDC0_CMD",
+    "JTAG_DO1"
+   ]
+  },
+  {
+   "ball": "W10",
+   "name": "PB2",
+   "group": "PB",
+   "functions": [
+    "UART2_RTS",
+    "JTAG0_DO0",
+    "SIM_VPPEN",
+    "PB_EINT2"
+   ]
+  },
+  {
+   "ball": "W11",
+   "name": "PH0",
+   "group": "PH",
+   "functions": [
+    "TWI0_SCK",
+    "PH_EINT0"
+   ]
+  },
+  {
+   "ball": "W13",
+   "name": "PF1",
+   "group": "PF",
+   "functions": [
+    "SDC0_D0",
+    "JTAG_DI1"
+   ]
+  },
+  {
+   "ball": "W16",
+   "name": "PD10",
+   "group": "PD",
+   "functions": [
+    "LCD_D14",
+    "RGMII_RXD1/RMII_RXD1"
+   ]
+  },
+  {
+   "ball": "W17",
+   "name": "PE5",
+   "group": "PE",
+   "functions": [
+    "CSI_D1",
+    "TS_D1"
+   ]
+  },
+  {
+   "ball": "W19",
+   "name": "PD2",
+   "group": "PD",
+   "functions": [
+    "LCD_D4",
+    "UART4_TX",
+    "SPI1_MOSI",
+    "CCIR_HSYNC"
+   ]
+  },
+  {
+   "ball": "W20",
+   "name": "PE6",
+   "group": "PE",
+   "functions": [
+    "CSI_D2",
+    "TS_D2"
+   ]
+  },
+  {
+   "ball": "W21",
+   "name": "PE11",
+   "group": "PE",
+   "functions": [
+    "CSI_D7",
+    "TS_D7"
+   ]
+  },
+  {
+   "ball": "W22",
+   "name": "PE17",
+   "group": "PE",
+   "functions": []
+  },
+  {
+   "ball": "W23",
+   "name": "PG5",
+   "group": "PG",
+   "functions": [
+    "SDC1_D3",
+    "PG_EINT5"
+   ]
+  },
+  {
+   "ball": "Y2",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "Y3",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "Y4",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "Y6",
+   "name": "PB7",
+   "group": "PB",
+   "functions": [
+    "AIF2_DIN",
+    "PCM0_DIN",
+    "SIM_DET",
+    "PB_EINT7"
+   ]
+  },
+  {
+   "ball": "Y7",
+   "name": "PB9",
+   "group": "PB",
+   "functions": [
+    "UART0_RX",
+    "PB_EINT9"
+   ]
+  },
+  {
+   "ball": "Y8",
+   "name": "PH10",
+   "group": "PH",
+   "functions": [
+    "MIC_CLK",
+    "PH_EINT10"
+   ]
+  },
+  {
+   "ball": "Y10",
+   "name": "PH8",
+   "group": "PH",
+   "functions": [
+    "OWA_OUT",
+    "PH_EINT8"
+   ]
+  },
+  {
+   "ball": "Y11",
+   "name": "PD6",
+   "group": "PD",
+   "functions": [
+    "LCD_D10",
+    "CCIR_D2"
+   ]
+  },
+  {
+   "ball": "Y13",
+   "name": "PD22",
+   "group": "PD",
+   "functions": [
+    "PWM0",
+    "MDC"
+   ]
+  },
+  {
+   "ball": "Y14",
+   "name": "PD24",
+   "group": "PD",
+   "functions": []
+  },
+  {
+   "ball": "Y16",
+   "name": "PD11",
+   "group": "PD",
+   "functions": [
+    "LCD_D15",
+    "RGMII_RXD0/RMII_RXD0"
+   ]
+  },
+  {
+   "ball": "Y17",
+   "name": "PE9",
+   "group": "PE",
+   "functions": [
+    "CSI_D5",
+    "TS_D5"
+   ]
+  },
+  {
+   "ball": "Y19",
+   "name": "PE7",
+   "group": "PE",
+   "functions": [
+    "CSI_D3",
+    "TS_D3"
+   ]
+  },
+  {
+   "ball": "Y21",
+   "name": "PG4",
+   "group": "PG",
+   "functions": [
+    "SDC1_D2",
+    "PG_EINT4"
+   ]
+  },
+  {
+   "ball": "Y22",
+   "name": "PE13",
+   "group": "PE",
+   "functions": [
+    "CSI_SDA"
+   ]
+  },
+  {
+   "ball": "Y23",
+   "name": "PE15",
+   "group": "PE",
+   "functions": [
+    "TWI2_SDA"
+   ]
+  },
+  {
+   "ball": "AA1",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "AA3",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "AA5",
+   "name": "PH11",
+   "group": "PH",
+   "functions": [
+    "MIC_DATA",
+    "PH_EINT11"
+   ]
+  },
+  {
+   "ball": "AA6",
+   "name": "PB5",
+   "group": "PB",
+   "functions": [
+    "AIF2_BCLK",
+    "PCM0_BCLK",
+    "SIM_DATA",
+    "PB_EINT5"
+   ]
+  },
+  {
+   "ball": "AA7",
+   "name": "PB3",
+   "group": "PB",
+   "functions": [
+    "UART2_CTS",
+    "I2S0_MCLK",
+    "JTAG_DI0",
+    "SIM_VPPPP",
+    "PB_EINT3"
+   ]
+  },
+  {
+   "ball": "AA8",
+   "name": "PH9",
+   "group": "PH",
+   "functions": [
+    "PH_EINT9"
+   ]
+  },
+  {
+   "ball": "AA9",
+   "name": "PH3",
+   "group": "PH",
+   "functions": [
+    "TWI1_SDA",
+    "PH_EINT3"
+   ]
+  },
+  {
+   "ball": "AA10",
+   "name": "PH1",
+   "group": "PH",
+   "functions": [
+    "TWI0_SDA",
+    "PH_EINT1"
+   ]
+  },
+  {
+   "ball": "AA11",
+   "name": "JTAG-SEL0",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "AA12",
+   "name": "JTAG-SEL1",
+   "group": "SYSTEM",
+   "functions": []
+  },
+  {
+   "ball": "AA13",
+   "name": "PD9",
+   "group": "PD",
+   "functions": [
+    "LCD_D13",
+    "RGMII_RXD2/RMII_NULL",
+    "CCIR_D5"
+   ]
+  },
+  {
+   "ball": "AA14",
+   "name": "PD3",
+   "group": "PD",
+   "functions": [
+    "LCD_D5",
+    "UART4_RX",
+    "SPI1_MISO",
+    "CCIR_VSYNC"
+   ]
+  },
+  {
+   "ball": "AA15",
+   "name": "PD5",
+   "group": "PD",
+   "functions": [
+    "LCD_D7",
+    "UART4_CTS",
+    "CCIR_D1"
+   ]
+  },
+  {
+   "ball": "AA16",
+   "name": "PD7",
+   "group": "PD",
+   "functions": [
+    "LCD_D11",
+    "CCIR_D3"
+   ]
+  },
+  {
+   "ball": "AA17",
+   "name": "PD1",
+   "group": "PD",
+   "functions": [
+    "LCD_D3",
+    "UART3_RX",
+    "SPI1_CLK",
+    "CCIR_DE"
+   ]
+  },
+  {
+   "ball": "AA18",
+   "name": "PE0",
+   "group": "PE",
+   "functions": [
+    "CSI_PCLK",
+    "TS_CLK"
+   ]
+  },
+  {
+   "ball": "AA19",
+   "name": "PE4",
+   "group": "PE",
+   "functions": [
+    "CSI_D0",
+    "TS_D0"
+   ]
+  },
+  {
+   "ball": "AA20",
+   "name": "PD0",
+   "group": "PD",
+   "functions": [
+    "LCD_D2",
+    "UART3_TX",
+    "SPI1_CS",
+    "CCIR_CLK"
+   ]
+  },
+  {
+   "ball": "AA21",
+   "name": "PE3",
+   "group": "PE",
+   "functions": [
+    "CSI_VSYNC",
+    "TS_DVLD"
+   ]
+  },
+  {
+   "ball": "AA22",
+   "name": "PE2",
+   "group": "PE",
+   "functions": [
+    "CSI_HSYNC",
+    "TS_SYNC"
+   ]
+  },
+  {
+   "ball": "AB2",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "AB4",
+   "name": "PH6",
+   "group": "PH",
+   "functions": [
+    "UART3_RTS",
+    "PH_EINT6"
+   ]
+  },
+  {
+   "ball": "AB5",
+   "name": "PH4",
+   "group": "PH",
+   "functions": [
+    "UART3_TX",
+    "PH_EINT4"
+   ]
+  },
+  {
+   "ball": "AB6",
+   "name": "PF4",
+   "group": "PF",
+   "functions": [
+    "SDC0_D3",
+    "UART0_RX"
+   ]
+  },
+  {
+   "ball": "AB7",
+   "name": "PB1",
+   "group": "PB",
+   "functions": [
+    "UART2_RX",
+    "JTAG_CK0",
+    "SIM_PWREN",
+    "PB_EINT1"
+   ]
+  },
+  {
+   "ball": "AB8",
+   "name": "PF6",
+   "group": "PF",
+   "functions": []
+  },
+  {
+   "ball": "AB9",
+   "name": "PF5",
+   "group": "PF",
+   "functions": [
+    "SDC0_D2",
+    "JTAG_CK1"
+   ]
+  },
+  {
+   "ball": "AB10",
+   "name": "PF0",
+   "group": "PF",
+   "functions": [
+    "SDC0_D1",
+    "JTAG_MS1"
+   ]
+  },
+  {
+   "ball": "AB11",
+   "name": "PD20",
+   "group": "PD",
+   "functions": [
+    "LCD_HSYNC",
+    "LVDS_VP3",
+    "RGMII_TXCTL/RMII_TXEN"
+   ]
+  },
+  {
+   "ball": "AB12",
+   "name": "PD19",
+   "group": "PD",
+   "functions": [
+    "LCD_DE",
+    "LVDS_VNC",
+    "RGMII_TXCK/RMII_TXCK"
+   ]
+  },
+  {
+   "ball": "AB13",
+   "name": "PD18",
+   "group": "PD",
+   "functions": [
+    "LCD_CLK",
+    "LVDS_VPC",
+    "RGMII_TXD0/RMII_TXD0"
+   ]
+  },
+  {
+   "ball": "AB14",
+   "name": "PD15",
+   "group": "PD",
+   "functions": [
+    "LCD_D21",
+    "LVDS_VN1",
+    "RGMII_TXD3/RMII_NULL",
+    "CCIR_D6"
+   ]
+  },
+  {
+   "ball": "AB15",
+   "name": "PD14",
+   "group": "PD",
+   "functions": [
+    "LCD_D20",
+    "LVDS_VP1",
+    "RGMII_NULL/RMII_RXER"
+   ]
+  },
+  {
+   "ball": "AB16",
+   "name": "PD13",
+   "group": "PD",
+   "functions": [
+    "LCD_D19",
+    "LVDS_VN0",
+    "RGMII_RXCTL/RMII_CRS_DV"
+   ]
+  },
+  {
+   "ball": "AB17",
+   "name": "PG6",
+   "group": "PG",
+   "functions": [
+    "UART1_TX",
+    "PG_EINT6"
+   ]
+  },
+  {
+   "ball": "AB18",
+   "name": "PG11",
+   "group": "PG",
+   "functions": [
+    "AIF3_BCLK",
+    "PCM1_BCLK",
+    "PG_EINT11"
+   ]
+  },
+  {
+   "ball": "AB19",
+   "name": "PG10",
+   "group": "PG",
+   "functions": [
+    "AIF3_SYNC",
+    "PCM1_SYNC",
+    "PG_EINT10"
+   ]
+  },
+  {
+   "ball": "AB20",
+   "name": "PE12",
+   "group": "PE",
+   "functions": [
+    "CSI_SCK"
+   ]
+  },
+  {
+   "ball": "AB21",
+   "name": "PE16",
+   "group": "PE",
+   "functions": []
+  },
+  {
+   "ball": "AB22",
+   "name": "PE10",
+   "group": "PE",
+   "functions": [
+    "CSI_D6",
+    "TS_D6"
+   ]
+  },
+  {
+   "ball": "AB23",
+   "name": "PE1",
+   "group": "PE",
+   "functions": [
+    "CSI_MCLK",
+    "TS_ERR"
+   ]
+  },
+  {
+   "ball": "AC1",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "AC2",
+   "name": "VDD-CPUX",
+   "group": "POWER",
+   "functions": []
+  },
+  {
+   "ball": "AC4",
+   "name": "PH2",
+   "group": "PH",
+   "functions": [
+    "TWI1_SCK",
+    "PH_EINT2"
+   ]
+  },
+  {
+   "ball": "AC5",
+   "name": "PH7",
+   "group": "PH",
+   "functions": [
+    "UART3_CTS",
+    "PH_EINT7"
+   ]
+  },
+  {
+   "ball": "AC7",
+   "name": "PH5",
+   "group": "PH",
+   "functions": [
+    "UART3_RX",
+    "PH_EINT5"
+   ]
+  },
+  {
+   "ball": "AC8",
+   "name": "PF2",
+   "group": "PF",
+   "functions": [
+    "SDC0_CLK",
+    "UART0_TX"
+   ]
+  },
+  {
+   "ball": "AC10",
+   "name": "PD23",
+   "group": "PD",
+   "functions": [
+    "MDIO"
+   ]
+  },
+  {
+   "ball": "AC11",
+   "name": "PD21",
+   "group": "PD",
+   "functions": [
+    "LCD_VSYNC",
+    "LVDS_VN3",
+    "RGMII_CLKIN/RMII_NULL"
+   ]
+  },
+  {
+   "ball": "AC13",
+   "name": "PD17",
+   "group": "PD",
+   "functions": [
+    "LCD_D23",
+    "LVDS_VN2",
+    "RGMII_TXD1/RMII_TXD1"
+   ]
+  },
+  {
+   "ball": "AC14",
+   "name": "PD16",
+   "group": "PD",
+   "functions": [
+    "LCD_D22",
+    "LVDS_VP2",
+    "RGMII_TXD2/RMII_NULL",
+    "CCIR_D7"
+   ]
+  },
+  {
+   "ball": "AC16",
+   "name": "PD12",
+   "group": "PD",
+   "functions": [
+    "LCD_D18",
+    "LVDS_VP0",
+    "RGMII_RXCK/RMII_NULL"
+   ]
+  },
+  {
+   "ball": "AC17",
+   "name": "PG8",
+   "group": "PG",
+   "functions": [
+    "UART1_RTS",
+    "PG_EINT8"
+   ]
+  },
+  {
+   "ball": "AC19",
+   "name": "PG12",
+   "group": "PG",
+   "functions": [
+    "AIF3_DOUT",
+    "PCM1_DOUT",
+    "PG_EINT12"
+   ]
+  },
+  {
+   "ball": "AC20",
+   "name": "PE14",
+   "group": "PE",
+   "functions": [
+    "PLL_LOCK_DBG",
+    "TWI2_SCK"
+   ]
+  },
+  {
+   "ball": "AC22",
+   "name": "PE8",
+   "group": "PE",
+   "functions": [
+    "CSI_D4",
+    "TS_D4"
+   ]
+  },
+  {
+   "ball": "AC23",
+   "name": "GND",
+   "group": "GND",
+   "functions": []
+  }
+ ]
+}

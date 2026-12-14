@@ -1,0 +1,17 @@
+{
+ "mpn": "NANOSIM",
+ "manufacturer": "(generic)",
+ "description": "Nano-SIM card socket",
+ "category": "connector",
+ "symbol": "NANOSIM",
+ "footprint": "NANOSIM",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

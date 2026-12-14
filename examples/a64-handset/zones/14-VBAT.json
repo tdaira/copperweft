@@ -1,0 +1,13 @@
+{
+ "net": "VBAT",
+ "layers": [
+  5
+ ],
+ "x": "0mm",
+ "y": "-37.75mm",
+ "width": "84mm",
+ "height": "45.5mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "VBAT under what it feeds"
+}

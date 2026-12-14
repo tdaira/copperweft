@@ -1,0 +1,13 @@
+{
+ "net": "+3V3",
+ "layers": [
+  5
+ ],
+ "x": "6.25mm",
+ "y": "5.95mm",
+ "width": "6.7mm",
+ "height": "9.9mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "+3V3 under what it feeds"
+}

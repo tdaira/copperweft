@@ -1,0 +1,13 @@
+{
+ "net": "VDD_SYS",
+ "layers": [
+  5
+ ],
+ "x": "-0.15mm",
+ "y": "1.65mm",
+ "width": "5.5mm",
+ "height": "32.5mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "VDD_SYS under what it feeds"
+}

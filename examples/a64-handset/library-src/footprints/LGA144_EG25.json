@@ -1,0 +1,933 @@
+{
+ "kind": "pads",
+ "body": [
+  "32mm",
+  "29mm"
+ ],
+ "pads": [
+  {
+   "name": "1",
+   "x": "-15.125mm",
+   "y": "12.6mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "2",
+   "x": "-15.125mm",
+   "y": "11.3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "3",
+   "x": "-15.125mm",
+   "y": "10mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "4",
+   "x": "-15.125mm",
+   "y": "8.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "5",
+   "x": "-15.125mm",
+   "y": "7.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "6",
+   "x": "-15.125mm",
+   "y": "6.1mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "7",
+   "x": "-15.125mm",
+   "y": "4.8mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "8",
+   "x": "-15.125mm",
+   "y": "0.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "9",
+   "x": "-15.125mm",
+   "y": "-0.9mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "10",
+   "x": "-15.125mm",
+   "y": "-2.2mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "11",
+   "x": "-15.125mm",
+   "y": "-3.5mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "12",
+   "x": "-15.125mm",
+   "y": "-4.8mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "13",
+   "x": "-15.125mm",
+   "y": "-6.1mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "14",
+   "x": "-15.125mm",
+   "y": "-7.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "15",
+   "x": "-15.125mm",
+   "y": "-8.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "16",
+   "x": "-15.125mm",
+   "y": "-10mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "17",
+   "x": "-15.125mm",
+   "y": "-11.3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "18",
+   "x": "-15.125mm",
+   "y": "-12.6mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "19",
+   "x": "-9.55mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "20",
+   "x": "-8.25mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "21",
+   "x": "-6.95mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "22",
+   "x": "-5.65mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "23",
+   "x": "-4.35mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "24",
+   "x": "-3.05mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "25",
+   "x": "-1.75mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "26",
+   "x": "-0.45mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "27",
+   "x": "0.85mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "28",
+   "x": "2.15mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "29",
+   "x": "3.45mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "30",
+   "x": "4.75mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "31",
+   "x": "6.05mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "32",
+   "x": "7.35mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "33",
+   "x": "8.65mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "34",
+   "x": "9.95mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "35",
+   "x": "11.25mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "36",
+   "x": "12.55mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "37",
+   "x": "15.125mm",
+   "y": "-12.6mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "38",
+   "x": "15.125mm",
+   "y": "-11.3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "39",
+   "x": "15.125mm",
+   "y": "-10mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "40",
+   "x": "15.125mm",
+   "y": "-8.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "41",
+   "x": "15.125mm",
+   "y": "-7.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "42",
+   "x": "15.125mm",
+   "y": "-6.1mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "43",
+   "x": "15.125mm",
+   "y": "-4.8mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "44",
+   "x": "15.125mm",
+   "y": "-3.5mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "45",
+   "x": "15.125mm",
+   "y": "-2.2mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "46",
+   "x": "15.125mm",
+   "y": "-0.9mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "47",
+   "x": "15.125mm",
+   "y": "0.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "48",
+   "x": "15.125mm",
+   "y": "4.8mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "49",
+   "x": "15.125mm",
+   "y": "6.1mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "50",
+   "x": "15.125mm",
+   "y": "7.4mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "51",
+   "x": "15.125mm",
+   "y": "8.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "52",
+   "x": "15.125mm",
+   "y": "10mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "53",
+   "x": "15.125mm",
+   "y": "11.3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "54",
+   "x": "15.125mm",
+   "y": "12.6mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "55",
+   "x": "12.55mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "56",
+   "x": "11.25mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "57",
+   "x": "9.95mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "58",
+   "x": "8.65mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "59",
+   "x": "7.35mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "60",
+   "x": "6.05mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "61",
+   "x": "4.75mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "62",
+   "x": "3.45mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "63",
+   "x": "2.15mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "64",
+   "x": "0.85mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "65",
+   "x": "-0.45mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "66",
+   "x": "-1.75mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "67",
+   "x": "-3.05mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "68",
+   "x": "-4.35mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "69",
+   "x": "-5.65mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "70",
+   "x": "-6.95mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "71",
+   "x": "-8.25mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "72",
+   "x": "-9.55mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "85",
+   "x": "8.2mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "86",
+   "x": "8.2mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "87",
+   "x": "8.2mm",
+   "y": "0mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "88",
+   "x": "8.2mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "89",
+   "x": "8.2mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "90",
+   "x": "5mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "91",
+   "x": "5mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "92",
+   "x": "5mm",
+   "y": "0mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "93",
+   "x": "5mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "94",
+   "x": "5mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "95",
+   "x": "1.6mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "96",
+   "x": "1.6mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "97",
+   "x": "1.6mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "98",
+   "x": "1.6mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "99",
+   "x": "-1.6mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "100",
+   "x": "-1.6mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "101",
+   "x": "-1.6mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "102",
+   "x": "-1.6mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "103",
+   "x": "-5mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "104",
+   "x": "-5mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "105",
+   "x": "-5mm",
+   "y": "0mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "106",
+   "x": "-5mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "107",
+   "x": "-5mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "108",
+   "x": "-8.2mm",
+   "y": "9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "109",
+   "x": "-8.2mm",
+   "y": "4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "110",
+   "x": "-8.2mm",
+   "y": "0mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "111",
+   "x": "-8.2mm",
+   "y": "-4.8mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "112",
+   "x": "-8.2mm",
+   "y": "-9.6mm",
+   "width": "2mm",
+   "height": "3mm"
+  },
+  {
+   "name": "113",
+   "x": "-10.85mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "114",
+   "x": "-12.15mm",
+   "y": "13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "115",
+   "x": "-10.85mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "116",
+   "x": "-12.15mm",
+   "y": "-13.625mm",
+   "width": "0.8mm",
+   "height": "1.25mm"
+  },
+  {
+   "name": "117",
+   "x": "-11mm",
+   "y": "11mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "118",
+   "x": "-11mm",
+   "y": "9mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "119",
+   "x": "-11mm",
+   "y": "7mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "120",
+   "x": "-11mm",
+   "y": "5mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "121",
+   "x": "-11mm",
+   "y": "3mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "122",
+   "x": "-11mm",
+   "y": "1mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "123",
+   "x": "-11mm",
+   "y": "-1mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "124",
+   "x": "-11mm",
+   "y": "-3mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "125",
+   "x": "-11mm",
+   "y": "-5mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "126",
+   "x": "-11mm",
+   "y": "-7mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "127",
+   "x": "-11mm",
+   "y": "-9mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "128",
+   "x": "-11mm",
+   "y": "-11mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "129",
+   "x": "-13mm",
+   "y": "11mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "130",
+   "x": "-13mm",
+   "y": "9mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "131",
+   "x": "-13mm",
+   "y": "7mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "132",
+   "x": "-13mm",
+   "y": "5mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "133",
+   "x": "-13mm",
+   "y": "3mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "134",
+   "x": "-13mm",
+   "y": "1mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "135",
+   "x": "-13mm",
+   "y": "-1mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "136",
+   "x": "-13mm",
+   "y": "-3mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "137",
+   "x": "-13mm",
+   "y": "-5mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "138",
+   "x": "-13mm",
+   "y": "-7mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "139",
+   "x": "-13mm",
+   "y": "-9mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "140",
+   "x": "-13mm",
+   "y": "-11mm",
+   "width": "1.1mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "141",
+   "x": "-15.125mm",
+   "y": "3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "142",
+   "x": "-15.125mm",
+   "y": "1.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "143",
+   "x": "15.125mm",
+   "y": "1.7mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  },
+  {
+   "name": "144",
+   "x": "15.125mm",
+   "y": "3mm",
+   "width": "1.25mm",
+   "height": "0.8mm"
+  }
+ ]
+}

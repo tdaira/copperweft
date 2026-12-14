@@ -1,0 +1,17 @@
+{
+ "mpn": "TACT_2P",
+ "manufacturer": "(generic)",
+ "description": "Tactile switch, side push",
+ "category": "switch",
+ "symbol": "TACT_2P",
+ "footprint": "TACT_2P",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

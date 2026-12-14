@@ -1,0 +1,121 @@
+{
+ "kind": "pads",
+ "body": [
+  "9.4mm",
+  "7.5mm"
+ ],
+ "pads": [
+  {
+   "name": "GND",
+   "x": "-3.2mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "VBUS",
+   "x": "-2.4mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "SBU2",
+   "x": "-1.75mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "CC1",
+   "x": "-1.25mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "DM",
+   "x": "-0.75mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "DP",
+   "x": "-0.25mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "DM",
+   "x": "0.25mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "DP",
+   "x": "0.75mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "SBU1",
+   "x": "1.25mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "CC2",
+   "x": "1.75mm",
+   "y": "0mm",
+   "width": "0.3mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "VBUS",
+   "x": "2.4mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "GND",
+   "x": "3.2mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.2mm"
+  },
+  {
+   "name": "SH",
+   "x": "-4.6mm",
+   "y": "-1.2mm",
+   "width": "1.2mm",
+   "height": "2mm"
+  },
+  {
+   "name": "SH",
+   "x": "4.6mm",
+   "y": "-1.2mm",
+   "width": "1.2mm",
+   "height": "2mm"
+  },
+  {
+   "name": "SH",
+   "x": "-4.6mm",
+   "y": "-5mm",
+   "width": "1.2mm",
+   "height": "1.8mm"
+  },
+  {
+   "name": "SH",
+   "x": "4.6mm",
+   "y": "-5mm",
+   "width": "1.2mm",
+   "height": "1.8mm"
+  }
+ ]
+}

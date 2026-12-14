@@ -1,0 +1,23 @@
+{
+ "mpn": "AXP803",
+ "manufacturer": "X-Powers",
+ "description": "Power management IC: six buck converters, LDOs, charger, QFN-68",
+ "category": "pmic",
+ "symbol": "AXP803",
+ "footprint": "QFN68_8x8_P0.4",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "page": 12,
+   "note": "Pin map"
+  },
+  {
+   "page": 87,
+   "note": "Package: 8 x 8 mm, 0.4 mm pitch, terminal 0.2 x 0.4 mm, exposed pad 5.49 mm square (pin 69, ground); no land pattern is given"
+  }
+ ],
+ "datasheet": "https://files.pine64.org/doc/datasheet/pine64/AXP803_Datasheet_V1.0.pdf"
+}

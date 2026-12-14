@@ -1,0 +1,585 @@
+{
+ "name": "DDR3L_X16",
+ "reference_prefix": "U",
+ "value": "DDR3L_X16",
+ "footprint": "FBGA96_9x13_P0.8",
+ "pins": [
+  {
+   "number": "A1",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "A2",
+   "name": "DQU5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "A3",
+   "name": "DQU7",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "A7",
+   "name": "DQU4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "A8",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "A9",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B1",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B2",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B3",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B7",
+   "name": "DQSU#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B8",
+   "name": "DQU6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "B9",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C1",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C2",
+   "name": "DQU3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C3",
+   "name": "DQU1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C7",
+   "name": "DQSU",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C8",
+   "name": "DQU2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C9",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D1",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D2",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D3",
+   "name": "DMU",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D7",
+   "name": "DQU0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D8",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "D9",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E1",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E2",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E3",
+   "name": "DQL0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E7",
+   "name": "DML",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E8",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "E9",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F1",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F2",
+   "name": "DQL2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F3",
+   "name": "DQSL",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F7",
+   "name": "DQL1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F8",
+   "name": "DQL3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "F9",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G1",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G2",
+   "name": "DQL6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G3",
+   "name": "DQSL#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G7",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G8",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "G9",
+   "name": "VSSQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H1",
+   "name": "VREFDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H2",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H3",
+   "name": "DQL4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H7",
+   "name": "DQL7",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H8",
+   "name": "DQL5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "H9",
+   "name": "VDDQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J1",
+   "name": "NC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J2",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J3",
+   "name": "RAS#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J7",
+   "name": "CK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J8",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "J9",
+   "name": "NC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K1",
+   "name": "ODT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K2",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K3",
+   "name": "CAS#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K7",
+   "name": "CK#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K8",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "K9",
+   "name": "CKE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L1",
+   "name": "NC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L2",
+   "name": "CS#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L3",
+   "name": "WE#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L7",
+   "name": "A10/AP",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L8",
+   "name": "ZQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "L9",
+   "name": "NC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M1",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M2",
+   "name": "BA0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M3",
+   "name": "BA2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M7",
+   "name": "NC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M8",
+   "name": "VREFCA",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "M9",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N1",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N2",
+   "name": "A3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N3",
+   "name": "A0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N7",
+   "name": "A12/BC#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N8",
+   "name": "BA1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "N9",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P1",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P2",
+   "name": "A5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P3",
+   "name": "A2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P7",
+   "name": "A1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P8",
+   "name": "A4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "P9",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R1",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R2",
+   "name": "A7",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R3",
+   "name": "A9",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R7",
+   "name": "A11",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R8",
+   "name": "A6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "R9",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T1",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T2",
+   "name": "RESET#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T3",
+   "name": "A13",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T7",
+   "name": "A14",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T8",
+   "name": "A8",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "T9",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  }
+ ],
+ "datasheet": "https://www.winbond.com/resource-files/W634GU6NB_A01.pdf"
+}

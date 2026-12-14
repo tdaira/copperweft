@@ -1,0 +1,543 @@
+{
+ "part": "W634GU6NB (4Gb DDR3L SDRAM, 256M x 16, 96-ball VFBGA)",
+ "manufacturer": "Winbond",
+ "source": {
+  "url": "https://www.winbond.com/resource-files/W634GU6NB_A01.pdf",
+  "title": "W634GU6NB 32M x 8 BANKS x 16 BIT DDR3L SDRAM",
+  "revision": "A01, Jul. 29, 2019",
+  "pages": {
+   "ballout": [
+    9
+   ],
+   "package": [
+    161
+   ],
+   "pin_description": [
+    10,
+    11
+   ]
+  }
+ },
+ "package": {
+  "type": "FBGA",
+  "balls": 96,
+  "pitch_mm": 0.8,
+  "body_mm": [
+   9.0,
+   13.0
+  ],
+  "ball_diameter_mm": 0.45,
+  "rows": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G",
+   "H",
+   "J",
+   "K",
+   "L",
+   "M",
+   "N",
+   "P",
+   "R",
+   "T"
+  ],
+  "columns": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "recommended_land_mm": 0.4
+ },
+ "pins": [
+  {
+   "ball": "A1",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "A2",
+   "name": "DQU5",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A3",
+   "name": "DQU7",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A7",
+   "name": "DQU4",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A8",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "A9",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "B1",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "B2",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "B3",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "B7",
+   "name": "DQSU#",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B8",
+   "name": "DQU6",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B9",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "C1",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "C2",
+   "name": "DQU3",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "C3",
+   "name": "DQU1",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "C7",
+   "name": "DQSU",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "C8",
+   "name": "DQU2",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "C9",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "D1",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "D2",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "D3",
+   "name": "DMU",
+   "type": "input"
+  },
+  {
+   "ball": "D7",
+   "name": "DQU0",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "D8",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "D9",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "E1",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "E2",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "E3",
+   "name": "DQL0",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "E7",
+   "name": "DML",
+   "type": "input"
+  },
+  {
+   "ball": "E8",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "E9",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "F1",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "F2",
+   "name": "DQL2",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "F3",
+   "name": "DQSL",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "F7",
+   "name": "DQL1",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "F8",
+   "name": "DQL3",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "F9",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "G1",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "G2",
+   "name": "DQL6",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "G3",
+   "name": "DQSL#",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "G7",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "G8",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "G9",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "H1",
+   "name": "VREFDQ",
+   "type": "reference"
+  },
+  {
+   "ball": "H2",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "H3",
+   "name": "DQL4",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "H7",
+   "name": "DQL7",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "H8",
+   "name": "DQL5",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "H9",
+   "name": "VDDQ",
+   "type": "power"
+  },
+  {
+   "ball": "J1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J2",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "J3",
+   "name": "RAS#",
+   "type": "input"
+  },
+  {
+   "ball": "J7",
+   "name": "CK",
+   "type": "input"
+  },
+  {
+   "ball": "J8",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "J9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K1",
+   "name": "ODT",
+   "type": "input"
+  },
+  {
+   "ball": "K2",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "K3",
+   "name": "CAS#",
+   "type": "input"
+  },
+  {
+   "ball": "K7",
+   "name": "CK#",
+   "type": "input"
+  },
+  {
+   "ball": "K8",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "K9",
+   "name": "CKE",
+   "type": "input"
+  },
+  {
+   "ball": "L1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L2",
+   "name": "CS#",
+   "type": "input"
+  },
+  {
+   "ball": "L3",
+   "name": "WE#",
+   "type": "input"
+  },
+  {
+   "ball": "L7",
+   "name": "A10/AP",
+   "type": "input"
+  },
+  {
+   "ball": "L8",
+   "name": "ZQ",
+   "type": "reference"
+  },
+  {
+   "ball": "L9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M1",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "M2",
+   "name": "BA0",
+   "type": "input"
+  },
+  {
+   "ball": "M3",
+   "name": "BA2",
+   "type": "input"
+  },
+  {
+   "ball": "M7",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M8",
+   "name": "VREFCA",
+   "type": "reference"
+  },
+  {
+   "ball": "M9",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "N1",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "N2",
+   "name": "A3",
+   "type": "input"
+  },
+  {
+   "ball": "N3",
+   "name": "A0",
+   "type": "input"
+  },
+  {
+   "ball": "N7",
+   "name": "A12/BC#",
+   "type": "input"
+  },
+  {
+   "ball": "N8",
+   "name": "BA1",
+   "type": "input"
+  },
+  {
+   "ball": "N9",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "P1",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "P2",
+   "name": "A5",
+   "type": "input"
+  },
+  {
+   "ball": "P3",
+   "name": "A2",
+   "type": "input"
+  },
+  {
+   "ball": "P7",
+   "name": "A1",
+   "type": "input"
+  },
+  {
+   "ball": "P8",
+   "name": "A4",
+   "type": "input"
+  },
+  {
+   "ball": "P9",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "R1",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "R2",
+   "name": "A7",
+   "type": "input"
+  },
+  {
+   "ball": "R3",
+   "name": "A9",
+   "type": "input"
+  },
+  {
+   "ball": "R7",
+   "name": "A11",
+   "type": "input"
+  },
+  {
+   "ball": "R8",
+   "name": "A6",
+   "type": "input"
+  },
+  {
+   "ball": "R9",
+   "name": "VDD",
+   "type": "power"
+  },
+  {
+   "ball": "T1",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "T2",
+   "name": "RESET#",
+   "type": "input"
+  },
+  {
+   "ball": "T3",
+   "name": "A13",
+   "type": "input"
+  },
+  {
+   "ball": "T7",
+   "name": "A14",
+   "type": "input"
+  },
+  {
+   "ball": "T8",
+   "name": "A8",
+   "type": "input"
+  },
+  {
+   "ball": "T9",
+   "name": "VSS",
+   "type": "ground"
+  }
+ ]
+}

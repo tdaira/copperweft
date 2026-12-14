@@ -166,16 +166,21 @@ impl Scene {
             .cloned()
             .collect();
         let island_of = copperweft_drc::islands(&solid);
-        let pin_island: BTreeMap<(String, String), usize> = solid
-            .iter()
-            .enumerate()
-            .filter_map(|(index, item)| match &item.reference {
-                copperweft_drc::ItemRef::Pad { component, pad } => island_of
-                    .get(&index)
-                    .map(|root| ((component.clone(), pad.clone()), *root)),
-                _ => None,
-            })
-            .collect();
+        // **By where the pad is, not by its name alone.** A footprint may have several
+        // pads of one name (the four lands of a connector's shell, the two ground
+        // contacts of a USB receptacle): they are one pin of the circuit and as many
+        // pieces of copper on the board, each to be joined.
+        let mut pin_island: BTreeMap<(String, String), Vec<(Aabb, usize)>> = BTreeMap::new();
+        for (index, item) in solid.iter().enumerate() {
+            if let copperweft_drc::ItemRef::Pad { component, pad } = &item.reference
+                && let Some(root) = island_of.get(&index)
+            {
+                pin_island
+                    .entry((component.clone(), pad.clone()))
+                    .or_default()
+                    .push((bounds_of(&item.shape), *root));
+            }
+        }
         let mut planes: BTreeMap<String, Vec<(usize, Vec<Polygon>)>> = BTreeMap::new();
         for (index, item) in solid.iter().enumerate() {
             if item.kind == copperweft_rules::ItemKind::Zone
@@ -226,26 +231,28 @@ impl Scene {
                 let Some(footprint) = board.footprints.get(component.footprint) else {
                     continue;
                 };
-                let Some(pad) = footprint.pads.iter().find(|pad| pad.name == pin.pin.pad) else {
-                    continue;
-                };
                 let placement = component.transform();
-                let at = placement.apply(pad.at);
-                let bounds = pad.bounds_in_board(placement);
-                if let Some(root) = pin_island.get(&(component.reference.clone(), pad.name.clone()))
-                {
-                    scene.island.insert(key(at), *root);
+                // Every pad of that name: the pin is all of them
+                for pad in footprint.pads.iter().filter(|pad| pad.name == pin.pin.pad) {
+                    let at = placement.apply(pad.at);
+                    let bounds = pad.bounds_in_board(placement);
+                    if let Some((_, root)) = pin_island
+                        .get(&(component.reference.clone(), pad.name.clone()))
+                        .and_then(|held| held.iter().find(|(area, _)| area.contains(at)))
+                    {
+                        scene.island.insert(key(at), *root);
+                    }
+                    scene.around.insert(
+                        key(at),
+                        Surroundings::of(pad, footprint, component, area.center(), stackup),
+                    );
+                    scene
+                        .pads
+                        .entry(net.name.clone())
+                        .or_default()
+                        .push((at, bounds));
+                    scene.ids.insert(net.name.clone(), id);
                 }
-                scene.around.insert(
-                    key(at),
-                    Surroundings::of(pad, footprint, component, area.center(), stackup),
-                );
-                scene
-                    .pads
-                    .entry(net.name.clone())
-                    .or_default()
-                    .push((at, bounds));
-                scene.ids.insert(net.name.clone(), id);
             }
         }
         // **A line that starts on a pad, not at a pad's position.** The start is the

@@ -1,0 +1,17 @@
+{
+ "mpn": "XTAL_3225_4P",
+ "manufacturer": "(generic)",
+ "description": "Crystal, 3.2 x 2.5 mm, four lands",
+ "category": "crystal",
+ "symbol": "XTAL_3225_4P",
+ "footprint": "XTAL_3225_4P",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

@@ -1,0 +1,801 @@
+{
+ "name": "EG25-G",
+ "reference_prefix": "U",
+ "value": "EG25-G",
+ "footprint": "LGA144_EG25",
+ "pins": [
+  {
+   "number": "1",
+   "name": "WAKEUP_IN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "2",
+   "name": "AP_READY",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "3",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "4",
+   "name": "W_DISABLE#",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "5",
+   "name": "NET_MODE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "6",
+   "name": "NET_STATUS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "7",
+   "name": "VDD_EXT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "8",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "9",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "10",
+   "name": "USIM_GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "11",
+   "name": "DBG_RXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "12",
+   "name": "DBG_TXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "13",
+   "name": "USIM_PRESENCE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "14",
+   "name": "USIM_VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "15",
+   "name": "USIM_DATA",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "16",
+   "name": "USIM_CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "17",
+   "name": "USIM_RST",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "18",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "19",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "20",
+   "name": "RESET_N",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "21",
+   "name": "PWRKEY",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "22",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "23",
+   "name": "SD_INS_DET",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "24",
+   "name": "PCM_IN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "25",
+   "name": "PCM_OUT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "26",
+   "name": "PCM_SYNC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "27",
+   "name": "PCM_CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "28",
+   "name": "SDC2_DATA3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "29",
+   "name": "SDC2_DATA2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "30",
+   "name": "SDC2_DATA1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "31",
+   "name": "SDC2_DATA0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "32",
+   "name": "SDC2_CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "33",
+   "name": "SDC2_CMD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "34",
+   "name": "VDD_SDIO",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "35",
+   "name": "ANT_DIV",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "36",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "37",
+   "name": "BT_RTS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "38",
+   "name": "BT_TXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "39",
+   "name": "BT_RXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "40",
+   "name": "BT_CTS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "41",
+   "name": "I2C_SCL",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "42",
+   "name": "I2C_SDA",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "43",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "44",
+   "name": "ADC1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "45",
+   "name": "ADC0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "46",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "47",
+   "name": "ANT_GNSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "48",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "49",
+   "name": "ANT_MAIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "50",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "51",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "52",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "53",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "54",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "55",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "56",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "57",
+   "name": "VBAT_RF",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "58",
+   "name": "VBAT_RF",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "59",
+   "name": "VBAT_BB",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "60",
+   "name": "VBAT_BB",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "61",
+   "name": "STATUS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "62",
+   "name": "RI",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "63",
+   "name": "DCD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "64",
+   "name": "CTS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "65",
+   "name": "RTS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "66",
+   "name": "DTR",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "67",
+   "name": "TXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "68",
+   "name": "RXD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "69",
+   "name": "USB_DP",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "70",
+   "name": "USB_DM",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "71",
+   "name": "USB_VBUS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "72",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "85",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "86",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "87",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "88",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "89",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "90",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "91",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "92",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "93",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "94",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "95",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "96",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "97",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "98",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "99",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "100",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "101",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "102",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "103",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "104",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "105",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "106",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "107",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "108",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "109",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "110",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "111",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "112",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "113",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "114",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "115",
+   "name": "USB_BOOT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "116",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "117",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "118",
+   "name": "WLAN_SLP_CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "119",
+   "name": "EPHY_RST_N",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "120",
+   "name": "EPHY_INT_N",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "121",
+   "name": "SGMII_MDATA",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "122",
+   "name": "SGMII_MCLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "123",
+   "name": "SGMII_TX_M",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "124",
+   "name": "SGMII_TX_P",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "125",
+   "name": "SGMII_RX_P",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "126",
+   "name": "SGMII_RX_M",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "127",
+   "name": "PM_ENABLE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "128",
+   "name": "USIM2_VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "129",
+   "name": "SDC1_DATA3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "130",
+   "name": "SDC1_DATA2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "131",
+   "name": "SDC1_DATA1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "132",
+   "name": "SDC1_DATA0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "133",
+   "name": "SDC1_CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "134",
+   "name": "SDC1_CMD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "135",
+   "name": "WAKE_ON_WIRELESS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "136",
+   "name": "WLAN_EN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "137",
+   "name": "COEX_UART_RX",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "138",
+   "name": "COEX_UART_TX",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "139",
+   "name": "BT_EN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "140",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "141",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "142",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "143",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "144",
+   "name": "RESERVED",
+   "role": "passive",
+   "side": "left"
+  }
+ ],
+ "datasheet": "https://wiki.pine64.org/images/2/20/Quectel_EG25-G_Hardware_Design_V1.4.pdf"
+}

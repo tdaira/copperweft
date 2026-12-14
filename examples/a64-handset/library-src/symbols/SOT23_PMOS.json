@@ -1,0 +1,26 @@
+{
+ "name": "SOT23_PMOS",
+ "reference_prefix": "Q",
+ "value": "SOT23_PMOS",
+ "footprint": "SOT23_PMOS",
+ "pins": [
+  {
+   "number": "1",
+   "name": "G",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "2",
+   "name": "S",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "3",
+   "name": "D",
+   "role": "passive",
+   "side": "left"
+  }
+ ]
+}

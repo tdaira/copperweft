@@ -1,0 +1,56 @@
+{
+ "name": "NANOSIM",
+ "reference_prefix": "J",
+ "value": "NANOSIM",
+ "footprint": "NANOSIM",
+ "pins": [
+  {
+   "number": "C1",
+   "name": "VCC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C2",
+   "name": "RST",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C3",
+   "name": "CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C5",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C6",
+   "name": "VPP",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "C7",
+   "name": "IO",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "CD",
+   "name": "DETECT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "SH",
+   "name": "SHELL",
+   "role": "passive",
+   "side": "left"
+  }
+ ]
+}

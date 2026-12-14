@@ -1,0 +1,27 @@
+{
+ "mpn": "EMMC16G-MW28",
+ "manufacturer": "Kingston",
+ "description": "16GB eMMC 5.1, 153-ball FBGA",
+ "category": "memory",
+ "symbol": "EMMC_153",
+ "footprint": "FBGA153_11.5x13_P0.5",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "page": 13,
+   "note": "Ball map (top view), JEDEC 153-ball; 43 of the 196 positions hold no ball"
+  },
+  {
+   "page": 9,
+   "note": "NC balls: 'Signals can be routed through these balls'"
+  },
+  {
+   "page": 11,
+   "note": "Package: 11.5 x 13 mm, 0.5 mm pitch, ball 0.30 mm; no land pattern is given, the lands are 0.25 mm"
+  }
+ ],
+ "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8856/EMMC16G-MW28-04B10.pdf"
+}

@@ -1,0 +1,831 @@
+{
+ "part": "EMMC16G-MW28-04B10 (16GB eMMC 5.1, 153-ball FBGA)",
+ "manufacturer": "Kingston",
+ "source": {
+  "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8856/EMMC16G-MW28-04B10.pdf",
+  "title": "Kingston Embedded Multi-Media Card (e.MMC 5.1) EMMC16G-MW28-04B10",
+  "revision": "v1.0, 06/2025",
+  "pages": {
+   "ballout": [
+    13
+   ],
+   "package": [
+    11,
+    12
+   ],
+   "pin_description": [
+    9,
+    10
+   ]
+  }
+ },
+ "package": {
+  "type": "FBGA",
+  "balls": 153,
+  "pitch_mm": 0.5,
+  "body_mm": [
+   11.5,
+   13.0
+  ],
+  "ball_diameter_mm": 0.3,
+  "rows": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G",
+   "H",
+   "J",
+   "K",
+   "L",
+   "M",
+   "N",
+   "P"
+  ],
+  "columns": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14
+  ]
+ },
+ "pins": [
+  {
+   "ball": "A1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A3",
+   "name": "DAT0",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A4",
+   "name": "DAT1",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A5",
+   "name": "DAT2",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "A6",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "A7",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "A8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A10",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "A14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B2",
+   "name": "DAT3",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B3",
+   "name": "DAT4",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B4",
+   "name": "DAT5",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B5",
+   "name": "DAT6",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B6",
+   "name": "DAT7",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "B7",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B10",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "B14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C2",
+   "name": "VDDi",
+   "type": "power"
+  },
+  {
+   "ball": "C3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C4",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "C5",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C6",
+   "name": "VCCQ",
+   "type": "power"
+  },
+  {
+   "ball": "C7",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C10",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "C14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D4",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "D14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E5",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "E6",
+   "name": "VCC",
+   "type": "power"
+  },
+  {
+   "ball": "E7",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "E8",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "E9",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "E10",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "E12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "E14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F5",
+   "name": "VCC",
+   "type": "power"
+  },
+  {
+   "ball": "F10",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "F12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "F14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "G1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "G2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "G3",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "G5",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "G10",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "G12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "G13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "G14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H5",
+   "name": "DS",
+   "type": "output"
+  },
+  {
+   "ball": "H10",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "H12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "H14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J5",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "J10",
+   "name": "VCC",
+   "type": "power"
+  },
+  {
+   "ball": "J12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "J14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K5",
+   "name": "RST_n",
+   "type": "input"
+  },
+  {
+   "ball": "K6",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "K7",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "K8",
+   "name": "VSS",
+   "type": "ground"
+  },
+  {
+   "ball": "K9",
+   "name": "VCC",
+   "type": "power"
+  },
+  {
+   "ball": "K10",
+   "name": "VSF",
+   "type": "rfu"
+  },
+  {
+   "ball": "K12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "K14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "L14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M4",
+   "name": "VCCQ",
+   "type": "power"
+  },
+  {
+   "ball": "M5",
+   "name": "CMD",
+   "type": "bidirectional"
+  },
+  {
+   "ball": "M6",
+   "name": "CLK",
+   "type": "input"
+  },
+  {
+   "ball": "M7",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M10",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "M14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N2",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "N3",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N4",
+   "name": "VCCQ",
+   "type": "power"
+  },
+  {
+   "ball": "N5",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "N6",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N7",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N10",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "N14",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P1",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P2",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P3",
+   "name": "VCCQ",
+   "type": "power"
+  },
+  {
+   "ball": "P4",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "P5",
+   "name": "VCCQ",
+   "type": "power"
+  },
+  {
+   "ball": "P6",
+   "name": "VSSQ",
+   "type": "ground"
+  },
+  {
+   "ball": "P7",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "P8",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P9",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P10",
+   "name": "RFU",
+   "type": "rfu"
+  },
+  {
+   "ball": "P11",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P12",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P13",
+   "name": "NC",
+   "type": "nc"
+  },
+  {
+   "ball": "P14",
+   "name": "NC",
+   "type": "nc"
+  }
+ ]
+}

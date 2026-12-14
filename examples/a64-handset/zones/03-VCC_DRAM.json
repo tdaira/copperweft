@@ -1,0 +1,13 @@
+{
+ "net": "VCC_DRAM",
+ "layers": [
+  5
+ ],
+ "x": "-34.8mm",
+ "y": "13.7mm",
+ "width": "14.4mm",
+ "height": "56.6mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "VCC_DRAM under what it feeds"
+}

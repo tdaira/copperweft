@@ -1,0 +1,423 @@
+{
+ "name": "AXP803",
+ "reference_prefix": "U",
+ "value": "AXP803",
+ "footprint": "QFN68_8x8_P0.4",
+ "pins": [
+  {
+   "number": "1",
+   "name": "ELDO2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "2",
+   "name": "ELDO3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "3",
+   "name": "FLDO1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "4",
+   "name": "FLDOIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "5",
+   "name": "FLDO2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "6",
+   "name": "VIN5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "7",
+   "name": "LX5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "8",
+   "name": "DCDC5",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "9",
+   "name": "DCDC6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "10",
+   "name": "LX6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "11",
+   "name": "VIN6",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "12",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "13",
+   "name": "DLDO4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "14",
+   "name": "DLDO3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "15",
+   "name": "DLDOIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "16",
+   "name": "DLDO2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "17",
+   "name": "DLDO1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "18",
+   "name": "SWOUT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "19",
+   "name": "VIN1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "20",
+   "name": "DCDC1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "21",
+   "name": "LX1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "22",
+   "name": "VIN4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "23",
+   "name": "LX4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "24",
+   "name": "DCDC4",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "25",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "26",
+   "name": "DP",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "27",
+   "name": "DM",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "28",
+   "name": "ALDO1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "29",
+   "name": "ALDO2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "30",
+   "name": "TS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "31",
+   "name": "ALDO3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "32",
+   "name": "ALDOIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "33",
+   "name": "VREF",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "34",
+   "name": "GPIO1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "35",
+   "name": "GPIO0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "36",
+   "name": "LX3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "37",
+   "name": "LX3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "38",
+   "name": "VIN3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "39",
+   "name": "VIN2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "40",
+   "name": "VIN2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "41",
+   "name": "DCDC3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "42",
+   "name": "DCDC2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "43",
+   "name": "LX2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "44",
+   "name": "LX2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "45",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "46",
+   "name": "PWROK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "47",
+   "name": "SCK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "48",
+   "name": "SDA",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "49",
+   "name": "VCC_RTC",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "50",
+   "name": "VINT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "51",
+   "name": "N_VBUSEN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "52",
+   "name": "N_BATDRV",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "53",
+   "name": "CHGLED",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "54",
+   "name": "VBUS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "55",
+   "name": "IPSOUT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "56",
+   "name": "IPSOUT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "57",
+   "name": "ACIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "58",
+   "name": "ACIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "59",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "60",
+   "name": "PWRON",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "61",
+   "name": "IRQ",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "62",
+   "name": "DC5SET",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "63",
+   "name": "LOADSENSE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "64",
+   "name": "BATSENSE",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "65",
+   "name": "LX_CHG",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "66",
+   "name": "VIN_CHG",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "67",
+   "name": "ELDOIN",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "68",
+   "name": "ELDO1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "69",
+   "name": "EP",
+   "role": "passive",
+   "side": "left"
+  }
+ ],
+ "datasheet": "https://files.pine64.org/doc/datasheet/pine64/AXP803_Datasheet_V1.0.pdf"
+}

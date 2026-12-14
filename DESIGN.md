@@ -885,7 +885,11 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
   between them (0.5 mm pitch and below, in practice) cannot be led out at all.
   It routes signals on the top, the bottom and the inner layers that carry no
   zone; it does not route across a plane. A fine-pitch supply pin with signals
-  on both neighbouring pins can be left without a via to its plane. A plane
+  on both neighbouring pins can be left without a via to its plane. Nets are
+  searched group by group, a group being the nets of one track width; a group
+  that comes later finds the pads of small parts walled in by the tracks of
+  the groups before it, so on a dense board the supplies are best drawn at the
+  width of the signals and left to the planes for their current. A plane
   made by `board zone <net> <layers>` keeps 0.2 mm from other nets' copper,
   which under an array of 0.65 mm pitch joins the clearance holes of
   neighbouring vias and cuts a supply via off its plane; there the plane has to
@@ -893,7 +897,11 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
   tidying a 75-part six-layer board (`examples/loop-logger`) takes about ten
   seconds, and an 82-part one with a 35-line memory bus on four signal layers
   (`examples/pattern-player`) two to three minutes, measured with a release
-  build on a recent laptop.
+  build on a recent laptop. A board the size of a phone's
+  (`examples/a64-handset`: 183 parts, a 396-ball processor at 0.65 mm, eight
+  layers) takes half an hour, most of it tidying, and is left with a handful
+  of its 931 connections open — single pins walled in by their neighbours'
+  tracks, which the search does not move out of the way for.
 - The checks take copper that touches for connected, contact at an edge alone
   included. Tidying guards against trimming a joint down to such a contact, and
   the tests read the fabrication files back as plain shapes, which is stricter;
@@ -904,7 +912,10 @@ copperweft-app do <project.cwft> [--library DIR] <command…>   # the design
 - Changing the number of layers resets the dielectrics to the standard build;
   their thickness and material cannot be edited in the window.
 - Differential pairs, length matching and impedance-controlled widths are not
-  implemented.
+  implemented. `board lengths` measures what came out — the length of each
+  net, the spread over a bus, the skew of each `_P` / `_N` pair — and nothing
+  acts on it: the two halves of a pair are routed as two nets that know
+  nothing of each other.
 - The inverted-F antenna is drawn from dimensions; resonance and matching are
   not computed.
 - Schematic wires are derived, so their path cannot be chosen; a signal net

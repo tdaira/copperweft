@@ -1,0 +1,23 @@
+{
+ "mpn": "EG25-G",
+ "manufacturer": "Quectel",
+ "description": "LTE Cat 4 module with GNSS, LGA-144",
+ "category": "module",
+ "symbol": "EG25-G",
+ "footprint": "LGA144_EG25",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "page": 90,
+   "note": "Recommended footprint (Figure 46). Pads 73 to 84 are reserved and are not drawn: the area under them is kept free"
+  },
+  {
+   "page": 21,
+   "note": "Pin assignment (Figure 2), from which the pad numbers are taken"
+  }
+ ],
+ "datasheet": "https://wiki.pine64.org/images/2/20/Quectel_EG25-G_Hardware_Design_V1.4.pdf"
+}

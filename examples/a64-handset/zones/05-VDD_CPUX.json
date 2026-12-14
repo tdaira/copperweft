@@ -1,0 +1,13 @@
+{
+ "net": "VDD_CPUX",
+ "layers": [
+  5
+ ],
+ "x": "-15.25mm",
+ "y": "10.8mm",
+ "width": "23.9mm",
+ "height": "13.6mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "VDD_CPUX under what it feeds"
+}

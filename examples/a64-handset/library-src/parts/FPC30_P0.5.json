@@ -1,0 +1,17 @@
+{
+ "mpn": "FPC30_P0.5",
+ "manufacturer": "(generic)",
+ "description": "30-way 0.5 mm flat-cable connector",
+ "category": "connector",
+ "symbol": "FPC30_P0.5",
+ "footprint": "FPC30_P0.5",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

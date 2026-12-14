@@ -1,0 +1,16 @@
+{
+ "kind": "qfn",
+ "pins": 68,
+ "pitch": "0.4mm",
+ "body": [
+  "8mm",
+  "8mm"
+ ],
+ "pad_width": "0.2mm",
+ "pad_length": "0.7mm",
+ "row_spacing": "7.7mm",
+ "exposed_pad": [
+  "5.49mm",
+  "5.49mm"
+ ]
+}

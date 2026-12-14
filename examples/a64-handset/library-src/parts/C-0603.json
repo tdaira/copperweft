@@ -1,0 +1,17 @@
+{
+ "mpn": "C-0603",
+ "manufacturer": "(generic)",
+ "description": "Ceramic capacitor, 0603",
+ "category": "capacitor",
+ "symbol": "C",
+ "footprint": "CHIP_0603",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "name": "USB_C_16P",
+ "reference_prefix": "J",
+ "value": "USB_C_16P",
+ "footprint": "USB_C_16P",
+ "pins": [
+  {
+   "number": "GND",
+   "name": "GND",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "VBUS",
+   "name": "VBUS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "CC1",
+   "name": "CC1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "CC2",
+   "name": "CC2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "DP",
+   "name": "D+",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "DM",
+   "name": "D-",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "SBU1",
+   "name": "SBU1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "SBU2",
+   "name": "SBU2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "SH",
+   "name": "SHELL",
+   "role": "passive",
+   "side": "left"
+  }
+ ]
+}

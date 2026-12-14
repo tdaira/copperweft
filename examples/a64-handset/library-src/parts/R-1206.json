@@ -1,0 +1,17 @@
+{
+ "mpn": "R-1206",
+ "manufacturer": "(generic)",
+ "description": "Resistor, 1206",
+ "category": "resistor",
+ "symbol": "R",
+ "footprint": "CHIP_1206",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "mpn": "A64",
+ "manufacturer": "Allwinner",
+ "description": "Quad-core Cortex-A53 application processor, FBGA-396",
+ "category": "mcu",
+ "symbol": "A64",
+ "footprint": "FBGA396_15x15_P0.65",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "page": 62,
+   "note": "Pin map (top view): 23 x 23 positions at 0.65 mm, 396 of them populated"
+  },
+  {
+   "page": 63,
+   "note": "Package: 15 x 15 mm, ball 0.30 mm, pad opening 0.27 mm; no land pattern is given, the lands are the size of the pad opening"
+  }
+ ],
+ "datasheet": "https://files.pine64.org/doc/datasheet/pine64/A64_Datasheet_V1.1.pdf"
+}

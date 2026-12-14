@@ -1,0 +1,44 @@
+{
+ "kind": "pads",
+ "body": [
+  "10mm",
+  "6mm"
+ ],
+ "pads": [
+  {
+   "name": "1",
+   "x": "-2mm",
+   "y": "0mm",
+   "width": "1mm",
+   "height": "2.5mm"
+  },
+  {
+   "name": "2",
+   "x": "0mm",
+   "y": "0mm",
+   "width": "1mm",
+   "height": "2.5mm"
+  },
+  {
+   "name": "3",
+   "x": "2mm",
+   "y": "0mm",
+   "width": "1mm",
+   "height": "2.5mm"
+  },
+  {
+   "name": "MP",
+   "x": "-4.2mm",
+   "y": "-2.5mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  },
+  {
+   "name": "MP",
+   "x": "4.2mm",
+   "y": "-2.5mm",
+   "width": "1.4mm",
+   "height": "2mm"
+  }
+ ]
+}

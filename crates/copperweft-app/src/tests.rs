@@ -4312,6 +4312,7 @@ mod rotate_and_flip {
 }
 mod fab_check;
 
+mod a64_handset;
 mod loop_logger;
 mod pattern_player;
 
@@ -5047,6 +5048,72 @@ mod area_arrays {
             .filter(|via| via.at.x.abs() < mmv("1.3") && via.at.y.abs() < mmv("1.3"))
             .collect();
         assert!(beside.len() >= 4, "{} vias under the array", beside.len());
+    }
+}
+
+mod pads_of_one_name {
+    use super::*;
+    use copperweft_geom::{Aabb, Contour};
+    use copperweft_model::{Component, Footprint, Net, NetPin, Pad, PadShape, PinRef};
+
+    /// **A pin with several pads has every one of them joined.** The shell of a
+    /// connector is four lands of one name, and the circuit knows them as one pin;
+    /// the router used to join the first and leave the rest open.
+    #[test]
+    fn every_pad_of_a_pin_is_joined() {
+        let mut board = Board::new();
+        board.outline.push(Contour::from_aabb(Aabb::from_corners(
+            pt("-10", "-10"),
+            pt("10", "10"),
+        )));
+        let square = PadShape::Rect {
+            width: mmv("1"),
+            height: mmv("1"),
+        };
+        let mut shell = Footprint::new("SHELL");
+        for (x, y) in [("-4", "-3"), ("4", "-3"), ("-4", "3"), ("4", "3")] {
+            shell.pads.push(Pad::smd("SH", square.clone(), pt(x, y)));
+        }
+        let shell = board.footprints.insert(shell);
+        board
+            .components
+            .insert(Component::new("J1", shell, pt("0", "0")));
+        let mut land = Footprint::new("LAND");
+        land.pads.push(Pad::smd("1", square, pt("0", "0")));
+        let land = board.footprints.insert(land);
+        board
+            .components
+            .insert(Component::new("TP1", land, pt("0", "7")));
+        let mut netlist = copperweft_model::Netlist::new();
+        netlist.add(Net::new("SHIELD").with_pins([
+            NetPin::new(PinRef::new("J1", "SH")),
+            NetPin::new(PinRef::new("TP1", "1")),
+        ]));
+        let rules = ruleset_for(&netlist);
+        let (set, failed) = propose_routes(
+            &board,
+            &netlist,
+            &rules,
+            &copperweft_rules::RolePolicy::default(),
+            mmv("0.2"),
+            mmv("0.2"),
+        )
+        .expect("proposal");
+        assert_eq!(failed, 0);
+        let mut after = board.clone();
+        after.netlist = netlist.clone();
+        copperweft_edit::apply(&mut after, &set).expect("apply");
+        let items = copperweft_drc::items(
+            &after,
+            &after.netlist,
+            &copperweft_drc::BoardItems::default(),
+        );
+        let open = copperweft_drc::ratsnest(&items);
+        assert!(
+            open.is_empty(),
+            "{} pads of the shell are left open",
+            open.len()
+        );
     }
 }
 

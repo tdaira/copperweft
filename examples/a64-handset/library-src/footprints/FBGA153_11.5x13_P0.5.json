@@ -1,0 +1,1233 @@
+{
+ "kind": "pads",
+ "body": [
+  "11.5mm",
+  "13mm"
+ ],
+ "pads": [
+  {
+   "name": "A1",
+   "x": "-3.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A2",
+   "x": "-2.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A3",
+   "x": "-2.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A4",
+   "x": "-1.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A5",
+   "x": "-1.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A6",
+   "x": "-0.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A7",
+   "x": "-0.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A8",
+   "x": "0.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A9",
+   "x": "0.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A10",
+   "x": "1.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A11",
+   "x": "1.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A12",
+   "x": "2.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A13",
+   "x": "2.75mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "A14",
+   "x": "3.25mm",
+   "y": "3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B1",
+   "x": "-3.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B2",
+   "x": "-2.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B3",
+   "x": "-2.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B4",
+   "x": "-1.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B5",
+   "x": "-1.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B6",
+   "x": "-0.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B7",
+   "x": "-0.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B8",
+   "x": "0.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B9",
+   "x": "0.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B10",
+   "x": "1.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B11",
+   "x": "1.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B12",
+   "x": "2.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B13",
+   "x": "2.75mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "B14",
+   "x": "3.25mm",
+   "y": "2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C1",
+   "x": "-3.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C2",
+   "x": "-2.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C3",
+   "x": "-2.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C4",
+   "x": "-1.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C5",
+   "x": "-1.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C6",
+   "x": "-0.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C7",
+   "x": "-0.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C8",
+   "x": "0.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C9",
+   "x": "0.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C10",
+   "x": "1.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C11",
+   "x": "1.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C12",
+   "x": "2.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C13",
+   "x": "2.75mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "C14",
+   "x": "3.25mm",
+   "y": "2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D1",
+   "x": "-3.25mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D2",
+   "x": "-2.75mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D3",
+   "x": "-2.25mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D4",
+   "x": "-1.75mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D12",
+   "x": "2.25mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D13",
+   "x": "2.75mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "D14",
+   "x": "3.25mm",
+   "y": "1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E1",
+   "x": "-3.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E2",
+   "x": "-2.75mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E3",
+   "x": "-2.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E5",
+   "x": "-1.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E6",
+   "x": "-0.75mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E7",
+   "x": "-0.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E8",
+   "x": "0.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E9",
+   "x": "0.75mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E10",
+   "x": "1.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E12",
+   "x": "2.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E13",
+   "x": "2.75mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "E14",
+   "x": "3.25mm",
+   "y": "1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F1",
+   "x": "-3.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F2",
+   "x": "-2.75mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F3",
+   "x": "-2.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F5",
+   "x": "-1.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F10",
+   "x": "1.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F12",
+   "x": "2.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F13",
+   "x": "2.75mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "F14",
+   "x": "3.25mm",
+   "y": "0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G1",
+   "x": "-3.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G2",
+   "x": "-2.75mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G3",
+   "x": "-2.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G5",
+   "x": "-1.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G10",
+   "x": "1.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G12",
+   "x": "2.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G13",
+   "x": "2.75mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "G14",
+   "x": "3.25mm",
+   "y": "0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H1",
+   "x": "-3.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H2",
+   "x": "-2.75mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H3",
+   "x": "-2.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H5",
+   "x": "-1.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H10",
+   "x": "1.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H12",
+   "x": "2.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H13",
+   "x": "2.75mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "H14",
+   "x": "3.25mm",
+   "y": "-0.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J1",
+   "x": "-3.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J2",
+   "x": "-2.75mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J3",
+   "x": "-2.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J5",
+   "x": "-1.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J10",
+   "x": "1.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J12",
+   "x": "2.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J13",
+   "x": "2.75mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "J14",
+   "x": "3.25mm",
+   "y": "-0.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K1",
+   "x": "-3.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K2",
+   "x": "-2.75mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K3",
+   "x": "-2.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K5",
+   "x": "-1.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K6",
+   "x": "-0.75mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K7",
+   "x": "-0.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K8",
+   "x": "0.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K9",
+   "x": "0.75mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K10",
+   "x": "1.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K12",
+   "x": "2.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K13",
+   "x": "2.75mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "K14",
+   "x": "3.25mm",
+   "y": "-1.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L1",
+   "x": "-3.25mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L2",
+   "x": "-2.75mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L3",
+   "x": "-2.25mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L12",
+   "x": "2.25mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L13",
+   "x": "2.75mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "L14",
+   "x": "3.25mm",
+   "y": "-1.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M1",
+   "x": "-3.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M2",
+   "x": "-2.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M3",
+   "x": "-2.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M4",
+   "x": "-1.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M5",
+   "x": "-1.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M6",
+   "x": "-0.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M7",
+   "x": "-0.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M8",
+   "x": "0.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M9",
+   "x": "0.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M10",
+   "x": "1.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M11",
+   "x": "1.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M12",
+   "x": "2.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M13",
+   "x": "2.75mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "M14",
+   "x": "3.25mm",
+   "y": "-2.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N1",
+   "x": "-3.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N2",
+   "x": "-2.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N3",
+   "x": "-2.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N4",
+   "x": "-1.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N5",
+   "x": "-1.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N6",
+   "x": "-0.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N7",
+   "x": "-0.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N8",
+   "x": "0.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N9",
+   "x": "0.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N10",
+   "x": "1.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N11",
+   "x": "1.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N12",
+   "x": "2.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N13",
+   "x": "2.75mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "N14",
+   "x": "3.25mm",
+   "y": "-2.75mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P1",
+   "x": "-3.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P2",
+   "x": "-2.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P3",
+   "x": "-2.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P4",
+   "x": "-1.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P5",
+   "x": "-1.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P6",
+   "x": "-0.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P7",
+   "x": "-0.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P8",
+   "x": "0.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P9",
+   "x": "0.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P10",
+   "x": "1.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P11",
+   "x": "1.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P12",
+   "x": "2.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P13",
+   "x": "2.75mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  },
+  {
+   "name": "P14",
+   "x": "3.25mm",
+   "y": "-3.25mm",
+   "width": "0.25mm",
+   "height": "0.25mm",
+   "shape": "circle"
+  }
+ ]
+}

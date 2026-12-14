@@ -1,0 +1,17 @@
+{
+ "mpn": "SOT23_PMOS",
+ "manufacturer": "(generic)",
+ "description": "P-channel MOSFET, SOT-23",
+ "category": "transistor",
+ "symbol": "SOT23_PMOS",
+ "footprint": "SOT23_PMOS",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

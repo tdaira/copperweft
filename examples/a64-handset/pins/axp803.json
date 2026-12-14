@@ -1,0 +1,404 @@
+{
+ "part": "AXP803",
+ "manufacturer": "X-Powers",
+ "source": {
+  "url": "https://files.pine64.org/doc/datasheet/pine64/AXP803_Datasheet_V1.0.pdf",
+  "title": "AXP803 Datasheet - PMIC Optimized For Multi-Core High-Performance System",
+  "revision": "1.0 (2015.04.27; watermarked \"Confidential\")",
+  "pages": {
+   "pinout": [
+    12,
+    13,
+    14,
+    15
+   ],
+   "package": [
+    87
+   ],
+   "application": [
+    11
+   ],
+   "features": [
+    9,
+    10
+   ],
+   "electrical": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "power_rails_table": [
+    42,
+    43
+   ]
+  }
+ },
+ "package": {
+  "type": "QFN",
+  "pins": 68,
+  "pitch_mm": 0.4,
+  "body_mm": [
+   8.0,
+   8.0
+  ],
+  "pad_mm": [
+   0.2,
+   0.4
+  ],
+  "exposed_pad_mm": [
+   5.49,
+   5.49
+  ]
+ },
+ "pins": [
+  {
+   "number": "1",
+   "name": "ELDO2",
+   "type": "power_out"
+  },
+  {
+   "number": "2",
+   "name": "ELDO3",
+   "type": "power_out"
+  },
+  {
+   "number": "3",
+   "name": "FLDO1",
+   "type": "power_out"
+  },
+  {
+   "number": "4",
+   "name": "FLDOIN",
+   "type": "power_in"
+  },
+  {
+   "number": "5",
+   "name": "FLDO2",
+   "type": "power_out"
+  },
+  {
+   "number": "6",
+   "name": "VIN5",
+   "type": "power_in"
+  },
+  {
+   "number": "7",
+   "name": "LX5",
+   "type": "power_out"
+  },
+  {
+   "number": "8",
+   "name": "DCDC5",
+   "type": "analog"
+  },
+  {
+   "number": "9",
+   "name": "DCDC6",
+   "type": "analog"
+  },
+  {
+   "number": "10",
+   "name": "LX6",
+   "type": "power_out"
+  },
+  {
+   "number": "11",
+   "name": "VIN6",
+   "type": "power_in"
+  },
+  {
+   "number": "12",
+   "name": "GND",
+   "type": "ground"
+  },
+  {
+   "number": "13",
+   "name": "DLDO4",
+   "type": "power_out"
+  },
+  {
+   "number": "14",
+   "name": "DLDO3",
+   "type": "power_out"
+  },
+  {
+   "number": "15",
+   "name": "DLDOIN",
+   "type": "power_in"
+  },
+  {
+   "number": "16",
+   "name": "DLDO2",
+   "type": "power_out"
+  },
+  {
+   "number": "17",
+   "name": "DLDO1",
+   "type": "power_out"
+  },
+  {
+   "number": "18",
+   "name": "SWOUT",
+   "type": "power_out"
+  },
+  {
+   "number": "19",
+   "name": "VIN1",
+   "type": "power_in"
+  },
+  {
+   "number": "20",
+   "name": "DCDC1",
+   "type": "power_in"
+  },
+  {
+   "number": "21",
+   "name": "LX1",
+   "type": "power_out"
+  },
+  {
+   "number": "22",
+   "name": "VIN4",
+   "type": "power_in"
+  },
+  {
+   "number": "23",
+   "name": "LX4",
+   "type": "power_out"
+  },
+  {
+   "number": "24",
+   "name": "DCDC4",
+   "type": "analog"
+  },
+  {
+   "number": "25",
+   "name": "GND",
+   "type": "ground"
+  },
+  {
+   "number": "26",
+   "name": "DP",
+   "type": "input"
+  },
+  {
+   "number": "27",
+   "name": "DM",
+   "type": "input"
+  },
+  {
+   "number": "28",
+   "name": "ALDO1",
+   "type": "power_out"
+  },
+  {
+   "number": "29",
+   "name": "ALDO2",
+   "type": "power_out"
+  },
+  {
+   "number": "30",
+   "name": "TS",
+   "type": "analog"
+  },
+  {
+   "number": "31",
+   "name": "ALDO3",
+   "type": "power_out"
+  },
+  {
+   "number": "32",
+   "name": "ALDOIN",
+   "type": "power_in"
+  },
+  {
+   "number": "33",
+   "name": "VREF",
+   "type": "analog"
+  },
+  {
+   "number": "34",
+   "name": "GPIO1",
+   "type": "bidirectional"
+  },
+  {
+   "number": "35",
+   "name": "GPIO0",
+   "type": "bidirectional"
+  },
+  {
+   "number": "36",
+   "name": "LX3",
+   "type": "power_out"
+  },
+  {
+   "number": "37",
+   "name": "LX3",
+   "type": "power_out"
+  },
+  {
+   "number": "38",
+   "name": "VIN3",
+   "type": "power_in"
+  },
+  {
+   "number": "39",
+   "name": "VIN2",
+   "type": "power_in"
+  },
+  {
+   "number": "40",
+   "name": "VIN2",
+   "type": "power_in"
+  },
+  {
+   "number": "41",
+   "name": "DCDC3",
+   "type": "analog"
+  },
+  {
+   "number": "42",
+   "name": "DCDC2",
+   "type": "analog"
+  },
+  {
+   "number": "43",
+   "name": "LX2",
+   "type": "power_out"
+  },
+  {
+   "number": "44",
+   "name": "LX2",
+   "type": "power_out"
+  },
+  {
+   "number": "45",
+   "name": "GND",
+   "type": "ground"
+  },
+  {
+   "number": "46",
+   "name": "PWROK",
+   "type": "output"
+  },
+  {
+   "number": "47",
+   "name": "SCK",
+   "type": "input"
+  },
+  {
+   "number": "48",
+   "name": "SDA",
+   "type": "bidirectional"
+  },
+  {
+   "number": "49",
+   "name": "VCC_RTC",
+   "type": "power_out"
+  },
+  {
+   "number": "50",
+   "name": "VINT",
+   "type": "power_out"
+  },
+  {
+   "number": "51",
+   "name": "N_VBUSEN",
+   "type": "bidirectional"
+  },
+  {
+   "number": "52",
+   "name": "N_BATDRV",
+   "type": "output"
+  },
+  {
+   "number": "53",
+   "name": "CHGLED",
+   "type": "output"
+  },
+  {
+   "number": "54",
+   "name": "VBUS",
+   "type": "power_in"
+  },
+  {
+   "number": "55",
+   "name": "IPSOUT",
+   "type": "power_out"
+  },
+  {
+   "number": "56",
+   "name": "IPSOUT",
+   "type": "power_out"
+  },
+  {
+   "number": "57",
+   "name": "ACIN",
+   "type": "power_in"
+  },
+  {
+   "number": "58",
+   "name": "ACIN",
+   "type": "power_in"
+  },
+  {
+   "number": "59",
+   "name": "GND",
+   "type": "ground"
+  },
+  {
+   "number": "60",
+   "name": "PWRON",
+   "type": "input"
+  },
+  {
+   "number": "61",
+   "name": "IRQ",
+   "type": "output"
+  },
+  {
+   "number": "62",
+   "name": "DC5SET",
+   "type": "input"
+  },
+  {
+   "number": "63",
+   "name": "LOADSENSE",
+   "type": "analog"
+  },
+  {
+   "number": "64",
+   "name": "BATSENSE",
+   "type": "analog"
+  },
+  {
+   "number": "65",
+   "name": "LX_CHG",
+   "type": "power_out"
+  },
+  {
+   "number": "66",
+   "name": "VIN_CHG",
+   "type": "power_in"
+  },
+  {
+   "number": "67",
+   "name": "ELDOIN",
+   "type": "power_in"
+  },
+  {
+   "number": "68",
+   "name": "ELDO1",
+   "type": "power_out"
+  },
+  {
+   "number": "69",
+   "name": "EP",
+   "type": "ground"
+  }
+ ]
+}

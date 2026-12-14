@@ -1,0 +1,23 @@
+{
+ "mpn": "W634GU6NB",
+ "manufacturer": "Winbond",
+ "description": "4Gb DDR3L SDRAM, x16, 96-ball FBGA",
+ "category": "memory",
+ "symbol": "DDR3L_X16",
+ "footprint": "FBGA96_9x13_P0.8",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "page": 9,
+   "note": "Ball map; columns 4 to 6 hold no ball"
+  },
+  {
+   "page": 161,
+   "note": "Package: 9 x 13 mm, 0.8 mm pitch; 'PCB ball land suggested <= 0.4mm'"
+  }
+ ],
+ "datasheet": "https://www.winbond.com/resource-files/W634GU6NB_A01.pdf"
+}

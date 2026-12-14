@@ -1,0 +1,13 @@
+{
+ "net": "GND",
+ "layers": [
+  2
+ ],
+ "x": "0mm",
+ "y": "0mm",
+ "width": "85mm",
+ "height": "123mm",
+ "clearance": "0.09mm",
+ "min_width": "0.09mm",
+ "why": "Ground plane, with the clearance of the rules so that it stays whole between the vias under the arrays"
+}

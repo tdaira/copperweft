@@ -1,0 +1,28 @@
+{
+ "clearance": "0.09mm",
+ "track_width": "0.09mm",
+ "via_diameter": "0.33mm",
+ "via_drill": "0.2mm",
+ "fine_pitch": true,
+ "roles": [
+  {
+   "role": "power",
+   "clearance": "0.09mm",
+   "track_width": "0.09mm"
+  },
+  {
+   "role": "power_switch_node",
+   "clearance": "0.09mm",
+   "track_width": "0.09mm"
+  }
+ ],
+ "fab": {
+  "name": "Eight layers, 0.09 mm line and space, 0.2 mm drill",
+  "min_track_width": "0.09mm",
+  "min_clearance": "0.09mm",
+  "min_drill": "0.2mm",
+  "min_annular_ring": "0.065mm",
+  "min_edge_clearance": "0.2mm",
+  "min_hole_to_hole": "0.25mm"
+ }
+}

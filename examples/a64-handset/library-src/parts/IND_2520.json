@@ -1,0 +1,17 @@
+{
+ "mpn": "IND_2520",
+ "manufacturer": "(generic)",
+ "description": "Power inductor, 2.5 x 2.0 mm",
+ "category": "inductor",
+ "symbol": "IND_2520",
+ "footprint": "IND_2520",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "mpn": "XTAL_2012_2P",
+ "manufacturer": "(generic)",
+ "description": "Crystal 32.768 kHz, 2.0 x 1.2 mm",
+ "category": "crystal",
+ "symbol": "XTAL_2012_2P",
+ "footprint": "XTAL_2012_2P",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "mpn": "COAX_UFL",
+ "manufacturer": "(generic)",
+ "description": "Miniature coaxial receptacle",
+ "category": "connector",
+ "symbol": "COAX_UFL",
+ "footprint": "COAX_UFL",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

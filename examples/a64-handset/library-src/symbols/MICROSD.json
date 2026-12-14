@@ -1,0 +1,68 @@
+{
+ "name": "MICROSD",
+ "reference_prefix": "J",
+ "value": "MICROSD",
+ "footprint": "MICROSD",
+ "pins": [
+  {
+   "number": "1",
+   "name": "DAT2",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "2",
+   "name": "CD/DAT3",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "3",
+   "name": "CMD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "4",
+   "name": "VDD",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "5",
+   "name": "CLK",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "6",
+   "name": "VSS",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "7",
+   "name": "DAT0",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "8",
+   "name": "DAT1",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "CD",
+   "name": "DETECT",
+   "role": "passive",
+   "side": "left"
+  },
+  {
+   "number": "SH",
+   "name": "SHELL",
+   "role": "passive",
+   "side": "left"
+  }
+ ]
+}

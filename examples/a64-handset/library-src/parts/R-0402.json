@@ -1,0 +1,17 @@
+{
+ "mpn": "R-0402",
+ "manufacturer": "(generic)",
+ "description": "Resistor, 0402",
+ "category": "resistor",
+ "symbol": "R",
+ "footprint": "CHIP_0402",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

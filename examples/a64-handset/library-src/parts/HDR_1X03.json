@@ -1,0 +1,17 @@
+{
+ "mpn": "HDR_1X03",
+ "manufacturer": "(generic)",
+ "description": "Pin header, 1 x 3, 2.54 mm",
+ "category": "connector",
+ "symbol": "HDR_1X03",
+ "footprint": "HDR_1X03",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}

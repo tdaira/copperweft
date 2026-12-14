@@ -1,0 +1,23 @@
+{
+ "kind": "pads",
+ "body": [
+  "2mm",
+  "1.2mm"
+ ],
+ "pads": [
+  {
+   "name": "1",
+   "x": "-0.7mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.1mm"
+  },
+  {
+   "name": "2",
+   "x": "0.7mm",
+   "y": "0mm",
+   "width": "0.6mm",
+   "height": "1.1mm"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "mpn": "USB_C_16P",
+ "manufacturer": "(generic)",
+ "description": "USB Type-C receptacle, USB 2.0, 16 contacts",
+ "category": "connector",
+ "symbol": "USB_C_16P",
+ "footprint": "USB_C_16P",
+ "origin": {
+  "kind": "authored",
+  "by": "Copperweft example"
+ },
+ "evidence": [
+  {
+   "note": "A generic land pattern written for this example, not a manufacturer's part"
+  }
+ ]
+}
