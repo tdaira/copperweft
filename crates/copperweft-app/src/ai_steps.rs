@@ -111,8 +111,10 @@ impl Listener {
     /// One line of the AI's output.
     pub(crate) fn hear(&mut self, line: &str) {
         // The line comes with the newline that ended it
-        self.plain.push_str(line.trim_end_matches(['\n', '\r']));
-        self.plain.push('\n');
+        if !self.stream {
+            self.plain.push_str(line.trim_end_matches(['\n', '\r']));
+            self.plain.push('\n');
+        }
         let line = line.trim();
         if line.is_empty() {
             return;
@@ -125,6 +127,46 @@ impl Listener {
             .and_then(|event| event.get("type"))
             .and_then(Value::as_str);
         match (event.as_ref(), kind) {
+            (Some(event), Some("item.started" | "item.completed")) => {
+                self.stream = true;
+                let item = &event["item"];
+                match (item["type"].as_str(), kind == Some("item.completed")) {
+                    (Some("command_execution"), false) => {
+                        self.push(Did::Ran, item["command"].as_str().unwrap_or_default())
+                    }
+                    (Some("command_execution"), true) if item["status"] == "failed" => self.push(
+                        Did::Failed,
+                        item["aggregated_output"].as_str().unwrap_or_default(),
+                    ),
+                    (Some("agent_message"), true) => {
+                        if let Some(text) = item["text"].as_str() {
+                            self.push(Did::Said, text);
+                            self.said = Some(text.to_owned());
+                        }
+                    }
+                    (Some("file_change"), true) => {
+                        for change in item["changes"].as_array().into_iter().flatten() {
+                            self.push(Did::Wrote, change["path"].as_str().unwrap_or_default());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            (Some(event), Some("turn.failed" | "error")) => {
+                self.stream = true;
+                let message = event["error"]["message"]
+                    .as_str()
+                    .or_else(|| event["message"].as_str())
+                    .unwrap_or("Codex failed");
+                self.push(Did::Failed, message);
+                if kind == Some("turn.failed") {
+                    self.result = Some(message.to_owned());
+                }
+            }
+            (
+                Some(_),
+                Some("thread.started" | "turn.started" | "turn.completed" | "item.updated"),
+            ) => self.stream = true,
             (Some(event), Some("assistant")) => {
                 self.stream = true;
                 for part in parts(event) {
@@ -353,5 +395,27 @@ mod tests {
         let steps = steps.lock().expect("the steps");
         assert_eq!(steps.len(), MOST_STEPS);
         assert_eq!(steps[0].text, "line 5");
+    }
+    #[test]
+    fn codex_reports_commands_and_the_last_message_without_raw_events() {
+        let (steps, mut listener) = listener();
+        for line in [
+            r#"{"type":"thread.started","thread_id":"123"}"#,
+            r#"{"type":"item.started","item":{"type":"command_execution","command":"check"}}"#,
+            r#"{"type":"item.completed","item":{"type":"command_execution","status":"failed","aggregated_output":"missing component"}}"#,
+            r#"{"type":"item.completed","item":{"type":"agent_message","text":"Added C1."}}"#,
+            r#"{"type":"turn.completed"}"#,
+        ] {
+            listener.hear(line);
+        }
+        assert_eq!(listener.report(), "Added C1.");
+        assert_eq!(
+            heard(&steps),
+            vec![
+                (Did::Ran, "check".into()),
+                (Did::Failed, "missing component".into()),
+                (Did::Said, "Added C1.".into())
+            ]
+        );
     }
 }

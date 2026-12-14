@@ -508,16 +508,18 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
                 "/a64" => return fail("Test only. Run examples/a64-phone/build.py directly."),
                 _ => app.ai.instruction = text.to_owned(),
             }
-            let original = app.path.clone();
             app.ai_start();
             if !app.ai.is_running() {
                 return fail(app.status);
             }
             app.ai_wait();
-            if app.ai.provider != Provider::Editor && original == app.path {
-                return fail(app.status);
-            }
             let last = app.workflow.log.last();
+            if app.ai.provider == Provider::Astra
+                && let Some(entry) = last
+                && entry.who == "tool"
+            {
+                return fail(entry.english());
+            }
             Ok(json!({
                 "page": app.workflow.page.key(),
                 "who": last.map(|entry| entry.who.clone()),

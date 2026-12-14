@@ -112,8 +112,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("You", "你"),
     ("Tool", "工具"),
     ("Ask again", "继续请求"),
-    ("Use example", "填入示例"),
-    ("Generate board", "生成电路板"),
     ("Layer stack", "叠层结构"),
     ("Copper", "铜厚"),
     ("Dielectric", "介质厚度"),

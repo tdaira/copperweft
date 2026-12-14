@@ -731,16 +731,16 @@ fn the_reply_of_a_streamed_run_is_its_report() {
 }
 
 #[test]
-fn generation_preserves_an_unsaved_board() {
+fn astra_preserves_an_unsaved_board() {
     let mut app = App::open(None, false);
     app.extra_edits += 1;
     app.ai.provider = crate::ai::Provider::Astra;
-    app.ai.instruction = "A64".into();
+    app.ai.instruction = "Add a resistor".into();
     app.ai_start();
     assert!(!app.ai.is_running());
     assert!(app.is_modified());
-    assert_eq!(app.ai.instruction, "A64");
-    assert!(app.status.contains("Save your edits"));
+    assert_eq!(app.ai.instruction, "Add a resistor");
+    assert!(app.status.contains("Save under a name"));
 }
 
 #[test]
@@ -757,10 +757,16 @@ fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
     assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
     window.settle(&mut app);
     assert_eq!(app.ai.provider, Provider::Astra);
-    assert!(window.click_text(&mut app, "Use example"));
+    assert!(window.find("Use example").is_none());
+    assert!(window.find("Generate board").is_none());
+    assert!(window.find("Ask the AI").is_some());
+    assert!(window.find("Revert to before asking").is_some());
+    let draft = "Add an LED and a series resistor".to_owned();
+    app.ai.instruction.clone_from(&draft);
     window.settle(&mut app);
-    let draft = app.ai.instruction.clone();
-    assert!(draft.starts_with("Allwinner A64"));
+    if std::env::var_os("CW_SHOT").is_some() {
+        window.save("astra-general");
+    }
     assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
     window.settle(&mut app);
     assert!(!window.texts().join(" ").contains("Local A64"));

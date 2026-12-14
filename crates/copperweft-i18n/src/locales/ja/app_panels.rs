@@ -115,8 +115,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("You", "あなた"),
     ("Tool", "道具"),
     ("Ask again", "続けて頼む"),
-    ("Use example", "例文を入力"),
-    ("Generate board", "基板を生成"),
     ("Layer stack", "積層構成"),
     ("Copper", "銅箔"),
     ("Dielectric", "絶縁層"),

@@ -121,8 +121,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("You", "Usted"),
     ("Tool", "Herramienta"),
     ("Ask again", "Pedir de nuevo"),
-    ("Use example", "Usar ejemplo"),
-    ("Generate board", "Generar placa"),
     ("Layer stack", "Apilado"),
     ("Copper", "Cobre"),
     ("Dielectric", "Dieléctrico"),
