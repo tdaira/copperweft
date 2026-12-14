@@ -743,7 +743,6 @@ mod tests {
         let count = app.board.tracks.len();
         assert!(count > 0);
         assert!(app.route_channels().is_err());
-        assert!(app.build_recipe(std::path::Path::new("."), "a64").is_err());
         assert_eq!(count, app.board.tracks.len());
     }
 

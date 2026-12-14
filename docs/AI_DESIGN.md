@@ -13,25 +13,23 @@ come is stated by the counts from the checks (ERC, DRC, the work left on the boa
 every move the AI makes on the screen and stops it part-way if it does not seem to be going well
 (see "The person is watching" below).
 
-## Rebuilding a local design
+## Starting a new design
 
-For a request such as “A64でタッチ対応スマホの基板を配線まで作って”, check
-`status` first. On an empty project with `a64_recipe_available` true and compatible
-requirements, run `do P board build a64` once. This local design has 215 parts,
-197 nets, 62 × 48 mm, 12 layers, DDR3, eMMC, AXP803 and display/touch interfaces.
-Reuse of these saved inputs skips the sourcing steps below. Tell the user the
-circuit and placement were reused and routing was computed afresh. Run
-`do P circuit erc` and `do P board check` on the saved project. Report opens,
-errors, warning counts by rule and unconnected pins separately. Routing completion
-does not establish signal integrity, manufacturing readiness or Android boot.
-Do not repeat routing after success or loosen rules to force success. If unavailable,
-say so and use the ordinary design workflow. Respect custom requirements.
+Read `status` and `circuit show` first. For an empty project, derive a fresh circuit
+and placement from the request, component data and reference schematics. Use the
+current command list even when the conversation mentions a retired command.
+Reuse individual library parts. Only import an existing design if the user asks.
 
-Recipes live under `<library>/recipes/<name>/` or on macOS under
-`~/Library/Application Support/Copperweft/recipes/<name>/`. Each contains a
-`library/` and `design.json` with circuit, placement, rules, layers, outline
-[width, height], finish and planes (one-based internal layer numbers to net names).
-No tracks or vias are accepted. Builds require an empty project.
+For a complex board, apply the first verified functional block with `circuit apply`
+and inspect the saved result. Each application replaces the circuit, so carry
+forward every existing part and net. Continue through the remaining blocks,
+`circuit erc` and `schematic layout`. For a touchscreen system include display
+power, backlight, touch power, control bus, reset and interrupt connections.
+
+When the user requests routing, continue with the Layout steps below regardless
+of the visible page. If routing fails, keep the saved design, inspect `board check`
+and revise placement or routing based on the reported obstacles. Report any missing
+blocks, open connections, errors, warnings and unconnected pins separately.
 
 ## Rules
 
@@ -275,8 +273,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board connect <pin> <pin> [width]` | Joins two pins by name (on the top layer; the width is the rules' track width if not written. The router does not touch the result) |
 | `do P board route [rounds]` | Autoroutes what is left, then tidies, up to four times over (`rounds`: how many routing attempts each time, 8 if not written). Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
 | `do P board route [rounds] fast [refs...]` | Trial routing, 2 rounds by default, 8 negotiation iterations per grid, one pass, no final tidy. Respects role priorities and groups bus nets connecting the same devices. If given refs, first try one local repair with those parts allowed to move, then route the rest globally. A trial can still have open nets and DRC errors. |
-| `do P board build <name>` | Apply an installed recipe, place parts and run channel routing. Save only after ERC, placement and routing checks pass. |
-| `do P board route channels` | For a placed, unrouted, rectangular top-side assembly with 4+ layers and no keepouts. Uses through vias and can cut planes. The A64 recipe may need filled and capped vias. Review fabrication constraints before use. Saves only with zero opens, DRC errors and fab blockers. |
+| `do P board route channels` | For a placed, unrouted, rectangular top-side assembly with 4+ layers and no keepouts. Uses through vias and can cut planes. Review fabrication constraints before use. Saves only with zero opens, DRC errors and fab blockers. |
 | `do P board route local [refs...]` | Try one 16 mm square with a high concentration of open nets. Only whole nets within the window can be rerouted. Fixed placement first. Optional refs also try moving and turning just those parts if all their nets participate. Excludes planes, manual and RF nets and nets with protected copper. Checks the entire board after refill. Rejects new DRC errors and additional opens on any net. Warnings may increase if opens decrease. Review `window`, `nets`, `trials`, `moved` and `accepted`. An unsuccessful local repair does not save. |
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
@@ -316,10 +313,9 @@ Open drills must clear SMD copper (`via_in_pad`) and mask apertures (`via_to_mas
 even on the same net. Both errors stop fabrication export. The default
 `fab.min_via_to_mask` is 0.05 mm measured from drill edge to opening. The opening
 uses the pad's mask expansion or 0.05 mm by default. Confirm limits with the fabricator.
-The A64 recipe can run out of escape space at the PMIC and eMMC. Report blocked
-pads. Never silently change the process or reduce clearance to finish a design.
+Report blocked pads. Never silently change the process or reduce clearance to finish a design.
 Only if the user explicitly selects filled and copper-capped vias, set
-`{"fab":{"filled_capped_vias":true}}` with `board rules` before building.
+`{"fab":{"filled_capped_vias":true}}` with `board rules` before routing.
 This applies to all vias, is shown by `status`, and adds `copperweft-via-process.txt`
 to the fabrication package. Confirm that the order includes this process.
 Tenting or ENIG alone does not qualify.

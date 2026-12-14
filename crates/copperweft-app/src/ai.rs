@@ -301,7 +301,7 @@ pub(crate) fn brief(
          step you take on screen, together with what you say and each command you run. \
          If they think it is not going well, they stop you partway.\n\
          - Before a step that takes a while, say in one short line what you are about to do\n\
-         - Proceed in small steps (place → look at the picture → route). An installed board build recipe may run as a single step\n\
+         - Proceed in small steps (place → look at the picture → route).\n\
          - Do not rebuild anything you were not asked to. Leave components the person moved earlier and tracks the person drew \
          as they are unless instructed otherwise\n\
          - If a tool refuses with \"someone else rewrote it\", read the current state again \
@@ -313,12 +313,12 @@ pub(crate) fn brief(
          {limits}\
          Put dimension tables and circuit files (JSON) in `{work}`.\n\
          Start by looking at the current state with `status`. \
-         On an empty project with a64_recipe_available=true, for an A64 touchscreen phone like the original \
-         (215 parts, 197 nets, 62 x 48 mm, 12 layers), use `board build a64` first unless requirements conflict. \
-         Never enable filled_capped_vias without explicit user approval. If A64 escape fails with open vias, \
-         explain the need for a different layout or a confirmed filled and copper-capped process. \
-         This reuses the local circuit and placement and computes new copper. Skip part sourcing for this regeneration. \
-         Verify with `circuit erc` and `board check`, report warnings and unconnected pins. Never reroute a completed build.\n\
+         Follow the current guide even if older messages mention obsolete commands. \
+         For a new design in an empty project, design from scratch using the requested functions, datasheets and library parts. \
+         Create a fresh circuit.json and save each coherent block with `circuit apply`, retaining earlier blocks. \
+         Run `circuit erc` and `schematic layout`. If layout or routing was requested, continue through placement, \
+         `board route` and `board check` even when the schematic page is open. \
+         Keep completed work if routing stalls. Never enable filled_capped_vias without explicit user approval.\n\
          What the person checks: {check}\n",
         label = page.label(),
         key = page.key(),
@@ -1236,9 +1236,15 @@ mod tests {
         );
         assert!(!other.contains("What you can run"), "{other}");
         for prompt in [&text, &other] {
-            assert!(
-                prompt.contains("a64_recipe_available=true") && prompt.contains("board build a64")
-            );
+            for step in [
+                "design from scratch",
+                "circuit apply",
+                "circuit erc",
+                "board route",
+                "board check",
+            ] {
+                assert!(prompt.contains(step), "missing {step}");
+            }
         }
         // Only the default command has the guide in its system prompt
         assert!(

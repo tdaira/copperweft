@@ -563,7 +563,7 @@ impl App {
 
     /// Rewrites the design rules.
     pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Result<Value, Vec<String>> {
-        // Validate before changing anything, including when applying a recipe.
+        // Validate the entire update before changing any rule.
         if let Some(loads) = &spec.loads {
             for name in loads.keys() {
                 self.net_named(name)?;

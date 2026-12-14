@@ -1,129 +1,16 @@
 //! Single-sided dense assemblies: escape the surface, then connect the
-//! resulting terminals on internal channels. No routed copper in a recipe.
-use crate::{
-    App,
-    circuit::CircuitSpec,
-    layout::{PlacementSpec, RulesSpec},
-    route_progress::Stage,
-};
+//! resulting terminals on internal channels.
+use crate::{App, route_progress::Stage};
 use copperweft_geom::{Aabb, Contour, Point, Segment};
-use copperweft_model::{
-    Author, CopperLayer, NetId, NetRole, PadConnection, PadShape, Provenance, SurfaceFinish, Track,
-    Via, Zone,
-};
+use copperweft_model::{Author, CopperLayer, NetId, NetRole, PadShape, Provenance, Track, Via};
 use copperweft_units::Nm;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BinaryHeap},
-    path::{Path, PathBuf},
 };
+
 type Result<T> = std::result::Result<T, Vec<String>>;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Recipe {
-    circuit: CircuitSpec,
-    placement: PlacementSpec,
-    rules: RulesSpec,
-    layers: u8,
-    outline: [Nm; 2],
-    finish: SurfaceFinish,
-    planes: BTreeMap<u8, String>,
-}
-
-pub(crate) fn recipe_path(library: &Path, name: &str) -> Result<PathBuf> {
-    if name.is_empty()
-        || !name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
-        return Err(vec!["invalid recipe name".into()]);
-    }
-    let local = library.join("recipes").join(name);
-    if local.join("design.json").is_file() {
-        return Ok(local);
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        let installed = PathBuf::from(home)
-            .join("Library/Application Support/Copperweft/recipes")
-            .join(name);
-        if installed.join("design.json").is_file() {
-            return Ok(installed);
-        }
-    }
-    Err(vec![format!("recipe {name} is not installed")])
-}
-
-impl App {
-    pub(crate) fn build_recipe(&mut self, library: &Path, name: &str) -> Result<Value> {
-        if !self.board.components.is_empty()
-            || !self.board.tracks.is_empty()
-            || !self.board.vias.is_empty()
-            || !self.board.zones.is_empty()
-            || !self.board.keepouts.is_empty()
-            || !self.board.outline.is_empty()
-            || !self.schematic.symbols.is_empty()
-            || self.board.netlist.iter().next().is_some()
-        {
-            return Err(vec!["build requires a new empty project".into()]);
-        }
-        let dir = recipe_path(library, name)?;
-        let spec: Recipe = crate::cli::read_json(&dir.join("design.json").to_string_lossy())?;
-        if spec.rules.fab.as_ref().and_then(|f| f.filled_capped_vias) == Some(true)
-            && !self.rules.fab.filled_capped_vias
-        {
-            return Err(vec!["recipe requires filled and copper-capped vias. Select this fabrication process explicitly before building".into()]);
-        }
-        let lib = copperweft_library::Library::open(dir.join("library"))
-            .map_err(|e| vec![e.to_string()])?;
-        self.apply_circuit(&spec.circuit, &lib)?;
-        self.layout_schematic();
-        self.set_layer_count(spec.layers).map_err(|e| e.lines())?;
-        self.board.stackup.finish = spec.finish;
-        self.set_rules(&spec.rules)?;
-        self.set_outline(spec.outline[0], spec.outline[1])?;
-        self.place_parts(&spec.placement)?;
-        let plane_area = self
-            .board_box()
-            .ok_or_else(|| vec!["missing boundary".into()])?
-            .inflated(-self.rules.fab.min_edge_clearance);
-        for (layer, name) in spec.planes {
-            if layer <= 1 || layer >= spec.layers {
-                return Err(vec!["planes must be internal".into()]);
-            }
-            let net = self.net_named(&name)?;
-            let mut zone = Zone::new(
-                Contour::from_aabb(plane_area),
-                vec![CopperLayer(layer - 1)],
-                self.rules.clearance + Nm::new(10_000),
-                self.rules.track_width,
-            );
-            zone.net = Some(net);
-            zone.pad_connection = PadConnection::Solid;
-            zone.provenance = Provenance::generated(Author::Agent);
-            self.board.add_zone(zone);
-        }
-        let mut result = self.route_channels()?;
-        let erc = self.erc_summary();
-        if erc["ran"] != true
-            || erc["errors"] != json!([])
-            || erc["skipped_nets"] != 0
-            || erc["parts_without_symbol"] != json!([])
-        {
-            return Err(vec![format!(
-                "incomplete ERC or errors, build discarded: {erc}"
-            )]);
-        }
-        result["erc_errors"] = json!(0);
-        result["unconnected_pins"] = json!(erc["unconnected_pins"].as_array().map(Vec::len));
-        result["recipe"] = json!(name);
-        result["parts"] = json!(spec.circuit.parts.len());
-        result["nets"] = json!(spec.circuit.nets.len());
-        Ok(result)
-    }
-}
 
 const STEP: i64 = 25_000;
 const SLACK: Nm = Nm::new(1_000);
