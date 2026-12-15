@@ -1012,10 +1012,8 @@ impl App {
             // **The next instruction can be written while the AI works.** Editing
             // is locked, but what you want to say can be queued up
             // **A long instruction scrolls inside the box.** Left to grow with its
-            // text, a pasted page pushed the dock past the window: the field,
-            // the buttons and the canvas above were gone
-            // The dock is as tall as what it held last frame, and a scroll area
-            // takes no more than is free: without the minimum it stays short
+            // text, a pasted page pushed the dock past the window. The minimum
+            // is needed because a scroll area takes no more than the dock has free
             let tall = ui.text_style_height(&egui::TextStyle::Body) * INSTRUCTION_ROWS
                 + 2.0 * ui.spacing().button_padding.y;
             let typed = egui::ScrollArea::vertical()
@@ -1023,7 +1021,6 @@ impl App {
                 .max_width((ui.available_width() - buttons).max(120.0))
                 .max_height(tall)
                 .min_scrolled_height(tall)
-                .auto_shrink([false, true])
                 .show(ui, |ui| {
                     ui.add(
                         egui::TextEdit::multiline(&mut self.ai.instruction)

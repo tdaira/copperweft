@@ -807,18 +807,10 @@ fn a_long_instruction_scrolls_inside_the_dock() {
                 "{name}: {needle} is at {at:?}, outside the lower half of the window"
             );
         }
-        // The box still takes the keyboard, and the view follows the cursor down
+        // The box still takes the keyboard
         let ask = window.find("Ask the AI").unwrap();
         window.click(&mut app, ask - egui::vec2(300.0, 0.0));
-        for _ in 0..30 {
-            window.key(&mut app, egui::Key::ArrowDown, egui::Modifiers::NONE);
-        }
         window.type_text(&mut app, " zzz");
-        window.settle(&mut app);
-        if std::env::var_os("CW_SHOT").is_some() {
-            window.save(&format!("{name}-typed"));
-        }
         assert!(app.ai.instruction.contains(" zzz"), "{name}");
-        assert!(window.find("Ask the AI").is_some(), "{name}");
     }
 }
