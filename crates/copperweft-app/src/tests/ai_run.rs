@@ -776,3 +776,41 @@ fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
     assert_eq!(app.ai.instruction, draft);
     assert!(window.broken_shapes().is_empty());
 }
+
+/// ★ A long instruction scrolls inside the request box. The dock keeps its
+/// buttons, and the canvas above keeps its room.
+///
+/// **The box used to grow with its text**: a pasted page pushed the dock past
+/// the window, and the field, the ask button and the canvas were gone.
+#[test]
+fn a_long_instruction_scrolls_inside_the_dock() {
+    let project = with_circuit("ai-long-instruction");
+    let pasted = (0..200)
+        .map(|i| format!("Line {i} of a long pasted instruction"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let unbroken = "A sentence without a line break that wraps. ".repeat(400);
+    for (name, text) in [("ai-long-lines", pasted), ("ai-long-wrapped", unbroken)] {
+        let mut app = App::open(Some(project.clone()), false);
+        app.ai.instruction = text;
+        let mut window = shot::Window::new(1200.0, 800.0);
+        window.settle(&mut app);
+        if std::env::var_os("CW_SHOT").is_some() {
+            window.save(name);
+        }
+        for needle in ["Ask the AI", "Revert to before asking", "Open log"] {
+            let at = window
+                .find(needle)
+                .unwrap_or_else(|| panic!("{name}: {needle} is not shown"));
+            assert!(
+                (400.0..800.0).contains(&at.y),
+                "{name}: {needle} is at {at:?}, outside the lower half of the window"
+            );
+        }
+        // The box still takes the keyboard
+        let ask = window.find("Ask the AI").unwrap();
+        window.click(&mut app, ask - egui::vec2(300.0, 0.0));
+        window.type_text(&mut app, " zzz");
+        assert!(app.ai.instruction.contains(" zzz"), "{name}");
+    }
+}

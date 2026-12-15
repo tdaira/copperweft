@@ -543,6 +543,9 @@ fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) ->
         .or_else(|| home.map(|p| p.join("Documents").join("Copperweft")))
 }
 
+/// How many rows of the instruction are shown before the request box scrolls.
+const INSTRUCTION_ROWS: f32 = 6.0;
+
 impl App {
     /// Runs the AI with the instruction that was written.
     pub(crate) fn ai_start(&mut self) {
@@ -1008,19 +1011,32 @@ impl App {
             let buttons = if running { 120.0 } else { 260.0 };
             // **The next instruction can be written while the AI works.** Editing
             // is locked, but what you want to say can be queued up
-            let typed = ui.add(
-                egui::TextEdit::multiline(&mut self.ai.instruction)
-                    .desired_rows(2)
-                    .desired_width((ui.available_width() - buttons).max(120.0))
-                    .hint_text(match page {
-                        Page::Schematic => tr!(
-                            "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)"
-                        ),
-                        Page::Layout => tr!(
-                            "Instruction for the layout (e.g. move the crystal a little closer to the SoC)"
-                        ),
-                    }),
-            );
+            // **A long instruction scrolls inside the box.** Left to grow with its
+            // text, a pasted page pushed the dock past the window. The minimum
+            // is needed because a scroll area takes no more than the dock has free
+            let tall = ui.text_style_height(&egui::TextStyle::Body) * INSTRUCTION_ROWS
+                + 2.0 * ui.spacing().button_padding.y;
+            let typed = egui::ScrollArea::vertical()
+                .id_salt("ai_instruction")
+                .max_width((ui.available_width() - buttons).max(120.0))
+                .max_height(tall)
+                .min_scrolled_height(tall)
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.ai.instruction)
+                            .desired_rows(2)
+                            .desired_width(f32::INFINITY)
+                            .hint_text(match page {
+                                Page::Schematic => tr!(
+                                    "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)"
+                                ),
+                                Page::Layout => tr!(
+                                    "Instruction for the layout (e.g. move the crystal a little closer to the SoC)"
+                                ),
+                            }),
+                    )
+                })
+                .inner;
             let by_key = typed.has_focus()
                 && ui.input(|input| {
                     input.modifiers.command && input.key_pressed(egui::Key::Enter)
