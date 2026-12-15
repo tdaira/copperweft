@@ -718,6 +718,8 @@ fn route_group(
 
     // Where a via may go is decided by the size of the via actually placed
     // (with the default 0.45mm land, a 0.6mm via gets too close to its neighbour).
+    // The land normally dominates. Tight fabrication rules may require
+    // extra space. The exact check below also covers grid rounding.
     let via_keepout = group
         .members
         .iter()
@@ -837,17 +839,28 @@ fn route_group(
     // Check exact drill distances before committing any part of a routed tree.
     let mut drills: Vec<(Point, Nm)> = Vec::new();
     'trees: for routed in &report.routed {
-        let (diameter, drill) = group
+        let spec = group
             .members
             .iter()
             .find(|spec| spec.id == routed.net)
-            .map_or((Nm::new(600_000), Nm::new(300_000)), |spec| spec.via);
+            .expect("routed net belongs to this group");
+        let (diameter, drill) = spec.via;
         let start = drills.len();
         for via in &routed.vias {
-            if drills
+            if let Some(&(at, d)) = drills
                 .iter()
-                .any(|&(at, d)| at.distance(via.at) < ctx.rules.fab.drill_spacing(d, drill))
+                .find(|&&(at, d)| at.distance(via.at) < ctx.rules.fab.drill_spacing(d, drill))
             {
+                if std::env::var_os("CW_ROUTE_WHY").is_some() {
+                    eprintln!(
+                        "cannot route {}: hole_to_hole at {:?} and {:?}, centre distance {} requires {}",
+                        spec.name,
+                        via.at,
+                        at,
+                        at.distance(via.at),
+                        ctx.rules.fab.drill_spacing(d, drill)
+                    );
+                }
                 drills.truncate(start);
                 failed += 1;
                 continue 'trees;

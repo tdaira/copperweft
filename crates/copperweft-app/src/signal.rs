@@ -215,9 +215,70 @@ impl App {
     }
 }
 
-// Edge-coupled microstrip (iCE40 family handbook) and symmetric stripline
-// (ADI MT-094, TI DP83816 §6.2.2.2.4). Assumes adjacent reference planes.
-// Never extrapolate the outer-layer model to an inner trace.
+// Quasi-static boundary elements for rectangular copper between parallel planes.
+// Solve for unit potential on one trace. The opposite trace is its negative
+// image in odd mode. Mirror the lower half about the centre of the stack.
+// Dimensions are in mm. The Green function includes both grounded planes.
+fn stripline(h: f64, t: f64, w: f64, gap: Option<f64>, er: f64) -> f64 {
+    use std::f64::consts::{E, PI};
+    const FACE: usize = 24;
+    const SIDE: usize = 6;
+    const N: usize = FACE + 2 * SIDE;
+    let k = PI / (2. * (2. * h + t));
+    let index = |i: usize| f64::from(u32::try_from(i).expect("bounded panel index"));
+    let dx = w / index(FACE);
+    let dy = t / index(2 * SIDE);
+    let panels: [_; N] = std::array::from_fn(|i| {
+        if i < FACE {
+            ((index(i) + 0.5) * dx, h, dx)
+        } else {
+            (
+                if i < FACE + SIDE { 0. } else { w },
+                h + (index((i - FACE) % SIDE) + 0.5) * dy,
+                dy,
+            )
+        }
+    });
+    let mut a = [[1.; N + 1]; N];
+    for (i, &(x, y, _)) in panels.iter().enumerate() {
+        for (j, &(u, v, len)) in panels.iter().enumerate() {
+            let green = |distance: f64, height: f64, same: bool| {
+                if k * distance.abs() > 20. {
+                    return 0.;
+                }
+                let r = (k * distance).sinh().powi(2);
+                // On the source panel integrate the logarithmic singularity
+                // over its length instead of sampling it at zero distance.
+                let denominator = if same {
+                    (k * len / (2. * E)).powi(2)
+                } else {
+                    r + (k * (y - height)).sin().powi(2)
+                };
+                ((r + (k * (y + height)).sin().powi(2)) / denominator).ln()
+            };
+            let pair = |d: f64, same| green(d, v, same) + green(d, 2. * h + t - v, false);
+            a[i][j] = pair(x - u, i == j) - gap.map_or(0., |s| pair(x + u + s, false));
+        }
+    }
+    // Eliminate the potential coefficients, then sum both halves' charges.
+    for i in 0..N {
+        let pivot = a[i];
+        for row in &mut a[i + 1..] {
+            let factor = row[i] / pivot[i];
+            for j in i + 1..=N {
+                row[j] -= factor * pivot[j];
+            }
+        }
+    }
+    let mut q = [0.; N];
+    for i in (0..N).rev() {
+        q[i] = (a[i][N] - (i + 1..N).map(|j| a[i][j] * q[j]).sum::<f64>()) / a[i][i];
+    }
+    376.730_313 / (er.sqrt() * 4. * PI * 2. * q.iter().sum::<f64>())
+}
+
+// Surface microstrip uses the iCE40 family handbook approximation.
+// Both models assume continuous adjacent reference planes.
 pub(crate) fn impedance(stack: &Stackup, layer: u8, width: Nm, gap: Nm) -> Result<Value> {
     let count = stack.copper_count();
     if count < 2 || !(1..=count).contains(&layer) || width <= Nm::ZERO || gap <= Nm::ZERO {
@@ -229,37 +290,61 @@ pub(crate) fn impedance(stack: &Stackup, layer: u8, width: Nm, gap: Nm) -> Resul
     let t = stack.copper[i].thickness.to_f64(Unit::Mm);
     let w = width.to_f64(Unit::Mm);
     let s = gap.to_f64(Unit::Mm);
-    let (model, k, scale, coupling) = if layer == 1 || layer == count {
-        (
-            "surface microstrip estimate",
-            87. / (d.epsilon_r + 1.41).sqrt(),
-            5.98 * h,
-            2. * (1. - 0.48 * (-0.96 * s / h).exp()),
-        )
-    } else {
+    if h <= 0. || t <= 0. || !d.epsilon_r.is_finite() || d.epsilon_r < 1. {
+        return fail("outside impedance approximation");
+    }
+    if layer != 1 && layer != count {
         let other = &stack.dielectrics[i];
         if d.thickness != other.thickness || (d.epsilon_r - other.epsilon_r).abs() > 1e-6 {
             return fail("asymmetric stripline requires a field solver");
         }
-        (
-            "symmetric stripline estimate",
-            60. / d.epsilon_r.sqrt(),
-            // TI DP83816 Fig. 6-7, Eq. 6 defines H from trace to one plane.
-            // Only the single-ended expression uses the plane separation.
-            1.9 * (2. * h + t),
-            2. * (1. - 0.347 * (-2.9 * s / h).exp()),
-        )
-    };
+        // Limit panel aspect ratios and avoid extrapolating the inverse.
+        let min = t / 4.;
+        let max = (16. * t).min(4. * h);
+        if !(min..=max).contains(&w) || s < t / 2. || t > h {
+            return fail("stripline dimensions outside estimate range, use a field solver");
+        }
+        let single = stripline(h, t, w, None, d.epsilon_r);
+        let diff = |width| 2. * stripline(h, t, width, Some(s), d.epsilon_r);
+        let differential = diff(w);
+        if !single.is_finite() || single <= 0. || !differential.is_finite() || differential <= 0. {
+            return fail("outside impedance approximation");
+        }
+        let range = diff(max)..=diff(min);
+        let solve = |target: f64| -> Option<Nm> {
+            if !range.contains(&target) {
+                return None;
+            }
+            let (mut lo, mut hi) = (min, max);
+            for _ in 0..24 {
+                let mid = (lo + hi) / 2.;
+                if diff(mid) > target {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            mm((lo + hi) / 2.).ok()
+        };
+        return Ok(json!({"model":"symmetric stripline estimate","layer":layer,
+            "single_ohms":single,"differential_ohms":differential,
+            "width_for_90_ohms":solve(90.),"width_for_100_ohms":solve(100.)}));
+    }
+    let k = 87. / (d.epsilon_r + 1.41).sqrt();
+    let scale = 5.98 * h;
+    let coupling = 2. * (1. - 0.48 * (-0.96 * s / h).exp());
     let z = k * (scale / (0.8 * w + t)).ln();
-    if !z.is_finite() || z <= 0. || d.epsilon_r < 1. || t <= 0. {
+    if !z.is_finite() || z <= 0. {
         return fail("outside impedance approximation");
     }
     let solve = |ohms: f64| {
         let w = (scale / ((ohms / coupling) / k).exp() - t) / 0.8;
         (w > 0.).then(|| mm(w).ok()).flatten()
     };
-    Ok(json!({"model":model,"layer":layer,"single_ohms":z,
-        "differential_ohms":z*coupling,"width_for_90_ohms":solve(90.),"width_for_100_ohms":solve(100.)}))
+    Ok(
+        json!({"model":"surface microstrip estimate","layer":layer,"single_ohms":z,
+        "differential_ohms":z*coupling,"width_for_90_ohms":solve(90.),"width_for_100_ohms":solve(100.)}),
+    )
 }
 
 impl App {
@@ -481,15 +566,39 @@ mod tests {
         assert_eq!(crate::Rules::from_stored(&app.rules.stored()), app.rules);
     }
     #[test]
-    fn symmetric_stripline_uses_one_dielectric_for_coupling() {
+    fn symmetric_stripline_resolves_copper_thickness_and_inverts_width() {
         let mut stack = Stackup::standard(3);
         for d in &mut stack.dielectrics {
             d.thickness = Nm::new(200_000);
             d.epsilon_r = 4.;
         }
         let z = impedance(&stack, 2, Nm::new(120_000), Nm::new(100_000)).unwrap();
-        assert!((z["differential_ohms"].as_f64().unwrap() - 101.52427).abs() < 0.0001);
-        assert_eq!(z["width_for_100_ohms"], "0.124592mm");
+        // Reference cross-section refined to 100 panels across each face.
+        assert!(
+            (z["single_ohms"].as_f64().unwrap() - 55.51).abs() < 0.3,
+            "{z}"
+        );
+        assert!(
+            (z["differential_ohms"].as_f64().unwrap() - 80.68).abs() < 0.4,
+            "{z}"
+        );
+        for (key, target, expected) in [
+            ("width_for_90_ohms", 90., 80000),
+            ("width_for_100_ohms", 100., 50000),
+        ] {
+            let width: Nm = serde_json::from_value(z[key].clone()).unwrap();
+            assert!((width.as_nm() - expected).abs() < 1500, "{z}");
+            let check = impedance(&stack, 2, width, Nm::new(100000)).unwrap();
+            assert!((check["differential_ohms"].as_f64().unwrap() - target).abs() < 0.01);
+        }
+        assert!(impedance(&stack, 2, Nm::new(120_000), Nm::new(10_000)).is_err());
+        let far = impedance(&stack, 2, Nm::new(120_000), Nm::new(1_000_000_000)).unwrap();
+        assert!(
+            (far["differential_ohms"].as_f64().unwrap()
+                - 2. * far["single_ohms"].as_f64().unwrap())
+            .abs()
+                < 0.001
+        );
     }
 
     #[test]
