@@ -148,10 +148,20 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
                 // **SMD is on one side, through-hole is on every layer.** With only the
                 // component's side, the connection through the hole to an inner plane or to
                 // a zone on the back is not seen, and GND splits into islands.
-                pad_layers(pad, component.side, &board.stackup),
+                pad.obstacle_layers(&board.stackup, component.side),
             )
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
+            item.mask_expansion = pad.mask_margin();
+            if let Some(diameter) = pad.kind.drill() {
+                item.hole = Some(crate::Hole {
+                    at: placement.apply(pad.at),
+                    diameter,
+                    plated: pad.kind.is_connectable(),
+                });
+            } else if let copperweft_model::PadShape::Circle { diameter } = pad.shape {
+                item.round_smd = Some((diameter, board.stackup.finish));
+            }
             if let Some((net, role, connectivity)) =
                 by_pin.get(&(component.reference.clone(), pad.name.clone()))
             {
@@ -244,6 +254,12 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
                 options.arc_tolerance,
             )),
         ]);
+        item.width = Some(via.diameter);
+        item.hole = Some(crate::Hole {
+            at: via.at,
+            diameter: via.drill,
+            plated: true,
+        });
         if let Some((net, role, connectivity)) = net_of(via.net) {
             item = tag(item, &net, role, connectivity);
         }
@@ -254,6 +270,9 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
     // **Every island is called by the zone's board ID**, as tracks and vias are: it
     // is the name `board zones` lists and `board zone remove` takes
     for (id, zone) in board.zones.iter() {
+        if !wanted(zone.net) {
+            continue;
+        }
         // **If there is a fill, use it.** Entered as the outline, the places that were
         // cut out as antipads are treated as copper and give false shorts.
         let shapes: Vec<Polygon> = match &zone.filled {
@@ -261,9 +280,6 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             None => vec![Polygon::new(zone.outline.clone())],
         };
         for shape in shapes {
-            if !wanted(zone.net) {
-                continue;
-            }
             let mut item =
                 DrcItem::new(ItemRef::Zone(id.raw()), ItemKind::Zone, zone.layers.clone())
                     .with_shape(vec![shape]);
@@ -275,22 +291,6 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
     }
 
     items
-}
-
-/// The layers a pad's copper is on. SMD is the one layer of its side (allowing for a
-/// flipped component), through-hole is every layer.
-/// A non-plated hole has no copper, but is put on the component's side for the hole checks.
-fn pad_layers(
-    pad: &copperweft_model::Pad,
-    side: copperweft_model::Side,
-    stackup: &copperweft_model::Stackup,
-) -> Vec<CopperLayer> {
-    match pad.kind {
-        copperweft_model::PadKind::ThroughHole { .. } | copperweft_model::PadKind::Smd => {
-            pad.copper_layers(stackup, side)
-        }
-        copperweft_model::PadKind::NonPlated { .. } => vec![stackup.copper_for_side(side)],
-    }
 }
 
 #[cfg(test)]

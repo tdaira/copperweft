@@ -222,6 +222,13 @@ fn is_zero_angle(a: &Angle) -> bool {
 }
 
 impl Pad {
+    /// Default expansion of each solder mask aperture in fabrication output.
+    pub const DEFAULT_MASK_EXPANSION: Nm = Nm::new(50_000);
+
+    pub fn mask_margin(&self) -> Nm {
+        self.mask_expansion.unwrap_or(Self::DEFAULT_MASK_EXPANSION)
+    }
+
     pub fn smd(name: impl Into<String>, shape: PadShape, at: Point) -> Self {
         Self {
             name: name.into(),
@@ -270,6 +277,16 @@ impl Pad {
         self.local_transform()
             .then(placement)
             .apply_aabb(self.shape.bounds())
+    }
+
+    /// Layers on which routing, fills and clearance checks must avoid the pad.
+    /// A mechanical hole cuts through every layer but carries no copper.
+    pub fn obstacle_layers(&self, stackup: &Stackup, side: Side) -> Vec<CopperLayer> {
+        if self.kind.drill().is_some() {
+            stackup.copper_layers().collect()
+        } else {
+            self.copper_layers(stackup, side)
+        }
     }
 
     /// The copper layers this pad exists on.
@@ -530,6 +547,7 @@ mod tests {
             )
         };
         assert!(npth.copper_layers(&four_layer(), Side::Top).is_empty());
+        assert_eq!(npth.obstacle_layers(&four_layer(), Side::Bottom).len(), 4);
         assert!(!npth.kind.is_connectable());
         assert_eq!(npth.kind.drill(), Some(mm("2.2").unwrap()));
     }

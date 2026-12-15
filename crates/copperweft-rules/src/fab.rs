@@ -33,9 +33,39 @@ pub struct FabProfile {
     pub min_edge_clearance: Nm,
     /// Minimum distance between holes.
     pub min_hole_to_hole: Nm,
+    /// Edge of the drill to foreign tracks (independent of the land).
+    #[serde(default)]
+    pub min_via_to_track: Nm,
+    /// Drill edge to an SMD solder mask opening. A project margin, not a fab guarantee.
+    #[serde(default = "default_mask_gap")]
+    pub min_via_to_mask: Nm,
+    /// Explicit fabrication process for all vias. Absent in legacy projects.
+    #[serde(default)]
+    pub filled_capped_vias: bool,
+    /// Largest circular SMD pad requiring ENIG. Zero disables the check.
+    #[serde(default)]
+    pub enig_up_to: Nm,
+    /// One-based drill spans explicitly available for automatic layer changes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auto_via_spans: Vec<[u8; 2]>,
+}
+
+fn default_mask_gap() -> Nm {
+    Nm::new(50_000)
 }
 
 impl FabProfile {
+    /// Minimum centre distance between two drills, regardless of net or via fill.
+    pub fn drill_spacing(&self, a: Nm, b: Nm) -> Nm {
+        (a + b) / 2 + self.min_hole_to_hole
+    }
+
+    /// Minimum distance from an open via centre to the copper pad.
+    /// A smaller mask opening never permits drilling the pad itself.
+    pub fn via_pad_margin(&self, drill: Nm, expansion: Nm) -> Nm {
+        drill / 2 + (expansion + self.min_via_to_mask.max(Nm::ZERO)).max(Nm::ZERO)
+    }
+
     /// JLCPCB's standard capability (2 to 6 layers, 1 oz).
     pub fn jlcpcb() -> Self {
         Self {
@@ -47,6 +77,11 @@ impl FabProfile {
             min_annular_ring: Nm::new(125_000),
             min_edge_clearance: Nm::new(200_000),
             min_hole_to_hole: Nm::new(500_000),
+            min_via_to_track: Nm::new(200_000),
+            min_via_to_mask: default_mask_gap(),
+            filled_capped_vias: false,
+            enig_up_to: Nm::new(250_000),
+            auto_via_spans: Vec::new(),
         }
     }
 }

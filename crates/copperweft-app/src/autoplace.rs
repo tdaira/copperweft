@@ -2,11 +2,12 @@
 //!
 //! # What the machine may move
 //!
-//! **Only the components that are not placed yet**: those still piled on one
+//! By default, **only the components that are not placed yet**: those still piled on one
 //! another, and those waiting outside the outline. A component on the board is
 //! where somebody put it, and the board does not record whether that somebody
 //! was a person, so everything on the board is treated as fixed. The placer
 //! sees the fixed components as obstacles and as the other ends of the nets.
+//! The CLI can opt specific unwired parts into a competing placement trial.
 //!
 //! # Only the placer's own geometry is trusted
 //!
@@ -743,6 +744,86 @@ mod tests {
         assert_eq!(app.status, "Nothing to place");
         app.editor.undo(&mut app.board);
         assert_eq!(app.parts_to_place(), 3);
+    }
+
+    fn trial_board() -> App {
+        let mut app = App::open(None, true);
+        let mut board = Board::new();
+        board.outline.push(Contour::from_aabb(outline()));
+        let fp = board.footprints.insert(lopsided());
+        board
+            .components
+            .insert(Component::new("U1", fp, pt("-6", "-5")));
+        board
+            .components
+            .insert(Component::new("R1", fp, pt("6", "6")));
+        board.netlist.add(Net::new("DATA").with_pins([
+            NetPin::new(PinRef::new("U1", "2")),
+            NetPin::new(PinRef::new("R1", "1")),
+        ]));
+        app.board = board;
+        app
+    }
+
+    #[test]
+    fn competing_placement_shortens_a_routed_connection() {
+        let mut app = trial_board();
+        let anchor = id_of(&app.board, "U1");
+        let result = app.route_with_placement(1, &["R1"]).unwrap();
+        assert_eq!(result["placement_trial_accepted"], true, "{result}");
+        assert_eq!(result["moved"][0]["ref"], "R1");
+        assert_eq!(app.board.components.get(anchor).unwrap().at, pt("-6", "-5"));
+        assert_eq!(result["unrouted"], 0);
+        assert_eq!(result["drc_errors"], 0);
+    }
+
+    #[test]
+    fn local_repair_keeps_remote_copper_and_rejects_a_locked_net() {
+        use copperweft_model::{CopperLayer, Provenance, Track};
+        let mut app = trial_board();
+        let net = app.board.netlist.find_by_name("DATA").unwrap().0;
+        let track = Track::segment(
+            pt("-4.5", "-4.6"),
+            pt("-3", "-4.6"),
+            mmv("0.2"),
+            CopperLayer::TOP,
+        )
+        .with_net(net)
+        .with_provenance(Provenance::generated(Author::AutoRoute).locked());
+        let id = app.board.tracks.insert(track);
+        let before = app.board.clone();
+        assert_eq!(app.route_local(&[]).unwrap()["accepted"], false);
+        assert_eq!(app.board, before);
+        app.board.tracks.get_mut(id).unwrap().provenance.locked = false;
+        let remote = Track::segment(
+            pt("-9", "8.5"),
+            pt("-8", "8.5"),
+            mmv("0.2"),
+            CopperLayer::TOP,
+        )
+        .with_provenance(Provenance::human());
+        let remote_id = app.board.tracks.insert(remote.clone());
+        let reply = app.route_local(&[]).unwrap();
+        assert_eq!(reply["unrouted"], 0, "{reply}");
+        assert_eq!(app.board.tracks.get(remote_id), Some(&remote));
+        assert!(app.board.tracks.get(id).is_none());
+    }
+
+    #[test]
+    fn adaptive_routing_respects_locks_and_existing_tracks() {
+        let mut app = trial_board();
+        let id = id_of(&app.board, "R1");
+        app.board.components.get_mut(id).unwrap().provenance.locked = true;
+        let before = app.board.clone();
+        assert!(app.route_with_placement(1, &["R1"]).is_err());
+        assert_eq!(app.board, before);
+        app.board.components.get_mut(id).unwrap().provenance.locked = false;
+        app.route_all(1, true);
+        assert!(!app.board.tracks.is_empty());
+        let before = app.board.clone();
+        let report = app.route_with_placement(1, &["R1"]).unwrap();
+        assert_eq!(report["moved"], json!([]));
+        assert_eq!(app.board, before);
     }
 
     /// ★ The command does the same and accepts it, and says what it did.

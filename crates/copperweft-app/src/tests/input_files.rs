@@ -625,3 +625,150 @@ fn rules_saved_without_the_newer_fields_still_load() {
     // What is written now reads back as it was
     assert_eq!(crate::Rules::from_stored(&rules.stored()), rules);
 }
+
+#[test]
+fn fanout_is_saved_once_or_not_at_all() {
+    let project = with_board("fanout-batch");
+    let first = json!({"pin":"U1.10","via":["12mm","12mm"]});
+    let bad = written(
+        &project,
+        "bad.json",
+        &json!({"escapes":[first,first],"tracks":[]}),
+    );
+    let before = tool(&project, &["status"]);
+    assert!(try_tool(&project, &["board", "fanout", &bad]).is_err());
+    assert_eq!(before, tool(&project, &["status"]));
+    let good = written(
+        &project,
+        "good.json",
+        &json!({"escapes":[first],"tracks":[]}),
+    );
+    let result = tool(&project, &["board", "fanout", &good]);
+    assert_eq!(result["vias"], 1);
+    assert_eq!(
+        count(&tool(&project, &["status"]), "tracks"),
+        count(&before, "tracks") + 1
+    );
+}
+
+#[test]
+fn load_and_fabrication_rules_survive_reopening() {
+    let project = with_board("load-rules");
+    let spec = json!({"loads":{"VDD":{"milliamps":1200,"rise_c":10}},
+        "fab":{"auto_via_spans":[[1,2],[2,3]],"min_via_to_track":"0.21mm","filled_capped_vias":true,"min_via_to_mask":"0.12mm","enig_up_to":"0.25mm"}});
+    let path = written(&project, "loads.json", &spec);
+    tool(&project, &["board", "rules", &path]);
+    let app = App::open(Some(project.clone()), false);
+    assert_eq!(app.rules.fab.auto_via_spans, [[1, 2], [2, 3]]);
+    assert_eq!(app.rules.fab.min_via_to_track, mmv("0.21"));
+    assert_eq!(app.rules.fab.min_via_to_mask, mmv("0.12"));
+    assert!(app.rules.fab.filled_capped_vias);
+    assert_eq!(app.rules.loads["VDD"].milliamps.get(), 1200);
+    for bad in [
+        json!({"fab":{"min_via_to_mask":"-0.01mm"}}),
+        json!({"fab":{"auto_via_spans":[[1,99]]}}),
+        json!({"loads":{"DOES_NOT_EXIST":{"milliamps":1,"rise_c":10}}}),
+    ] {
+        let invalid = written(&project, "invalid.json", &bad);
+        assert!(try_tool(&project, &["board", "rules", &invalid]).is_err());
+    }
+    let before = tool(&project, &["status"]);
+    let _ = tool(&project, &["board", "signal", "1", "VDD"]);
+    let _ = tool(&project, &["board", "impedance", "1", "0.12", "0.1"]);
+    assert_eq!(before, tool(&project, &["status"]));
+}
+
+#[test]
+fn changing_layer_count_retains_finish_and_custom_outer_layers() {
+    let project = with_board("preserve-stack");
+    let spec = json!({"copper":["0.07mm","0.018mm","0.018mm","0.05mm"],"dielectrics":["0.1mm","0.6mm","0.12mm"],"epsilon_r":[3.2,4.1,3.8],"finish":"enig"});
+    let path = written(&project, "stack.json", &spec);
+    tool(&project, &["board", "stackup", &path]);
+    let original = tool(&project, &["board", "layers"]);
+    tool(&project, &["board", "layers", "6"]);
+    let expanded = tool(&project, &["board", "layers"]);
+    assert_eq!(expanded["finish"], "enig");
+    assert_eq!(expanded["copper"][0]["thickness"], "0.07mm");
+    assert_eq!(expanded["copper"][5]["thickness"], "0.05mm");
+    assert_eq!(expanded["dielectrics"][4]["epsilon_r"], 3.8);
+    assert_eq!(expanded["dielectrics"][0]["thickness"], "0.1mm");
+    tool(&project, &["board", "layers", "4"]);
+    assert_eq!(tool(&project, &["board", "layers"]), original);
+}
+
+#[test]
+fn a_thin_stack_keeps_layer_count_and_rejects_bad_thicknesses() {
+    let project = with_board("thin-board");
+    let mut spec = json!({"copper":["0.035mm","0.018mm","0.018mm","0.035mm"],"dielectrics":["0.1mm","0.6mm","0.1mm"],"finish":"enig"});
+    let path = written(&project, "stack.json", &spec);
+    tool(&project, &["board", "stackup", &path]);
+    assert_eq!(tool(&project, &["board", "layers"])["thickness"], "0.906mm");
+    for bad in [json!(["0.1mm"]), json!(["0.1mm", "0mm", "0.1mm"])] {
+        spec["dielectrics"] = bad;
+        written(&project, "stack.json", &spec);
+        assert!(try_tool(&project, &["board", "stackup", &path]).is_err());
+    }
+    assert_eq!(tool(&project, &["board", "layers"])["thickness"], "0.906mm");
+}
+
+#[test]
+fn the_window_edits_the_stack_and_previews_fanout_before_one_undoable_change() {
+    use crate::inspector::Tab;
+    let project = with_board("stack-and-fanout");
+    let mut app = App::open(Some(project), false);
+    let mut window = shot::Window::new(1440.0, 1550.0);
+    app.tab = Tab::Overview;
+    window.settle(&mut app);
+    for label in ["Layer stack", "HASL", "ENIG", "Apply stack"] {
+        assert!(
+            window.click_text(&mut app, label),
+            "{label}: {:?}",
+            window.texts()
+        );
+        window.settle(&mut app);
+    }
+    assert_eq!(
+        app.board.stackup.finish,
+        copperweft_model::SurfaceFinish::Enig
+    );
+    app.editor.undo(&mut app.board);
+    assert_eq!(
+        app.board.stackup.finish,
+        copperweft_model::SurfaceFinish::Hasl
+    );
+    app.tab = Tab::Auto;
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Fanout"));
+    window.settle(&mut app);
+    for (hint, text) in [("U1.A1", "U1.10"), ("Y (mm)", "12"), ("X (mm)", "12")] {
+        assert!(
+            window.click_text(&mut app, hint),
+            "{hint}: {:?}",
+            window.texts()
+        );
+        window.type_text(&mut app, text);
+        window.settle(&mut app);
+    }
+    let counts = |app: &App| (app.board.tracks.len(), app.board.vias.len());
+    let before = counts(&app);
+    assert!(window.click_text(&mut app, "Preview fanout"));
+    window.settle(&mut app);
+    assert_eq!(counts(&app), before);
+    assert!(app.proposal.is_some(), "{}", app.status);
+    assert!(window.click_text(&mut app, "Accept"));
+    assert_eq!(counts(&app), (before.0 + 1, before.1 + 1));
+    app.editor.undo(&mut app.board);
+    assert_eq!(counts(&app), before);
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Signal & power"));
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Estimate impedance"));
+    window.settle(&mut app);
+    assert!(
+        window
+            .texts()
+            .iter()
+            .any(|s| s.contains("differential_ohms"))
+    );
+    assert_eq!(counts(&app), before);
+}

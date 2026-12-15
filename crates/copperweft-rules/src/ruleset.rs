@@ -160,6 +160,8 @@ impl NetTie {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuleSet {
     pub net_classes: NetClasses,
+    /// Hard lower bounds shared by DRC, escapes and the routing grid.
+    pub load_widths: BTreeMap<String, Nm>,
     /// Role → net class name. Filled in by [`crate::RolePolicy::apply`].
     ///
     /// **The fallback behind the assignment by net name.** There are cases where
@@ -185,6 +187,7 @@ impl Default for RuleSet {
     fn default() -> Self {
         Self {
             net_classes: NetClasses::default(),
+            load_widths: BTreeMap::new(),
             role_classes: BTreeMap::new(),
             rules: Vec::new(),
             fab: FabProfile::default(),
@@ -197,6 +200,13 @@ impl Default for RuleSet {
 impl RuleSet {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Smallest routable width. Applies equally to normal traces and short fanouts.
+    pub fn routing_width(&self, net: &str, requested: Nm) -> Nm {
+        requested
+            .max(self.fab.min_track_width)
+            .max(self.load_widths.get(net).copied().unwrap_or_default())
     }
 
     pub fn with_fab(mut self, fab: FabProfile) -> Self {
@@ -437,6 +447,9 @@ impl StoredRule {
 /// crushed by generated rules**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredRules {
+    /// Per-net load and allowable temperature rise. Resolved against the live stack.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub loads: BTreeMap<String, Load>,
     /// The default class. **Its name must be [`crate::DEFAULT_CLASS`]**:
     /// under any other name, a net that belongs to no class could not be resolved.
     pub default_class: NetClass,
@@ -467,6 +480,7 @@ pub struct StoredRules {
 impl Default for StoredRules {
     fn default() -> Self {
         Self {
+            loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
             fine_pitch: None,
@@ -478,7 +492,46 @@ impl Default for StoredRules {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Load {
+    pub milliamps: std::num::NonZeroU32,
+    pub rise_c: std::num::NonZeroU16,
+}
+
+impl Load {
+    /// IPC-2221 screening estimate, cross-section in square mils. One
+    /// routing width must cover every permitted layer in the group.
+    fn width(self, stack: &copperweft_model::Stackup, layer: CopperLayer) -> Nm {
+        let k = if stack.is_outer(layer) { 0.048 } else { 0.024 };
+        let amps = f64::from(self.milliamps.get()) / 1000.;
+        let area = (amps / (k * f64::from(self.rise_c.get()).powf(0.44))).powf(1. / 0.725);
+        let copper = stack.copper[usize::from(layer.0)].thickness.as_nm().max(1);
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        Nm::new((area * 25_400.0_f64.powi(2) / copper as f64).ceil() as i64)
+    }
+}
+
 impl StoredRules {
+    pub fn for_board(&self, board: &copperweft_model::Board) -> Result<RuleSet, crate::ExprError> {
+        let mut rules = self.resolve(&board.netlist)?;
+        for (net, load) in &self.loads {
+            let classes = &rules.net_classes;
+            let Ok(class) = classes.resolve(classes.class_of(net)) else {
+                continue;
+            };
+            let width = board
+                .stackup
+                .copper_layers()
+                .filter(|&l| class.permits_layer(l))
+                .map(|l| load.width(&board.stackup, l))
+                .max()
+                .unwrap_or_default();
+            rules.load_widths.insert(net.clone(), width);
+        }
+        Ok(rules)
+    }
+
     /// Builds a [`RuleSet`] by applying this to a netlist.
     ///
     /// Returns an error if a condition cannot be read. **A rule set that only half

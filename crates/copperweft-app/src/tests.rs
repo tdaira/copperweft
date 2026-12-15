@@ -16,7 +16,7 @@ pub(crate) use copperweft_edit::Author;
 
 /// Design rules including roles. The default policy (`RolePolicy`) applies as is.
 pub(crate) fn ruleset_for(netlist: &copperweft_model::Netlist) -> copperweft_rules::RuleSet {
-    Rules::default().ruleset(netlist)
+    Rules::default().stored().resolve(netlist).unwrap()
 }
 
 /// A string in mm → a length. Every value in the tests is well formed, so an unreadable one is 0.
@@ -826,8 +826,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(failed, 0);
@@ -902,8 +903,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         assert!(!set.is_empty(), "nothing was proposed");
@@ -948,8 +950,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         let diff = copperweft_edit::diff(&board, &set);
@@ -970,8 +973,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
+            &Default::default(),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1112,8 +1116,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(
@@ -1191,8 +1196,9 @@ mod proposals {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         assert!(set.is_empty(), "tried to reroute although it is connected");
@@ -1210,8 +1216,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
+            &Default::default(),
         )
         .expect("proposal");
         app.proposal = Some(Proposal::new(&app.board, set, failed));
@@ -1232,8 +1239,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
+            &Default::default(),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -1253,8 +1261,9 @@ mod proposals {
             &netlist,
             &rules,
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal")
     }
@@ -1339,8 +1348,9 @@ mod proposals {
             &app.board.netlist,
             &ruleset_for(&app.board.netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
+            &Default::default(),
         )
         .expect("proposal");
         let mut proposal = Proposal::new(&app.board, set, failed);
@@ -1882,7 +1892,7 @@ mod design_rules {
     /// The default class is complete. **If anything is missing, it fails deep inside DRC.**
     #[test]
     fn the_default_class_resolves() {
-        let rules = Rules::default().ruleset(&copperweft_model::Netlist::new());
+        let rules = ruleset_for(&copperweft_model::Netlist::new());
         assert!(
             rules
                 .net_classes
@@ -2305,10 +2315,11 @@ mod four_layer_by_hand {
         let (set, _) = propose_routes(
             &app.board,
             &app.board.netlist,
-            &app.rules.ruleset(&app.board.netlist),
+            &app.rules.board_rules(&app.board),
             &app.rules.roles,
-            app.rules.track_width,
-            app.rules.clearance,
+            (app.rules.track_width, app.rules.clearance),
+            crate::propose::Pass::Full(grid_phase(&app.board)),
+            &Default::default(),
         )
         .expect("proposal");
         if !set.is_empty() {
@@ -2333,7 +2344,7 @@ mod four_layer_by_hand {
             &app.board.netlist,
             &copperweft_drc::BoardItems::default(),
         );
-        let rules = app.rules.ruleset(&app.board.netlist);
+        let rules = app.rules.board_rules(&app.board);
         let report = copperweft_drc::check(&copperweft_drc::DrcInput::new(&items, &rules, 4));
         let clearance: Vec<String> = report
             .errors()
@@ -3304,7 +3315,7 @@ mod opening_what_a_person_types {
         assert_eq!(reopened.rules.extra.len(), 1, "the exception disappeared");
         assert_eq!(reopened.rules.extra[0].name, "under_the_shield");
         // It is in the assembled rule set too
-        let set = reopened.rules.ruleset(&reopened.board.netlist);
+        let set = reopened.rules.board_rules(&reopened.board);
         assert!(set.rules.iter().any(|r| r.name == "under_the_shield"));
     }
 
@@ -3527,8 +3538,9 @@ mod fine_pitch {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         // **The 0.4 mm power track itself also gets out of the fine-pitch pins**: how thin
@@ -3603,6 +3615,15 @@ mod fine_pitch {
         app.refill_zones();
 
         app.propose();
+        assert!(!app.proposal.as_ref().is_some_and(|p| {
+            p.set
+                .changes
+                .iter()
+                .any(|change| matches!(change, Change::AddVia { via, .. } if via.at == pt("0","0")))
+        }));
+        app.proposal = None;
+        app.rules.fab.filled_capped_vias = true;
+        app.propose();
         let proposal = app.proposal.as_ref().expect(&app.status);
         let in_pad = proposal.set.changes.iter().any(|change| {
             matches!(change, Change::AddVia { via, .. } if via.at == pt("0", "0") && via.net == Some(gnd))
@@ -3646,6 +3667,7 @@ mod fine_pitch {
                 .with_role(copperweft_model::NetRole::Ground),
         );
         app.board.netlist = netlist;
+        app.rules.fab.filled_capped_vias = true;
         for layer in [CopperLayer(0), CopperLayer(1)] {
             let mut plane = copperweft_model::Zone::new(
                 copperweft_geom::Contour::from_aabb(copperweft_geom::Aabb::from_corners(
@@ -3812,8 +3834,9 @@ mod fine_pitch {
             &netlist,
             &ruleset_for(&netlist),
             &copperweft_rules::RolePolicy::default(),
-            mmv("0.2"),
-            mmv("0.15"),
+            (mmv("0.2"), mmv("0.15")),
+            crate::propose::Pass::Full(grid_phase(&board)),
+            &Default::default(),
         )
         .expect("proposal");
         assert_eq!(
@@ -4005,7 +4028,7 @@ mod net_roles {
 
     fn class_of(app: &App, net: &str) -> String {
         app.rules
-            .ruleset(&app.board.netlist)
+            .board_rules(&app.board)
             .net_classes
             .assigned_class(net)
             .unwrap_or(copperweft_rules::DEFAULT_CLASS)
@@ -4390,6 +4413,27 @@ mod layer_counts {
         (tracks, vias)
     }
 
+    #[test]
+    fn approved_blind_drill_and_current_width_reach_the_automatic_router() {
+        let mut app = walled(6);
+        app.rules.fab.auto_via_spans = (2..=5).map(|to| [1, to]).collect();
+        app.rules.loads =
+            serde_json::from_value(serde_json::json!({"N1":{"milliamps":700,"rise_c":10}}))
+                .unwrap();
+        let width = app.rules.board_rules(&app.board).load_widths["N1"];
+        assert!(width > app.rules.track_width);
+        app.propose();
+        assert!(app.proposal.is_some(), "{}", app.status);
+        app.accept_proposal();
+        let (tracks, vias) = routed_layers(&app);
+        assert!(tracks.len() > 1);
+        assert!(
+            !vias.is_empty() && vias.iter().all(|(lo, hi)| lo.0 == 0 && hi.0 < 5),
+            "{vias:?}"
+        );
+        assert!(app.board.tracks.values().all(|t| t.width >= width));
+    }
+
     /// **The router crosses on another layer of any board, and its vias go all the
     /// way.** On a two-layer board the other layer is L2; on a six-layer one it is any
     /// layer down to L6.
@@ -4507,6 +4551,26 @@ mod layer_counts {
                 .all(|layer| *layer == CopperLayer(0) || *layer == CopperLayer(5)),
             "a track on a plane: {tracks:?}"
         );
+    }
+
+    #[test]
+    fn blocked_routes_try_each_grid_offset_within_the_round_budget() {
+        for budget in [2, 8] {
+            let mut app = walled(1);
+            let report = app.route_all(budget, false);
+            let phases: Vec<_> = report["rounds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|round| round["pass"] == 1)
+                .map(|round| round["phase"].as_u64().unwrap())
+                .collect();
+            assert_eq!(
+                phases,
+                (0..budget.min(4) as u64).collect::<Vec<_>>(),
+                "{report}"
+            );
+        }
     }
 
     /// A one-layer board has no other side: the walled net is left unrouted instead of
@@ -4852,7 +4916,7 @@ mod preview_3d;
 
 mod ai_run;
 mod circuit_apply;
-mod example;
+pub(crate) mod example;
 mod example_board;
 mod example_library;
 mod input_files;

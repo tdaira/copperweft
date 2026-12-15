@@ -24,9 +24,8 @@
 //! - **The AI and the person use the same tools.** If the AI had a back door of
 //!   its own, a person could not reproduce a design the AI made by the same
 //!   steps. The tools can be typed in a terminal as they are
-//! - **The window knows nothing about the AI's insides.** It holds no key and
-//!   does not know which model it is. Swapping it takes only the environment
-//!   variable `COPPERWEFT_AI_COMMAND` (the request text is passed on standard input)
+//! - Both providers take the brief on stdin. Codex uses the local CLI login.
+//!   COPPERWEFT_AI_COMMAND replaces the default Claude command only.
 //!
 //! # What stays in the person's hands
 //!
@@ -75,9 +74,29 @@ pub(crate) const TOPICS: [(&str, &str); 5] = [
     ("antenna", include_str!("../../../docs/ai/antenna.md")),
 ];
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Provider {
+    #[default]
+    Editor,
+    Astra,
+}
+
+impl Provider {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Editor if std::env::var_os("COPPERWEFT_AI_COMMAND").is_some() => {
+                "Custom · COPPERWEFT_AI_COMMAND"
+            }
+            Self::Editor => "Claude Code",
+            Self::Astra => "GPT-6.3 Astra",
+        }
+    }
+}
+
 /// State of the bar for talking with the AI.
 #[derive(Default)]
 pub(crate) struct AiPanel {
+    pub(crate) provider: Provider,
     /// The instruction being written.
     pub(crate) instruction: String,
     running: Option<Run>,
@@ -282,7 +301,7 @@ pub(crate) fn brief(
          step you take on screen, together with what you say and each command you run. \
          If they think it is not going well, they stop you partway.\n\
          - Before a step that takes a while, say in one short line what you are about to do\n\
-         - Proceed in small steps (place → look at the picture → route). Do not bundle everything into one long step\n\
+         - Proceed in small steps (place → look at the picture → route).\n\
          - Do not rebuild anything you were not asked to. Leave components the person moved earlier and tracks the person drew \
          as they are unless instructed otherwise\n\
          - If a tool refuses with \"someone else rewrote it\", read the current state again \
@@ -293,7 +312,13 @@ pub(crate) fn brief(
          - Guide: `{tool} guide` {guide}\n\n\
          {limits}\
          Put dimension tables and circuit files (JSON) in `{work}`.\n\
-         Start by looking at the current state with `status`.\n\
+         Start by looking at the current state with `status`. \
+         Follow the current guide even if older messages mention obsolete commands. \
+         For a new design in an empty project, design from scratch using the requested functions, datasheets and library parts. \
+         Create a fresh circuit.json and save each coherent block with `circuit apply`, retaining earlier blocks. \
+         Run `circuit erc` and `schematic layout`. If layout or routing was requested, continue through placement, \
+         `board route` and `board check` even when the schematic page is open. \
+         Keep completed work if routing stalls. Never enable filled_capped_vias without explicit user approval.\n\
          What the person checks: {check}\n",
         label = page.label(),
         key = page.key(),
@@ -312,42 +337,85 @@ pub(crate) fn brief(
 /// the web. It is asked for its output as a stream, one event per line, so
 /// that what it does can be shown while it does it ([`crate::ai_steps`]).
 pub(crate) fn command(
+    provider: Provider,
+    network: bool,
     custom: Option<&[String]>,
     project: &Path,
     library: &Path,
     tool: &Path,
 ) -> Command {
-    let mut command = match custom {
-        Some([program, args @ ..]) => {
-            let mut command = Command::new(program);
-            command.args(args);
-            command
-        }
-        _ => {
-            let mut command = Command::new("claude");
-            command
-                .arg("-p")
-                // `stream-json` is refused without `--verbose`
-                .args(["--output-format", "stream-json", "--verbose"])
-                .arg("--append-system-prompt")
-                .arg(GUIDE)
-                .arg("--permission-mode")
-                .arg("acceptEdits")
-                .arg("--allowedTools")
-                .arg(format!("Bash({}:*)", tool.display()))
-                .args([
-                    "Read",
-                    "Write",
-                    "Edit",
-                    "Glob",
-                    "Grep",
-                    "WebSearch",
-                    "WebFetch",
-                ]);
-            command
+    let mut command = if provider == Provider::Astra {
+        let bundled = Path::new(
+            "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+        );
+        let mut cmd = Command::new(if cfg!(target_os = "macos") && bundled.is_file() {
+            bundled
+        } else {
+            Path::new("codex")
+        });
+        // The project may be in Downloads. Only its work area, board and
+        // parts library should be writable, never the whole parent directory.
+        cmd.current_dir(project.with_file_name("ai-work"))
+            .env_remove("OPENAI_API_KEY")
+            .env_remove("CODEX_API_KEY")
+            .args([
+                "exec",
+                "--ignore-user-config",
+                "--ephemeral",
+                "--skip-git-repo-check",
+                "--sandbox",
+                "workspace-write",
+                "-c",
+                if network {
+                    "sandbox_workspace_write.network_access=true"
+                } else {
+                    "sandbox_workspace_write.network_access=false"
+                },
+                "--json",
+                "--model",
+                "gpt-6.3-astra",
+                "--add-dir",
+            ])
+            .arg(project)
+            .arg("--add-dir")
+            .arg(library)
+            .arg("-");
+        cmd
+    } else {
+        match custom {
+            Some([program, args @ ..]) => {
+                let mut command = Command::new(program);
+                command.args(args);
+                command
+            }
+            _ => {
+                let mut command = Command::new("claude");
+                command
+                    .arg("-p")
+                    // `stream-json` is refused without `--verbose`
+                    .args(["--output-format", "stream-json", "--verbose"])
+                    .arg("--append-system-prompt")
+                    .arg(GUIDE)
+                    .arg("--permission-mode")
+                    .arg("acceptEdits")
+                    .arg("--allowedTools")
+                    .arg(format!("Bash({}:*)", tool.display()))
+                    .args([
+                        "Read",
+                        "Write",
+                        "Edit",
+                        "Glob",
+                        "Grep",
+                        "WebSearch",
+                        "WebFetch",
+                    ]);
+                command
+            }
         }
     };
-    if let Some(parent) = project.parent().filter(|parent| parent.is_dir()) {
+    if provider == Provider::Editor
+        && let Some(parent) = project.parent().filter(|parent| parent.is_dir())
+    {
         command.current_dir(parent);
     }
     command
@@ -464,6 +532,17 @@ fn run(
     }
 }
 
+fn astra_network(setting: Option<&std::ffi::OsStr>) -> bool {
+    setting.is_none_or(|value| value == "1")
+}
+
+fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    configured
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home.map(|p| p.join("Documents").join("Copperweft")))
+}
+
 impl App {
     /// Runs the AI with the instruction that was written.
     pub(crate) fn ai_start(&mut self) {
@@ -482,8 +561,45 @@ impl App {
             );
             return;
         }
+        let astra = self.ai.provider == Provider::Astra;
+        // An empty, untitled board gets its own directory. Never silently
+        // relocate somebody's unsaved edits.
+        let untitled = astra && self.path.is_none() && !self.is_modified();
+        if untitled {
+            let Some(root) = output_root(
+                std::env::var_os("COPPERWEFT_OUTPUT_DIR"),
+                std::env::home_dir(),
+            ) else {
+                self.status =
+                    "Cannot locate Documents. Set COPPERWEFT_OUTPUT_DIR or save the project first."
+                        .into();
+                return;
+            };
+            let id = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let folder = root.join(format!("design-{id}"));
+            if let Err(why) =
+                std::fs::create_dir_all(&root).and_then(|()| std::fs::create_dir(&folder))
+            {
+                self.status = format!(
+                    "Cannot create {}: {why}. Set COPPERWEFT_OUTPUT_DIR or save the project first.",
+                    folder.display()
+                );
+                return;
+            }
+            self.path = Some(folder.join("Design.cwft"));
+        }
         let Some(project) = self.path.clone() else {
             self.status = tr!("Save under a name first (the AI rewrites the saved project)").into();
+            return;
+        };
+        let Ok(project) = std::path::absolute(project) else {
+            if untitled {
+                self.path = None;
+            }
+            self.status = "Cannot resolve project path".into();
             return;
         };
         // The exchanges so far (this instruction is passed separately)
@@ -492,8 +608,13 @@ impl App {
         self.workflow.note("human", instruction.clone());
         self.extra_edits += 1;
         self.save();
-        if self.is_modified() {
-            // The save failed (the reason is in status)
+        if self.save_failed || self.is_modified() {
+            // Failed attempts must not leave an untitled board dirty or bound to the failed path.
+            if untitled {
+                self.path = None;
+                self.workflow.log = history;
+                self.extra_edits -= 1;
+            }
             return;
         }
         let snapshot = snapshot_path(&project);
@@ -506,14 +627,21 @@ impl App {
             );
             return;
         }
-        // Where the AI puts dimension tables and pictures. **Created beforehand** —
-        // the AI is only allowed the tools and reading and writing files, and
-        // cannot run a command that creates a folder
-        if let Some(parent) = project.parent() {
-            let _ = std::fs::create_dir_all(parent.join("ai-work"));
-        }
         let tool = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("copperweft-app"));
         let library = library_beside(&project);
+        let library = std::path::absolute(&library).unwrap_or(library);
+        if let Err(why) =
+            std::fs::create_dir_all(project.with_file_name("ai-work")).and_then(|()| {
+                if astra {
+                    std::fs::create_dir_all(&library)
+                } else {
+                    Ok(())
+                }
+            })
+        {
+            self.status = why.to_string();
+            return;
+        }
         let page = self.workflow.page;
         let custom = self.ai.command_override.clone().or_else(|| {
             std::env::var("COPPERWEFT_AI_COMMAND")
@@ -521,16 +649,36 @@ impl App {
                 .map(|line| line.split_whitespace().map(str::to_owned).collect())
         });
         // The limits are those of the default command; a replacement has its own
-        let text = brief(
+        let mut text = brief(
             page,
             &instruction,
             &history,
             &project,
             &library,
             &tool,
-            custom.is_none(),
+            !astra && custom.is_none(),
         );
-        let command = command(custom.as_deref(), &project, &library, &tool);
+        let network =
+            astra && astra_network(std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref());
+        if astra {
+            if !network {
+                text.push_str("\nShell network access is disabled. Skip fetch and URL imports. Use local files or available search tools. Report missing datasheets and ask for them before relying on unverified pinouts.\n");
+            }
+            text.push_str(
+                "\nUse the Copperweft CLI for every design change. Execute the requested design. \
+                 Quote all paths. Write intermediate files in the current ai-work directory. \
+                 Do not run nested AI commands. Run circuit erc and, when there is a board, \
+                 board check. Use --all for detailed diagnostics as needed. Report results and remaining work in the user's language.\n",
+            );
+        }
+        let command = command(
+            self.ai.provider,
+            network,
+            custom.as_deref(),
+            &project,
+            &library,
+            &tool,
+        );
         let (sender, receiver) = mpsc::channel();
         let child = Arc::new(Mutex::new(None));
         let stopped = Arc::new(AtomicBool::new(false));
@@ -567,8 +715,8 @@ impl App {
     ///
     /// Only the AI process is stopped. **If a tool the AI ran is in the middle of
     /// writing, that one step is allowed to finish writing** — cutting it off
-    /// would leave a half-written project. Every tool is short (a few seconds of
-    /// routing at most).
+    /// would leave a half-written project. Routing can take much longer than
+    /// other commands.
     pub(crate) fn ai_stop(&mut self) {
         let Some(run) = &self.ai.running else {
             return;
@@ -758,12 +906,21 @@ impl App {
             } else {
                 let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
                 ui.painter().circle_filled(dot.center(), 4.0, theme::OK);
-                ui.label(egui::RichText::new("AI").size(12.5).strong())
-                    .on_hover_text(tr!(
-                        "Runs with the local `claude` command (replaceable through the \
-                         environment variable COPPERWEFT_AI_COMMAND)"
-                    ));
+                ui.strong("AI");
             }
+            ui.add_enabled_ui(!running, |ui| {
+                egui::ComboBox::from_id_salt("ai_provider")
+                    .width(210.0)
+                    .selected_text(self.ai.provider.label())
+                    .show_ui(ui, |ui| {
+                        for provider in [Provider::Editor, Provider::Astra] {
+                            let choice = ui.selectable_value(&mut self.ai.provider, provider, provider.label());
+                            if provider == Provider::Editor {
+                                choice.on_hover_text(tr!("Runs with the local `claude` command (replaceable through the environment variable COPPERWEFT_AI_COMMAND)"));
+                            }
+                        }
+                    });
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.ai.log_open {
                     tr!("Close log").to_owned()
@@ -824,6 +981,9 @@ impl App {
                 }
             });
         });
+        if let Some(progress) = self.route_snapshot {
+            progress.show(ui);
+        }
         if self.ai.log_open {
             egui::Frame::new()
                 .fill(theme::BASE)
@@ -845,7 +1005,7 @@ impl App {
             } else {
                 tr!("Ask the AI")
             };
-            let buttons = if running { 110.0 } else { 220.0 };
+            let buttons = if running { 120.0 } else { 260.0 };
             // **The next instruction can be written while the AI works.** Editing
             // is locked, but what you want to say can be queued up
             let typed = ui.add(
@@ -1117,6 +1277,17 @@ mod tests {
             false,
         );
         assert!(!other.contains("What you can run"), "{other}");
+        for prompt in [&text, &other] {
+            for step in [
+                "design from scratch",
+                "circuit apply",
+                "circuit erc",
+                "board route",
+                "board check",
+            ] {
+                assert!(prompt.contains(step), "missing {step}");
+            }
+        }
         // Only the default command has the guide in its system prompt
         assert!(
             text.contains("`/bin/copperweft-app guide` (the same text is in the system prompt)"),
@@ -1199,6 +1370,8 @@ mod tests {
     #[test]
     fn the_default_command_runs_claude_headless_with_only_these_tools() {
         let built = command(
+            Provider::Editor,
+            false,
             None,
             Path::new("/nowhere/ble.cwft"),
             Path::new("/nowhere/library"),
@@ -1217,6 +1390,61 @@ mod tests {
         assert!(
             !args.contains(&"Bash".to_owned()),
             "plain Bash, which can run anything, is allowed"
+        );
+    }
+    #[test]
+    fn untitled_projects_use_the_home_directory_or_the_override() {
+        let home = PathBuf::from("/home/designer");
+        assert_eq!(
+            output_root(None, Some(home.clone())),
+            Some(home.join("Documents/Copperweft"))
+        );
+        assert_eq!(
+            output_root(Some("custom".into()), None),
+            Some(PathBuf::from("custom"))
+        );
+        assert!(output_root(None, None).is_none());
+    }
+
+    #[test]
+    fn astra_runs_in_the_work_area_with_the_selected_project_and_library() {
+        let project = Path::new("/boards/my design.cwft");
+        let library = Path::new("/parts/library");
+        let cmd = command(
+            Provider::Astra,
+            astra_network(None),
+            Some(&["other".to_owned()]),
+            project,
+            library,
+            Path::new("/bin/copperweft-app"),
+        );
+        assert_eq!(cmd.get_current_dir(), Some(Path::new("/boards/ai-work")));
+        let args: Vec<_> = cmd.get_args().collect();
+        for value in [
+            "gpt-6.3-astra",
+            "workspace-write",
+            "sandbox_workspace_write.network_access=true",
+            "--json",
+            "/boards/my design.cwft",
+            "/parts/library",
+        ] {
+            assert!(args.contains(&std::ffi::OsStr::new(value)));
+        }
+        assert!(!args.contains(&std::ffi::OsStr::new("/boards")));
+        assert!(astra_network(Some("1".as_ref())));
+        assert!(!astra_network(Some("invalid".as_ref())));
+        let offline = command(
+            Provider::Astra,
+            astra_network(Some("0".as_ref())),
+            None,
+            project,
+            library,
+            Path::new("tool"),
+        );
+        assert!(
+            offline
+                .get_args()
+                .any(|s| s == "sandbox_workspace_write.network_access=false")
         );
     }
 }

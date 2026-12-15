@@ -44,17 +44,19 @@ pub struct ExportOptions {
     /// The date, so that the output is reproducible.
     pub creation_date: Option<String>,
     pub title: String,
+    pub filled_capped_vias: bool,
 }
 
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
-            mask_expansion: Nm::new(50_000),
+            mask_expansion: copperweft_model::Pad::DEFAULT_MASK_EXPANSION,
             arc_tolerance: Nm::new(1_000),
             silk_height: Nm::new(800_000),
             silk_width: Nm::new(120_000),
             creation_date: None,
             title: "Copperweft".into(),
+            filled_capped_vias: false,
         }
     }
 }
@@ -235,7 +237,7 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             };
             let placement = component.transform();
             for pad in &footprint.pads {
-                if !pad_on_layer(component.side, pad, *layer, stackup) {
+                if !pad.copper_layers(stackup, component.side).contains(layer) {
                     continue;
                 }
                 sheet.push(Primitive::Region {
@@ -294,11 +296,11 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             );
             let opening = copperweft_geom::offset(
                 std::slice::from_ref(&copper),
-                options.mask_expansion,
+                pad.mask_expansion.unwrap_or(options.mask_expansion),
                 copperweft_geom::JoinStyle::CLEARANCE,
             );
-            let on_top = component.side == copperweft_model::Side::Top;
-            let through = matches!(pad.kind, copperweft_model::PadKind::ThroughHole { .. });
+            let on_top = component.side == pad.side;
+            let through = pad.kind.drill().is_some();
             // **A through-hole pad is open on both sides.** It has copper on both, and it
             // is soldered from the side opposite the component: with the opening on the
             // component's side only, the mask would cover the pads a header is soldered to.
@@ -353,6 +355,8 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     // back as a hole through every layer, with no pad on the others.
     let mut drill = DrillFile::new(true);
     drill.layer_span = Some((1, total));
+    let mut npth = DrillFile::new(false);
+    npth.layer_span = drill.layer_span;
     let mut partial: BTreeMap<(u8, u8), DrillFile> = BTreeMap::new();
     for (_, via) in board.vias.iter() {
         let span = (via.from.min(via.to).0 + 1, via.from.max(via.to).0 + 1);
@@ -376,8 +380,13 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
         };
         let placement = component.transform();
         for pad in &footprint.pads {
-            if let copperweft_model::PadKind::ThroughHole { drill: size, .. } = pad.kind {
-                drill.holes.push(DrillHole {
+            if let Some(size) = pad.kind.drill() {
+                let file = if pad.kind.is_connectable() {
+                    &mut drill
+                } else {
+                    &mut npth
+                };
+                file.holes.push(DrillHole {
                     at: placement.apply(pad.at),
                     diameter: size,
                 });
@@ -388,7 +397,10 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
         creation_date: options.creation_date.clone(),
         ..ExcellonOptions::default()
     };
-    for file in core::iter::once(&drill).chain(partial.values()) {
+    for file in core::iter::once(&drill)
+        .chain(partial.values())
+        .chain((!npth.is_empty()).then_some(&npth))
+    {
         out.insert(
             file.suggested_file_name(),
             write_drill(&frame.drill(file), &drill_options).map_err(err)?,
@@ -425,6 +437,9 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     }
     out.insert("board.gbrjob".into(), write_job(&job));
 
+    if options.filled_capped_vias {
+        out.insert("copperweft-via-process.txt".into(), "REQUIRED: Fill and copper-cap all vias, including via-in-pad. Confirm this process with the fabricator before production.\n".into());
+    }
     Ok(out)
 }
 
@@ -446,7 +461,8 @@ pub fn write_package(
             let name = entry.file_name().to_string_lossy().into_owned();
             let ours = (name.starts_with("copper_") && name.ends_with(".gbr"))
                 || (name.starts_with("drill_") && name.ends_with(".xln"))
-                || name == "PnP_bottom.txt";
+                || name == "PnP_bottom.txt"
+                || name == "copperweft-via-process.txt";
             if ours && !files.contains_key(&name) {
                 std::fs::remove_file(entry.path()).map_err(err)?;
             }
@@ -462,29 +478,6 @@ pub fn write_package(
 
 fn err(why: impl std::fmt::Display) -> String {
     why.to_string()
-}
-
-/// Whether this pad's copper is on this layer.
-///
-/// **A through-hole pad is on every layer.** If it were on one side only,
-/// copper that should be connected on the back would vanish from the output.
-fn pad_on_layer(
-    side: copperweft_model::Side,
-    pad: &copperweft_model::Pad,
-    layer: CopperLayer,
-    stackup: &Stackup,
-) -> bool {
-    match pad.kind {
-        copperweft_model::PadKind::ThroughHole { .. } => true,
-        _ => {
-            layer
-                == if side == copperweft_model::Side::Top {
-                    CopperLayer::TOP
-                } else {
-                    stackup.bottom()
-                }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -605,6 +598,7 @@ mod tests {
             "copper_inner_l5.gbr",
             "drill_1_6.xln",
             "PnP_bottom.txt",
+            "copperweft-via-process.txt",
             "notes.txt",
         ] {
             std::fs::write(dir.join(name), "left by an earlier export").expect("writes");
@@ -698,6 +692,37 @@ mod tests {
             1,
             "paste is applied to the through hole too"
         );
+    }
+
+    #[test]
+    fn mechanical_holes_are_drilled_separately_without_paste_or_copper() {
+        let mut board = a_board();
+        let before = package(&board, &ExportOptions::default()).unwrap();
+        let mut fp = Footprint::new("Mount");
+        fp.pads.push(Pad {
+            kind: copperweft_model::PadKind::NonPlated { drill: mmv("2.75") },
+            ..Pad::smd(
+                "",
+                PadShape::Circle {
+                    diameter: mmv("2.75"),
+                },
+                Point::ORIGIN,
+            )
+        });
+        let id = board.footprints.insert(fp);
+        board
+            .components
+            .insert(Component::new("H1", id, p("2", "3")));
+        let files = package(&board, &ExportOptions::default()).unwrap();
+        let holes = crate::excellon::read_drill(&files["drill_npth_1_4.xln"]).unwrap();
+        assert!(!holes.plated);
+        assert_eq!(holes.holes.len(), 1);
+        assert_eq!(holes.holes[0].diameter, mmv("2.75"));
+        for (name, data) in before {
+            if name.starts_with("copper_") || name.contains("paste") || name.ends_with(".xln") {
+                assert_eq!(files[&name], data, "{name}");
+            }
+        }
     }
 
     /// The drill file contains both vias and leaded components.

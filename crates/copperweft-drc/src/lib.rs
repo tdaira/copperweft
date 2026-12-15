@@ -416,7 +416,7 @@ fn joined_without_net(a: &DrcItem, b: &DrcItem) -> bool {
 }
 
 /// The largest clearance the rules and net classes can require. Used as the search radius of the index.
-fn max_clearance(input: &DrcInput<'_>) -> Nm {
+pub fn max_clearance(input: &DrcInput<'_>) -> Nm {
     let from_classes = input
         .rules
         .net_classes
@@ -444,6 +444,21 @@ fn check_dimensions(input: &DrcInput<'_>, report: &mut DrcReport) {
         let layer = item.layers.first().copied();
         let context = item.context();
 
+        let fab = &input.rules.fab;
+        if let Some((diameter, finish)) = item.round_smd
+            && diameter <= fab.enig_up_to
+            && finish != copperweft_model::SurfaceFinish::Enig
+        {
+            report.push(Violation {
+                constraint: "fab_finish",
+                source: fab.name.clone(),
+                severity: Severity::Error,
+                message: format!("{}: round SMD pad {diameter} requires ENIG", item.reference),
+                location: item.location(),
+                layer,
+                items: vec![item.reference.clone()],
+            });
+        }
         let constraint = match item.kind {
             ItemKind::Track => "track_width",
             ItemKind::Via => "via_diameter",
@@ -472,6 +487,29 @@ fn check_dimensions(input: &DrcInput<'_>, report: &mut DrcReport) {
             });
         }
 
+        if !below_fab
+            && item.kind == ItemKind::Track
+            && let Some(width) = item.width
+            && let Some(limit) = item
+                .net
+                .as_ref()
+                .and_then(|n| input.rules.load_widths.get(n))
+            && width < *limit
+        {
+            report.push(Violation {
+                constraint: "track_width",
+                source: "current".into(),
+                severity: Severity::Error,
+                message: format!(
+                    "{}: width {width} below current requirement {limit}",
+                    item.reference
+                ),
+                location: item.location(),
+                layer,
+                items: vec![item.reference.clone()],
+            });
+            continue;
+        }
         if !below_fab
             && let Some(width) = item.width
             && let Some(resolved) =
@@ -551,8 +589,29 @@ fn is_neck_down(input: &DrcInput<'_>, track: &DrcItem, width: Nm) -> bool {
     })
 }
 
+/// Drill centre against a pad outline. Exact contact at the specified limit is allowed.
+pub fn within_pad_margin(
+    shape: &copperweft_geom::Polygon,
+    at: copperweft_geom::Point,
+    margin: Nm,
+) -> bool {
+    shape.contains_point(at).is_inside_or_boundary()
+        || shape
+            .outer()
+            .edges()
+            .any(|edge| edge.distance_cmp(at, margin).is_lt())
+}
+
 /// Whether holes are too close to each other, and whether the drill diameter meets the minimum.
 fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcReport) {
+    let fab = &input.rules.fab;
+    let mask_reach = input
+        .items
+        .iter()
+        .filter(|item| item.kind == ItemKind::Pad)
+        .map(|item| fab.via_pad_margin(Nm::ZERO, item.mask_expansion))
+        .max()
+        .unwrap_or_default();
     let min_hole_to_hole = input.rules.fab.min_hole_to_hole;
     let min_drill = input.rules.fab.min_drill;
 
@@ -576,11 +635,84 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
             });
         }
 
-        for j in index.neighbours(input.items, i, min_hole_to_hole) {
+        let limit = input.rules.fab.min_via_to_track;
+        for j in index.neighbours(input.items, i, min_hole_to_hole.max(limit).max(mask_reach)) {
+            let b = &input.items[j];
+            let Some(layer) = a.shares_layer(b) else {
+                continue;
+            };
+            // A same-net electrical connection still exposes an open drill to solder.
+            // Surface pads share a layer only with drills reaching that face.
+            if a.kind == ItemKind::Via
+                && b.kind == ItemKind::Pad
+                && !fab.filled_capped_vias
+                && let Some(layer) = a
+                    .layers
+                    .iter()
+                    .copied()
+                    .find(|&l| (l.0 == 0 || l.0 + 1 == input.layer_count) && b.on_layer(l))
+            {
+                let near = |distance: Nm| {
+                    if let Some((diameter, _)) = b.round_smd {
+                        hole_a.at.distance(b.location()) < diameter / 2 + distance
+                    } else {
+                        b.shape
+                            .iter()
+                            .any(|p| within_pad_margin(p, hole_a.at, distance))
+                    }
+                };
+                let issue = if b.hole.is_none() && near(hole_a.diameter / 2) {
+                    Some(("via_in_pad", "drill overlaps SMD copper".to_string()))
+                } else if near(fab.via_pad_margin(hole_a.diameter, b.mask_expansion)) {
+                    Some((
+                        "via_to_mask",
+                        format!(
+                            "drill intersects mask opening or gap below {}",
+                            fab.min_via_to_mask
+                        ),
+                    ))
+                } else {
+                    None
+                };
+                if let Some((constraint, why)) = issue {
+                    report.push(Violation {
+                        constraint,
+                        source: fab.name.clone(),
+                        severity: Severity::Error,
+                        message: format!("{} / {}: {why}", a.reference, b.reference),
+                        location: hole_a.at,
+                        layer: Some(layer),
+                        items: vec![a.reference.clone(), b.reference.clone()],
+                    });
+                }
+            }
+            if a.kind == ItemKind::Via
+                && b.kind == ItemKind::Track
+                && limit > Nm::ZERO
+                && !a.same_net_as(b)
+                && let Some(width) = b.width
+                && b.path.windows(2).any(|p| {
+                    copperweft_geom::Segment::new(p[0], p[1])
+                        .distance_cmp(hole_a.at, limit + (hole_a.diameter + width) / 2)
+                        .is_lt()
+                })
+            {
+                report.push(Violation {
+                    constraint: "via_to_track",
+                    source: input.rules.fab.name.clone(),
+                    severity: Severity::Error,
+                    message: format!(
+                        "{} drill edge to {} below {limit}",
+                        a.reference, b.reference
+                    ),
+                    location: hole_a.at,
+                    layer: Some(layer),
+                    items: vec![a.reference.clone(), b.reference.clone()],
+                });
+            }
             if j <= i {
                 continue;
             }
-            let b = &input.items[j];
             let Some(hole_b) = b.hole else { continue };
 
             // The distance between the edges of the holes
@@ -762,14 +894,16 @@ fn connected_components(items: &[DrcItem], members: &[usize]) -> BTreeMap<usize,
         root
     }
 
+    // A plane may contain thousands of vertices. Scan it once per pass.
+    let bounds: Vec<_> = members.iter().map(|&i| items[i].aabb()).collect();
     for (a_pos, &a) in members.iter().enumerate() {
-        for &b in &members[a_pos + 1..] {
+        for (b_pos, &b) in members.iter().enumerate().skip(a_pos + 1) {
             if items[a].shares_layer(&items[b]).is_none() {
                 continue;
             }
             // Copper that touches is considered connected.
             // The clearance test is "distance < required value", so it cannot be used with 0 (see the documentation of shapes_touch).
-            if !items[a].aabb().intersects(items[b].aabb()) {
+            if !bounds[a_pos].intersects(bounds[b_pos]) {
                 continue;
             }
             if shapes_touch(&items[a].shape, &items[b].shape) {
@@ -803,6 +937,25 @@ pub fn islands(items: &[DrcItem]) -> BTreeMap<usize, usize> {
         .values()
         .flat_map(|members| connected_components(items, members))
         .collect()
+}
+
+/// Counts (missing joins including manual copper, unconnected automatic items).
+/// Uses the same islands as the ratsnest and connectivity check, without constructing
+/// a spanning tree or formatting diagnostics for every trial edit.
+pub fn connectivity_counts(items: &[DrcItem]) -> (usize, usize) {
+    let mut nets = BTreeMap::<&str, BTreeMap<usize, usize>>::new();
+    for (i, root) in islands(items) {
+        if let Some(net) = items[i].net.as_deref() {
+            *nets.entry(net).or_default().entry(root).or_default() +=
+                usize::from(items[i].connectivity.report_unconnected_as_error());
+        }
+    }
+    nets.values().fold((0, 0), |(joins, errors), groups| {
+        (
+            joins + groups.len().saturating_sub(1),
+            errors + groups.values().sum::<usize>() - groups.values().max().copied().unwrap_or(0),
+        )
+    })
 }
 
 /// **Ratsnest** -- the thin lines that join what is not yet connected by copper.
@@ -1876,6 +2029,7 @@ mod tests {
         };
         let items = vec![at("0", "1", 1), at("5", "6", 2), at("10", "11", 3)];
         assert_eq!(ratsnest(&items).len(), 2);
+        assert_eq!(connectivity_counts(&items), (2, unconnected(&items).len()));
     }
 
     /// ★ An item a person connects by hand (`Manual`) gets no line, as it gets no

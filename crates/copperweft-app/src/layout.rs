@@ -31,6 +31,88 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::antenna::{self, AntennaSpec};
 
+/// Finished layer thicknesses from top to bottom for the current layer count.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StackSpec {
+    pub(crate) copper: Vec<Nm>,
+    pub(crate) dielectrics: Vec<Nm>,
+    pub(crate) finish: copperweft_model::SurfaceFinish,
+    #[serde(default)]
+    pub(crate) epsilon_r: Option<Vec<f64>>,
+}
+
+impl From<&copperweft_model::Stackup> for StackSpec {
+    fn from(stack: &copperweft_model::Stackup) -> Self {
+        Self {
+            copper: stack.copper.iter().map(|l| l.thickness).collect(),
+            dielectrics: stack.dielectrics.iter().map(|l| l.thickness).collect(),
+            finish: stack.finish,
+            epsilon_r: Some(stack.dielectrics.iter().map(|d| d.epsilon_r).collect()),
+        }
+    }
+}
+
+/// A via per escape and additional routed polylines. Pad coordinates
+/// and nets are resolved from the placed board, including bottom-side flips.
+#[derive(Debug, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Fanout {
+    escapes: Vec<Escape>,
+    tracks: Vec<Polyline>,
+    pairs: Vec<crate::signal::Pair>,
+    vias: Vec<Drill>,
+    tune: BTreeMap<String, Nm>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Drill {
+    net: String,
+    at: [Nm; 2],
+    span: [u8; 2],
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Escape {
+    to_layer: Option<u8>,
+    pin: String,
+    via: [Nm; 2],
+    #[serde(default)]
+    bends: Vec<[Nm; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Polyline {
+    target_length: Option<Nm>,
+    width: Option<Nm>,
+    net: String,
+    layer: u8,
+    points: Vec<[Nm; 2]>,
+}
+
+impl Fanout {
+    pub(crate) fn with_pair(pair: crate::signal::Pair) -> Self {
+        Self {
+            pairs: vec![pair],
+            ..Self::default()
+        }
+    }
+    pub(crate) fn single(pin: String, via: [Nm; 2]) -> Self {
+        Self {
+            escapes: vec![Escape {
+                pin,
+                via,
+                bends: Vec::new(),
+                to_layer: None,
+            }],
+            ..Self::default()
+        }
+    }
+}
+
 /// The command the copper and keepouts the antenna drew are marked with ([`Provenance::tool`]). When redrawing, the previous ones are removed by it.
 pub(crate) const ANTENNA_MARK: &str = "antenna";
 /// The names of the antenna strip's keepouts (inner layers and back; front).
@@ -76,6 +158,8 @@ impl LayerRefusal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RulesSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -132,6 +216,16 @@ pub(crate) struct FabSpec {
     pub(crate) min_edge_clearance: Option<Nm>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) min_hole_to_hole: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_via_to_track: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) enig_up_to: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) min_via_to_mask: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) filled_capped_vias: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) auto_via_spans: Option<Vec<[u8; 2]>>,
 }
 
 /// Whether re-routing may throw this copper away: the machine drew it and
@@ -315,7 +409,10 @@ impl App {
     }
 
     /// The centre of the pad of a pin (`U1.3`), and its net.
-    fn pad_of(&self, text: &str) -> Result<(Point, Option<NetId>), Vec<String>> {
+    pub(crate) fn pad_of(
+        &self,
+        text: &str,
+    ) -> Result<(Point, Option<NetId>, Option<copperweft_model::CopperLayer>), Vec<String>> {
         let Some((reference, pad)) = pin_of(text) else {
             return Err(vec![format!(
                 "pin {text} is not in the form `reference designator.pin number`"
@@ -324,11 +421,10 @@ impl App {
         let Some((_, component)) = self.board.component_by_reference(reference) else {
             return Err(vec![format!("there is no component {reference}")]);
         };
-        let at = self
+        let held = self
             .board
             .footprint_of(component)
-            .and_then(|footprint| footprint.pads.iter().find(|held| held.name == pad))
-            .map(|held| component.transform().apply(held.at))
+            .and_then(|footprint| footprint.pad(pad))
             .ok_or_else(|| vec![format!("{reference} has no pad {pad}")])?;
         let net = self
             .board
@@ -340,7 +436,9 @@ impl App {
                     .any(|pin| pin.pin.reference == reference && pin.pin.pad == pad)
             })
             .map(|(id, _)| id);
-        Ok((at, net))
+        let surface = matches!(held.kind, copperweft_model::PadKind::Smd)
+            .then(|| self.board.stackup.copper_for_side(component.side));
+        Ok((component.transform().apply(held.at), net, surface))
     }
 
     /// Makes the outline a rectangle of this size. **It stays centred where the
@@ -364,11 +462,45 @@ impl App {
         }))
     }
 
+    pub(crate) fn set_stack_spec(&mut self, spec: StackSpec) -> Result<Value, Vec<String>> {
+        let mut stack = self.board.stackup.clone();
+        if spec.copper.len() != stack.copper.len()
+            || spec.dielectrics.len() != stack.dielectrics.len()
+        {
+            return Err(vec![format!(
+                "expected {} copper and {} dielectric thicknesses",
+                stack.copper.len(),
+                stack.dielectrics.len()
+            )]);
+        }
+        for (layer, t) in stack.copper.iter_mut().zip(spec.copper) {
+            layer.thickness = t;
+        }
+        for (layer, t) in stack.dielectrics.iter_mut().zip(spec.dielectrics) {
+            layer.thickness = t;
+        }
+        if let Some(values) = spec.epsilon_r {
+            if values.len() != stack.dielectrics.len()
+                || values.iter().any(|v| !v.is_finite() || *v < 1.)
+            {
+                return Err(vec![
+                    "expected one relative permittivity ≥ 1 per dielectric".into(),
+                ]);
+            }
+            for (d, value) in stack.dielectrics.iter_mut().zip(values) {
+                d.epsilon_r = value;
+            }
+        }
+        stack.finish = spec.finish;
+        self.apply_stack(stack).map_err(|why| why.lines())
+    }
+
     /// Changes the number of copper layers, as one step that can be undone.
     ///
     /// **The top and the bottom stay where they are**: inner layers are added or
     /// removed between them, and what sits on the bottom moves with it. The
-    /// dielectrics become the standard 1.6 mm build for that number of layers.
+    /// finish and surviving copper thicknesses follow the layer mapping.
+    /// Preserve custom dielectric stacks from each face towards the centre.
     /// Refused while copper or a layer-scoped keepout sits on a layer that would
     /// disappear — nothing is thrown away to make the change possible.
     pub(crate) fn set_layer_count(&mut self, layers: u8) -> Result<Value, LayerRefusal> {
@@ -376,11 +508,59 @@ impl App {
         if layers == 0 || layers > most {
             return Err(LayerRefusal::OutOfRange);
         }
-        let before = self.board.stackup.clone();
-        if layers == before.copper_count() {
+        if layers == self.board.stackup.copper_count() {
             return Ok(json!({ "layers": layers, "changed": false }));
         }
-        let stackup = copperweft_model::Stackup::standard(layers);
+        let old = &self.board.stackup;
+        let mut next = copperweft_model::Stackup::standard(layers);
+        next.finish = old.finish;
+        for layer in old.copper_layers() {
+            if let Some(dest) = old.layer_in(layer, &next) {
+                next.copper[usize::from(dest.0)].thickness =
+                    old.copper[usize::from(layer.0)].thickness;
+            }
+        }
+        let custom =
+            old.dielectrics != copperweft_model::Stackup::standard(old.copper_count()).dielectrics;
+        if custom {
+            // Add or remove gaps at the centre. An odd shared gap stays with the top.
+            let n = old.dielectrics.len().min(next.dielectrics.len());
+            let (top, bottom) = (n.div_ceil(2), n / 2);
+            let last = next.dielectrics.len() - bottom;
+            next.dielectrics[..top].clone_from_slice(&old.dielectrics[..top]);
+            next.dielectrics[last..]
+                .clone_from_slice(&old.dielectrics[old.dielectrics.len() - bottom..]);
+        }
+        let mut reply = self.apply_stack(next)?;
+        reply["stackup_review"] = json!(
+            "Check board layers before impedance or load calculations. New layers use standard values."
+        );
+        Ok(reply)
+    }
+
+    fn apply_stack(&mut self, stackup: copperweft_model::Stackup) -> Result<Value, LayerRefusal> {
+        let sum = stackup
+            .copper
+            .iter()
+            .map(|l| l.thickness)
+            .chain(stackup.dielectrics.iter().map(|l| l.thickness))
+            .try_fold(0i64, |acc, t| {
+                if t <= Nm::ZERO {
+                    None
+                } else {
+                    acc.checked_add(t.as_nm())
+                }
+            });
+        if sum.is_none() {
+            return Err(LayerRefusal::Edit(
+                "layer thicknesses must be positive and their sum representable".into(),
+            ));
+        }
+        let layers = stackup.copper_count();
+        if self.board.stackup == stackup {
+            return Ok(json!({ "layers": layers, "changed": false }));
+        }
+        let before = self.board.stackup.clone();
         let blocked = copperweft_edit::layers_in_the_way(&self.board, &stackup);
         if !blocked.is_empty() {
             return Err(LayerRefusal::InTheWay(blocked));
@@ -408,7 +588,26 @@ impl App {
     }
 
     /// Rewrites the design rules.
-    pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Value {
+    pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Result<Value, Vec<String>> {
+        // Validate the entire update before changing any rule.
+        if let Some(loads) = &spec.loads {
+            for name in loads.keys() {
+                self.net_named(name)?;
+            }
+        }
+        if let Some(fab) = &spec.fab {
+            if fab.min_via_to_mask.is_some_and(|gap| gap < Nm::ZERO) {
+                return Err(vec!["min_via_to_mask must be nonnegative".into()]);
+            }
+            if fab
+                .auto_via_spans
+                .iter()
+                .flatten()
+                .any(|&[a, b]| a == 0 || a >= b || b > self.board.stackup.copper_count())
+            {
+                return Err(vec!["invalid automatic via spans".into()]);
+            }
+        }
         if let Some(value) = spec.clearance {
             // (The fine-pitch caps per role are recomputed from it, if in force)
             self.rules.set_clearance(value);
@@ -444,6 +643,9 @@ impl App {
                 profile.track_width = Some(value);
             }
         }
+        if let Some(loads) = &spec.loads {
+            self.rules.loads.clone_from(loads);
+        }
         if let Some(fab) = &spec.fab {
             let written = [
                 fab.min_track_width,
@@ -452,6 +654,9 @@ impl App {
                 fab.min_annular_ring,
                 fab.min_edge_clearance,
                 fab.min_hole_to_hole,
+                fab.min_via_to_track,
+                fab.enig_up_to,
+                fab.min_via_to_mask,
             ];
             for (limit, value) in crate::Rules::fab_limits(&mut self.rules.fab)
                 .into_iter()
@@ -461,6 +666,12 @@ impl App {
                     *limit = value;
                 }
             }
+            if let Some(value) = fab.filled_capped_vias {
+                self.rules.fab.filled_capped_vias = value;
+            }
+            if let Some(spans) = &fab.auto_via_spans {
+                self.rules.fab.auto_via_spans.clone_from(spans);
+            }
             match &fab.name {
                 Some(name) => self.rules.fab.name.clone_from(name),
                 None => self.rules.name_fab(),
@@ -469,16 +680,17 @@ impl App {
         self.sync_rule_fields();
         self.refill_zones();
         self.invalidate_drc();
-        json!({
+        Ok(json!({
             "clearance": self.rules.clearance.to_string(),
             "track_width": self.rules.track_width.to_string(),
             "via_diameter": self.rules.via_diameter.to_string(),
             "via_drill": self.rules.via_drill.to_string(),
             // **The state in force**, not what the file said
             "fine_pitch": self.rules.fine_pitch,
+            "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),
-        })
+        }))
     }
 
     /// The clearance and track width in force for each role that carries its
@@ -511,6 +723,11 @@ impl App {
             "min_annular_ring": fab.min_annular_ring.to_string(),
             "min_edge_clearance": fab.min_edge_clearance.to_string(),
             "min_hole_to_hole": fab.min_hole_to_hole.to_string(),
+            "min_via_to_mask": fab.min_via_to_mask.to_string(),
+            "filled_capped_vias":fab.filled_capped_vias,
+            "min_via_to_track": fab.min_via_to_track.to_string(),
+            "enig_up_to": fab.enig_up_to.to_string(),
+            "auto_via_spans":fab.auto_via_spans,
         })
     }
 
@@ -896,28 +1113,143 @@ impl App {
     /// the position yourself (dropping a decoupling capacitor's GND to the
     /// inner-layer zone, and the like).
     pub(crate) fn add_via(&mut self, at: Point, net: &str) -> Result<Value, Vec<String>> {
-        let id = self.net_named(net)?;
-        let via = self.board.vias.insert(
-            Via::through(
-                at,
-                self.rules.via_diameter,
-                self.rules.via_drill,
-                &self.board.stackup,
-            )
-            .with_net(id)
-            .with_provenance(
-                Provenance::generated(Author::Agent)
-                    .with_rationale(format!("named via: {net}"))
-                    .locked(),
-            ),
-        );
+        let via = self.named_via(at, net)?;
+        let via = self.board.vias.insert(via);
         self.proposal = None;
         self.refill_zones();
-        Ok(json!({
-            "via": format!("via#{via}"),
-            "net": net,
-            "at": [at.x.to_string(), at.y.to_string()],
-        }))
+        Ok(
+            json!({"via": format!("via#{via}"), "net": net, "at": [at.x.to_string(), at.y.to_string()]}),
+        )
+    }
+
+    /// Build the entire batch before changing the board. The window can
+    /// preview it and the CLI applies it in one edit, refilling planes once.
+    pub(crate) fn fanout_changes(
+        &self,
+        batch: Fanout,
+    ) -> Result<copperweft_edit::ChangeSet, Vec<String>> {
+        use copperweft_edit::{Change, ChangeSet};
+        let mut set = ChangeSet::new(copperweft_i18n::tr!("Fanout"), Author::Agent);
+        let rules = self.rules.board_rules(&self.board);
+        let width = |net: &str| rules.routing_width(net, self.rules.track_width);
+        let point = |[x, y]: [Nm; 2]| Point::new(x, y);
+        let mut used = BTreeSet::new();
+        let mut sites: BTreeSet<_> = self.board.vias.values().map(|v| v.at).collect();
+
+        let checked = !batch.pairs.is_empty()
+            || !batch.vias.is_empty()
+            || !batch.tune.is_empty()
+            || batch
+                .tracks
+                .iter()
+                .any(|t| t.target_length.is_some() || t.width.is_some())
+            || batch.escapes.iter().any(|e| e.to_layer.is_some());
+        for (name, target) in batch.tune {
+            let id = name
+                .strip_prefix("track#")
+                .and_then(|s| s.parse().ok())
+                .map(copperweft_model::Id::from_raw)
+                .ok_or_else(|| vec![format!("invalid track {name}")])?;
+            let mut track = self
+                .board
+                .tracks
+                .get(id)
+                .filter(|t| droppable(&t.provenance))
+                .cloned()
+                .ok_or_else(|| vec![format!("{name} must be an unlocked autorouted track")])?;
+            crate::signal::tune(&mut track, target, self.rules.clearance, true)?;
+            set.push(Change::ReshapeTrack {
+                id,
+                points: track.points,
+                provenance: track.provenance.locked(),
+            });
+        }
+        for drill in batch.vias {
+            let at = point(drill.at);
+            set.push(Change::add_via(self.span_via(at, &drill.net, drill.span)?));
+        }
+        for pair in batch.pairs {
+            for track in pair.route(self)? {
+                set.push(Change::add_track(track));
+            }
+        }
+        for escape in batch.escapes {
+            let (start, net, layer) = self.pad_of(&escape.pin)?;
+            let net = net
+                .and_then(|id| self.board.netlist.get(id))
+                .ok_or_else(|| vec![format!("{} has no net", escape.pin)])?
+                .name
+                .clone();
+            let Some(layer) = layer else {
+                return Err(vec![format!("{} needs one surface pad", escape.pin)]);
+            };
+            let end = point(escape.via);
+            if !sites.insert(end) || !used.insert(escape.pin.clone()) || start == end {
+                return Err(vec![format!(
+                    "duplicate pin, occupied via or zero escape at {}",
+                    escape.pin
+                )]);
+            }
+            let mut path = vec![start];
+            path.extend(escape.bends.into_iter().map(point));
+            path.push(end);
+            set.push(Change::add_track(self.named_track(
+                &net,
+                layer.0 + 1,
+                width(&net),
+                path,
+            )?));
+            let via = match escape.to_layer {
+                Some(to) => self.span_via(end, &net, [layer.0 + 1, to])?,
+                None => self.named_via(end, &net)?,
+            };
+            set.push(Change::add_via(via));
+        }
+        for track in batch.tracks {
+            let mut line = self.named_track(
+                &track.net,
+                track.layer,
+                track.width.unwrap_or_else(|| width(&track.net)),
+                track.points.into_iter().map(point).collect(),
+            )?;
+            if let Some(target) = track.target_length {
+                crate::signal::tune(&mut line, target, self.rules.clearance, true)?;
+            }
+            set.push(Change::add_track(line));
+        }
+        if set.is_empty() {
+            return Err(vec!["Empty fanout".into()]);
+        }
+        if checked {
+            self.check_signal_edit(&set)?;
+        }
+        Ok(set)
+    }
+
+    fn span_via(&self, at: Point, net: &str, [a, b]: [u8; 2]) -> Result<Via, Vec<String>> {
+        if a == b || a.min(b) == 0 || a.max(b) > self.board.stackup.copper_count() {
+            return Err(vec![format!("invalid via span L{a}–L{b}")]);
+        }
+        let mut via = self.named_via(at, net)?;
+        via.from = copperweft_model::CopperLayer(a.min(b) - 1);
+        via.to = copperweft_model::CopperLayer(a.max(b) - 1);
+        Ok(via)
+    }
+
+    fn named_via(&self, at: Point, net: &str) -> Result<Via, Vec<String>> {
+        let id = self.net_named(net)?;
+        Ok(Via::through(
+            at,
+            self.rules.via_diameter,
+            self.rules.via_drill,
+            &self.board.stackup,
+        )
+        .with_net(id)
+        .with_provenance(
+            Provenance::generated(Author::Agent)
+                .with_rationale(format!("named via: {net}"))
+                .locked(),
+        ))
     }
 
     /// Draws one track along a named list of points. **The router is not allowed to touch it** (it survives re-routing).
@@ -928,6 +1260,23 @@ impl App {
         width: Nm,
         points: Vec<Point>,
     ) -> Result<Value, Vec<String>> {
+        let track = self.named_track(net, layer, width, points)?;
+        let length = track.length();
+        let track = self.board.tracks.insert(track);
+        self.proposal = None;
+        self.refill_zones();
+        Ok(
+            json!({"track": format!("track#{track}"), "net": net, "layer": layer, "length": length.to_string()}),
+        )
+    }
+
+    pub(crate) fn named_track(
+        &self,
+        net: &str,
+        layer: u8,
+        width: Nm,
+        points: Vec<Point>,
+    ) -> Result<Track, Vec<String>> {
         let id = self.net_named(net)?;
         let layers = self.board.stackup.copper_count();
         if layer == 0 || layer > layers {
@@ -941,10 +1290,7 @@ impl App {
         if width <= Nm::ZERO {
             return Err(vec!["the track's width must be greater than 0".into()]);
         }
-        let length = points
-            .windows(2)
-            .fold(Nm::ZERO, |sum, pair| sum + pair[0].distance(pair[1]));
-        let track = self.board.tracks.insert(
+        Ok(
             Track::new(points, width, copperweft_model::CopperLayer(layer - 1))
                 .with_net(id)
                 .with_provenance(
@@ -952,15 +1298,7 @@ impl App {
                         .with_rationale(format!("named track: {net}"))
                         .locked(),
                 ),
-        );
-        self.proposal = None;
-        self.refill_zones();
-        Ok(json!({
-            "track": format!("track#{track}"),
-            "net": net,
-            "layer": layer,
-            "length": length.to_string(),
-        }))
+        )
     }
 
     /// Removes tracks and vias by the names the checks use (`track#12`, `via#3`).
@@ -1051,6 +1389,7 @@ impl App {
             .map(|(via_id, via)| {
                 json!({
                     "name": format!("via#{via_id}"),
+                    "span":[via.from.0+1,via.to.0+1],
                     "at": [via.at.x.to_string(), via.at.y.to_string()],
                     "by": who(&via.provenance),
                     "locked": via.provenance.locked,
@@ -1248,7 +1587,7 @@ impl App {
                 "there is no outline. Set it with `board outline` first".into(),
             ]);
         };
-        let (feed_pad, feed_net) = self.pad_of(&spec.feed_to)?;
+        let (feed_pad, feed_net, _) = self.pad_of(&spec.feed_to)?;
         let Some(feed_net) = feed_net else {
             return Err(vec![format!(
                 "{} is not connected to any net",
@@ -1461,8 +1800,8 @@ impl App {
         to: &str,
         width: Nm,
     ) -> Result<Value, Vec<String>> {
-        let (start, net_a) = self.pad_of(from)?;
-        let (end, net_b) = self.pad_of(to)?;
+        let (start, net_a, _) = self.pad_of(from)?;
+        let (end, net_b, _) = self.pad_of(to)?;
         let (Some(net), true) = (net_a, net_a == net_b) else {
             return Err(vec![format!("{from} and {to} are not on the same net")]);
         };
@@ -1488,7 +1827,7 @@ impl App {
     /// nothing and the detours, and that is the room a net that was boxed in needs. On a board
     /// a step denser than the example (`examples/nrf54l15-flash-ifa`), the first pass left six
     /// connections and the pass after tidying routed them all.
-    pub(crate) fn route_all(&mut self, rounds: usize) -> Value {
+    pub(crate) fn route_all(&mut self, rounds: usize, fast: bool) -> Value {
         /// How many times "route, then tidy" is run at most.
         const PASSES: usize = 4;
         self.drc.on = true;
@@ -1506,31 +1845,52 @@ impl App {
             }
         };
         for pass in 1..=PASSES {
+            let mut added = false;
+            let mut stalled = 0;
             for round in 1..=rounds {
+                self.route_reporter.round(pass, round);
                 let round_started = std::time::Instant::now();
                 self.invalidate_drc();
                 self.refresh_drc();
                 let before = self.drc.rats.len();
+                self.route_reporter.checked(before, self.drc.marks.len());
                 if before == 0 {
                     break;
                 }
-                self.propose();
+                // When no copper was added the default phase would repeat forever.
+                // Try the remaining half-cell offsets within the same round budget.
+                let phase = (crate::propose::grid_phase(&self.board) + stalled) % 4;
+                let result = self.propose_phase(if fast {
+                    crate::propose::Pass::Fast(phase)
+                } else {
+                    crate::propose::Pass::Full(phase)
+                });
                 let Some(proposal) = self.proposal.as_ref() else {
-                    log.push(json!({ "pass": pass, "round": round, "stopped": self.status }));
-                    break;
+                    log.push(json!({ "pass": pass, "round": round, "phase":phase, "stopped": self.status }));
+                    stalled += 1;
+                    if result.is_err() || stalled == 4 {
+                        break;
+                    }
+                    continue;
                 };
                 let (tracks, vias, failed) = (
                     proposal.diff.added_tracks,
                     proposal.diff.added_vias,
                     proposal.failed,
                 );
+                stalled = 0;
                 self.accept_proposal();
+                added = true;
+                self.route_reporter
+                    .step(crate::route_progress::Stage::Check, 0, 0);
                 self.invalidate_drc();
                 self.refresh_drc();
+                self.route_reporter
+                    .checked(self.drc.rats.len(), self.drc.marks.len());
                 log.push(json!({
                     "pass": pass,
                     "round": round,
-                    "added_tracks": tracks,
+                    "phase":phase, "added_tracks": tracks,
                     "added_vias": vias,
                     "failed": failed,
                     "unrouted_before": before,
@@ -1540,6 +1900,11 @@ impl App {
                 if let Some(last) = log.last() {
                     tell(last);
                 }
+            }
+            // A quick trial leaves the expensive final polish to board tidy.
+            // A later pass that added nothing has already had its cleanup.
+            if fast || (pass > 1 && !added) {
+                break;
             }
             // **Once routing is done, the unneeded bends are removed.** The router turns its path on the grid
             // straight into tracks, so a 45° right after a 90°, and steps of less than 0.1mm, are left behind ([`crate::tidy`])
@@ -1593,18 +1958,21 @@ impl App {
                 "items": violation.items.iter().map(ToString::to_string).collect::<Vec<_>>(),
             })
         };
-        let mut by_rule: std::collections::BTreeMap<&str, usize> =
-            std::collections::BTreeMap::new();
-        for violation in report.errors() {
-            *by_rule.entry(violation.constraint).or_default() += 1;
-        }
-        let (most_errors, most_warnings) = if all {
-            (usize::MAX, usize::MAX)
-        } else {
-            (40, 20)
+        // Count every violation, but only format the requested details.
+        let listing = |severity, limit: usize| {
+            let mut counts = BTreeMap::<_, usize>::new();
+            let mut details = Vec::new();
+            for v in report.violations.iter().filter(|v| v.severity == severity) {
+                *counts.entry(v.constraint).or_default() += 1;
+                if all || details.len() < limit {
+                    details.push(describe(v));
+                }
+            }
+            (counts.values().sum::<usize>(), counts, details)
         };
-        let errors: Vec<Value> = report.errors().map(describe).collect();
-        let warnings: Vec<Value> = report.warnings().map(describe).collect();
+        let (errors, by_rule, error_list) = listing(copperweft_rules::Severity::Error, 40);
+        let (warnings, warning_counts, warning_list) =
+            listing(copperweft_rules::Severity::Warning, 20);
         let unrouted: Vec<Value> = self
             .drc
             .rats
@@ -1620,11 +1988,12 @@ impl App {
         json!({
             "unrouted": unrouted.len(),
             "unrouted_pairs": unrouted,
-            "drc_errors": errors.len(),
+            "drc_errors": errors,
             "drc_errors_by_rule": by_rule,
-            "drc_error_list": errors.into_iter().take(most_errors).collect::<Vec<_>>(),
-            "drc_warnings": warnings.len(),
-            "drc_warning_list": warnings.into_iter().take(most_warnings).collect::<Vec<_>>(),
+            "drc_error_list": error_list,
+            "drc_warnings": warnings,
+            "drc_warnings_by_rule": warning_counts,
+            "drc_warning_list": warning_list,
             "fab_blocked_by": crate::board_tools::fab_blockers(&report, !self.board.outline.is_empty()),
             // What the `fab_*` rules were measured against (`board rules` sets them)
             "fab": self.fab_told(),

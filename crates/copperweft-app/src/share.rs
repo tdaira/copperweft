@@ -85,12 +85,26 @@ pub(crate) struct Pen {
 impl Pen {
     /// Takes the pen. If someone else holds it, waits up to `wait`; `None` if it cannot be taken.
     pub(crate) fn take(project: &Path, wait: Duration) -> Option<Pen> {
-        let path = pen_path(project);
+        // Once the AI work area exists the sandboxed CLI can lock the
+        // document there without write access to all its siblings. Wait for
+        // any pre-existing writer before moving to the shared work area.
+        let original = pen_path(project);
+        let work = project.with_file_name("ai-work");
         let started = Instant::now();
         loop {
+            let in_work = work.is_dir();
+            let path = if in_work && !original.exists() {
+                work.join(original.file_name()?)
+            } else {
+                original.clone()
+            };
             match std::fs::create_dir(&path) {
                 Ok(()) => {
                     let pen = Pen { path };
+                    if pen.path == original && work.is_dir() {
+                        drop(pen);
+                        continue;
+                    }
                     let _ = std::fs::write(pen.path.join(BEAT_FILE), b"");
                     return Some(pen);
                 }
@@ -155,6 +169,7 @@ impl crate::App {
             return;
         }
         self.stamp_checked = Some(Instant::now());
+        self.route_snapshot = crate::route_progress::Snapshot::read(&project);
         self.pull(&project);
     }
 
@@ -293,5 +308,17 @@ mod tests {
             .expect("age the beat");
         assert!(Pen::take(&project, Duration::ZERO).is_some());
         let _ = std::fs::remove_dir_all(project.parent().expect("parent"));
+    }
+    #[test]
+    fn creating_the_ai_workspace_does_not_bypass_a_writer() {
+        let project = scratch("workspace");
+        let first = Pen::take(&project, Duration::ZERO).unwrap();
+        let work = project.with_file_name("ai-work");
+        std::fs::create_dir_all(&work).unwrap();
+        assert!(Pen::take(&project, Duration::ZERO).is_none());
+        drop(first);
+        let second = Pen::take(&project, Duration::ZERO).unwrap();
+        assert!(second.path.starts_with(&work));
+        assert!(Pen::take(&project, Duration::ZERO).is_none());
     }
 }

@@ -259,11 +259,15 @@ at.
 
 The bar under the canvas is there on every page.
 
-1. Save the project under a name (the assistant rewrites the saved project),
-   write an instruction and press "Ask the AI" (Ctrl+Enter).
-2. The assistant runs as your local `claude` command (Claude Code) and changes
-   the library, the circuit and the board with the same commands you can type
-   at a terminal: `copperweft-app do …` and `lib …`.
+1. Select Claude Code or GPT-6.3 Astra, write the design instruction and press
+   "Ask the AI" (Cmd+Enter on macOS, Ctrl+Enter elsewhere). Both can work on the
+   schematic and layout of the current project. Save any unnamed edits first.
+   When Astra starts on a blank untitled board the app creates
+   `~/Documents/Copperweft/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
+2. The assistant changes the library, circuit and board with the same commands
+   you can type at a terminal (`copperweft-app do …` and `lib …`). The request
+   includes recent project messages. The model can read the design and library,
+   and tool output can be sent to the selected provider.
 3. While it works, editing is locked. You can look around, zoom and switch
    pages, write the next instruction ("Ask again" queues it), or press "Stop
    the AI". The window reloads the project after each command, so you watch the
@@ -279,6 +283,37 @@ The guide given to the assistant is [docs/AI_DESIGN.md](docs/AI_DESIGN.md)
 the command in `COPPERWEFT_AI_COMMAND`; the request arrives on standard input
 (it says where to read the guide),
 and each line the command prints is shown as a step while it runs.
+
+For a quick layout trial on a dense board, use `board route 1 fast`.
+It groups bus signals by connected devices within role priorities and limits
+negotiation to eight iterations per grid. It saves a draft without polishing.
+For one bounded repair, use `board route local`. It picks a 16 mm square
+containing a cluster of open nets. Only nets entirely inside it are eligible.
+`board route local R8 R9` also tries moving and turning R8 and R9 when all
+their connections are eligible. A rejected repair leaves the project untouched.
+A reduction in opens can carry additional warnings. Check the returned
+`moved`, opens and DRC results. Finish with `board route` or `board tidy`
+and recheck the board before fabrication.
+
+During an AI-run `board route` or `board tidy`, the bar shows the current
+stage, work items examined and the last available unrouted and DRC error
+counts. The bar is for the current iteration only. Retries and cleanup
+restart it. Progress messages in the adjacent `ai-work` folder are temporary.
+The board on the canvas changes when the command saves its result.
+
+Astra uses `codex exec` and your local Codex login. On macOS Copperweft prefers
+the CLI bundled with ChatGPT in /Applications. Otherwise it uses `codex` on PATH.
+The app does not pass OPENAI_API_KEY or CODEX_API_KEY to this command. The
+session runs in the adjacent `ai-work` folder with workspace-write sandboxing.
+Astra shell commands have outbound network access by default, including for
+datasheet downloads and URL imports. This applies to all shell commands in
+the session. For offline work, launch Copperweft with
+`COPPERWEFT_ASTRA_NETWORK=0` and provide files locally. Leaving the variable
+unset or setting it to `1` enables access. Other values disable it.
+The project and its library are added as writable directories. Use a separate
+folder for each design when you want independent libraries and work files.
+The project backup does not include the adjacent library or work files.
+`COPPERWEFT_AI_COMMAND` replaces Claude only.
 
 The default assistant is started with a fixed set of permissions: it may run
 `copperweft-app`, read and write files under the folder the project is in, and

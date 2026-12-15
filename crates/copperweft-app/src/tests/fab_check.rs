@@ -262,6 +262,7 @@ impl Copper {
             pieces,
             holes: drills
                 .iter()
+                .filter(|file| file.plated)
                 .flat_map(|file| file.holes.iter().map(|hole| (hole.at, file.layer_span)))
                 .collect(),
         };
@@ -523,7 +524,7 @@ mod the_fab_check {
         board.netlist = netlist;
 
         let mut app = App::with(board, None, String::new());
-        let report = app.route_all(4);
+        let report = app.route_all(4, false);
         assert_eq!(report["unrouted"], 0, "{report}");
         assert_eq!(report["drc_errors"], 0, "{report}");
         assert!(!app.board.tracks.is_empty(), "{report}");

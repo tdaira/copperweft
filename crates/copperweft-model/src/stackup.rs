@@ -112,7 +112,7 @@ impl Stackup {
     /// 1.6 mm (in steps of 0.005 mm, never thinner than 0.1 mm, so a board with
     /// many layers comes out thicker). The numbers are a
     /// starting point for the fabrication notes, not a controlled-impedance
-    /// design: the program computes nothing from the thicknesses.
+    /// design. Enter the actual stack before sizing conductors.
     pub fn standard(layers: u8) -> Self {
         const COPPER: i64 = 35_000;
         const PREPREG: i64 = 210_000;

@@ -13,6 +13,23 @@ come is stated by the counts from the checks (ERC, DRC, the work left on the boa
 every move the AI makes on the screen and stops it part-way if it does not seem to be going well
 (see "The person is watching" below).
 
+## Starting a new design
+
+Read `status` and `circuit show` first. For an empty project, derive a fresh circuit
+and placement from the request, component data and reference schematics. Use the
+current command list even when the conversation mentions a retired command.
+Reuse individual library parts. Only import an existing design if the user asks.
+
+For a complex board, apply the first verified functional block with `circuit apply`
+and inspect the saved result. Each application replaces the circuit, so carry
+forward every existing part and net. Continue through the remaining blocks,
+`circuit erc` and `schematic layout`. Check power, clocks, reset, control and data connections for each requested interface.
+
+When the user requests routing, continue with the Layout steps below regardless
+of the visible page. If routing fails, keep the saved design, inspect `board check`
+and revise placement or routing based on the reported obstacles. Report any missing
+blocks, open connections, errors, warnings and unconnected pins separately.
+
 ## Rules
 
 1. **Always read the datasheet.** Before using a part, find the manufacturer's datasheet on the
@@ -235,7 +252,8 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board outline <width> <height>` | Board outline: a rectangle. The first one is centred on the origin; a later one keeps the centre of the outline it replaces |
 | `do P board outline <outline.json>` | Board outline of any shape: rounded corners, or a polygon (notches, an L). Returns `components_outside`. File: `guide outline` |
 | `do P board layers` | The stackup: the number of copper layers, the board thickness, each layer |
-| `do P board layers <count>` | Sets the number of copper layers (1-32; a new board has 4). The top and the bottom stay; inner layers are added or removed between them, and what is on the bottom moves with it. Refused while copper or a layer-scoped keepout sits on a layer that would disappear — the reply names the layer. Set it before placing zones |
+| `do P board stackup <file.json>` | Set the current stack in top-to-bottom order. For two layers use e.g. `{"copper":["35um","35um"],"dielectrics":["1.53mm"],"finish":"enig"}`. Use one dielectric between adjacent copper layers. Optional `epsilon_r` gives their relative permittivities in the same order. |
+| `do P board layers <count>` | Sets the number of copper layers (1-32; a new board has 4). The top and the bottom stay; inner layers are added or removed between them, and what is on the bottom moves with it. Refused while copper or a layer-scoped keepout sits on a layer that would disappear — the reply names the layer. The finish and surviving copper thicknesses are retained. Custom dielectric gaps are kept from both faces inward, with new gaps filled from the standard stack. Check the resulting stack before calculating impedance. Set it before placing zones |
 | `do P board rules <rules.json>` | Design rules |
 | `do P board place <placement.json>` | Places components. Returns overlaps and components outside the outline (whatever its shape), and `followed_copper`: the tracks and vias that are kept (placed by name, locked, the person's) and were reshaped to reach the pads where they now are |
 | `do P board placement` | The current positions (in the form `place` accepts) |
@@ -253,16 +271,22 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board lock <name>…` / `board unlock <name>…` | Locks or unlocks by name: `track#N`, `via#N`, `zone#N`, `net:<net>` (all of a net's tracks and vias), or a reference designator. **Locked tracks and vias survive `board unroute`** and follow a component that `board place` moves; a locked zone is neither removed nor replaced by a new plane |
 | `do P board connect <pin> <pin> [width]` | Joins two pins by name (on the top layer; the width is the rules' track width if not written. The router does not touch the result) |
 | `do P board route [rounds]` | Autoroutes what is left, then tidies, up to four times over (`rounds`: how many routing attempts each time, 8 if not written). Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
+| `do P board route [rounds] fast [refs...]` | Trial routing, 2 rounds by default, 8 negotiation iterations per grid, one pass, no final tidy. Respects role priorities and groups bus nets connecting the same devices. If given refs, first try one local repair with those parts allowed to move, then route the rest globally. A trial can still have open nets and DRC errors. |
+| `do P board route channels` | For a placed, unrouted, rectangular top-side assembly with 4+ layers and no keepouts. Uses through vias and can cut planes. Review fabrication constraints before use. Saves only with zero opens, DRC errors and fab blockers. |
+| `do P board route local [refs...]` | Try one 16 mm square with a high concentration of open nets. Only whole nets within the window can be rerouted. Fixed placement first. Optional refs also try moving and turning just those parts if all their nets participate. Excludes planes, manual and RF nets and nets with protected copper. Checks the entire board after refill. Rejects new DRC errors and additional opens on any net. Warnings may increase if opens decrease. Review `window`, `nets`, `trials`, `moved` and `accepted`. An unsuccessful local repair does not save. |
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
 | `do P board unroute [net…]` | Discards the autorouted tracks (the person's tracks, the antenna and tracks placed by name remain). If nets are given, only those nets' tracks |
 | `do P board copper <net>` | Lists that net's tracks and vias (name `track#N` / `via#N`, layer, points, `by`: `auto` = autorouted / `named` = placed by name / `human` = the person) |
+| `do P board impedance <layer> <width> <gap>` | Read-only estimate in ohms with suggested widths for 90 and 100 Ω pairs. Assumes adjacent reference planes and surface microstrip or symmetric stripline. Symmetric inner pairs use a quasi-static boundary element estimate with rectangular copper and uniform dielectric. With copper thickness t and one dielectric thickness h, this requires t ≤ h, gap ≥ t/2 and width from t/4 to min(16t, 4h). A null width means the target is outside that interval. Use a field solver for other geometries and confirm the finished dimensions with the fabricator. |
+| `do P board signal <radius> <net>…` | Read-only planar totals and spread, sections without continuous adjacent filled ground under their centreline, and layer changes without a nearby ground via covering the full drill span. For example `board signal 1 DATA_P DATA_N`. Review antipads and unfilled zones. Branched totals and via stubs need separate timing analysis. |
+| `do P board fanout <file.json>` | Add locked SMD escapes and tracks together. Example `{"escapes":[{"pin":"U1.A1","via":["1mm","2mm"]}],"tracks":[{"net":"GND","layer":2,"points":[["1mm","2mm"],["3mm","2mm"]]}]}`. Optional `bends` before the via uses the same point format. Uses board rules. Run `board check --all` afterward. |
 | `do P board via <x> <y> <net>` | Places one through via at that position (the router does not touch it) |
 | `do P board track <net> <layer> <width> <x1> <y1> <x2> <y2> [<x> <y>…]` | Draws one track through those points (the router does not touch it) |
 | `do P board remove <track#N｜via#N>…` | Deletes tracks and vias by name (the names `board check` and `board copper` use. What the person drew is not deleted) |
 | `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_track_width` and `fab_clearance` are copper below the fab's own minimum, whatever the rules allow, and stop `fab`; `fab` holds the fabrication limits in force (`min_track_width`, `min_clearance` and the rest, as `board rules` sets them). `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
 | `do P board png <out.png> [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board |
 | `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
-| `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout, board-edge (`edge_clearance`) or fab-minimum (`fab_track_width`, `fab_clearance`) violation remains.** Unrouted nets do not stop it; the reply counts them |
+| `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout, board-edge (`edge_clearance`) or manufacturing violation in `fab_blocked_by` remains.** Unrouted nets do not stop it; the reply counts them |
 
 `board check` also reports as an error (`edge_clearance`) copper that is closer to the edge of the
 board than the fabrication limit (`fab.min_edge_clearance`). When you place tracks and vias by
@@ -276,6 +300,48 @@ name, take the distance from the edge into account as well.
            "min_drill": "0.2mm", "min_annular_ring": "0.125mm",
            "min_edge_clearance": "0.2mm", "min_hole_to_hole": "0.5mm" } }
 ```
+
+For current sizing, add `"loads":{"VDD":{"milliamps":1200,"rise_c":10}}` to the rules.
+This replaces the load map. Omit it to retain loads, or use an empty object to clear them.
+Use actual circuit requirements. The IPC-2221 estimate uses the largest required width across
+permitted copper layers for the router and DRC, including short escapes. Recheck after changing
+the stack. It models one trace carrying the full load. Verify via capacity, voltage drop, planes
+and temperature separately.
+
+Open drills must clear SMD copper (`via_in_pad`) and mask apertures (`via_to_mask`)
+even on the same net. Both errors stop fabrication export. The default
+`fab.min_via_to_mask` is 0.05 mm measured from drill edge to opening. The opening
+uses the pad's mask expansion or 0.05 mm by default. Confirm limits with the fabricator.
+Report blocked pads. Never silently change the process or reduce clearance to finish a design.
+Only if the user explicitly selects filled and copper-capped vias, set
+`{"fab":{"filled_capped_vias":true}}` with `board rules` before routing.
+This applies to all vias, is shown by `status`, and adds `copperweft-via-process.txt`
+to the fabrication package. Confirm that the order includes this process.
+Tenting or ENIG alone does not qualify.
+
+For older profiles explicitly set `fab.min_via_to_track` (drill edge to foreign trace)
+and `fab.enig_up_to` (round SMD diameter threshold). Missing fields in legacy profiles
+default to zero. The bundled JLCPCB profile uses 0.20 and 0.25 mm respectively.
+The ENIG check conservatively includes all circular SMD pads. Verify the actual board house
+options. `hole_size`, `annular_width`, `hole_to_hole`, `via_to_track` and `fab_finish` stop export.
+Use `"auto_via_spans":[[1,2],[2,3]]` inside `fab` only for approved drill pairs.
+The grid reserves the full via barrel and shortens matching transitions. Other transitions
+and automatic plane drops use through drills.
+
+**Coupled routes and tuning** use the same file as `board fanout`. Layer numbers start at one.
+Use the Auto panel to preview before accepting. These edits are checked together after refill.
+New errors or extra opens reject the entire edit.
+
+- `"pairs":[{"nets":["DP","DM"],"layer":1,"width":"0.2mm","gap":"0.3mm","tolerance":"0.01mm"}]`
+  launches a straight pair between two pads per net. For an explicit section supply
+  `"spine":[["0mm","0mm"],["8mm","0mm"],["12mm","4mm"]]` in the pair.
+  The first net runs to the left of the directed centreline. Connect explicit section ends
+  separately. The optional tolerance requests length matching. Route pairs before ordinary nets.
+- Set `target_length` on a new polyline or use `"tune":{"track#42":"12mm"}` for an unlocked
+  autorouted section. A 45° meander on the longest straight adds the missing length and the
+  edited track is locked. Targets count only that track. A blocked correction can be refused.
+- `"vias":[{"net":"GND","at":["1mm","2mm"],"span":[2,3]}]` adds a buried via.
+  Set `to_layer` on an SMD escape for a blind via. Verify the proposed process with the fab.
 
 Set `fine_pitch` when there is an IC with a pitch below 0.5mm (it tightens the per-role clearances
 to values that let tracks escape from the pins). Values not written stay as they are; `"fine_pitch": false` goes back to the ordinary clearances, and the reply's `fine_pitch` says which are in force.
@@ -355,7 +421,15 @@ the circuit** (see "Going back and forth between schematic and layout" above).
 3. `board spread` → `board antenna` (if needed) → `board zone` (the planes) → `board zone add`
    (a pour or an island, if the circuit calls for one) → `board tie` (if two nets are joined on purpose)
 4. `board connect` the tracks whose path carries meaning (RF tracks and the like)
-5. `board route`. If nets remain unrouted, look at where it is congested with
+5. For dense boards or BGAs, start with `board route 1 fast` and inspect the result.
+   Try `board route local` for residual clusters. Stop repeating it when no change
+   is accepted. To test placement too, use e.g. `board route local R8 R9`.
+   When exploring placement, specify only parts whose position and orientation are free
+   **before routing them**. Keep connectors, mechanical features, crystals, decoupling,
+   RF and other layout-critical parts fixed. Placement trials stay inside one window.
+   Grouping a bus does not guarantee length matching or differential impedance.
+   Finish with `board route` for remaining connections or `board tidy` if already routed,
+   then `board check`. If nets remain unrouted, look at where it is congested with
    `board png --around`, fix the positions and route again. **The autorouted tracks that
    `board place` discards are only those of the nets that have a pin of a moved component**
    (`moved` and `dropped_tracks` in the reply). The tracks of the other nets remain, so check

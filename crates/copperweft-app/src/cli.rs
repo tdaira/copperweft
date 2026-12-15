@@ -26,9 +26,9 @@ use crate::design::Page;
 
 /// The commands under `do <project> board`. **The one list**: the usage of `do`
 /// and of `board` both say it.
-const BOARD_COMMANDS: &str = "board commands: outline / layers / rules / place / placement / autoplace / spread / \
+const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
-     ties / lock / unlock / connect / route / unroute / via / track / remove / copper / \
+     ties / lock / unlock / connect / route / unroute / signal / impedance / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
@@ -71,7 +71,7 @@ fn open_library(root: &Path) -> Result<Library, Vec<String>> {
     Library::open(root).map_err(|why| vec![format!("library {}: {why}", root.display())])
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, Vec<String>> {
+pub(crate) fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, Vec<String>> {
     let text = std::fs::read_to_string(path).map_err(|why| vec![format!("{path}: {why}")])?;
     serde_json::from_str(&text).map_err(|why| vec![format!("{path}: {why}")])
 }
@@ -496,13 +496,28 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             if app.path.as_ref().is_none_or(|path| !path.exists()) {
                 save(&mut app)?;
             }
-            app.ai.instruction = (*instruction).to_owned();
+            // Legacy terminal syntax stays out of the window's prompt field.
+            use crate::ai::Provider;
+            let text = instruction.trim();
+            let (command, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+            if command == "/astra" {
+                app.ai.provider = Provider::Astra;
+                app.ai.instruction = rest.trim().to_owned();
+            } else {
+                app.ai.instruction = text.to_owned();
+            }
             app.ai_start();
             if !app.ai.is_running() {
                 return fail(app.status);
             }
             app.ai_wait();
             let last = app.workflow.log.last();
+            if app.ai.provider == Provider::Astra
+                && let Some(entry) = last
+                && entry.who == "tool"
+            {
+                return fail(entry.english());
+            }
             Ok(json!({
                 "page": app.workflow.page.key(),
                 "who": last.map(|entry| entry.who.clone()),
@@ -576,6 +591,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         ["layers"] => {
             return Ok(json!({
                 "layers": app.board.stackup.copper_count(),
+                "finish":app.board.stackup.finish,
                 "thickness": app.board.stackup.total_thickness().to_string(),
                 "copper": app
                     .board
@@ -595,6 +611,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                     .map(|layer| json!({
                         "name": layer.name,
                         "thickness": layer.thickness.to_string(),
+                        "epsilon_r": layer.epsilon_r,
                     }))
                     .collect::<Vec<_>>(),
             }));
@@ -605,10 +622,11 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                 .map_err(|_| vec![format!("`{count}` is not a number of layers")])?;
             app.set_layer_count(count).map_err(|why| why.lines())?
         }
-        ["rules", path] => {
-            let spec: crate::layout::RulesSpec = read_json(path)?;
-            app.set_rules(&spec)
+        ["stackup", path] => {
+            let spec: crate::layout::StackSpec = read_json(path)?;
+            app.set_stack_spec(spec)?
         }
+        ["rules", path] => app.set_rules(&read_json(path)?)?,
         ["place", path] => {
             let spec: crate::layout::PlacementSpec = read_json(path)?;
             app.place_parts(&spec)?
@@ -654,18 +672,62 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             };
             app.connect_pins(from, to, width)?
         }
+        ["route", "channels"] => {
+            app.route_reporter.start(project);
+            app.route_channels()?
+        }
+        ["route", "local", refs @ ..] => {
+            app.route_reporter.start(project);
+            let reply = app.route_local(refs)?;
+            if reply["accepted"] != true {
+                return Ok(reply);
+            }
+            reply
+        }
         ["route", rest @ ..] => {
-            let rounds = match rest {
-                [] => 8,
-                [rounds] => rounds
-                    .parse::<usize>()
-                    .map_err(|why| vec![format!("rounds {rounds}: {why}")])?,
-                _ => return fail("board route [rounds]"),
+            let (budget, fast, movable) = match rest {
+                [] => (None, false, &[][..]),
+                ["fast", refs @ ..] => (None, true, refs),
+                [n, "fast", refs @ ..] => (Some(n), true, refs),
+                [n] => (Some(n), false, &[][..]),
+                _ => return fail("board route [rounds] [fast [refs...]]"),
             };
-            app.route_all(rounds)
+            let rounds = budget
+                .map(|n| {
+                    n.parse::<usize>()
+                        .map_err(|why| vec![format!("rounds {n}: {why}")])
+                })
+                .transpose()?
+                .unwrap_or(if fast { 2 } else { 8 });
+            app.route_reporter.start(project);
+            if movable.is_empty() {
+                app.route_all(rounds, fast)
+            } else {
+                app.route_with_placement(rounds, movable)?
+            }
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
+        ["signal", radius, names @ ..] => return app.signal_report(names, length(radius)?),
+        ["impedance", layer, width, gap] => {
+            return crate::signal::impedance(
+                &app.board.stackup,
+                layer
+                    .parse()
+                    .map_err(|_| vec!["invalid layer".to_owned()])?,
+                length(width)?,
+                length(gap)?,
+            );
+        }
+        ["fanout", path] => {
+            let set = app.fanout_changes(read_json(path)?)?;
+            let diff = copperweft_edit::diff(&app.board, &set);
+            app.editor
+                .apply_changes(&mut app.board, &set)
+                .map_err(|why| vec![why.to_string()])?;
+            app.refill_zones();
+            json!({"vias": diff.added_vias, "tracks": diff.added_tracks,"changes":set.len()})
+        }
         ["via", x, y, net] => {
             app.add_via(copperweft_geom::Point::new(length(x)?, length(y)?), net)?
         }
@@ -687,7 +749,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["remove", names @ ..] if !names.is_empty() => app.remove_copper(names)?,
         ["copper", net] => return app.copper_of(net),
-        ["tidy"] => app.tidy_routing(),
+        ["tidy"] => {
+            app.route_reporter.start(project);
+            app.tidy_routing()
+        }
         ["check"] | ["check", "--all"] => {
             let mut report = app.board_check_listing(words.len() == 2);
             if let Some(map) = report.as_object_mut() {
@@ -860,6 +925,7 @@ fn status(app: &mut App) -> Value {
         "vias": app.board.vias.len(),
         "zones": app.board.zones.len(),
         "has_outline": !app.board.outline.is_empty(),
+        "filled_capped_vias":app.rules.fab.filled_capped_vias,
     })
 }
 

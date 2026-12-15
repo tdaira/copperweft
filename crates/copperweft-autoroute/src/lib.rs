@@ -304,7 +304,17 @@ impl AutoRouter {
     }
 
     /// Routes the nets. **Does not modify the board; returns a proposal.**
-    pub fn route(mut self, nets: &[NetToRoute]) -> AutoRouteReport {
+    pub fn route(self, nets: &[NetToRoute]) -> AutoRouteReport {
+        self.route_with_progress(nets, |_, _| {})
+    }
+
+    /// As in [Self::route], reporting the iteration and the number of net
+    /// slots already examined in this iteration. The order may rotate.
+    pub fn route_with_progress(
+        mut self,
+        nets: &[NetToRoute],
+        mut progress: impl FnMut(usize, usize),
+    ) -> AutoRouteReport {
         let mut report = AutoRouteReport::default();
 
         // Open each terminal's pad for its own net only.
@@ -404,6 +414,7 @@ impl AutoRouter {
             // The shift is determined by the iteration number alone, so the result is reproducible.
             let count = plans.len().max(1);
             for step in 0..plans.len() {
+                progress(iteration, step);
                 let index = (step + iteration) % count;
                 let Some(plan) = &plans[index] else { continue };
                 // **A net that could not be reached once will never be reached.**
@@ -777,7 +788,7 @@ impl AutoRouter {
     /// Turns the sequence of cells into the shape of tracks and vias.
     fn finish(&self, net: &NetToRoute, solution: &Solution) -> RoutedNet {
         let mut tracks = Vec::new();
-        let mut vias = Vec::new();
+        let mut vias: Vec<ProposedVia> = Vec::new();
         // The points that connect a terminal's cell to the real coordinates of the pad.
         // **Ending at a point rounded to the grid makes a track that does not reach the pad.**
         let tail_at = |node: usize| -> Option<Vec<Point>> {
@@ -805,11 +816,18 @@ impl AutoRouter {
                     } else {
                         run.clear();
                     }
-                    vias.push(ProposedVia {
-                        at,
-                        from: layer,
-                        to: node_layer,
-                    });
+                    // All branches at this site share one barrel. Report the full span
+                    // so the board can decide whether a blind via is permitted.
+                    if let Some(via) = vias.iter_mut().find(|v| v.at == at) {
+                        via.from = via.from.min(layer).min(node_layer);
+                        via.to = via.to.max(layer).max(node_layer);
+                    } else {
+                        vias.push(ProposedVia {
+                            at,
+                            from: layer.min(node_layer),
+                            to: layer.max(node_layer),
+                        });
+                    }
                     layer = node_layer;
                     run.push(at);
                     continue;
@@ -967,7 +985,10 @@ mod tests {
             ],
             mm("0.1").unwrap(),
         )];
-        let report = AutoRouter::new(two_layer_grid(), RouteCost::default()).route(&request);
+        let mut events = Vec::new();
+        let report = AutoRouter::new(two_layer_grid(), RouteCost::default())
+            .route_with_progress(&request, |iteration, slot| events.push((iteration, slot)));
+        assert_eq!(events.first(), Some(&(1, 0)));
         assert!(report.failed.is_empty(), "{:?}", report.failed);
         assert_eq!(report.routed.len(), 1);
         assert_eq!(report.via_count(), 0, "same layer, so no via is needed");
@@ -1001,6 +1022,35 @@ mod tests {
         let via = report.routed[0].vias[0];
         assert_eq!(via.from, CopperLayer(0));
         assert_eq!(via.to, CopperLayer(3));
+    }
+
+    #[test]
+    fn repeated_layer_changes_share_one_barrel_per_net_and_site() {
+        let grid = RouteGrid::covering(
+            Aabb::from_corners(p("0", "0"), p("2", "2")),
+            mm("0.25").unwrap(),
+            (0..4)
+                .map(|i| LayerPlan::new(CopperLayer(i), Preferred::Horizontal))
+                .collect(),
+        )
+        .unwrap();
+        let cell = |layer| grid.node(2, 2, layer).unwrap();
+        let at = grid.position(cell(0));
+        let solution = Solution {
+            paths: vec![vec![cell(2), cell(1), cell(0)], vec![cell(3), cell(1)]],
+            occupied: vec![],
+            anchors: vec![],
+        };
+        let net = NetToRoute::new(nets(1)[0], vec![], mm("0.1").unwrap());
+        let result = AutoRouter::new(grid, RouteCost::default()).finish(&net, &solution);
+        assert_eq!(
+            result.vias,
+            [ProposedVia {
+                at,
+                from: CopperLayer(0),
+                to: CopperLayer(3)
+            }]
+        );
     }
 
     #[test]
