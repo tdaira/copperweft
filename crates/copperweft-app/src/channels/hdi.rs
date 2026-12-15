@@ -3,6 +3,8 @@
 use super::{
     App, Author, CopperLayer, NetId, Nm, Point, Provenance, Result, Track, Via, code, mark,
 };
+use copperweft_model::Net;
+use copperweft_rules::{ItemContext, ItemKind, ResolvedNetClass, RuleSet, Severity};
 use serde_json::Value;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
@@ -54,6 +56,85 @@ impl Jump {
         base + usize::from(!self.small)
     }
 }
+struct LayerRoutes {
+    tracks: bool,
+    jumps: Vec<Jump>,
+}
+
+// Geometry selects a clearance mask. Net and layer rules determine whether
+// a track or drill may use that mask. Warning-only preferences remain soft.
+fn layer_routes(
+    rules: &RuleSet,
+    net: &Net,
+    class: &ResolvedNetClass,
+    n: usize,
+) -> Vec<LayerRoutes> {
+    let count = layer(n).0;
+    let item = |z: usize, kind| ItemContext {
+        layer: Some(layer(z).to_string()),
+        ..ItemContext::default()
+            .with_net(&net.name)
+            .with_role(net.role)
+            .with_kind(kind)
+    };
+    let mut routes: Vec<_> = (0..n)
+        .map(|z| {
+            let tracks = match rules.disallowed(&item(z, ItemKind::Track), Some(layer(z)), count) {
+                Some(rule) => rule.severity != Severity::Error,
+                None => class.permits_layer(layer(z)),
+            };
+            LayerRoutes {
+                tracks,
+                jumps: Vec::new(),
+            }
+        })
+        .collect();
+    for a in 0..n {
+        for b in a + 1..n {
+            if !routes[a].tracks || !routes[b].tracks {
+                continue;
+            }
+            let pair = [layer(a).0 + 1, layer(b).0 + 1];
+            let (lo, hi) = if rules.fab.auto_via_spans.contains(&pair) {
+                (a, b)
+            } else {
+                (0, n - 1)
+            };
+            let via = item(lo, ItemKind::Via);
+            if rules
+                .disallowed(&via, Some(layer(lo)), count)
+                .is_some_and(|r| r.severity == Severity::Error)
+            {
+                continue;
+            }
+            // HDI has two fixed masks. Fall back to a regular drill when
+            // the requested microvia cannot fit the smaller one.
+            let small =
+                rules.routing_microvia(net, [layer(lo), layer(hi)], count, (um(300), um(100)))
+                    == Some((um(300), um(100)));
+            if !small
+                && rules
+                    .bounds_for("via_diameter", &via, Some(layer(lo)), count)
+                    .is_some_and(|b| !b.value.contains(um(400)))
+            {
+                continue;
+            }
+            routes[a].jumps.push(Jump {
+                lo,
+                hi,
+                small,
+                to: b,
+            });
+            routes[b].jumps.push(Jump {
+                lo,
+                hi,
+                small,
+                to: a,
+            });
+        }
+    }
+    routes
+}
 struct Map {
     w: usize,
     plane: usize,
@@ -69,7 +150,7 @@ struct Map {
     prev: Vec<u32>,
     goal: Vec<bool>,
     touched: Vec<usize>,
-    jumps: Vec<Vec<Jump>>,
+    routes: BTreeMap<u16, Vec<LayerRoutes>>,
 }
 fn free(v: u16, id: u16) -> bool {
     v == 0 || v == id
@@ -101,6 +182,27 @@ fn stencils(w: usize) -> Vec<Vec<(isize, usize)>> {
         .collect()
 }
 impl Map {
+    fn new(w: usize, plane: usize, n: usize, origin: Point) -> Self {
+        let size = n * plane;
+        Self {
+            w,
+            plane,
+            origin,
+            layers: n,
+            busy: vec![[0; 12]; size],
+            history: vec![0; size],
+            price: 0,
+            pattern: stencils(w),
+            blocked: vec![[0; 12]; size],
+            holes: vec![[false; 2]; plane],
+            dist: vec![u32::MAX; size],
+            prev: vec![0; size],
+            goal: vec![false; size],
+            touched: vec![],
+            routes: BTreeMap::new(),
+        }
+    }
+
     fn apply(&mut self, d: &Drawing, add: bool) {
         let delta = if add { 1 } else { u16::MAX };
         for &(i, t) in &d.cells {
@@ -213,8 +315,12 @@ impl Map {
             let b = (i % n / w).abs_diff(target % n / w);
             u32::try_from(20 * a.max(b) + 9 * a.min(b)).unwrap()
         };
+        let routes = &self.routes[&id];
         for &i in src {
-            if free(self.blocked[i][k], id) && (self.busy[i][k] == 0 || self.price < HARD) {
+            if routes[i / n].tracks
+                && free(self.blocked[i][k], id)
+                && (self.busy[i][k] == 0 || self.price < HARD)
+            {
                 self.dist[i] = 0;
                 self.prev[i] = u32::try_from(i).unwrap();
                 self.touched.push(i);
@@ -290,12 +396,11 @@ impl Map {
             }
             if recent.is_some_and(|c| {
                 (c % w).abs_diff(i % w).pow(2) + (c / w).abs_diff(i / w).pow(2) < 100
-            }) || k == 3
-                || (prev != i && prev / n != l)
+            }) || (prev != i && prev / n != l)
             {
                 continue;
             }
-            for &j in &self.jumps[l] {
+            for &j in &routes[l].jumps {
                 let t = j.to;
                 let b = t * n + pos;
                 let price = if j.small {
@@ -307,7 +412,10 @@ impl Map {
                 };
                 let size = usize::from(!j.small);
                 let typ = j.mask(k);
-                if !self.holes[pos][size]
+                // Both trace ends must fit even when the via is narrower.
+                if free(self.blocked[i][k], id)
+                    && free(self.blocked[b][k], id)
+                    && !self.holes[pos][size]
                     && (j.lo..=j.hi).all(|z| free(self.blocked[z * n + pos][typ], id))
                 {
                     let tax = (j.lo..=j.hi)
@@ -378,7 +486,8 @@ impl Map {
             }
             if let Some(b) = next.filter(|_| jump) {
                 let other = b / self.plane;
-                let j = self.jumps[z]
+                let j = self.routes[&id][z]
+                    .jumps
                     .iter()
                     .find(|j| j.to == other)
                     .copied()
@@ -446,48 +555,7 @@ impl App {
             return Err(vec!["HDI grid size out of range".into()]);
         }
         let plane = w * h;
-        let size = n * plane;
-        let mut jumps = vec![Vec::new(); n];
-        for a in 0..n {
-            for b in a + 1..n {
-                let pair = [layer(a).0 + 1, layer(b).0 + 1];
-                let small = fab.blind_microvia_drill(pair, layer(n).0) == Some(um(100));
-                let (lo, hi) = if fab.auto_via_spans.contains(&pair) {
-                    (a, b)
-                } else {
-                    (0, n - 1)
-                };
-                jumps[a].push(Jump {
-                    lo,
-                    hi,
-                    small,
-                    to: b,
-                });
-                jumps[b].push(Jump {
-                    lo,
-                    hi,
-                    small,
-                    to: a,
-                });
-            }
-        }
-        let mut m = Map {
-            w,
-            plane,
-            origin: area.min(),
-            layers: n,
-            busy: vec![[0; 12]; size],
-            history: vec![0; size],
-            price: 0,
-            pattern: stencils(w),
-            blocked: vec![[0; 12]; size],
-            holes: vec![[false; 2]; plane],
-            dist: vec![u32::MAX; size],
-            prev: vec![0; size],
-            goal: vec![false; size],
-            touched: vec![],
-            jumps,
-        };
+        let mut m = Map::new(w, plane, n, area.min());
         let pads = self.pads_for_channels();
         let mut by_net: BTreeMap<u16, Vec<usize>> = BTreeMap::new();
         let mut kinds = BTreeMap::new();
@@ -518,6 +586,9 @@ impl App {
                 if matches!(code(id), 0 | WALL) {
                     return Err(vec!["HDI net id out of range".into()]);
                 }
+                m.routes
+                    .entry(code(id))
+                    .or_insert_with(|| layer_routes(&rules, net, &class, n));
                 kinds.insert(code(id), kind);
                 by_net.entry(code(id)).or_default().push(i);
             }
@@ -626,7 +697,8 @@ impl App {
             if let Some(net) = p.net {
                 let id = code(net);
                 let k = kinds[&id];
-                if (k == 4 || k == 1 && !group.iter().any(|&v| free(m.blocked[v][k], id)))
+                if m.routes[&id][0].tracks
+                    && (k == 4 || k == 1 && !group.iter().any(|&v| free(m.blocked[v][k], id)))
                     && p.dx.min(p.dy) <= um(150)
                     && p.radius == Nm::ZERO
                 {
@@ -775,6 +847,61 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Force a single transition. Both pads accept a via, but a wide
+    // track can independently be blocked at either end.
+    fn jump_fixture(allowed: Option<Vec<CopperLayer>>) -> (Map, Job, usize, usize) {
+        let mut rules = RuleSet::new();
+        rules.fab.auto_via_spans = vec![[1, 2]];
+        rules.fab.microvia_drill = Some(um(100));
+        rules.fab.min_annular_ring = um(100);
+        let mut class = rules
+            .net_classes
+            .resolve(copperweft_rules::DEFAULT_CLASS)
+            .unwrap();
+        class.allowed_layers = allowed;
+        let mut m = Map::new(32, 32 * 32, 4, Point::ORIGIN);
+        m.routes
+            .insert(1, layer_routes(&rules, &Net::new("N"), &class, 4));
+        m.blocked.fill([WALL; 12]);
+        let a = 16 * 32 + 16;
+        let b = a + m.plane;
+        m.blocked[a] = [0; 12];
+        m.blocked[b] = [0; 12];
+        m.price = HARD;
+        (
+            m,
+            Job {
+                a: 0,
+                b: 1,
+                id: 1,
+                kind: 4,
+                len: 0,
+            },
+            a,
+            b,
+        )
+    }
+
+    #[test]
+    fn wide_trace_must_fit_both_ends_of_a_jump() {
+        let (mut m, job, a, b) = jump_fixture(None);
+        assert!(m.search(&[a], &[b], job, b).is_some());
+        for blocked in [b, a] {
+            m.blocked[blocked][job.kind] = 2;
+            assert!(m.search(&[a], &[b], job, b).is_none());
+            m.blocked[blocked][job.kind] = 0;
+        }
+    }
+
+    #[test]
+    fn quarter_mm_trace_can_change_layer_unless_restricted() {
+        let (mut m, mut job, a, b) = jump_fixture(None);
+        job.kind = 3;
+        assert!(m.search(&[a], &[b], job, b).is_some());
+        let (mut m, _, a, b) = jump_fixture(Some(vec![CopperLayer::TOP]));
+        assert!(m.search(&[a], &[b], job, b).is_none());
+    }
 
     #[test]
     fn clearance_masks_are_symmetric_and_enforce_drill_spacing() {

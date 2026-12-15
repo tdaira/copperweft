@@ -335,14 +335,20 @@ ripping up conflicting nets. The last pass enforces hard obstacles. It routes
 ground as traces and does not pour planes or tune delay, impedance or length.
 Its masks assume the study's 0.40/0.20 mm vias, optional 0.30/0.10 mm outer
 microvias, 0.30 mm hole separation, and short 0.10 mm power escapes.
+The HDI router checks trace clearance at both ends of a via. A 0.25 mm trace
+can change layers when its net permits it. Layer restrictions with error
+severity are enforced, while warning-only preferences can still produce warnings.
 Only use it on compatible profiles. Check the saved result for opens, DRC
 errors, warnings and fabrication blockers. An exit status alone is insufficient.
 
 For an explicitly specified HDI process, `fab.microvia_drill` selects an exact drill for
 approved outer-to-adjacent blind pairs only. For example, on four layers use
 `{"fab":{"auto_via_spans":[[1,2],[3,4]],"microvia_drill":"0.10mm"}}`.
-The land is this drill plus twice the positive minimum annular ring. Both dimensions must
-fit the ordinary via reservation, otherwise the ordinary dimensions are kept.
+The minimum land is the drill plus twice the positive minimum annular ring.
+The router also applies matching `via_diameter` limits on the first layer of
+the span. It keeps the ordinary via if the microvia cannot meet those limits
+within the reserved dimensions. HDI skips transitions when neither fixed
+mask fits the diameter rules.
 Zero disables the special drill. Other drill types still use the ordinary minimum.
 This models geometry only. Confirm the actual build-up and laser process with the fabricator.
 

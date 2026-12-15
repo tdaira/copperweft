@@ -855,7 +855,7 @@ fn route_group(
             .iter()
             .find(|spec| spec.id == routed.net)
             .expect("routed net belongs to this group");
-        let (diameter, drill) = spec.via;
+        let (_, drill) = spec.via;
         let start = drills.len();
         for via in &routed.vias {
             if let Some(&(at, d)) = drills
@@ -914,15 +914,15 @@ fn route_group(
             {
                 (from, to) = (CopperLayer::TOP, bottom);
             }
-            // The grid and drill spacing checks reserved the ordinary via.
-            // Only shrink it, preserving at least the configured annular ring.
-            let fab = &ctx.rules.fab;
-            let (diameter, drill) = fab
-                .blind_microvia_drill([from.0 + 1, to.0 + 1], bottom.0 + 1)
-                .filter(|&d| d <= drill && fab.min_annular_ring > Nm::ZERO)
-                .map(|d| (d + fab.min_annular_ring * 2, d))
-                .filter(|&(land, _)| land <= diameter)
-                .unwrap_or((diameter, drill));
+            let (diameter, drill) = ctx
+                .board
+                .netlist
+                .get(routed.net)
+                .and_then(|net| {
+                    ctx.rules
+                        .routing_microvia(net, [from, to], bottom.0 + 1, spec.via)
+                })
+                .unwrap_or(spec.via);
             copper.push(Copper {
                 kind: Kind::Via(via.at, drill),
                 layers: span(from, to),
