@@ -298,6 +298,28 @@ impl RuleSet {
         }
     }
 
+    /// Keep explicit via rules ahead of the HDI process. The ordinary net
+    /// class land is for conventional drills, not an approved microvia.
+    pub fn microvia_land_bounds(
+        &self,
+        item: &ItemContext,
+        layer: Option<CopperLayer>,
+        layer_count: u8,
+        drill: Nm,
+    ) -> Resolved<Bounds> {
+        let context = EvalContext::single(item.clone());
+        if let Some((rule, bounds)) =
+            self.first_matching("via_diameter", &context, layer, layer_count)
+        {
+            return Resolved::from_rule(bounds, rule);
+        }
+        Resolved {
+            value: Bounds::min(drill + self.fab.min_annular_ring * 2),
+            source: format!("microvia '{}'", self.fab.name),
+            severity: Severity::Error,
+        }
+    }
+
     /// A constraint on a single object (track width and the like).
     pub fn bounds_for(
         &self,

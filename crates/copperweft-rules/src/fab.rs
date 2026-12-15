@@ -48,6 +48,10 @@ pub struct FabProfile {
     /// One-based drill spans explicitly available for automatic layer changes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub auto_via_spans: Vec<[u8; 2]>,
+    /// Exact drill for approved blind transitions between adjacent layers.
+    /// Other holes retain the ordinary fabrication minimum.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub microvia_drill: Option<Nm>,
 }
 
 fn default_mask_gap() -> Nm {
@@ -55,6 +59,18 @@ fn default_mask_gap() -> Nm {
 }
 
 impl FabProfile {
+    /// One-based, ordered layer pair. Only an outer layer and its neighbour
+    /// qualify. Two-layer boards, buried and through holes are excluded.
+    pub fn blind_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
+        if count < 3
+            || !(pair == [1, 2] || pair == [count - 1, count])
+            || !self.auto_via_spans.contains(&pair)
+        {
+            return None;
+        }
+        self.microvia_drill.filter(|d| *d > Nm::ZERO)
+    }
+
     /// Minimum centre distance between two drills, regardless of net or via fill.
     pub fn drill_spacing(&self, a: Nm, b: Nm) -> Nm {
         (a + b) / 2 + self.min_hole_to_hole
@@ -82,6 +98,7 @@ impl FabProfile {
             filled_capped_vias: false,
             enig_up_to: Nm::new(250_000),
             auto_via_spans: Vec::new(),
+            microvia_drill: None,
         }
     }
 }

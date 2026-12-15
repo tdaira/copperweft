@@ -10,6 +10,7 @@ use std::{
     collections::{BTreeMap, BinaryHeap},
 };
 
+mod hdi;
 type Result<T> = std::result::Result<T, Vec<String>>;
 
 const STEP: i64 = 25_000;
@@ -264,30 +265,49 @@ struct Edge {
     rank: usize,
 }
 
+// Prim's algorithm. Keep each pending pin's best parent and update it
+// only against the newest pin. This takes quadratic time and linear space.
+// The second key breaks ties between parents. Equal edges to different
+// pending pins retain their current order.
+fn spanning_tree<T: Copy, K: Ord>(pins: &[T], key: impl Fn(T, T) -> K) -> Vec<(T, T)> {
+    let Some((&root, rest)) = pins.split_first() else {
+        return Vec::new();
+    };
+    let mut pending: Vec<_> = rest
+        .iter()
+        .map(|&pin| (pin, root, key(root, pin)))
+        .collect();
+    let mut edges = Vec::with_capacity(rest.len());
+    while let Some((index, _)) = pending.iter().enumerate().min_by_key(|(_, entry)| &entry.2) {
+        let (child, parent, _) = pending.swap_remove(index);
+        edges.push((parent, child));
+        for (pin, best, cost) in &mut pending {
+            let candidate = key(child, *pin);
+            if candidate < *cost {
+                *best = child;
+                *cost = candidate;
+            }
+        }
+    }
+    edges
+}
+
 fn tree(ports: &[Port], planes: &BTreeMap<NetId, CopperLayer>) -> Vec<Edge> {
     let mut groups: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for p in ports {
         groups.entry(p.net).or_default().push(*p);
     }
     let mut edges = Vec::new();
-    for (net, mut pins) in groups {
+    for (net, pins) in groups {
         if planes.contains_key(&net) {
             continue;
         }
-        let mut tree = vec![pins.remove(0)];
-        while !pins.is_empty() {
-            let (_, i, b) = tree
-                .iter()
-                .flat_map(|p| {
-                    pins.iter()
-                        .enumerate()
-                        .map(move |(i, q)| (p.via.distance_sq(q.via), i, p.via))
-                })
-                .min()
-                .unwrap();
-            let a = pins.swap_remove(i);
-            edges.push(Edge { a, b, rank: 0 });
-            tree.push(a);
+        for (parent, a) in spanning_tree(&pins, |p, q| p.via.distance_sq(q.via)) {
+            edges.push(Edge {
+                a,
+                b: parent.via,
+                rank: 0,
+            });
         }
     }
 
@@ -752,6 +772,17 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spanning_tree_breaks_ties_in_order_and_visits_each_pair_once() {
+        let visits = std::cell::Cell::new(0);
+        let edges = spanning_tree(&[0_i32, 2, -2, 3], |a, b| {
+            visits.set(visits.get() + 1);
+            a.abs_diff(b)
+        });
+        assert_eq!(edges, [(0, 2), (2, 3), (0, -2)]);
+        assert_eq!(visits.get(), 6);
+    }
 
     #[test]
     fn array_escape_depends_on_pitch_and_land_clearance() {

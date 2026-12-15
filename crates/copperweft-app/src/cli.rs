@@ -633,6 +633,17 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["placement"] => return Ok(placement(&app)),
         ["autoplace"] => app.place_rest(),
+        ["autoplace", "multi"] => app.multi_place(40_000)?,
+        ["autoplace", "multi", steps] => {
+            let Some(n) = steps
+                .parse::<usize>()
+                .ok()
+                .filter(|n| (1..=20_000_000).contains(n))
+            else {
+                return fail("expected 1..20000000 annealing steps per start");
+            };
+            app.multi_place(n)?
+        }
         ["spread", rest @ ..] => {
             let (ring, gap) = match rest {
                 [] => ("1.3", "0.5"),
@@ -671,6 +682,46 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                 _ => return fail("board connect <pin> <pin> [width]"),
             };
             app.connect_pins(from, to, width)?
+        }
+        ["route", "negotiate", iterations, pours @ ..] => {
+            let Some(limit) = iterations
+                .parse::<usize>()
+                .ok()
+                .filter(|n| (2..=2000).contains(n))
+            else {
+                return fail("board route negotiate <2..2000 iterations> [net per layer...]");
+            };
+            let count = app.board.stackup.copper_count();
+            if !pours.is_empty()
+                && (pours.len() != usize::from(count) || !app.board.zones.is_empty())
+            {
+                return fail(
+                    "for final pours, start without zones and name one net per copper layer",
+                );
+            }
+            for net in pours {
+                app.net_named(net)?;
+            }
+            app.route_reporter.start(project);
+            let routing = app.route_passes(1, true, Some(limit));
+            for (layer, net) in (1..=count).zip(pours) {
+                app.add_zone(net, &[layer])?;
+            }
+            let mut checked = app.board_check();
+            checked["before_pour"] =
+                json!({"unrouted":routing["unrouted"],"rounds":routing["rounds"]});
+            checked
+        }
+        ["route", "hdi", rest @ ..] => {
+            let passes = match rest {
+                [] => 64,
+                [n] => n.parse::<usize>().unwrap_or(0),
+                _ => 0,
+            };
+            if !(1..=64).contains(&passes) {
+                return fail("board route hdi [1..64]");
+            }
+            app.route_hdi(passes)?
         }
         ["route", "channels"] => {
             app.route_reporter.start(project);
@@ -766,6 +817,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             loop {
                 match rest {
                     [] => break,
+                    ["--no-overlays", tail @ ..] => {
+                        app.drc.hide_overlays = true;
+                        rest = tail;
+                    }
                     ["--layer", layer, tail @ ..] => {
                         let count = app.board.stackup.copper_count();
                         let layer = layer
@@ -801,7 +856,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                     }
                     _ => {
                         return fail(
-                            "board png <out.png> [--layer layer] [--around <x> <y> <view width>] \
+                            "board png <out.png> [--no-overlays] [--layer layer] [--around <x> <y> <view width>] \
                              [--tab right-hand tab] [--select reference designator]",
                         );
                     }
