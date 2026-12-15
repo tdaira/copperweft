@@ -629,6 +629,8 @@ struct Erc {
 /// The state of live DRC.
 #[derive(Default)]
 struct Drc {
+    /// PNG export can omit overlays while retaining check counts in the header.
+    hide_overlays: bool,
     on: bool,
     /// The edit count at the last check. `None` if not checked yet.
     checked: Option<u64>,
@@ -2780,7 +2782,7 @@ impl App {
         }
 
         // The thin lines for unrouted connections. **What still remains** is laid faintly over the copper.
-        for (from, to) in &self.drc.rats {
+        for (from, to) in self.drc.rats.iter().filter(|_| !self.drc.hide_overlays) {
             let a = self.camera.to_screen(*from, self.view);
             let b = self.camera.to_screen(*to, self.view);
             painter.line_segment(
@@ -2805,7 +2807,7 @@ impl App {
             .iter()
             .map(|mark| (mark, theme::WARN, 9.0))
             .chain(self.drc.marks.iter().map(|mark| (mark, theme::DANGER, 7.0)));
-        for ((at, message), color, radius) in marks {
+        for ((at, message), color, radius) in marks.filter(|_| !self.drc.hide_overlays) {
             let screen = self.camera.to_screen(*at, self.view);
             let center = egui::pos2(rect.min.x + narrow(screen.x), rect.min.y + narrow(screen.y));
             if !rect.contains(center) {

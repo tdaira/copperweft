@@ -655,10 +655,11 @@ fn fanout_is_saved_once_or_not_at_all() {
 fn load_and_fabrication_rules_survive_reopening() {
     let project = with_board("load-rules");
     let spec = json!({"loads":{"VDD":{"milliamps":1200,"rise_c":10}},
-        "fab":{"auto_via_spans":[[1,2],[2,3]],"min_via_to_track":"0.21mm","filled_capped_vias":true,"min_via_to_mask":"0.12mm","enig_up_to":"0.25mm"}});
+        "fab":{"auto_via_spans":[[1,2],[2,3]],"microvia_drill":"0.10mm","min_via_to_track":"0.21mm","filled_capped_vias":true,"min_via_to_mask":"0.12mm","enig_up_to":"0.25mm"}});
     let path = written(&project, "loads.json", &spec);
     tool(&project, &["board", "rules", &path]);
     let app = App::open(Some(project.clone()), false);
+    assert_eq!(app.rules.fab.microvia_drill, Some(mmv("0.1")));
     assert_eq!(app.rules.fab.auto_via_spans, [[1, 2], [2, 3]]);
     assert_eq!(app.rules.fab.min_via_to_track, mmv("0.21"));
     assert_eq!(app.rules.fab.min_via_to_mask, mmv("0.12"));
@@ -667,6 +668,7 @@ fn load_and_fabrication_rules_survive_reopening() {
     for bad in [
         json!({"fab":{"min_via_to_mask":"-0.01mm"}}),
         json!({"fab":{"auto_via_spans":[[1,99]]}}),
+        json!({"fab":{"microvia_drill":"-0.1mm"}}),
         json!({"loads":{"DOES_NOT_EXIST":{"milliamps":1,"rise_c":10}}}),
     ] {
         let invalid = written(&project, "invalid.json", &bad);

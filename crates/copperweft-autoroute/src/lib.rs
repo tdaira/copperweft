@@ -283,6 +283,7 @@ pub struct AutoRouter {
     grid: RouteGrid,
     cost: RouteCost,
     options: AutoRouteOptions,
+    free_first_pass: bool,
 }
 
 impl AutoRouter {
@@ -291,11 +292,19 @@ impl AutoRouter {
             grid,
             cost,
             options: AutoRouteOptions::default(),
+            free_first_pass: false,
         }
     }
 
     pub fn with_options(mut self, options: AutoRouteOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Allow competition for cells without charging a congestion cost on the
+    /// first sweep. Fixed obstacles and pad ownership still apply.
+    pub fn with_free_first_pass(mut self, enabled: bool) -> Self {
+        self.free_first_pass = enabled;
         self
     }
 
@@ -401,10 +410,9 @@ impl AutoRouter {
             report.iterations = iteration;
             // Strengthen the congestion penalty on every iteration. At first the "short cut"
             // has priority; as the rounds go on, "not overlapping" does.
-            let penalty = self
-                .cost
-                .congestion
-                .saturating_mul(u32::try_from(iteration).unwrap_or(1));
+            let penalty = self.cost.congestion.saturating_mul(
+                u32::try_from(iteration - usize::from(self.free_first_pass)).unwrap_or(1),
+            );
 
             // Shift the rip-up-and-reroute order on every iteration.
             //
@@ -1296,6 +1304,12 @@ mod tests {
                 mm("0.1").unwrap(),
             ),
         ];
+        let trial = AutoRouter::new(grid_walled_at_x10(&["5", "15"]), RouteCost::default())
+            .with_free_first_pass(true)
+            .route(&request);
+        assert!(trial.iterations > 1);
+        assert!(trial.is_complete());
+        assert_eq!(trial.routed.len(), request.len());
         let grid = grid_walled_at_x10(&["5", "15"]);
         let report = AutoRouter::new(grid, RouteCost::default()).route(&request);
         assert!(report.failed.is_empty(), "{:?}", report.failed);

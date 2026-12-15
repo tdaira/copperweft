@@ -298,6 +298,58 @@ impl RuleSet {
         }
     }
 
+    /// Resolve the land on the first layer of the barrel, as in DRC.
+    /// A router may only shrink its existing clearance and drill reservation.
+    pub fn routing_microvia(
+        &self,
+        net: &copperweft_model::Net,
+        [from, to]: [CopperLayer; 2],
+        count: u8,
+        (diameter, drill): (Nm, Nm),
+    ) -> Option<(Nm, Nm)> {
+        let micro = self
+            .fab
+            .blind_microvia_drill([from.0 + 1, to.0 + 1], count)?;
+        let ring = self.fab.min_annular_ring;
+        if micro > drill || ring <= Nm::ZERO {
+            return None;
+        }
+        let item = ItemContext {
+            layer: Some(from.to_string()),
+            ..ItemContext::default()
+                .with_net(&net.name)
+                .with_role(net.role)
+                .with_kind(crate::ItemKind::Via)
+        };
+        let bounds = self
+            .microvia_land_bounds(&item, Some(from), count, micro)
+            .value;
+        let land = (micro + ring * 2).max(bounds.min.unwrap_or(Nm::ZERO));
+        (land <= diameter && bounds.contains(land)).then_some((land, micro))
+    }
+
+    /// Keep explicit via rules ahead of the HDI process. The ordinary net
+    /// class land is for conventional drills, not an approved microvia.
+    pub fn microvia_land_bounds(
+        &self,
+        item: &ItemContext,
+        layer: Option<CopperLayer>,
+        layer_count: u8,
+        drill: Nm,
+    ) -> Resolved<Bounds> {
+        let context = EvalContext::single(item.clone());
+        if let Some((rule, bounds)) =
+            self.first_matching("via_diameter", &context, layer, layer_count)
+        {
+            return Resolved::from_rule(bounds, rule);
+        }
+        Resolved {
+            value: Bounds::min(drill + self.fab.min_annular_ring * 2),
+            source: format!("microvia '{}'", self.fab.name),
+            severity: Severity::Error,
+        }
+    }
+
     /// A constraint on a single object (track width and the like).
     pub fn bounds_for(
         &self,
@@ -624,6 +676,36 @@ mod tests {
 
     fn item(class: &str, kind: ItemKind) -> ItemContext {
         ItemContext::default().with_net_class(class).with_kind(kind)
+    }
+
+    #[test]
+    fn routing_microvia_observes_explicit_land_limits_and_reservation() {
+        let mut set = RuleSet::new();
+        let small = mm("0.10").unwrap();
+        set.fab.min_annular_ring = small;
+        set.fab.microvia_drill = Some(small);
+        set.fab.auto_via_spans = vec![[1, 2], [3, 4]];
+        let net = copperweft_model::Net::new("VCC");
+        let required = mm("0.45").unwrap();
+        set.add_rule(
+            Rule::new("power land", Constraint::ViaDiameter(Bounds::min(required)))
+                .when(parse_condition("A.NetName == 'VCC'").unwrap())
+                .on_layers(LayerScope::Layers {
+                    layers: vec![CopperLayer(0)],
+                }),
+        );
+        let via = |a, diameter| {
+            set.routing_microvia(
+                &net,
+                [CopperLayer(a), CopperLayer(a + 1)],
+                4,
+                (diameter, mm("0.20").unwrap()),
+            )
+        };
+        assert_eq!(via(0, required), Some((required, small)));
+        assert_eq!(via(0, mm("0.40").unwrap()), None);
+        assert_eq!(via(2, required), Some((mm("0.30").unwrap(), small)));
+        assert_eq!(via(1, required), None);
     }
 
     #[test]

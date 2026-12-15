@@ -177,6 +177,76 @@ pub fn place(request: &PlaceRequest, options: &PlaceOptions) -> PlaceReport {
     }
 }
 
+/// Compare independent annealing runs, including the normal placement as trial zero.
+/// Prefer feasible geometry to shorter wiring. Polish the winner again after selection.
+pub fn place_best(request: &PlaceRequest, options: &PlaceOptions, starts: u8) -> PlaceReport {
+    let score = |r: &PlaceReport| (r.movable_overlap, r.outside, r.hpwl);
+    let mut best = place(request, options);
+    if starts <= 1 {
+        return best;
+    }
+    let board = Board::new(request);
+    let run = |trial: u8| {
+        // The RNG forces bit zero high, so step by an even number.
+        let seed = options
+            .seed
+            .wrapping_add(u64::from(trial).wrapping_mul(0x9e37_79b9_7f4a_7c16));
+        let mut trial_request = request.clone();
+        let mut rng = Rng::new(seed);
+        let area = board.usable;
+        let mut coordinate = |lo: Nm, hi: Nm| {
+            let half = (hi - lo).as_nm().max(0) / 2;
+            lo + Nm::new(half + rng.offset(half))
+        };
+        for index in 0..trial_request.placements.len() {
+            if !trial_request.placements[index].locked {
+                trial_request.placements[index].at = Point::new(
+                    coordinate(area.min().x, area.max().x),
+                    coordinate(area.min().y, area.max().y),
+                );
+                clamp_into(&board, index, &mut trial_request.placements);
+            }
+        }
+        place(
+            &trial_request,
+            &PlaceOptions {
+                seed,
+                attract_rounds: 0,
+                ..*options
+            },
+        )
+    };
+    // Bound the number of simultaneous copies. Join in trial order to break
+    // ties deterministically, even when a later trial finishes first.
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(8);
+    let trials: Vec<_> = (1..starts).collect();
+    for batch in trials.chunks(workers) {
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = batch
+                .iter()
+                .map(|&trial| scope.spawn(move || run(trial)))
+                .collect();
+            for job in jobs {
+                let candidate = job.join().expect("placement worker failed");
+                if score(&candidate) < score(&best) {
+                    best = PlaceReport {
+                        initial_hpwl: best.initial_hpwl,
+                        ..candidate
+                    };
+                }
+            }
+        });
+    }
+    polish(&board, &mut best.placements, options);
+    best.hpwl = board.hpwl(&best.placements);
+    best.overlap = board.total_overlap(&best.placements);
+    best.movable_overlap = board.movable_overlap(&best.placements);
+    best.outside = board.total_outside(&best.placements);
+    best
+}
+
 /// Everything the scoring needs, gathered together.
 pub(crate) struct Board<'a> {
     pub(crate) parts: &'a [Part],
@@ -843,6 +913,26 @@ mod tests {
                 "component {index} is inside the keepout"
             );
         }
+    }
+
+    #[test]
+    fn multiple_starts_preserve_the_baseline_and_locks() {
+        let (mut request, _) = chain(12);
+        request.placements[0].locked = true;
+        let options = PlaceOptions {
+            anneal_steps: 2000,
+            ..PlaceOptions::default()
+        };
+        let baseline = place(&request, &options);
+        assert_eq!(place_best(&request, &options, 1), baseline);
+        let best = place_best(&request, &options, 4);
+        assert_eq!(place_best(&request, &options, 4), best);
+        assert_eq!(best.placements[0], request.placements[0]);
+        assert_eq!(best.initial_hpwl, baseline.initial_hpwl);
+        assert!(
+            (best.movable_overlap, best.outside, best.hpwl)
+                <= (baseline.movable_overlap, baseline.outside, baseline.hpwl)
+        );
     }
 
     #[test]

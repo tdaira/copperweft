@@ -438,6 +438,24 @@ pub fn max_clearance(input: &DrcInput<'_>) -> Nm {
         .max(input.rules.fab.min_clearance)
 }
 
+fn microvia_drill(input: &DrcInput<'_>, item: &DrcItem) -> Option<Nm> {
+    let [first, last] = item.layers.as_slice() else {
+        return None;
+    };
+    if item.kind != ItemKind::Via {
+        return None;
+    }
+    let hole = item.hole?;
+    input
+        .rules
+        .fab
+        .blind_microvia_drill(
+            [first.0.min(last.0) + 1, first.0.max(last.0) + 1],
+            input.layer_count,
+        )
+        .filter(|&d| d == hole.diameter)
+}
+
 /// Whether track width, via diameter and drill diameter meet the net class minimum.
 fn check_dimensions(input: &DrcInput<'_>, report: &mut DrcReport) {
     for item in input.items {
@@ -512,10 +530,17 @@ fn check_dimensions(input: &DrcInput<'_>, report: &mut DrcReport) {
         }
         if !below_fab
             && let Some(width) = item.width
-            && let Some(resolved) =
-                input
+            && let Some(resolved) = (match microvia_drill(input, item) {
+                Some(drill) => Some(input.rules.microvia_land_bounds(
+                    &context,
+                    layer,
+                    input.layer_count,
+                    drill,
+                )),
+                None => input
                     .rules
-                    .bounds_for(constraint, &context, layer, input.layer_count)
+                    .bounds_for(constraint, &context, layer, input.layer_count),
+            })
             && let Some(problem) = resolved.value.violation(width)
             && !(item.kind == ItemKind::Track && is_neck_down(input, item, width))
         {
@@ -618,7 +643,7 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
     for (i, a) in input.items.iter().enumerate() {
         let Some(hole_a) = a.hole else { continue };
 
-        if hole_a.diameter < min_drill {
+        if hole_a.diameter < min_drill && microvia_drill(input, a).is_none() {
             report.push(Violation {
                 constraint: "hole_size",
                 source: format!("fab '{}'", input.rules.fab.name),
@@ -1626,6 +1651,64 @@ mod tests {
             "{:?}",
             report.violations
         );
+    }
+
+    #[test]
+    fn microvia_land_uses_the_process_ring_only_for_approved_drills() {
+        let mut rules = rules();
+        rules.fab.min_annular_ring = mm("0.10").unwrap();
+        rules.fab.microvia_drill = Some(mm("0.1").unwrap());
+        rules.fab.auto_via_spans = vec![[1, 2]];
+        let violations = |land: &str, layers: Vec<CopperLayer>| {
+            let item = DrcItem::new(ItemRef::Via(1), ItemKind::Via, layers)
+                .with_shape(vec![square("0", "0", land, land)])
+                .with_width(mm(land).unwrap())
+                .with_hole(Hole {
+                    at: Point::new(mm("0.15").unwrap(), mm("0.15").unwrap()),
+                    diameter: mm("0.10").unwrap(),
+                    plated: true,
+                });
+            check(&DrcInput::new(&[item], &rules, 4))
+                .violations
+                .iter()
+                .map(|v| v.constraint)
+                .collect::<Vec<_>>()
+        };
+        let top = vec![CopperLayer(0), CopperLayer(1)];
+        assert!(!violations("0.30", top.clone()).contains(&"via_diameter"));
+        assert!(violations("0.29", top).contains(&"annular_width"));
+        assert!(violations("0.30", vec![CopperLayer(2), CopperLayer(3)]).contains(&"via_diameter"));
+    }
+
+    #[test]
+    fn only_approved_blind_microvias_get_the_smaller_drill() {
+        let mut rules = rules();
+        rules.fab.microvia_drill = Some(mm("0.1").unwrap());
+        rules.fab.auto_via_spans = vec![[1, 2], [2, 3], [3, 4]];
+        let undersize = |layers: &[u8], diameter: &str, count| {
+            let item = DrcItem::new(
+                ItemRef::Via(1),
+                ItemKind::Via,
+                layers.iter().copied().map(CopperLayer).collect(),
+            )
+            .with_shape(vec![square("0", "0", "0.4", "0.4")])
+            .with_hole(Hole {
+                at: Point::new(mm("0.2").unwrap(), mm("0.2").unwrap()),
+                diameter: mm(diameter).unwrap(),
+                plated: true,
+            });
+            check(&DrcInput::new(&[item], &rules, count))
+                .violations
+                .iter()
+                .any(|v| v.constraint == "hole_size")
+        };
+        assert!(!undersize(&[0, 1], "0.1", 4));
+        assert!(!undersize(&[3, 2], "0.1", 4));
+        assert!(undersize(&[0, 1], "0.1", 2));
+        assert!(undersize(&[0, 1], "0.09", 4));
+        assert!(undersize(&[0, 1, 2, 3], "0.1", 4));
+        assert!(undersize(&[1, 2], "0.1", 4));
+        assert!(undersize(&[4, 5], "0.1", 6));
     }
 
     #[test]

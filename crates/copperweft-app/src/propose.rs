@@ -477,11 +477,13 @@ pub(crate) fn grid_phase(board: &Board) -> usize {
 pub(crate) enum Pass<'a> {
     Full(usize),
     Fast(usize),
+    Negotiate(usize, usize),
     Local(usize, &'a crate::local_route::Region),
 }
 
 /// What does not change during routing.
 struct Context<'a> {
+    negotiation: Option<usize>,
     fast: bool,
     progress: &'a crate::route_progress::Reporter,
     board: &'a Board,
@@ -511,7 +513,10 @@ pub(crate) fn propose_routes(
     let stackup = &board.stackup;
     let scene = Scene::gather(board, netlist, stackup).ok_or(tr!("The board is empty"))?;
     let fast = !matches!(pass, Pass::Full(_));
-    let (Pass::Full(phase) | Pass::Fast(phase) | Pass::Local(phase, _)) = pass;
+    let (phase, negotiation) = match pass {
+        Pass::Negotiate(phase, limit) => (phase, Some(limit)),
+        Pass::Full(phase) | Pass::Fast(phase) | Pass::Local(phase, _) => (phase, None),
+    };
     let (mut specs, unroutable) =
         route_specs(&scene, netlist, rules, policy, width, clearance, fast);
     if let Pass::Local(_, region) = pass {
@@ -522,6 +527,7 @@ pub(crate) fn propose_routes(
         return Ok((set, unroutable));
     }
     let ctx = Context {
+        negotiation,
         fast,
         progress,
         board,
@@ -750,9 +756,14 @@ fn route_group(
             );
         }
         AutoRouter::new(grid, RouteCost::for_pitch(group.pitch))
+            .with_free_first_pass(ctx.negotiation.is_some())
             .with_options(AutoRouteOptions {
                 via_keepout,
-                max_iterations: if ctx.fast { 8 } else { MAX_ITERATIONS },
+                max_iterations: ctx.negotiation.unwrap_or(if ctx.fast {
+                    8
+                } else {
+                    MAX_ITERATIONS
+                }),
             })
             .route_with_progress(order, |iteration, index| {
                 ctx.progress.step(
@@ -844,7 +855,7 @@ fn route_group(
             .iter()
             .find(|spec| spec.id == routed.net)
             .expect("routed net belongs to this group");
-        let (diameter, drill) = spec.via;
+        let (_, drill) = spec.via;
         let start = drills.len();
         for via in &routed.vias {
             if let Some(&(at, d)) = drills
@@ -903,6 +914,15 @@ fn route_group(
             {
                 (from, to) = (CopperLayer::TOP, bottom);
             }
+            let (diameter, drill) = ctx
+                .board
+                .netlist
+                .get(routed.net)
+                .and_then(|net| {
+                    ctx.rules
+                        .routing_microvia(net, [from, to], bottom.0 + 1, spec.via)
+                })
+                .unwrap_or(spec.via);
             copper.push(Copper {
                 kind: Kind::Via(via.at, drill),
                 layers: span(from, to),

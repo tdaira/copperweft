@@ -226,6 +226,8 @@ pub(crate) struct FabSpec {
     pub(crate) filled_capped_vias: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) auto_via_spans: Option<Vec<[u8; 2]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) microvia_drill: Option<Nm>,
 }
 
 /// Whether re-routing may throw this copper away: the machine drew it and
@@ -596,6 +598,11 @@ impl App {
             }
         }
         if let Some(fab) = &spec.fab {
+            if fab.microvia_drill.is_some_and(|d| d < Nm::ZERO) {
+                return Err(vec![
+                    "microvia_drill must be nonnegative (zero disables it)".into(),
+                ]);
+            }
             if fab.min_via_to_mask.is_some_and(|gap| gap < Nm::ZERO) {
                 return Err(vec!["min_via_to_mask must be nonnegative".into()]);
             }
@@ -669,6 +676,9 @@ impl App {
             if let Some(value) = fab.filled_capped_vias {
                 self.rules.fab.filled_capped_vias = value;
             }
+            if let Some(drill) = fab.microvia_drill {
+                self.rules.fab.microvia_drill = (drill > Nm::ZERO).then_some(drill);
+            }
             if let Some(spans) = &fab.auto_via_spans {
                 self.rules.fab.auto_via_spans.clone_from(spans);
             }
@@ -728,6 +738,7 @@ impl App {
             "min_via_to_track": fab.min_via_to_track.to_string(),
             "enig_up_to": fab.enig_up_to.to_string(),
             "auto_via_spans":fab.auto_via_spans,
+            "microvia_drill":fab.microvia_drill,
         })
     }
 
@@ -1828,6 +1839,15 @@ impl App {
     /// a step denser than the example (`examples/nrf54l15-flash-ifa`), the first pass left six
     /// connections and the pass after tidying routed them all.
     pub(crate) fn route_all(&mut self, rounds: usize, fast: bool) -> Value {
+        self.route_passes(rounds, fast, None)
+    }
+
+    pub(crate) fn route_passes(
+        &mut self,
+        rounds: usize,
+        fast: bool,
+        negotiation: Option<usize>,
+    ) -> Value {
         /// How many times "route, then tidy" is run at most.
         const PASSES: usize = 4;
         self.drc.on = true;
@@ -1860,7 +1880,9 @@ impl App {
                 // When no copper was added the default phase would repeat forever.
                 // Try the remaining half-cell offsets within the same round budget.
                 let phase = (crate::propose::grid_phase(&self.board) + stalled) % 4;
-                let result = self.propose_phase(if fast {
+                let result = self.propose_phase(if let Some(limit) = negotiation {
+                    crate::propose::Pass::Negotiate(phase, limit)
+                } else if fast {
                     crate::propose::Pass::Fast(phase)
                 } else {
                     crate::propose::Pass::Full(phase)

@@ -171,6 +171,16 @@ pub(crate) fn propose_placement(
     movable: &BTreeSet<ComponentId>,
     area: Aabb,
 ) -> Option<Placed> {
+    place_trials(board, movable, area, 1, PlaceOptions::default())
+}
+
+fn place_trials(
+    board: &Board,
+    movable: &BTreeSet<ComponentId>,
+    area: Aabb,
+    starts: u8,
+    options: PlaceOptions,
+) -> Option<Placed> {
     let nets = board.netlist.pin_index();
     let mut parts = Vec::new();
     let mut placements = Vec::new();
@@ -257,7 +267,7 @@ pub(crate) fn propose_placement(
     let request = PlaceRequest::new(parts, placements, area)
         .excluding(keepouts)
         .excluding(cut_away);
-    let report = copperweft_place::place(&request, &PlaceOptions::default());
+    let report = copperweft_place::place_best(&request, &options, starts);
 
     let mut set = ChangeSet::new(tr!("Auto-placement"), Author::AutoPlace);
     for ((before, after), handed) in request
@@ -394,11 +404,34 @@ impl App {
         Some(placed)
     }
 
+    pub(crate) fn multi_place(&mut self, steps: usize) -> Result<Value, Vec<String>> {
+        let area = self
+            .board_box()
+            .ok_or_else(|| vec!["Draw the board outline first".to_owned()])?;
+        let movable = self.unplaced_parts();
+        let options = PlaceOptions {
+            anneal_steps: steps,
+            ..PlaceOptions::default()
+        };
+        let Some(placed) = place_trials(&self.board, &movable, area, 32, options) else {
+            return Ok(json!({"placed":0, "still_unplaced":self.parts_to_place()}));
+        };
+        self.proposal = Some(Proposal::new(&self.board, placed.set.clone(), 0));
+        let mut report = self.accept_placement(placed);
+        report["starts"] = json!(32);
+        report["steps_per_start"] = json!(steps);
+        Ok(report)
+    }
+
     /// The tool (command): place what is not placed, and accept it.
     pub(crate) fn place_rest(&mut self) -> Value {
         let Some(placed) = self.propose_placement() else {
             return json!({ "placed": 0, "stopped": self.status });
         };
+        self.accept_placement(placed)
+    }
+
+    fn accept_placement(&mut self, placed: Placed) -> Value {
         self.accept_proposal();
         json!({
             "placed": placed.set.len(),
@@ -837,6 +870,18 @@ mod tests {
         assert_eq!(reply["still_unplaced"], 0, "{reply}");
         let again = app.place_rest();
         assert_eq!(again["placed"], 0, "{again}");
+    }
+
+    #[test]
+    fn multi_start_places_only_waiting_parts_once() {
+        let mut app = App::open(None, true);
+        app.board = waiting_parts();
+        let reply = app.multi_place(1000).unwrap();
+        assert_eq!(reply["placed"], 3);
+        assert_eq!(reply["starts"], 32);
+        assert_eq!(reply["still_unplaced"], 0);
+        assert_eq!(reply["overlapping_or_off_board"], 0);
+        assert_eq!(app.multi_place(1000).unwrap()["placed"], 0);
     }
 
     /// ★ Without an outline there is no board to place onto, and the window says so.
