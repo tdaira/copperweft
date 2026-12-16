@@ -26,7 +26,7 @@ use crate::design::Page;
 
 /// The commands under `do <project> board`. **The one list**: the usage of `do`
 /// and of `board` both say it.
-const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / autoplace / spread / \
+const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / compact / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
      ties / lock / unlock / connect / route / unroute / signal / impedance / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
@@ -521,6 +521,7 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             Ok(json!({
                 "page": app.workflow.page.key(),
                 "who": last.map(|entry| entry.who.clone()),
+                "needs_input": last.is_some_and(|entry|entry.who=="ai" && crate::ai::needs_input(&entry.text)),
                 "said": last.map(crate::design::LogEntry::english),
                 "status": app.status,
             }))
@@ -559,6 +560,7 @@ fn show_tab(app: &mut App, name: &str) -> Result<(), Vec<String>> {
 fn board(project: &Path, words: &[&str]) -> Outcome {
     let mut app = open(project)?;
     let result = match words {
+        ["compact", w, h, refs @ ..] => app.compact(length(w)?, length(h)?, refs)?,
         ["outline", width, height] => app.set_outline(length(width)?, length(height)?)?,
         ["outline", path] => {
             let spec: crate::board_tools::OutlineSpec = read_json(path)?;
@@ -713,15 +715,21 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             checked
         }
         ["route", "hdi", rest @ ..] => {
+            let repair = rest.first() == Some(&"repair");
+            let rest = rest.strip_prefix(&["repair"]).unwrap_or(rest);
             let passes = match rest {
                 [] => 64,
                 [n] => n.parse::<usize>().unwrap_or(0),
                 _ => 0,
             };
             if !(1..=64).contains(&passes) {
-                return fail("board route hdi [1..64]");
+                return fail("board route hdi [repair] [1..64]");
             }
-            app.route_hdi(passes)?
+            let check = app.route_hdi(passes, repair)?;
+            if repair {
+                crate::compact::require_clean(&check)?;
+            }
+            check
         }
         ["route", "channels"] => {
             app.route_reporter.start(project);

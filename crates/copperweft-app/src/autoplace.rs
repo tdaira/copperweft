@@ -174,7 +174,7 @@ pub(crate) fn propose_placement(
     place_trials(board, movable, area, 1, PlaceOptions::default())
 }
 
-fn place_trials(
+pub(crate) fn place_trials(
     board: &Board,
     movable: &BTreeSet<ComponentId>,
     area: Aabb,

@@ -30,6 +30,43 @@ of the visible page. If routing fails, keep the saved design, inspect `board che
 and revise placement or routing based on the reported obstacles. Report any missing
 blocks, open connections, errors, warnings and unconnected pins separately.
 
+## End-to-end board requests
+
+When asked for a complete board, take one instruction through circuit capture,
+ERC, schematic layout, placement, routing and saved-board verification. Derive
+dimensions, stackup, components and fabrication limits from this project and
+the request. Never assume a particular processor, layer count or drill process.
+Respect a circuit-only request. A schematic-only result is incomplete when
+layout was requested.
+
+For a compact design, reserve mechanical positions and critical groups first.
+Use `board autoplace multi` for waiting parts, then try `board compact` with
+a smaller rectangular target and the references free to move. It packs the
+named parts and attempts routing before saving. Try another feasible size
+within the supplied limits if a trial fails. For an already tight or fixed
+outline, route at the requested size. Select HDI only with compatible rules
+and an approved process. Restore required planes and check return paths.
+Run `board check --all` on the saved result. Verify the requested functions,
+unchanged connectivity during compaction, no unplaced, outside or overlapping
+parts, zero opens, zero DRC and ERC errors and no fabrication blockers.
+Report size, counts, remaining warnings, unconnected pins and unverified
+electrical or mechanical constraints. Do not claim manufacturing readiness
+from router success.
+
+## When a design decision is needed
+
+Check feasibility before making dependent edits. If requirements conflict,
+critical pinouts or ratings cannot be verified, a power budget is insufficient,
+or a solution needs different mechanical constraints, parts, layers or
+fabrication capabilities, preserve the last valid design. Do not invent data,
+unlock protected work, weaken rules, omit functionality or change the requested
+process to make a check pass. Try safe alternatives within scope first.
+If a user decision remains necessary, stop the run before the disputed change.
+Start the final reply with the literal marker `[NEEDS_INPUT]` followed by a
+question in the person's language. State the conflict with measurements, give
+feasible alternatives and their tradeoffs, and recommend one. Wait for the
+person's next instruction. A failed search alone does not prove impossibility.
+
 ## Rules
 
 1. **Always read the datasheet.** Before using a part, find the manufacturer's datasheet on the
@@ -257,6 +294,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board rules <rules.json>` | Design rules |
 | `do P board place <placement.json>` | Places components. Returns overlaps and components outside the outline (whatever its shape), and `followed_copper`: the tracks and vias that are kept (placed by name, locked, the person's) and were reshaped to reach the pads where they now are |
 | `do P board placement` | The current positions (in the form `place` accepts) |
+| `do P board compact <width> <height> [refs...]` | Before zones and keepouts, try a smaller rectangle about the current center and reroute. Only explicitly listed unlocked components may move. Without references, trim margins only. Failure leaves the project unchanged. Check the result again after adding planes. |
 | `do P board autoplace multi [steps]` | Try 32 placements (one normal, 31 random starts), compare movable overlap, off-board distance and estimated wire length in that order, then refine the winner. Only unplaced, unlocked parts move. Steps per trial default to 40000 (range 1–20000000). Check `overlapping_or_off_board` and `still_unplaced` before routing. |
 | `do P board autoplace` | Places the components that are not placed yet (piled on one another, or outside the outline) so as to shorten the connections. Components already on the board and locked ones do not move. Returns `placed`, `overlapping_or_off_board` and `still_unplaced`. It knows wire length only: a position that carries meaning (decoupling next to its pin, the crystal, RF) is still yours to set with `board place`. Nothing is put in a part of the board its outline cuts away |
 | `do P board spread [ring] [gap]` | Clears the space in front of the pins of fine-pitch ICs (locked components are not moved; components on opposite faces of the board are not pushed apart). **Discards every autorouted track that is not locked** (`dropped_tracks`), whether or not a component moved: run it before `board route`, not after |
@@ -274,7 +312,8 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board route negotiate <iterations> [net per layer...]` | One global routing round with zero initial congestion cost per group, then PathFinder history and conflict repair. Limit 2–2000 iterations per grid, stopping early on convergence or stagnation. Optional final pours require an unzoned board and one net per copper layer, front to back. Example for four layers: `board route negotiate 310 GND GND +3V3 GND`. Tracks may cross future plane layers. Check return paths. Partial results are saved. Inspect `before_pour`, final `unrouted` and `drc_errors`. Follow with `board route 4` to attempt residual connections and `board check` to verify. |
 | `do P board route [rounds]` | Autoroutes what is left, then tidies, up to four times over (`rounds`: how many routing attempts each time, 8 if not written). Returns the unrouted count and DRC. Signals go on the top, the bottom and **every inner layer that has no zone**; an inner layer with a zone is a plane and gets no tracks. So on a board of six layers or more, pour the planes first and leave the layers meant for signals empty |
 | `do P board route [rounds] fast [refs...]` | Trial routing, 2 rounds by default, 8 negotiation iterations per grid, one pass, no final tidy. Respects role priorities and groups bus nets connecting the same devices. If given refs, first try one local repair with those parts allowed to move, then route the rest globally. A trial can still have open nets and DRC errors. |
-| `do P board route hdi [passes]` | Experimental dense routing for the A64 study profile. Default 64 passes, range 1–64. Start with a copy of a placed, unrouted 4- or 6-layer board with one outline, all parts on top, filled/capped vias and no zones or keepouts. Saves partial results too. Always inspect `board check --all`. |
+| `do P board route hdi repair [passes]` | For the same HDI profile, keep existing connected tracks and vias fixed and join the remaining islands. Use before zones. Reject orphan copper. Save only if no opens, DRC errors or fabrication blockers remain. |
+| `do P board route hdi [passes]` | Experimental dense routing for compatible HDI profiles. Default 64 passes, range 1–64. Start with a copy of a placed, unrouted 4- or 6-layer board with one outline, all parts on top, filled/capped vias and no zones or keepouts. Saves partial results too. Always inspect `board check --all`. |
 | `do P board route channels` | For a placed, unrouted, rectangular top-side assembly with 4+ layers and no keepouts. Uses through vias and can cut planes. Review fabrication constraints before use. Saves only with zero opens, DRC errors and fab blockers. |
 | `do P board route local [refs...]` | Try one 16 mm square with a high concentration of open nets. Only whole nets within the window can be rerouted. Fixed placement first. Optional refs also try moving and turning just those parts if all their nets participate. Excludes planes, manual and RF nets and nets with protected copper. Checks the entire board after refill. Rejects new DRC errors and additional opens on any net. Warnings may increase if opens decrease. Review `window`, `nets`, `trials`, `moved` and `accepted`. An unsuccessful local repair does not save. |
 | `do P board tidy` | Tidies the autorouted tracks. (1) Removes copper that does not contribute to a connection (deletes tracks that merely leave a pad, the vias beyond them, and the longer side of a loop; a track that runs on past a pad is cut back to where it is connected. `removed_tracks`, `removed_vias`, `trimmed_tracks` in the reply). (2) Merges tracks that join end to end into one (`merged_tracks`). (3) Removes unnecessary bends (a 45° right after a 90°, and small jogs, are re-joined as straight + one 45°). Only changes that do not make the checks worse are kept. It also runs automatically at the end of `board route`. Tracks placed by name and the antenna are not touched |
@@ -333,7 +372,7 @@ and automatic plane drops use through drills.
 The experimental HDI router uses a 0.05 mm grid and negotiates congestion by
 ripping up conflicting nets. The last pass enforces hard obstacles. It routes
 ground as traces and does not pour planes or tune delay, impedance or length.
-Its masks assume the study's 0.40/0.20 mm vias, optional 0.30/0.10 mm outer
+Its masks assume 0.40/0.20 mm vias, optional 0.30/0.10 mm outer
 microvias, 0.30 mm hole separation, and short 0.10 mm power escapes.
 The HDI router checks trace clearance at both ends of a via. A 0.25 mm trace
 can change layers when its net permits it. Layer restrictions with error
@@ -445,7 +484,7 @@ the circuit** (see "Going back and forth between schematic and layout" above).
 3. `board spread` → `board antenna` (if needed) → `board zone` (the planes) → `board zone add`
    (a pour or an island, if the circuit calls for one) → `board tie` (if two nets are joined on purpose)
 4. `board connect` the tracks whose path carries meaning (RF tracks and the like)
-5. For dense boards or BGAs, start with `board route 1 fast` and inspect the result.
+5. For compatible unrouted HDI boards use `board route hdi` before pouring zones. For other dense boards or BGAs, start with `board route 1 fast` and inspect the result.
    Try `board route local` for residual clusters. Stop repeating it when no change
    is accepted. To test placement too, use e.g. `board route local R8 R9`.
    When exploring placement, specify only parts whose position and orientation are free

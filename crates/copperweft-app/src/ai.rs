@@ -318,6 +318,8 @@ pub(crate) fn brief(
          Create a fresh circuit.json and save each coherent block with `circuit apply`, retaining earlier blocks. \
          Run `circuit erc` and `schematic layout`. If layout or routing was requested, continue through placement, \
          `board route` and `board check` even when the schematic page is open. \
+         For a complete compact board, follow the guide through placement, `board compact`, routing and saved `board check --all`. \
+         If constraints conflict or changing requirements needs permission, stop before the change. Start your final reply with [NEEDS_INPUT] and ask for a choice with tradeoffs in the user’s language. \
          Keep completed work if routing stalls. Never enable filled_capped_vias without explicit user approval.\n\
          What the person checks: {check}\n",
         label = page.label(),
@@ -545,6 +547,10 @@ fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) ->
 
 /// How many rows of the instruction are shown before the request box scrolls.
 const INSTRUCTION_ROWS: f32 = 6.0;
+
+pub(crate) fn needs_input(reply: &str) -> bool {
+    reply.trim_start().starts_with("[NEEDS_INPUT]")
+}
 
 impl App {
     /// Runs the AI with the instruction that was written.
@@ -787,6 +793,20 @@ impl App {
         self.save();
         // A reply is there to be read. Open the log when it arrives
         self.ai.log_open = true;
+        if finished.ok() && needs_input(&finished.text) {
+            self.status = tr!(
+                "The design needs your input. Read the question in the log and reply in the AI bar."
+            )
+            .to_owned();
+            // A queued instruction predates the question. It cannot answer it.
+            while let Some(pending) = self.ai.queue.pop_front() {
+                if !self.ai.instruction.is_empty() {
+                    self.ai.instruction.push('\n');
+                }
+                self.ai.instruction.push_str(&pending);
+            }
+            return;
+        }
         self.status = if finished.ok() {
             tr!(
                 "The AI finished ({seconds} s). Editing is unlocked. Check the result",
@@ -1257,6 +1277,8 @@ mod tests {
             Path::new("/bin/copperweft-app"),
             true,
         );
+        assert!(text.contains("[NEEDS_INPUT]"));
+        assert!(text.contains("board compact"));
         assert!(text.contains("Layout"), "{text}");
         assert!(text.contains("`layout`"), "{text}");
         assert!(text.contains("Make the antenna an inverted F"));

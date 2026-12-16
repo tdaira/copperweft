@@ -814,3 +814,24 @@ fn a_long_instruction_scrolls_inside_the_dock() {
         assert!(app.ai.instruction.contains(" zzz"), "{name}");
     }
 }
+
+#[test]
+fn a_design_question_pauses_queued_instructions() {
+    let project = with_circuit("ai-question");
+    let mut app = App::open(Some(project.clone()), false);
+    app.ai.command_override = Some(fake_ai("echo '[NEEDS_INPUT] May I enlarge the board?'"));
+    app.ai.instruction = "Make this smaller".into();
+    app.ai_start();
+    app.ai.instruction = "Export the result".into();
+    app.ai_start();
+    assert_eq!(app.ai.waiting(), 1);
+    app.ai_wait();
+    assert_eq!(app.ai.waiting(), 0);
+    assert_eq!(app.ai.instruction, "Export the result");
+    assert!(app.status.contains("needs your input"));
+    assert_eq!(
+        app.workflow.log.last().unwrap().text,
+        "[NEEDS_INPUT] May I enlarge the board?"
+    );
+    let _ = std::fs::remove_dir_all(project.parent().unwrap());
+}
