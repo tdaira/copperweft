@@ -7,7 +7,7 @@ use copperweft_model::Net;
 use copperweft_rules::{ItemContext, ItemKind, ResolvedNetClass, RuleSet, Severity};
 use serde_json::Value;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 // A complete pass with HARD prices forbids inter-net overlap. Earlier
 // passes can cross competing paths and accumulate a local history cost.
 const HARD: u32 = 1_500_000;
@@ -135,13 +135,25 @@ fn layer_routes(
     }
     routes
 }
+#[derive(Clone, Copy, Default)]
+struct CellCost {
+    history: u16,
+    nearby: u16,
+}
+impl CellCost {
+    fn for_net(self, id: u16) -> u32 {
+        // Unlike negotiation history, proximity matters only to other nets.
+        u32::from(self.history) + if free(self.nearby, id) { 0 } else { 10 }
+    }
+}
 struct Map {
     w: usize,
     plane: usize,
     origin: Point,
     layers: usize,
     busy: Vec<[u16; 12]>,
-    history: Vec<u16>,
+    costs: Vec<CellCost>,
+    sensitive: BTreeSet<u16>,
     price: u32,
     pattern: Vec<Vec<(isize, usize)>>,
     blocked: Vec<[u16; 12]>,
@@ -190,7 +202,8 @@ impl Map {
             origin,
             layers: n,
             busy: vec![[0; 12]; size],
-            history: vec![0; size],
+            costs: vec![CellCost::default(); size],
+            sensitive: Default::default(),
             price: 0,
             pattern: stencils(w),
             blocked: vec![[0; 12]; size],
@@ -221,7 +234,10 @@ impl Map {
             if self.busy[i][t] > 0 {
                 count += 1;
                 if penalize {
-                    self.history[i] = self.history[i].saturating_add(if t < 6 { 24 } else { 80 });
+                    self.costs[i].history =
+                        self.costs[i]
+                            .history
+                            .saturating_add(if t < 6 { 24 } else { 80 });
                 }
             }
         }
@@ -283,6 +299,10 @@ impl Map {
                 if h > 0 {
                     self.reserve_holes(j, h, sq, |_| {});
                 }
+                // Discourage new runs alongside noise-sensitive or switching copper.
+                if sq < (r + 450).pow(2) && self.sensitive.contains(&id) {
+                    mark(&mut self.costs[l * self.plane + j].nearby, id);
+                }
                 let cell = &mut self.blocked[l * self.plane + j];
                 for (k, &(radius, gap, _)) in TYPES.iter().enumerate() {
                     let d = r + radius + g.max(gap) + if dx > 0 || dy > 0 { 3 } else { 0 };
@@ -293,6 +313,107 @@ impl Map {
             }
         }
     }
+    /// Keep existing copper fixed across negotiation passes. Each electrically
+    /// connected island becomes one terminal with multiple possible tap points.
+    fn seed(
+        &mut self,
+        board: &copperweft_model::Board,
+        area: super::Aabb,
+        pads: &[super::Pad],
+        kinds: &BTreeMap<u16, usize>,
+        roots: &mut [usize],
+        members: &mut [Vec<usize>],
+    ) -> Result<BTreeSet<usize>> {
+        let mut wired = BTreeSet::new();
+        let (w, plane, n) = (self.w, self.plane, self.layers);
+        let inside = |p| {
+            area.contains(p) && self.xy(p) < plane && self.xy(p) % w >= 2 && self.xy(p) % w + 2 < w
+        };
+        let valid = board
+            .tracks
+            .values()
+            .all(|t| t.points.iter().copied().all(inside))
+            && board.vias.values().all(|v| inside(v.at));
+        if !valid {
+            return Err(vec!["Existing tracks or vias lie outside the current board outline or too close to the HDI grid edge. Check the proposed dimensions.".into()]);
+        }
+        let items = copperweft_drc::items(board, &board.netlist, &Default::default());
+        let islands = copperweft_drc::islands(&items);
+        let mut anchor = BTreeMap::new();
+        for (i, p) in pads.iter().enumerate() {
+            // DRC enumerates pads in component and footprint order, before tracks and vias.
+            if !matches!(
+                items.get(i).map(|item| &item.reference),
+                Some(copperweft_drc::ItemRef::Pad { .. })
+            ) {
+                return Err(vec!["Cannot match HDI pads to DRC items".into()]);
+            }
+            if p.net.is_some() && islands.contains_key(&i) {
+                let root = *anchor.entry(islands[&i]).or_insert(i);
+                roots[i] = root;
+            }
+        }
+        for (i, item) in items.iter().enumerate().skip(pads.len()) {
+            let Some(&root) = islands.get(&i).and_then(|isle| anchor.get(isle)) else {
+                return Err(vec![format!(
+                    "Cannot retain copper without a connected pad: {}",
+                    item.reference
+                )]);
+            };
+            wired.insert(root);
+            let id = code(pads[root].net.unwrap());
+            let gap = TYPES[kinds[&id]].1;
+            match item.reference {
+                copperweft_drc::ItemRef::Track(t) => {
+                    let tr = board.tracks.get(copperweft_model::Id::from_raw(t)).unwrap();
+                    let z = usize::from(tr.layer.0);
+                    if z >= n || tr.points.len() < 2 {
+                        return Err(vec!["Invalid HDI track span or location".into()]);
+                    }
+                    // Sample more finely than the 50 µm grid and expose tap points.
+                    for ends in tr.points.windows(2) {
+                        let a = ends[0];
+                        let b = ends[1];
+                        let dx = (b.x - a.x).as_nm();
+                        let dy = (b.y - a.y).as_nm();
+                        let steps = 1 + dx.abs().max(dy.abs()) / 30_000;
+                        for j in 0..=steps {
+                            let p = Point::new(
+                                a.x + Nm::new(dx * j / steps),
+                                a.y + Nm::new(dy * j / steps),
+                            );
+                            self.shape(p, z, id, (tr.width.as_nm() / 2000, gap, 0), 0, 0);
+                            let c = self.xy(p) + z * plane;
+                            if members[root].last() != Some(&c) {
+                                members[root].push(c);
+                            }
+                        }
+                    }
+                }
+                copperweft_drc::ItemRef::Via(v) => {
+                    let v = board.vias.get(copperweft_model::Id::from_raw(v)).unwrap();
+                    if usize::from(v.from.0.max(v.to.0)) >= n {
+                        return Err(vec!["Invalid HDI via layer span".into()]);
+                    }
+                    for layer in v.layers() {
+                        let z = usize::from(layer.0);
+                        self.shape(
+                            v.at,
+                            z,
+                            id,
+                            (v.diameter.as_nm() / 2000, gap, v.drill.as_nm() / 2000),
+                            0,
+                            0,
+                        );
+                        members[root].push(self.xy(v.at) + z * plane);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(wired)
+    }
+
     fn search(
         &mut self,
         src: &[usize],
@@ -370,7 +491,7 @@ impl Map {
             let mut relax = |b: usize, d: u32| {
                 let nc = cost
                     + d
-                    + u32::from(self.history[b])
+                    + self.costs[b].for_net(id)
                     + if self.busy[b][k] != 0 { self.price } else { 0 };
                 if nc < self.dist[b] && nc < HARD {
                     if self.dist[b] == u32::MAX {
@@ -421,7 +542,7 @@ impl Map {
                     let tax = (j.lo..=j.hi)
                         .map(|z| {
                             let c = z * n + pos;
-                            u32::from(self.history[c])
+                            self.costs[c].for_net(id)
                                 + if self.busy[c][typ] > 0 {
                                     self.price * 3
                                 } else {
@@ -527,14 +648,14 @@ struct Drawing {
 }
 
 impl App {
-    pub(crate) fn route_hdi(&mut self, passes: usize) -> Result<Value> {
+    pub(crate) fn route_hdi(&mut self, passes: usize, repair: bool) -> Result<Value> {
         let n = usize::from(self.board.stackup.copper_count());
         let rules = self.rules.board_rules(&self.board);
         let fab = &rules.fab;
+        let seeded = !self.board.vias.is_empty() || !self.board.tracks.is_empty();
         if !self.board.keepouts.is_empty()
             || !self.board.zones.is_empty()
-            || !self.board.vias.is_empty()
-            || !self.board.tracks.is_empty()
+            || (seeded && !repair)
             || self.board.outline.len() != 1
             || !matches!(n, 4 | 6)
             || !fab.filled_capped_vias
@@ -544,7 +665,7 @@ impl App {
                 .values()
                 .any(|c| c.side != copperweft_model::Side::Top)
         {
-            return Err(vec!["HDI requires an unrouted, top-side, 4 or 6 layer assembly with filled vias and no zones or keepouts".into()]);
+            return Err(vec!["HDI requires a top-side, 4 or 6 layer assembly with filled vias and no zones or keepouts. Use hdi repair to retain existing copper".into()]);
         }
         let area = self
             .board_box()
@@ -556,7 +677,7 @@ impl App {
         }
         let plane = w * h;
         let mut m = Map::new(w, plane, n, area.min());
-        let pads = self.pads_for_channels();
+        let pads = self.pads_for_channels(!seeded);
         let mut by_net: BTreeMap<u16, Vec<usize>> = BTreeMap::new();
         let mut kinds = BTreeMap::new();
         for (i, p) in pads.iter().enumerate() {
@@ -589,6 +710,14 @@ impl App {
                 m.routes
                     .entry(code(id))
                     .or_insert_with(|| layer_routes(&rules, net, &class, n));
+                if matches!(
+                    net.role,
+                    copperweft_model::NetRole::Clock
+                        | copperweft_model::NetRole::AnalogReference
+                        | copperweft_model::NetRole::PowerSwitchNode
+                ) {
+                    m.sensitive.insert(code(id));
+                }
                 kinds.insert(code(id), kind);
                 by_net.entry(code(id)).or_default().push(i);
             }
@@ -694,7 +823,22 @@ impl App {
                     }
                 }
             }
-            if let Some(net) = p.net {
+            members.push(group);
+        }
+        // Reserve all retained tracks and holes before trying a neck. A route
+        // elsewhere on the board must not suppress an isolated pad's escape.
+        let wired = if seeded {
+            m.seed(&self.board, area, &pads, &kinds, &mut roots, &mut members)?
+        } else {
+            BTreeSet::new()
+        };
+        for (index, p) in pads.iter().enumerate() {
+            let root = roots[index];
+            if !wired.contains(&root)
+                && let Some(net) = p.net
+            {
+                let group = &mut members[index];
+                let i = m.xy(p.at);
                 let id = code(net);
                 let k = kinds[&id];
                 if m.routes[&id][0].tracks
@@ -723,14 +867,18 @@ impl App {
                                 m.stamp(c, id, narrow);
                             }
                             m.draw(&path, id, narrow, &mut out);
-                            group = vec![next];
+                            *group = vec![next];
                             break;
                         }
                     }
                 }
             }
-            members.push(group);
+            if index != root {
+                let cells = std::mem::take(&mut members[index]);
+                members[root].extend(cells);
+            }
         }
+        let base_roots = roots.clone();
         let starts = members;
         let mut sets: BTreeMap<u16, Vec<Job>> = BTreeMap::new();
         jobs.sort_by_key(|e| e.len);
@@ -761,7 +909,7 @@ impl App {
                 let mut out = Drawing::default();
                 let mut members = vec![Vec::new(); pads.len()];
                 for &i in &by_net[&id] {
-                    roots[i] = i;
+                    roots[i] = base_roots[i];
                     members[i].clone_from(&starts[i]);
                 }
                 for job in &sets[&id] {
@@ -847,6 +995,20 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sensitive_clearance_cost_skips_its_owner_and_preserves_history() {
+        let mut m = Map::new(32, 32 * 32, 4, Point::ORIGIN);
+        let i = 16 * 32 + 16;
+        m.costs[i].history = 24;
+        m.sensitive.extend([1, 2]);
+        m.stamp(i, 1, 0);
+        m.stamp(i, 1, 0);
+        assert_eq!(m.costs[i].for_net(1), 24);
+        assert_eq!(m.costs[i].for_net(2), 34);
+        m.stamp(i, 2, 0);
+        assert_eq!(m.costs[i].for_net(1), 34);
+    }
 
     // Force a single transition. Both pads accept a via, but a wide
     // track can independently be blocked at either end.

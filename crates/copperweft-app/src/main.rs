@@ -47,6 +47,7 @@ mod channels;
 mod chrome;
 mod circuit;
 mod cli;
+mod compact;
 mod dense;
 mod design;
 mod fetch;

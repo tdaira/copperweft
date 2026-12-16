@@ -14,6 +14,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "(Terminou sem dizer nada)",
     ),
     (
+        "The design needs your input. Read the question in the log and reply in the AI bar.",
+        "Para continuar o projeto, leia a pergunta no registro e responda na barra de IA.",
+    ),
+    (
         "The AI ended in failure ({status})",
         "A IA terminou com falha ({status})",
     ),

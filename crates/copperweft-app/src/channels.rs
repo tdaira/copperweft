@@ -119,7 +119,7 @@ impl Pad {
 }
 
 impl App {
-    fn pads_for_channels(&self) -> Vec<Pad> {
+    fn pads_for_channels(&self, sorted: bool) -> Vec<Pad> {
         let mut pads = Vec::new();
         let pins = self.board.netlist.pin_index();
         for c in self.board.components.values() {
@@ -161,7 +161,9 @@ impl App {
                 });
             }
         }
-        pads.sort_by_key(|p| (p.count <= 40, p.radius > Nm::ZERO, Reverse(p.count)));
+        if sorted {
+            pads.sort_by_key(|p| (p.count <= 40, p.radius > Nm::ZERO, Reverse(p.count)));
+        }
         pads
     }
 }
@@ -555,7 +557,7 @@ impl App {
                 "channels requires a rectangular board, complete placement and no keepouts".into(),
             ]);
         }
-        let pads = self.pads_for_channels();
+        let pads = self.pads_for_channels(true);
         let mut ports = Vec::new();
         let mut errors = Vec::new();
         let limits =
