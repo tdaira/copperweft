@@ -521,7 +521,7 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
             Ok(json!({
                 "page": app.workflow.page.key(),
                 "who": last.map(|entry| entry.who.clone()),
-                "needs_input": last.is_some_and(|entry|entry.who=="ai" && crate::ai::needs_input(&entry.text)),
+                "needs_input": last.is_some_and(|entry| entry.who == "ai" && crate::ai::input_question(&entry.text).is_some()),
                 "said": last.map(crate::design::LogEntry::english),
                 "status": app.status,
             }))

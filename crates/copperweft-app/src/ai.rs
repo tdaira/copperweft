@@ -548,8 +548,11 @@ fn output_root(configured: Option<std::ffi::OsString>, home: Option<PathBuf>) ->
 /// How many rows of the instruction are shown before the request box scrolls.
 const INSTRUCTION_ROWS: f32 = 6.0;
 
-pub(crate) fn needs_input(reply: &str) -> bool {
-    reply.trim_start().starts_with("[NEEDS_INPUT]")
+pub(crate) fn input_question(reply: &str) -> Option<&str> {
+    reply
+        .trim_start()
+        .strip_prefix("[NEEDS_INPUT]")
+        .map(str::trim_start)
 }
 
 impl App {
@@ -793,17 +796,21 @@ impl App {
         self.save();
         // A reply is there to be read. Open the log when it arrives
         self.ai.log_open = true;
-        if finished.ok() && needs_input(&finished.text) {
+        if finished.ok() && input_question(&finished.text).is_some() {
             self.status = tr!(
                 "The design needs your input. Read the question in the log and reply in the AI bar."
             )
             .to_owned();
             // A queued instruction predates the question. It cannot answer it.
-            while let Some(pending) = self.ai.queue.pop_front() {
-                if !self.ai.instruction.is_empty() {
-                    self.ai.instruction.push('\n');
-                }
-                self.ai.instruction.push_str(&pending);
+            if !self.ai.queue.is_empty() {
+                let draft = std::mem::take(&mut self.ai.instruction);
+                self.ai.instruction = self
+                    .ai
+                    .queue
+                    .drain(..)
+                    .chain(Some(draft).filter(|s| !s.is_empty()))
+                    .collect::<Vec<_>>()
+                    .join("\n");
             }
             return;
         }

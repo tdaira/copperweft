@@ -1,4 +1,4 @@
-//! A CLI trial runs on a freshly opened project. The CLI saves only on success.
+//! Trial compaction privately so a failed placement or route leaves the open board intact.
 use crate::App;
 use copperweft_geom::{Aabb, Contour, Point};
 use copperweft_units::Nm;
@@ -27,6 +27,15 @@ impl App {
         height: Nm,
         refs: &[&str],
     ) -> Result<Value, Vec<String>> {
+        let mut trial = Self::with(self.board.clone(), None, String::new());
+        trial.rules = self.rules.clone();
+        let result = trial.try_compact(width, height, refs)?;
+        self.board = trial.board;
+        self.invalidate_drc();
+        Ok(result)
+    }
+
+    fn try_compact(&mut self, width: Nm, height: Nm, refs: &[&str]) -> Result<Value, Vec<String>> {
         let old = self
             .board_box()
             .ok_or_else(|| vec!["Missing board outline".to_owned()])?;
@@ -174,6 +183,58 @@ mod tests {
         std::fs::write(&circuit,r#"{"parts":[{"ref":"C1","x":"0mm","y":"-4mm"},{"ref":"C2","x":"0mm","y":"0mm"},{"ref":"C3","x":"0mm","y":"4mm"}]}"#).unwrap();
         tool(&project, &["board", "place", circuit.to_str().unwrap()]);
         project
+    }
+
+    #[test]
+    fn failed_trial_keeps_the_open_board_and_its_routes() {
+        let project = three_pads("compact-rollback");
+        tool(&project, &["board", "route", "hdi"]);
+        let mut app = crate::App::open(Some(project), false);
+        assert!(!app.board.tracks.is_empty());
+        let before = app.board.clone();
+        let tiny = copperweft_units::mm("1").unwrap();
+        assert!(app.compact(tiny, tiny, &["C2"]).is_err());
+        assert_eq!(app.board, before);
+    }
+
+    #[test]
+    fn a_reversed_via_only_suppresses_the_neck_on_its_own_island() {
+        use copperweft_model::{CopperLayer, PadShape, Via};
+        use copperweft_units::mm;
+        let mut app = crate::App::open(Some(three_pads("repair-neck")), false);
+        app.rules.track_width = mm("0.5").unwrap();
+        app.rules.clearance = mm("0.2").unwrap();
+        let narrow = mm("0.1").unwrap();
+        for fp in app.board.footprints.values_mut() {
+            fp.pads[0].shape = PadShape::Rect {
+                width: mm("0.6").unwrap(),
+                height: mm("0.2").unwrap(),
+            };
+        }
+        let net = app.board.netlist.iter().next().unwrap().0;
+        let (_, c) = app.board.component_by_reference("C1").unwrap();
+        let at = c
+            .transform()
+            .apply(app.board.footprint_of(c).unwrap().pads[0].at);
+        app.board.add_via(
+            Via::new(
+                at,
+                mm("0.4").unwrap(),
+                mm("0.2").unwrap(),
+                CopperLayer(3),
+                CopperLayer(0),
+            )
+            .with_net(net),
+        );
+        app.route_hdi(4, true).unwrap();
+        let necks = app
+            .board
+            .tracks
+            .values()
+            .filter(|t| t.width == narrow)
+            .collect::<Vec<_>>();
+        assert_eq!(necks.len(), 2);
+        assert!(necks.iter().all(|t| !t.points.contains(&at)));
     }
 
     #[test]

@@ -824,10 +824,20 @@ fn a_design_question_pauses_queued_instructions() {
     app.ai_start();
     app.ai.instruction = "Export the result".into();
     app.ai_start();
-    assert_eq!(app.ai.waiting(), 1);
+    app.ai.instruction = "Check the export".into();
+    app.ai_start();
+    assert_eq!(app.ai.waiting(), 2);
+    app.ai.instruction = "Draft".into();
     app.ai_wait();
     assert_eq!(app.ai.waiting(), 0);
-    assert_eq!(app.ai.instruction, "Export the result");
+    assert_eq!(
+        app.ai.instruction,
+        "Export the result\nCheck the export\nDraft"
+    );
+    assert_eq!(
+        app.workflow.log.last().unwrap().shown(),
+        "May I enlarge the board?"
+    );
     assert!(app.status.contains("needs your input"));
     assert_eq!(
         app.workflow.log.last().unwrap().text,

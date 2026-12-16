@@ -145,6 +145,11 @@ pub(crate) enum Note {
 impl LogEntry {
     /// The line as the person reads it, in the window's language.
     pub(crate) fn shown(&self) -> String {
+        if self.who == "ai"
+            && let Some(question) = crate::ai::input_question(&self.text)
+        {
+            return question.to_owned();
+        }
         self.worded(copperweft_i18n::lookup)
     }
 
