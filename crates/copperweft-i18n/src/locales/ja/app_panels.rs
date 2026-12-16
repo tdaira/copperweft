@@ -14,6 +14,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "（何も言わずに終わった）",
     ),
     (
+        "The design needs your input. Read the question in the log and reply in the AI bar.",
+        "設計を進めるには確認が必要です。ログの質問を読んで、AI の入力欄に回答してください。",
+    ),
+    (
         "The AI ended in failure ({status})",
         "AI が失敗して終わった（{status}）",
     ),

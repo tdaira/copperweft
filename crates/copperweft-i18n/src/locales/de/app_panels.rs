@@ -14,6 +14,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "(Ohne Rückmeldung beendet)",
     ),
     (
+        "The design needs your input. Read the question in the log and reply in the AI bar.",
+        "Um mit dem Entwurf fortzufahren, lesen Sie die Frage im Protokoll und antworten Sie in der KI-Leiste.",
+    ),
+    (
         "The AI ended in failure ({status})",
         "Die KI ist mit einem Fehler beendet worden ({status})",
     ),

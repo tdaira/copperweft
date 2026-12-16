@@ -14,6 +14,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "(아무 말 없이 종료됨)",
     ),
     (
+        "The design needs your input. Read the question in the log and reply in the AI bar.",
+        "설계를 계속하려면 답변이 필요합니다. 로그의 질문을 읽고 AI 입력란에 답변해 주세요.",
+    ),
+    (
         "The AI ended in failure ({status})",
         "AI가 실패로 종료되었습니다 ({status})",
     ),

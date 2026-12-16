@@ -14,6 +14,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "（未作任何说明即结束）",
     ),
     (
+        "The design needs your input. Read the question in the log and reply in the AI bar.",
+        "设计需要你确认。请阅读日志中的问题并在 AI 输入栏中回复。",
+    ),
+    (
         "The AI ended in failure ({status})",
         "AI 运行失败（{status}）",
     ),
