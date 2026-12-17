@@ -771,6 +771,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Save group", "保存组"),
     ("Select at least two nets", "至少选择两个网络"),
     ("Enter a length in mm", "请输入毫米长度"),
+    (
+        "Save or cancel before switching groups",
+        "切换前请保存或取消",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

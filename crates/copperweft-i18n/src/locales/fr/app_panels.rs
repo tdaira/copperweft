@@ -873,6 +873,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Sélectionnez au moins deux nets",
     ),
     ("Enter a length in mm", "Entrez une longueur en mm"),
+    (
+        "Save or cancel before switching groups",
+        "Enregistrez ou annulez avant de changer de groupe",
+    ),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

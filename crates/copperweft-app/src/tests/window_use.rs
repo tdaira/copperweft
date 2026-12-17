@@ -949,10 +949,17 @@ fn ui_walk_04_signals() {
     press(&mut w, &mut app, "Save group");
     assert_eq!(app.rules.signal_groups.len(), 1);
     press(&mut w, &mut app, "Matched signals");
+    app.rules.signal_groups[0].reference_ground = Some("GND".into());
     press(&mut w, &mut app, "New group");
     press(&mut w, &mut app, "#1 DATA_P, DATA_N");
+    press(&mut w, &mut app, "Require ground return");
+
     enter_field(&mut w, &mut app, "0.125", "0.175");
     press(&mut w, &mut app, "Save group");
+    assert_eq!(
+        app.rules.signal_groups[0].reference_ground.as_deref(),
+        Some("GND")
+    );
     assert_eq!(
         app.rules.signal_groups[0].max_spread,
         copperweft_units::Nm::new(175000)

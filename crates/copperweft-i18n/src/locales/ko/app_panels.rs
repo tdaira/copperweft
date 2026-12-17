@@ -819,6 +819,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Save group", "그룹 저장"),
     ("Select at least two nets", "두 개 이상의 네트 선택"),
     ("Enter a length in mm", "길이를 mm로 입력"),
+    (
+        "Save or cancel before switching groups",
+        "전환 전에 저장하거나 취소하세요",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

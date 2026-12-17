@@ -858,6 +858,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Save group", "Guardar grupo"),
     ("Select at least two nets", "Seleccione al menos dos redes"),
     ("Enter a length in mm", "Escriba la longitud en mm"),
+    (
+        "Save or cancel before switching groups",
+        "Guarda o cancela antes de cambiar de grupo",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

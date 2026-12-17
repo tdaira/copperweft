@@ -4,7 +4,7 @@ use copperweft_rules::SignalGroup;
 use copperweft_units::{Nm, Unit};
 use eframe::egui;
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub(crate) struct Signals {
     index: Option<usize>,
     nets: Vec<String>,
@@ -43,11 +43,7 @@ impl Signals {
                 parse(&self.radius)?
             },
             require_ground: self.ground,
-            reference_ground: if self.ground {
-                self.reference.clone()
-            } else {
-                None
-            },
+            reference_ground: self.reference.clone(),
         };
         app.check_signal_group(&g).map_err(|e| e.join(", "))?;
         Ok(g)
@@ -55,31 +51,42 @@ impl Signals {
     pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
         ui.heading(tr!("Matched signals"));
         let groups = &app.rules.signal_groups;
-        egui::ComboBox::from_id_salt("group-index")
-            .selected_text(self.index.map_or_else(
-                || tr!("New group").to_owned(),
-                |i| format!("#{} {}", i + 1, groups[i].nets.join(", ")),
-            ))
-            .width(290.)
-            .show_ui(ui, |ui| {
-                if ui
-                    .selectable_label(self.index.is_none(), tr!("New group"))
-                    .clicked()
-                {
-                    *self = Self::default();
-                }
-                for (i, g) in groups.iter().enumerate() {
+        let mut original = self
+            .index
+            .map(|i| Self::edit(i, &groups[i]))
+            .unwrap_or_default();
+        original.error.clone_from(&self.error);
+        let dirty = *self != original;
+        ui.add_enabled_ui(!dirty, |ui| {
+            egui::ComboBox::from_id_salt("group-index")
+                .selected_text(self.index.map_or_else(
+                    || tr!("New group").to_owned(),
+                    |i| format!("#{} {}", i + 1, groups[i].nets.join(", ")),
+                ))
+                .width(290.)
+                .show_ui(ui, |ui| {
                     if ui
-                        .selectable_label(
-                            self.index == Some(i),
-                            format!("#{} {}", i + 1, g.nets.join(", ")),
-                        )
+                        .selectable_label(self.index.is_none(), tr!("New group"))
                         .clicked()
                     {
-                        *self = Self::edit(i, g);
+                        *self = Self::default();
                     }
-                }
-            });
+                    for (i, g) in groups.iter().enumerate() {
+                        if ui
+                            .selectable_label(
+                                self.index == Some(i),
+                                format!("#{} {}", i + 1, g.nets.join(", ")),
+                            )
+                            .clicked()
+                        {
+                            *self = Self::edit(i, g);
+                        }
+                    }
+                });
+        });
+        if dirty {
+            ui.label(tr!("Save or cancel before switching groups"));
+        }
         ui.label(tr!("Select at least two nets"));
         let mut nets = app
             .board
@@ -120,7 +127,7 @@ impl Signals {
             );
         });
         ui.checkbox(&mut self.ground, tr!("Require ground return"));
-        if self.ground {
+        {
             ui.horizontal(|ui| {
                 ui.label(tr!("Stitch radius (mm)"));
                 ui.add(
