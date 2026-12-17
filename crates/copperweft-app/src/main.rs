@@ -1964,11 +1964,18 @@ impl App {
     /// ([`Self::write_fab_files`]), and says what happened in the bottom bar.
     pub(crate) fn export_to(&mut self, dir: &Path) {
         self.status = match self.write_fab_files(dir) {
-            Ok(files) => tr!(
-                "Wrote {count} files to {dir}",
-                dir = dir.display(),
-                count = files.len()
-            ),
+            Ok(report) => {
+                let mut status = tr!(
+                    "Wrote {count} files to {dir}",
+                    dir = dir.display(),
+                    count = report.files.len()
+                );
+                if let Some(warning) = report.cleanup_warning {
+                    status.push(' ');
+                    status.push_str(&warning);
+                }
+                status
+            }
             Err(refusal) => fab_refusal_told(&refusal),
         };
     }

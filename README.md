@@ -242,8 +242,9 @@ name>-fab` beside the project (`logger.cwft` → `logger-fab`).
 
 Use a dedicated folder. Copperweft keeps a local `.copperweft-fab` record of
 the last export. On re-export it replaces that set and removes obsolete files
-only after checking their names and contents. If an output was edited, removed,
+only after checking their names and contents. If an output was edited, only part of the set was removed,
 or comes from an older version without a record, choose a fresh folder.
+After archiving all outputs, the folder with its record can be reused.
 With a valid record, extra files such as a supplier's `drill_1_2.xln` stay in
 place unless the new export needs the same name. In that case the export stops
 before overwriting anything. Without a record, existing layer or drill files

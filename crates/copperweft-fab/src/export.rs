@@ -451,10 +451,29 @@ pub fn write_package(
     options: &ExportOptions,
     dir: &Path,
 ) -> Result<Vec<String>, String> {
+    write_package_report(board, options, dir).map(|report| report.files)
+}
+
+/// A successful publication can still leave staging files to clean up.
+#[derive(Debug)]
+pub struct ExportReport {
+    pub files: Vec<String>,
+    pub cleanup_warning: Option<String>,
+}
+
+/// Same as write_package, including any non-fatal cleanup warning.
+pub fn write_package_report(
+    board: &Board,
+    options: &ExportOptions,
+    dir: &Path,
+) -> Result<ExportReport, String> {
     let files = package(board, options)?;
     let names = files.keys().cloned().collect();
-    crate::publish::write(dir, files)?;
-    Ok(names)
+    let cleanup_warning = crate::publish::write(dir, files)?;
+    Ok(ExportReport {
+        files: names,
+        cleanup_warning,
+    })
 }
 
 fn err(why: impl std::fmt::Display) -> String {
@@ -646,6 +665,17 @@ mod tests {
             assert!(dir.join("copper_bottom_l6.gbr").exists());
             assert!(!dir.join("copper_bottom_l4.gbr").exists());
         }
+    }
+
+    #[test]
+    fn an_archived_export_can_be_recreated_with_the_record_left_behind() {
+        let dir = output_dir("archived");
+        let export = || write_package(&a_board(), &ExportOptions::default(), &dir).unwrap();
+        let files = export();
+        for name in &files {
+            std::fs::remove_file(dir.join(name)).unwrap();
+        }
+        assert_eq!(export(), files);
     }
 
     #[test]

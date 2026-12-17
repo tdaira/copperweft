@@ -121,6 +121,8 @@ fn previous(dir: &Path, files: &Package) -> io::Result<BTreeMap<String, u64>> {
         old.insert(name, hash);
     }
     if let Some(remaining) = expected
+        // A valid record alone remains after moving all outputs elsewhere.
+        && old.len()>1
         && !remaining.is_empty()
     {
         return Err(io::Error::other(format!(
@@ -143,7 +145,7 @@ fn retire(stage: &Path) -> io::Result<std::path::PathBuf> {
     Ok(done)
 }
 
-pub(super) fn write(dir: &Path, files: Package) -> Result<(), String> {
+pub(super) fn write(dir: &Path, files: Package) -> Result<Option<String>, String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let stage = dir.join(STAGE);
     fs::create_dir(&stage).map_err(|e| {
@@ -157,20 +159,19 @@ pub(super) fn write(dir: &Path, files: Package) -> Result<(), String> {
             dir.display()
         ));
     }
-    match retire(&stage) {
-        Ok(done) => {
-            let _ = fs::remove_dir_all(done);
-        }
-        Err(_) => {
-            fs::remove_dir_all(&stage).map_err(|e| {
-                format!(
-                    "Export completed, but cleanup of {} failed: {e}. Close open files and remove this staging folder before re-exporting.",
-                    stage.display()
-                )
-            })?;
-        }
-    }
-    Ok(())
+    Ok(cleanup(&stage))
+}
+
+// Publication already succeeded. Preserve that result even if Windows
+// prevents both moving the staging directory and deleting it.
+fn cleanup(stage: &Path) -> Option<String> {
+    let dir = retire(stage).unwrap_or_else(|_| stage.to_owned());
+    fs::remove_dir_all(&dir).err().map(|e| {
+        format!(
+            "Cleanup of {} failed: {e}. Close open files and remove this staging folder.",
+            dir.display()
+        )
+    })
 }
 
 fn publish(dir: &Path, stage: &Path, files: Package) -> io::Result<()> {
