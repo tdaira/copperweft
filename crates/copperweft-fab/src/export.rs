@@ -307,7 +307,7 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             // is soldered from the side opposite the component: with the opening on the
             // component's side only, the mask would cover the pads a header is soldered to.
             for (mask, here) in [(&mut mask_top, on_top), (&mut mask_bottom, !on_top)] {
-                if here || through {
+                if !pad.no_mask && (here || through) {
                     for polygon in &opening {
                         mask.push(Primitive::Region {
                             polygon: polygon.clone(),
@@ -317,16 +317,29 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
                 }
             }
             // **No paste on through holes.** The solder would fall into the hole.
-            if !through {
+            if !through && !component.dnp && !pad.no_paste {
                 let paste = if on_top {
                     &mut paste_top
                 } else {
                     &mut paste_bottom
                 };
-                paste.push(Primitive::Region {
-                    polygon: copper,
-                    polarity: Polarity::Dark,
-                });
+                let apertures = copperweft_geom::offset(
+                    &[copper],
+                    pad.paste_expansion.unwrap_or(Nm::ZERO),
+                    copperweft_geom::JoinStyle::CLEARANCE,
+                );
+                if apertures.is_empty() {
+                    return Err(format!(
+                        "{}.{}: paste margin removes the entire aperture; use no_paste to omit it explicitly",
+                        component.reference, pad.name
+                    ));
+                }
+                for polygon in apertures {
+                    paste.push(Primitive::Region {
+                        polygon,
+                        polarity: Polarity::Dark,
+                    });
+                }
             }
         }
     }
@@ -844,6 +857,48 @@ mod tests {
             paste.primitives.len(),
             1,
             "paste is applied to the through hole too"
+        );
+    }
+
+    #[test]
+    fn stencil_and_mask_are_independent_of_copper_and_population() {
+        let mut board = a_board();
+        let export = |b: &Board| package(b, &ExportOptions::default()).unwrap();
+        let before = export(&board);
+        board.components.values_mut().next().unwrap().dnp = true;
+        let dnp = export(&board);
+        for name in ["soldermask_top.gbr", "copper_top_l1.gbr"] {
+            assert_eq!(before[name], dnp[name]);
+        }
+        assert!(
+            crate::gerber::read_layer(&dnp["solderpaste_top.gbr"])
+                .unwrap()
+                .primitives
+                .is_empty()
+        );
+        assert!(dnp["PnP.txt"].is_empty());
+        board.components.values_mut().next().unwrap().dnp = false;
+        board.footprints.values_mut().next().unwrap().pads[0].no_paste = true;
+        let contact = export(&board);
+        assert_eq!(contact["solderpaste_top.gbr"], dnp["solderpaste_top.gbr"]);
+        assert_eq!(contact["BOM.csv"], before["BOM.csv"]);
+        let pad = &mut board.footprints.values_mut().next().unwrap().pads[0];
+        pad.no_paste = false;
+        pad.no_mask = true;
+        pad.paste_expansion = Some(mmv("-0.1"));
+        let shrunk = export(&board);
+        let layer = crate::gerber::read_layer(&shrunk["solderpaste_top.gbr"]).unwrap();
+        let Primitive::Region { polygon, .. } = &layer.primitives[0] else {
+            panic!("expected paste region")
+        };
+        assert_eq!(polygon.outer().aabb().width(), mmv("0.6"));
+        assert_eq!(shrunk["copper_top_l1.gbr"], before["copper_top_l1.gbr"]);
+        assert_eq!(
+            crate::gerber::read_layer(&shrunk["soldermask_top.gbr"])
+                .unwrap()
+                .primitives
+                .len(),
+            1
         );
     }
 

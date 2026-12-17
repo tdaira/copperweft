@@ -392,6 +392,18 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         pad.side = Side::Bottom;
     }
 
+    if let Some(layers) = node.get("layers") {
+        let has = |suffix: &str| {
+            layers
+                .items()
+                .iter()
+                .filter_map(Node::word)
+                .any(|n| n.ends_with(suffix))
+        };
+        pad.no_mask = !has(".Mask");
+        pad.no_paste = matches!(pad.kind, PadKind::Smd) && !has(".Paste");
+    }
+
     // The solder-mask and solder-paste expansion. **The model has a place
     // for them.** Dropping them produces a board whose openings differ from
     // the design.

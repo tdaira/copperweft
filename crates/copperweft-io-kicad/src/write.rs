@@ -289,15 +289,22 @@ fn write_pad(out: &mut String, pad: &Pad) {
     if let Some(drill) = pad.kind.drill() {
         let _ = write!(out, " (drill {})", mm_text(drill));
     }
-    // A hole goes through every layer. A surface-mount pad has the copper,
-    // the paste stencil and the solder mask of the side it sits on.
-    out.push_str(match (pad.kind, pad.side) {
-        (PadKind::Smd, Side::Top) => " (layers \"F.Cu\" \"F.Paste\" \"F.Mask\")",
-        (PadKind::Smd, Side::Bottom) => " (layers \"B.Cu\" \"B.Paste\" \"B.Mask\")",
-        (PadKind::ThroughHole { .. } | PadKind::NonPlated { .. }, _) => {
-            " (layers \"*.Cu\" \"*.Mask\")"
-        }
-    });
+    let smd = matches!(pad.kind, PadKind::Smd);
+    let side = if !smd {
+        "*"
+    } else if pad.side == Side::Top {
+        "F"
+    } else {
+        "B"
+    };
+    let _ = write!(out, " (layers \"{side}.Cu\"");
+    if smd && !pad.no_paste {
+        let _ = write!(out, " \"{side}.Paste\"");
+    }
+    if !pad.no_mask {
+        let _ = write!(out, " \"{side}.Mask\"");
+    }
+    out.push(')');
     if let PadShape::RoundRect {
         width,
         height,
@@ -683,6 +690,17 @@ mod tests {
             },
         ];
         footprint
+    }
+
+    #[test]
+    fn independent_mask_and_stencil_layers_round_trip() {
+        for (mask, paste) in [(true, false), (false, true), (true, true)] {
+            let mut f = chip();
+            f.pads[0].no_mask = mask;
+            f.pads[0].no_paste = paste;
+            f.pads[0].side = Side::Bottom;
+            assert_eq!(round_trip(&f), f);
+        }
     }
 
     #[test]
