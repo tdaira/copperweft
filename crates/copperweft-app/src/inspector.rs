@@ -1024,6 +1024,9 @@ impl App {
                 self.rules.fab.clone(),
             )));
         }
+        if ui.button(tr!("Matched signals")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Signals(Default::default()));
+        }
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();
@@ -1078,6 +1081,7 @@ impl App {
         }
         if let Some(i) = remove {
             self.rules.signal_groups.remove(i);
+            self.extra_edits += 1;
             self.invalidate_drc();
         }
         if ui

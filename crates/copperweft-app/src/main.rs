@@ -71,6 +71,7 @@ mod route_progress;
 mod share;
 mod sheet_edit;
 mod signal;
+mod signal_form;
 #[cfg(test)]
 mod tests;
 mod theme;

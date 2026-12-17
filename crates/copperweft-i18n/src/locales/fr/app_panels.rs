@@ -861,6 +861,22 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Zero clears a limit. Confirm the stack with the fabricator.",
         "Zéro efface la limite. Confirmez l’empilage avec le fabricant.",
     ),
+    ("Matched signals", "Signaux appariés"),
+    ("New group", "Nouveau groupe"),
+    ("Max length difference (mm)", "Écart maximal (mm)"),
+    ("Require ground return", "Exiger un retour de masse"),
+    ("Stitch radius (mm)", "Rayon de recherche (mm)"),
+    ("Reference ground", "Masse de référence"),
+    ("Save group", "Enregistrer le groupe"),
+    (
+        "Select at least two nets",
+        "Sélectionnez au moins deux nets",
+    ),
+    ("Enter a length in mm", "Entrez une longueur en mm"),
+    (
+        "Save or cancel before switching groups",
+        "Enregistrez ou annulez avant de changer de groupe",
+    ),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -923,3 +923,45 @@ fn ui_walk_03_vias() {
     press(&mut w, &mut app, "Locate");
     assert_eq!(app.focus_mark, Some(at));
 }
+
+fn enter_field(w: &mut Window, app: &mut App, label: &str, value: &str) {
+    let input = w.find(label).unwrap_or_else(|| panic!("no field {label}"));
+    w.click(app, input);
+    w.key(app, egui::Key::A, egui::Modifiers::COMMAND);
+    w.type_text(app, value);
+    w.settle(app);
+}
+#[test]
+fn ui_walk_04_signals() {
+    let (mut w, mut app) = opened(1280., 850.);
+    for name in ["DATA_P", "DATA_N", "GND"] {
+        app.board.netlist.add(copperweft_model::Net::new(name));
+    }
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Matched signals");
+    for name in ["DATA_P", "DATA_N"] {
+        press(&mut w, &mut app, name);
+    }
+    enter_field(&mut w, &mut app, "Δ mm", "0.125");
+    press(&mut w, &mut app, "Require ground return");
+    enter_field(&mut w, &mut app, "r mm", "0.9");
+    capture(&w, "04-signals");
+    press(&mut w, &mut app, "Save group");
+    assert_eq!(app.rules.signal_groups.len(), 1);
+    press(&mut w, &mut app, "Matched signals");
+    app.rules.signal_groups[0].reference_ground = Some("GND".into());
+    press(&mut w, &mut app, "New group");
+    press(&mut w, &mut app, "#1 DATA_P, DATA_N");
+    press(&mut w, &mut app, "Require ground return");
+
+    enter_field(&mut w, &mut app, "0.125", "0.175");
+    press(&mut w, &mut app, "Save group");
+    assert_eq!(
+        app.rules.signal_groups[0].reference_ground.as_deref(),
+        Some("GND")
+    );
+    assert_eq!(
+        app.rules.signal_groups[0].max_spread,
+        copperweft_units::Nm::new(175000)
+    );
+}
