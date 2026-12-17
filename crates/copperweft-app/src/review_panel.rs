@@ -180,6 +180,32 @@ impl App {
         let mut rows = vec![];
         let mut add = |key: &'static str, row: Finding| rows.push((key, row));
         let part = |r: &str| self.board.component_by_reference(r).map(|(_, c)| c.at);
+        if let Some(d) = self.rules.fab.jlc_density {
+            let stack = &self.board.stackup;
+            if !d.supports(stack) {
+                add(
+                    "jlc_stack",
+                    (
+                        tr!("Unsupported layer count or copper thickness").into(),
+                        None,
+                        None,
+                    ),
+                );
+            }
+            if d == copperweft_rules::JlcDensity::Hdi
+                && !(if stack.copper_count() == 4 {
+                    500000
+                } else {
+                    600000
+                }..=3000000)
+                    .contains(&stack.total_thickness().as_nm())
+            {
+                add(
+                    "hdi_thickness",
+                    (format!("HDI · {}", stack.total_thickness()), None, None),
+                );
+            }
+        }
         let placement = self.placement_checks(true);
         for rule in [
             "unplaced",

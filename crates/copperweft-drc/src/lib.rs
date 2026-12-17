@@ -24,6 +24,7 @@
 
 mod from_board;
 mod item;
+mod jlc;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -165,6 +166,9 @@ pub fn check(input: &DrcInput<'_>) -> DrcReport {
     };
     let index = SpatialIndex::build(input.items);
 
+    if input.rules.fab.jlc_density.is_some() {
+        jlc::check(input, &index, &mut report);
+    }
     check_clearance(input, &index, &mut report);
     check_dimensions(input, &mut report);
     check_holes(input, &index, &mut report);
@@ -1578,6 +1582,45 @@ mod tests {
         .with_net(net, DEFAULT_CLASS)
     }
 
+    #[test]
+    fn identical_shared_land_has_one_aperture() {
+        let mut a = pad("GND", square("0", "0", "1", "1")).with_component("U1");
+        a.mask_expansion = Some(Nm::ZERO);
+        let mut b = a.clone();
+        b.reference = ItemRef::Pad {
+            component: "U1".into(),
+            pad: "2".into(),
+        };
+        let mut set = rules();
+        set.fab = copperweft_rules::JlcDensity::Dense.profile();
+        let bridge = |b: DrcItem| {
+            check(&DrcInput::new(&[a.clone(), b], &set, 4))
+                .violations
+                .iter()
+                .any(|v| v.constraint == "mask_bridge")
+        };
+        assert!(!bridge(b.clone()));
+        b.shape = vec![square("1.05", "0", "2", "1")];
+        assert!(bridge(b));
+    }
+    #[test]
+    fn jlc_distinguishes_mask_and_copper_gaps() {
+        let mut a = pad("A", square("0", "0", "1", "1"));
+        a.mask_expansion = Some(Nm::new(50000));
+        let t = track(1, square("1.13", "0", "2", "1"), "B");
+        let mut set = rules();
+        let run = |a: DrcItem, r: &RuleSet| {
+            check(&DrcInput::new(&[a, t.clone()], r, 4))
+                .violations
+                .iter()
+                .any(|v| v.constraint == "mask_track")
+        };
+        assert!(!run(a.clone(), &set));
+        set.fab = copperweft_rules::JlcDensity::Dense.profile();
+        assert!(run(a.clone(), &set));
+        a.mask_expansion = Some(Nm::ZERO);
+        assert!(!run(a, &set));
+    }
     fn narrow(path: &[Point], width: &str) -> DrcItem {
         let width = mm(width).unwrap();
         DrcItem::new(ItemRef::Track(9), ItemKind::Track, vec![CopperLayer(0)])

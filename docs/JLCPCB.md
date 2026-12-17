@@ -10,3 +10,10 @@ Use Rules → JLCPCB limits or `board jlcpcb conservative|standard|dense|hdi`. T
 | hdi | 4–24 | 0.0762 | 0.15 | 0.075 | 0.24 |
 
 Based on [JLCPCB capabilities](https://jlcpcb.com/capabilities/pcb-capabilities) and the [HDI FAQ](https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq). The conservative margins, preferred rings and uniform spacing for HDI are project choices. Dense and HDI assume filled and capped mechanical vias. Request that option when ordering. HDI suggests a 0.10 mm laser drill, 1:1 laser and 16:1 mechanical aspect limits. Check local pad and mask constraints, impedance, drill spans, material and actual process with CAM before release. A preset does not certify a board.
+
+## Additional checks
+
+The selected process enables extra checks on the existing DRC and production panels. Assume green mask with a 0.10 mm bridge and a 0.09 mm gap from openings to foreign traces. Check SMD pads on separate nets at 0.15 mm and pad-to-track at 0.10 mm (0.09 for round multilayer SMD). Verify non-BGA round pads manually. Drill checks distinguish via and component holes. Laser drilling uses the conservative capability table range and requires dielectric thinner than the drill. Complex skip stacks need separate CAM review. Explicit approval is still required for each partial span.
+
+We conservatively apply the published 0.45 mm pad-hole spacing to all component holes regardless of plating or net. Identical mask apertures of shared lands on the same component and net count once. Select the exact laser diameter in Via spans. Approving an outer skip span means the fabricator confirmed its complete split build and effective mechanical drill. The tool cannot derive individual laser stages from that span.
+A composite physical pin may consist of many overlapping copper primitives. The mask bridge check measures distinct pins, excluding exact duplicate apertures on one shared land.
