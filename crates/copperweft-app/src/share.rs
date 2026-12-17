@@ -121,7 +121,7 @@ impl Pen {
                 Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
                     if is_stale(&path) {
                         // The holder has crashed. Take it away and try to take it once more
-                        std::fs::remove_dir_all(&path)?;
+                        clear_stale(&path)?;
                         continue;
                     }
                 }
@@ -139,6 +139,15 @@ impl Pen {
 impl Drop for Pen {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+/// Another waiter may clear the same abandoned pen first. That is not an
+/// error: the pen is free either way, so try to take it again.
+fn clear_stale(pen: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(pen) {
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
     }
 }
 
@@ -317,6 +326,18 @@ mod tests {
             .and_then(|file| file.set_modified(old))
             .expect("age the beat");
         assert!(Pen::take(&project, Duration::ZERO).is_some());
+        let _ = std::fs::remove_dir_all(project.parent().expect("parent"));
+    }
+    /// Two waiters can find the same dead pen. The one that comes second
+    /// finds it already gone, and that must not fail the save.
+    #[test]
+    fn a_dead_pen_cleared_by_another_waiter_is_not_an_error() {
+        let project = scratch("cleared");
+        let pen = pen_path(&project);
+        std::fs::create_dir(&pen).unwrap();
+        clear_stale(&pen).expect("first waiter clears it");
+        clear_stale(&pen).expect("second waiter finds it gone");
+        assert!(Pen::try_take(&project, Duration::ZERO).unwrap().is_some());
         let _ = std::fs::remove_dir_all(project.parent().expect("parent"));
     }
     #[test]

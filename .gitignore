@@ -32,3 +32,4 @@
 /**/.cwft-saving/
 .cwft-previous.json
 /**/.cwft-saving.done-*/
+.cwft-saving.lock

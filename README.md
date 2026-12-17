@@ -105,7 +105,9 @@ archives if you do not want to share earlier edits or logs.
 If preparation is interrupted, the next save automatically clears the abandoned
 staging directory after checking that its owner lock is free and installation
 has not started. A leftover `.cwft-saving.done-*` directory is no longer in use
-and may be removed once all writers have closed.
+and may be removed once all writers have closed. `.cwft-saving.lock` stays
+beside it: a save holds a lock on it while it runs, and the empty file is
+reused by the next save.
 
 File replacement is sequential. A forced shutdown or a second disk failure
 during rollback can leave `.cwft-saving/` behind and block further saves.
