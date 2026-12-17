@@ -647,14 +647,17 @@ impl App {
     /// way out to the board house**, for the window's button and for `fab`: the
     /// board is checked ([`Self::fab_refusal`]), and a folder is made or an
     /// existing folder written into — never a file replaced.
-    pub(crate) fn write_fab_files(&mut self, dir: &Path) -> Result<Vec<String>, FabRefusal> {
+    pub(crate) fn write_fab_files(
+        &mut self,
+        dir: &Path,
+    ) -> Result<copperweft_fab::export::ExportReport, FabRefusal> {
         if let Some(refusal) = self.fab_refusal() {
             return Err(refusal);
         }
         if dir.exists() && !dir.is_dir() {
             return Err(FabRefusal::NotAFolder(dir.to_owned()));
         }
-        copperweft_fab::export::write_package(
+        copperweft_fab::export::write_package_report(
             &self.board,
             &copperweft_fab::export::ExportOptions {
                 filled_capped_vias: self.rules.fab.filled_capped_vias,
@@ -674,7 +677,7 @@ impl App {
         let check = self.board_check();
         Ok(json!({
             "folder": dir.display().to_string(),
-            "files": files,
+            "files": files.files, "cleanup_warning":files.cleanup_warning,
             "unrouted": check["unrouted"],
             "drc_errors": check["drc_errors"],
             "drc_warnings": check["drc_warnings"],

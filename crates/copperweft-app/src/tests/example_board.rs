@@ -264,6 +264,16 @@ fn the_fabrication_files_go_to_the_projects_own_folder() {
 
     std::fs::create_dir_all(&dir).expect("a folder");
     std::fs::write(dir.join("copper_bottom_l6.gbr"), "another board").expect("writes");
+    // The old layer file has no ownership record. Neither remove it nor
+    // silently mix two boards in the same output directory.
+    app.export();
+    assert!(app.status.contains("new folder"), "{}", app.status);
+    assert_eq!(
+        std::fs::read(dir.join("copper_bottom_l6.gbr")).unwrap(),
+        b"another board"
+    );
+    assert!(!dir.join("board.gbrjob").exists());
+    std::fs::remove_file(dir.join("copper_bottom_l6.gbr")).unwrap();
     app.export();
     assert!(
         app.status.contains(&dir.display().to_string()),
