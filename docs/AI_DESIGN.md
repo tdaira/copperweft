@@ -569,3 +569,15 @@ on Power and PowerSwitchNode nets. Assign net roles first. Stale budgets and
 unresolvable widths block production. Routing and DRC use the worst permitted
 layer's IPC-2221 estimate, including short necks. Inspect no_tracks entries,
 planes, vias, branches, voltage drop and thermal conditions separately.
+
+### Purchase review
+
+Inspect board check bom_issues for populated components. Provide `stock_quotes`
+in board rules, one per manufacturer and MPN, e.g.
+`{"manufacturer":"Maker","mpn":"ABC","supplier":"Distributor / quote ID","checked_on":"2026-01-01","available":100}`.
+Set `require_quotes` to true to block production on unresolved identities, inconsistent
+values or packages, missing evidence and shortages. Quantity covers one assembly.
+These are user-provided snapshots. Verify dates, authenticity, stock, lot size and
+substitutions with the supplier before ordering. No live availability is inferred.
+
+In Layout, select a component and set its manufacturer or mark unpopulated copper-only features DNP, then apply. This explicitly omits BOM, placement and paste. Do not use DNP for purchased test points or antennas. In Rules expand BOM stock quotes to review affected references and edit supplier snapshots.

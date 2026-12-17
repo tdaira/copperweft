@@ -177,6 +177,7 @@ pub enum Change {
     SetComponentInfo {
         id: ComponentId,
         value: String,
+        dnp: bool,
         sourcing: Option<Box<copperweft_model::Sourcing>>,
     },
 }
@@ -765,12 +766,14 @@ fn apply_one(board: &mut Board, change: &Change) -> Change {
         Change::SetComponentInfo {
             id,
             value,
+            dnp,
             sourcing,
         } => {
             let component = board.components.get_mut(*id).expect("already checked");
             let previous = Change::SetComponentInfo {
                 id: *id,
                 value: std::mem::replace(&mut component.value, value.clone()),
+                dnp: std::mem::replace(&mut component.dnp, *dnp),
                 sourcing: component.sourcing.take().map(Box::new),
             };
             component.sourcing = sourcing.as_deref().cloned();
@@ -1310,12 +1313,14 @@ mod tests {
         let set = ChangeSet::new("component info", Author::Human).with(Change::SetComponentInfo {
             id,
             value: "REG-3V3".into(),
+            dnp: true,
             sourcing: Some(Box::new(sourcing.clone())),
         });
         assert_eq!(diff(&board, &set).total(), 1);
         let undo = apply(&mut board, &set).expect("apply");
         let part = board.components.get(id).expect("component");
         assert_eq!(part.value, "REG-3V3");
+        assert!(part.dnp);
         assert_eq!(part.sourcing.as_ref(), Some(&sourcing));
         undo.revert(&mut board).expect("undo");
         assert_eq!(board, before);

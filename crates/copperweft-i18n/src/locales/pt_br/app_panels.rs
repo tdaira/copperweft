@@ -809,6 +809,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "Exigir corrente nas redes de alimentação",
     ),
+    (
+        "Require BOM stock quotes",
+        "Exigir estoque na lista de materiais",
+    ),
+    (
+        "DNP (no BOM, placement or paste)",
+        "DNP (sem lista, montagem ou pasta)",
+    ),
+    ("Manufacturer", "Fabricante"),
+    ("BOM stock quotes", "Estoque da lista"),
+    ("Supplier", "Fornecedor"),
+    ("Available quantity", "Quantidade disponível"),
+    ("Add stock quote", "Adicionar estoque"),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

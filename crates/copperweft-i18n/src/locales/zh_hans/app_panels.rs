@@ -725,6 +725,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "要求指定电源网络的电流",
     ),
+    ("Require BOM stock quotes", "要求 BOM 库存信息"),
+    (
+        "DNP (no BOM, placement or paste)",
+        "不装配（无 BOM、贴装或锡膏）",
+    ),
+    ("Manufacturer", "制造商"),
+    ("BOM stock quotes", "BOM 库存"),
+    ("Supplier", "供应商"),
+    ("Available quantity", "库存量"),
+    ("Add stock quote", "添加库存"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

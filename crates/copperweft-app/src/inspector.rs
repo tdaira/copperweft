@@ -595,6 +595,12 @@ impl App {
                     let mut enter = false;
                     enter |= labelled(ui, tr!("Value"), &mut self.part_value).lost_focus()
                         && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    if self.editor.selection().len() == 1 {
+                        ui.checkbox(&mut self.part_dnp, tr!("DNP (no BOM, placement or paste)"));
+                        enter |= labelled(ui, tr!("Manufacturer"), &mut self.part_maker)
+                            .lost_focus()
+                            && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    }
                     enter |= labelled(ui, tr!("Part number"), &mut self.part_mpn).lost_focus()
                         && ui.input(|input| input.key_pressed(egui::Key::Enter));
                     if ui
@@ -1093,6 +1099,56 @@ impl App {
             self.rules.loads.remove(&name);
             self.invalidate_drc();
         }
+        if ui
+            .checkbox(
+                &mut self.rules.require_quotes,
+                tr!("Require BOM stock quotes"),
+            )
+            .changed()
+        {
+            self.invalidate_drc();
+        }
+        ui.collapsing(tr!("BOM stock quotes"), |ui| {
+            for issue in self.bom_issues() {
+                ui.label(format!(
+                    "{} {} ×{}  {}",
+                    issue["manufacturer"].as_str().unwrap_or_default(),
+                    issue["mpn"].as_str().unwrap_or_default(),
+                    issue["needed"],
+                    issue["errors"]
+                ));
+                ui.small(issue["references"].to_string());
+            }
+            let mut remove = None;
+            for (i, q) in self.rules.stock_quotes.iter_mut().enumerate() {
+                ui.push_id(i, |ui| {
+                    ui.separator();
+                    labelled(ui, tr!("Manufacturer"), &mut q.manufacturer);
+                    labelled(ui, tr!("Part number"), &mut q.mpn);
+                    labelled(ui, tr!("Supplier"), &mut q.supplier);
+                    labelled(ui, "YYYY-MM-DD", &mut q.checked_on);
+                    ui.horizontal(|ui| {
+                        ui.label(tr!("Available quantity"));
+                        ui.add(egui::DragValue::new(&mut q.available));
+                        if ui.button(tr!("Delete")).clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                });
+            }
+            if let Some(i) = remove {
+                self.rules.stock_quotes.remove(i);
+            }
+            if ui.button(tr!("Add stock quote")).clicked() {
+                self.rules.stock_quotes.push(copperweft_rules::StockQuote {
+                    manufacturer: String::new(),
+                    mpn: String::new(),
+                    supplier: String::new(),
+                    checked_on: String::new(),
+                    available: 0,
+                });
+            }
+        });
         self.fab_limits_card(ui);
         self.roles_card(ui);
 

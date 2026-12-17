@@ -61,6 +61,7 @@ mod layout;
 mod library;
 mod local_route;
 mod paint;
+mod procurement;
 mod propose;
 mod route_progress;
 mod share;
@@ -190,6 +191,8 @@ struct App {
     role_choice: copperweft_model::NetRole,
     /// The value and part number to give a component (being typed).
     part_value: String,
+    part_maker: String,
+    part_dnp: bool,
     part_mpn: String,
     /// The filter for the list of "placed components" (kept separately from the footprint list).
     placed_filter: String,
@@ -346,6 +349,8 @@ impl Proposal {
 struct Rules {
     signal_groups: Vec<copperweft_rules::SignalGroup>,
     require_power_loads: bool,
+    stock_quotes: Vec<copperweft_rules::StockQuote>,
+    require_quotes: bool,
     loads: std::collections::BTreeMap<String, copperweft_rules::Load>,
     clearance: Nm,
     track_width: Nm,
@@ -378,6 +383,8 @@ impl Default for Rules {
         Self {
             signal_groups: Default::default(),
             require_power_loads: Default::default(),
+            stock_quotes: Default::default(),
+            require_quotes: Default::default(),
             loads: Default::default(),
             clearance: Nm::new(150_000),
             track_width: Nm::new(200_000),
@@ -544,6 +551,8 @@ impl Rules {
         copperweft_rules::StoredRules {
             signal_groups: self.signal_groups.clone(),
             require_power_loads: self.require_power_loads,
+            stock_quotes: self.stock_quotes.clone(),
+            require_quotes: self.require_quotes,
             loads: self.loads.clone(),
             default_class: copperweft_rules::NetClass::new(copperweft_rules::DEFAULT_CLASS)
                 .with_clearance(self.clearance)
@@ -564,6 +573,8 @@ impl Rules {
         Self {
             signal_groups: stored.signal_groups.clone(),
             require_power_loads: stored.require_power_loads,
+            stock_quotes: stored.stock_quotes.clone(),
+            require_quotes: stored.require_quotes,
             loads: stored.loads.clone(),
             clearance: stored.default_class.clearance.unwrap_or(fallback.clearance),
             track_width: stored
@@ -888,6 +899,8 @@ impl App {
             tie: [None, None],
             part_value: String::new(),
             role_choice: copperweft_model::NetRole::Unknown,
+            part_maker: String::new(),
+            part_dnp: false,
             part_mpn: String::new(),
             placed_filter: String::new(),
             rules: Rules::default(),
@@ -2130,8 +2143,14 @@ impl App {
             return;
         }
         let edits = self.editor.edits();
-        self.editor
-            .set_component_info(&mut self.board, &self.part_value, &self.part_mpn);
+        self.editor.set_part_details(
+            &mut self.board,
+            &self.part_value,
+            &self.part_mpn,
+            self.part_shown
+                .filter(|_| self.editor.selection().len() == 1)
+                .map(|_| (self.part_maker.as_str(), self.part_dnp)),
+        );
         self.status = if self.editor.edits() == edits {
             tr!("Nothing changed").into()
         } else {
@@ -2323,6 +2342,12 @@ impl App {
         self.part_shown = chosen;
         if let Some(part) = chosen.and_then(|id| self.board.components.get(id)) {
             self.part_value = part.value.clone();
+            self.part_dnp = part.dnp;
+            self.part_maker = part
+                .sourcing
+                .as_ref()
+                .and_then(|s| s.manufacturer.clone())
+                .unwrap_or_default();
             self.part_mpn = part
                 .sourcing
                 .as_ref()

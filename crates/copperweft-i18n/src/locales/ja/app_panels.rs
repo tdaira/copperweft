@@ -752,6 +752,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "電源ネットに電流指定を必須とする",
     ),
+    ("Require BOM stock quotes", "BOMの在庫情報を必須とする"),
+    (
+        "DNP (no BOM, placement or paste)",
+        "未実装（BOM・実装座標・ペースト対象外）",
+    ),
+    ("Manufacturer", "メーカー"),
+    ("BOM stock quotes", "BOMの在庫情報"),
+    ("Supplier", "仕入先"),
+    ("Available quantity", "在庫数"),
+    ("Add stock quote", "在庫情報を追加"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

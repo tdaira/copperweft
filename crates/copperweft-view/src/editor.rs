@@ -1044,6 +1044,16 @@ impl Editor {
     /// fields (the manufacturer and so on) are kept. If nothing changes,
     /// nothing is pushed on the history.
     pub fn set_component_info(&mut self, board: &mut Board, value: &str, mpn: &str) {
+        self.set_part_details(board, value, mpn, None);
+    }
+
+    pub fn set_part_details(
+        &mut self,
+        board: &mut Board,
+        value: &str,
+        mpn: &str,
+        assembly: Option<(&str, bool)>,
+    ) {
         let value = value.trim();
         let mpn = mpn.trim();
         let mut set = ChangeSet::new(tr!("Component value and part number"), Author::Human);
@@ -1055,14 +1065,23 @@ impl Editor {
                 continue;
             };
             let mut sourcing = component.sourcing.clone().unwrap_or_default();
+            let mut dnp = component.dnp;
+            if let Some((maker, skip)) = assembly {
+                sourcing.manufacturer = (!maker.trim().is_empty()).then(|| maker.trim().to_owned());
+                dnp = skip;
+            }
             sourcing.mpn = (!mpn.is_empty()).then(|| mpn.to_string());
             let sourcing =
                 (sourcing != copperweft_model::Sourcing::default()).then(|| Box::new(sourcing));
-            if component.value == value && component.sourcing.as_ref() == sourcing.as_deref() {
+            if component.dnp == dnp
+                && component.value == value
+                && component.sourcing.as_ref() == sourcing.as_deref()
+            {
                 continue;
             }
             set.push(Change::SetComponentInfo {
                 id,
+                dnp,
                 value: value.to_string(),
                 sourcing,
             });
