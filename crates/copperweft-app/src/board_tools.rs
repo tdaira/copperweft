@@ -255,70 +255,9 @@ impl App {
             }
         }
         if mode == FabMode::Production {
-            counts.insert("signal_group", self.signal_issues().len());
-            for row in self.power_report() {
-                match row["issue"].as_str() {
-                    Some("missing_load") if self.rules.require_power_loads => {
-                        *counts.entry("missing_power_load").or_default() += 1
-                    }
-                    Some("unknown_net" | "no_routing_width") => {
-                        *counts.entry("invalid_power_load").or_default() += 1
-                    }
-                    _ => {}
-                }
-            }
-            counts.insert(
-                "bom",
-                if self.rules.require_quotes {
-                    self.bom_issues().len()
-                } else {
-                    0
-                },
-            );
-            counts.insert("datasheet", self.pin_issues().len());
             counts.insert("unrouted", opens);
-            for via in self.board.vias.values() {
-                if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {
-                    *counts.entry(issue).or_default() += 1;
-                }
-            }
-            let placement = self.placement_checks(true);
-            for rule in [
-                "unplaced",
-                "outside_board",
-                "overlapping",
-                "in_antenna_strip",
-            ] {
-                counts.insert(rule, placement[rule].as_array().map_or(0, Vec::len));
-            }
-            let pins = self.board.netlist.nets().flat_map(|net| &net.pins);
-            let mut missing = std::collections::BTreeSet::new();
-            for pin in pins {
-                let reference = &pin.pin.reference;
-                if !self
-                    .board
-                    .component_by_reference(reference)
-                    .and_then(|(_, c)| self.board.footprint_of(c))
-                    .is_some_and(|fp| {
-                        fp.pads
-                            .iter()
-                            .any(|p| p.name == pin.pin.pad && p.kind.is_connectable())
-                    })
-                {
-                    *counts.entry("missing_pad").or_default() += 1;
-                }
-                if self.symbol_of(reference).is_none() {
-                    missing.insert(reference);
-                }
-            }
-            if !self.symbols.is_empty() || !self.schematic.is_empty() {
-                let erc = copperweft_circuit::check(
-                    &self.board.netlist,
-                    |r| self.symbol_of(r),
-                    &self.settings.erc,
-                );
-                counts.insert("erc", erc.errors().count());
-                counts.insert("missing_symbol", missing.len());
+            for (rule, _) in self.production_details() {
+                *counts.entry(rule).or_default() += 1;
             }
         }
         counts.into_iter().filter(|(_, count)| *count > 0).collect()

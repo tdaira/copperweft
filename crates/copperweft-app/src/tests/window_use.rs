@@ -845,6 +845,17 @@ fn ui_walk_01_preflight() {
     press(&mut w, &mut app, "Checks");
     capture(&w, "01-checks");
     press(&mut w, &mut app, "Production checks");
+    for _ in 0..100 {
+        if matches!(
+            app.review_panel,
+            Some(crate::review_panel::Panel::Report(_))
+        ) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.settle(&mut app);
+    }
+    w.settle(&mut app);
     capture(&w, "01-report");
     assert!(app.review_panel.is_some());
     press(&mut w, &mut app, "Locate");

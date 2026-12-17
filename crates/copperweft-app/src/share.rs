@@ -234,6 +234,8 @@ impl crate::App {
             self.status = fresh.status;
             return false;
         }
+        self.review_panel = None;
+        self.focus_mark = None;
         self.board = fresh.board;
         self.settings = fresh.settings;
         self.rules = fresh.rules;

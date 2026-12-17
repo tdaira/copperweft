@@ -2854,6 +2854,11 @@ impl App {
         // The violation marks go last, on top of the board. **One that is overlooked stays until shipping.**
         let hover = response.hover_pos();
         let mut nearest: Option<(f32, egui::Pos2, &str, egui::Color32)> = None;
+        if let Some(at) = self.focus_mark {
+            let p = self.camera.to_screen(at, self.view);
+            let center = rect.min + egui::vec2(narrow(p.x), narrow(p.y));
+            painter.circle_stroke(center, 15., egui::Stroke::new(2., theme::WARN));
+        }
         let marks = self
             .erc
             .marks
@@ -2866,16 +2871,14 @@ impl App {
             if !rect.contains(center) {
                 continue;
             }
-            let focused = self.focus_mark == Some(*at);
+
             painter.circle(
                 center,
                 radius,
                 color.gamma_multiply(0.18),
                 egui::Stroke::new(2.0, color),
             );
-            if focused {
-                painter.circle_stroke(center, radius + 6.0, egui::Stroke::new(1.5, color));
-            }
+
             if let Some(hover) = hover {
                 let distance = hover.distance(center);
                 if distance <= radius + 5.0 && nearest.is_none_or(|(best, ..)| distance < best) {

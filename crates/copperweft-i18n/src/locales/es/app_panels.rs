@@ -824,6 +824,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("No production blockers", "Sin bloqueos de fabricación"),
     ("Close report", "Cerrar informe"),
     ("Locate", "Localizar"),
+    ("Check interrupted", "Verificación interrumpida"),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

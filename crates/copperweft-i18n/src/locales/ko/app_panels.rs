@@ -785,6 +785,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("No production blockers", "제조 차단 사항 없음"),
     ("Close report", "보고서 닫기"),
     ("Locate", "위치 표시"),
+    ("Check interrupted", "검사 중단"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",
