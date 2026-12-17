@@ -121,9 +121,9 @@ impl FabProfile {
             if !full && d != JlcDensity::Hdi {
                 return Some("hdi_required");
             }
-            if !full && outside {
-                if hi != lo + 1 {
-                    return Some("confirm_skip_via_build");
+            if !full && outside && hi == lo + 1 {
+                if self.microvia_drill != Some(via.drill) {
+                    return Some("select_matching_laser_drill");
                 }
                 let Some(gap) = stack.dielectrics.get(lo) else {
                     return Some("invalid_stackup");
@@ -137,6 +137,11 @@ impl FabProfile {
                     return Some("laser_dielectric");
                 }
             } else {
+                // Treat a supplier-approved skip as a composite mechanical span.
+                // Its split into stages must be specified in the CAM approval.
+                if !full && (via.diameter - via.drill < Nm::new(150000)) {
+                    return Some("partial_annular_ring");
+                }
                 if drill < 150000 || ((!full || self.filled_capped_vias) && drill > 550000) {
                     return Some("mechanical_drill");
                 }
@@ -170,9 +175,8 @@ impl FabProfile {
             depth += i128::from(t.as_nm());
         }
         if self.jlc_density == Some(JlcDensity::Hdi)
-            && lo > 0
-            && hi + 1 < stack.copper.len()
-            && (depth < 300000 || depth > 16 * i128::from(via.drill.as_nm()))
+            && ((lo > 0 && hi + 1 < stack.copper.len() && depth < 300000)
+                || depth > 16 * i128::from(via.drill.as_nm()))
         {
             return Some("buried_via_depth");
         }
@@ -316,6 +320,35 @@ impl Default for FabProfile {
 mod tests {
     use super::*;
 
+    #[test]
+    fn laser_selection_and_composite_approval_are_explicit() {
+        use copperweft_model::{CopperLayer, Stackup, Via};
+        let mut stack = Stackup::standard(6);
+        stack.dielectrics[0].thickness = Nm::new(90000);
+        let mut fab = JlcDensity::Hdi.profile();
+        fab.approved_via_spans.push([1, 2]);
+        let mut v = Via::new(
+            Default::default(),
+            Nm::new(300000),
+            Nm::new(125000),
+            CopperLayer(0),
+            CopperLayer(1),
+        );
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("select_matching_laser_drill")
+        );
+        fab.microvia_drill = Some(v.drill);
+        assert_eq!(fab.via_process_issue(&stack, &v), None);
+        v.to = CopperLayer(2);
+        v.drill = Nm::new(150000);
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("unapproved_via_span")
+        );
+        fab.approved_via_spans.push([1, 3]);
+        assert_eq!(fab.via_process_issue(&stack, &v), None);
+    }
     #[test]
     fn via_depth_uses_the_actual_stack_and_the_approved_process() {
         use copperweft_model::{CopperLayer, Stackup, Via};

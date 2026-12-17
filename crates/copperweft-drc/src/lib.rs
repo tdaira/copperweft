@@ -1583,6 +1583,27 @@ mod tests {
     }
 
     #[test]
+    fn identical_shared_land_has_one_aperture() {
+        let mut a = pad("GND", square("0", "0", "1", "1")).with_component("U1");
+        a.mask_expansion = Some(Nm::ZERO);
+        let mut b = a.clone();
+        b.reference = ItemRef::Pad {
+            component: "U1".into(),
+            pad: "2".into(),
+        };
+        let mut set = rules();
+        set.fab = copperweft_rules::JlcDensity::Dense.profile();
+        let bridge = |b: DrcItem| {
+            check(&DrcInput::new(&[a.clone(), b], &set, 4))
+                .violations
+                .iter()
+                .any(|v| v.constraint == "mask_bridge")
+        };
+        assert!(!bridge(b.clone()));
+        b.shape = vec![square("1.05", "0", "2", "1")];
+        assert!(bridge(b));
+    }
+    #[test]
     fn jlc_distinguishes_mask_and_copper_gaps() {
         let mut a = pad("A", square("0", "0", "1", "1"));
         a.mask_expansion = Some(Nm::new(50000));

@@ -60,7 +60,10 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
                 }
                 if !masks[i].is_empty()
                     && !masks[j].is_empty()
-                    && !same_pin(a, b)
+                    && !(a.same_net_as(b)
+                        && a.component.is_some()
+                        && a.component == b.component
+                        && masks[i] == masks[j])
                     && violates_clearance(&masks[i], &masks[j], Nm::new(100000))
                 {
                     emit("mask_bridge", b, Nm::new(100000), layer);
@@ -73,6 +76,12 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
             }
             if b.kind != ItemKind::Track || a.same_net_as(b) {
                 continue;
+            }
+            if (layer.0 == 0 || layer.0 + 1 == input.layer_count)
+                && !masks[i].is_empty()
+                && violates_clearance(&masks[i], &b.shape, Nm::new(90000))
+            {
+                emit("mask_track", b, Nm::new(90000), layer);
             }
             let gap = if let Some(hole) = a.hole {
                 let limit = Nm::new(if hole.plated { 280000 } else { 200000 });
@@ -93,9 +102,6 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
             };
             if violates_clearance(&a.shape, &b.shape, gap) {
                 emit("pad_track", b, gap, layer);
-            }
-            if !masks[i].is_empty() && violates_clearance(&masks[i], &b.shape, Nm::new(90000)) {
-                emit("mask_track", b, Nm::new(90000), layer);
             }
         }
     }
