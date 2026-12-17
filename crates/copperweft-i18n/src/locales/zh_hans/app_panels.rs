@@ -775,6 +775,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Save or cancel before switching groups",
         "切换前请保存或取消",
     ),
+    ("Power rails", "电源网络"),
+    ("Required width", "所需宽度"),
+    ("Measured minimum", "实测最小宽度"),
+    ("No power nets or loads", "没有电源网络或负载"),
+    (
+        "Set loads under Auto → Signal & power.",
+        "在自动 → 信号与电源中设置负载。",
+    ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "仅测量走线宽度，不包括铜区和过孔。",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

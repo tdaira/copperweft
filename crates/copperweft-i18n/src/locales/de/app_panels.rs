@@ -859,6 +859,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Save or cancel before switching groups",
         "Vor Gruppenwechsel speichern oder abbrechen",
     ),
+    ("Power rails", "Versorgungsnetze"),
+    ("Required width", "Erforderliche Breite"),
+    ("Measured minimum", "Gemessenes Minimum"),
+    (
+        "No power nets or loads",
+        "Keine Versorgungsnetze oder Lasten",
+    ),
+    (
+        "Set loads under Auto → Signal & power.",
+        "Lasten unter Auto → Signal und Strom einstellen.",
+    ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "Nur Leiterbahnen. Kupferflächen und Vias sind ausgenommen.",
+    ),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",
