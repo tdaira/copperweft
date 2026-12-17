@@ -7,6 +7,7 @@ use eframe::egui;
 
 pub(crate) enum Panel {
     Pads(crate::pad_form::Pads),
+    Spans(crate::via_form::Spans),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -35,15 +36,7 @@ impl Report {
                             if let Some(at) = at
                                 && ui.button(tr!("Locate")).clicked()
                             {
-                                app.view3d.on = false;
-                                if let Some(layer) = layer
-                                    && app.board.stackup.has(*layer)
-                                {
-                                    app.editor.move_to_layer(*layer);
-                                    app.hidden_layers.retain(|l| l != layer);
-                                }
-                                app.focus_mark = Some(*at);
-                                app.look_at(*at);
+                                app.locate_check(*at, *layer);
                                 app.status = line.clone();
                                 ui.close_kind(egui::UiKind::Modal);
                             }
@@ -59,6 +52,17 @@ impl Report {
 }
 
 impl App {
+    pub(crate) fn locate_check(&mut self, at: Point, layer: Option<CopperLayer>) {
+        self.view3d.on = false;
+        if let Some(layer) = layer
+            && self.board.stackup.has(layer)
+        {
+            self.editor.move_to_layer(layer);
+            self.hidden_layers.retain(|l| *l != layer);
+        }
+        self.focus_mark = Some(at);
+        self.look_at(at);
+    }
     pub(crate) fn show_review_panel(&mut self, ctx: &egui::Context) {
         let Some(mut panel) = self.review_panel.take() else {
             return;
@@ -89,6 +93,7 @@ impl App {
                     }
                 }
                 Panel::Pads(form) => form.show(self, ui),
+                Panel::Spans(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });

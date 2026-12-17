@@ -762,7 +762,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Preview matched pair", "등장 차동 쌍 미리 보기"),
     ("Via drill to track", "비아 홀과 배선"),
-    ("Approved partial vias", "승인된 부분 비아"),
     ("Microvia drill", "마이크로비아 홀 지름"),
     ("Microvia depth/drill ×1000", "마이크로비아 깊이/직경 ×1000"),
     ("Other depth/drill ×1000", "기타 깊이/직경 ×1000"),
@@ -802,6 +801,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
         "Apply or cancel before switching pads",
         "패드 전환 전 적용하거나 취소하세요",
+    ),
+    ("Via spans", "비아 레이어"),
+    ("Router", "자동 배선"),
+    ("Approved by fabricator", "제조사 승인"),
+    ("Apply via rules", "비아 규칙 적용"),
+    (
+        "Zero clears a limit. Confirm the stack with the fabricator.",
+        "0은 제한 해제입니다. 제조사에 적층을 확인하세요.",
     ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
