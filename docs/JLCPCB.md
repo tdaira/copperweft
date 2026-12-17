@@ -21,3 +21,12 @@ A composite physical pin may consist of many overlapping copper primitives. The 
 ## Assembly files
 
 Under Rules → JLCPCB assembly enter verified LCSC codes for the current manufacturer, MPN, value and footprint combinations. A density preset adds JLCPCB-BOM.csv and JLCPCB-CPL.csv to fabrication output. The CLI accepts an `lcsc` array of `manufacturer`, `mpn`, `value`, `package`, and `code` strings in board rules. Empty codes in the output need matching. Check the footprint origin, polarity, rotations and part availability in the supplier preview. DNP parts are excluded. Use the same output origin for Gerbers and the [placement file](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly).
+
+### Silkscreen
+
+The JLCPCB preset uses at least 1 mm character height and 0.15 mm strokes.
+The 3D view and Gerber exporter try four nearby positions for each reference.
+Conservative bounding boxes reserve 0.20 mm at edges and cutouts and 0.15 mm
+around mask openings and labels. These margins are layout choices. Review
+any skipped references or outline segments in JLCPCB-legend.txt against the
+assembly drawing, especially polarity marks, before ordering.

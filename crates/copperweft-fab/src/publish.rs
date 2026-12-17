@@ -48,6 +48,7 @@ fn optional(name: &str) -> bool {
     matches!(
         name,
         PREVIEW
+            | "JLCPCB-legend.txt"
             | "JLCPCB-BOM.csv"
             | "JLCPCB-CPL.csv"
             | "PnP_bottom.txt"

@@ -896,6 +896,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "部品が重複しているかLCSC品番が不正です",
     ),
+    ("Silkscreen omissions", "シルク印刷の省略あり"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

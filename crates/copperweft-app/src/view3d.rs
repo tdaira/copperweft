@@ -44,7 +44,7 @@ pub(crate) const BACKGROUND: [u8; 3] = [0x26, 0x2c, 0x36];
 const MOST_PIXELS: usize = 6_000_000;
 
 /// What the board was when the model was built: the counts of edits.
-type Stamp = (u64, u64);
+type Stamp = (u64, u64, bool);
 
 #[derive(Default)]
 pub(crate) struct View3d {
@@ -175,15 +175,14 @@ impl App {
         let [r, g, b] = BACKGROUND;
         painter.rect_filled(rect, 0.0, egui::Color32::from_rgb(r, g, b));
 
-        if self
-            .view3d
-            .model
-            .as_ref()
-            .is_some_and(|(s, _)| *s != (self.editor.edits(), self.extra_edits))
-        {
+        let stamp: Stamp = (
+            self.editor.edits(),
+            self.extra_edits,
+            self.rules.fab.jlc_density.is_some(),
+        );
+        if self.view3d.model.as_ref().is_some_and(|(s, _)| *s != stamp) {
             self.view3d.highlighted.clear();
         }
-        let stamp: Stamp = (self.editor.edits(), self.extra_edits);
         if self
             .view3d
             .model
@@ -209,10 +208,14 @@ impl App {
             shapes.near(near);
             self.view3d.model = Some((
                 stamp,
-                copperweft_solid::build_highlighted(
+                copperweft_solid::build_with_options(
                     &self.board,
                     Some(shapes),
                     &self.view3d.highlighted,
+                    &copperweft_fab::export::ExportOptions {
+                        jlc_assembly: self.rules.fab.jlc_density.map(|_| Default::default()),
+                        ..Default::default()
+                    },
                 ),
             ));
         }
