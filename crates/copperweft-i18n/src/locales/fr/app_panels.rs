@@ -962,6 +962,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "Doublon ou code LCSC non valide",
     ),
+    ("Silkscreen omissions", "Éléments de sérigraphie omis"),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

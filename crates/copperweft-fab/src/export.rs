@@ -155,6 +155,16 @@ fn legend(
     let mut obstacles = Vec::new();
     let gap = Nm::new(150_000);
     if jlc {
+        let layer = if side == copperweft_model::Side::Top {
+            CopperLayer::TOP
+        } else {
+            board.stackup.bottom()
+        };
+        for (_, via) in board.vias.iter() {
+            if via.from == layer || via.to == layer {
+                obstacles.push(Aabb::from_point(via.at).inflated(via.drill / 2 + gap));
+            }
+        }
         for (_, c) in board.components.iter() {
             if let Some(fp) = board.footprints.get(c.footprint) {
                 for pad in &fp.pads {
@@ -247,7 +257,12 @@ fn legend(
                 points: pair.to_vec(),
                 polarity: Polarity::Dark,
             };
-            if fits(board, line.bounds(), &obstacles) {
+            if stroke_fits(
+                board,
+                copperweft_geom::Segment::new(pair[0], pair[1]),
+                width / 2,
+                &obstacles,
+            ) {
                 sheet.push(line);
             } else {
                 skipped += 1;
@@ -260,6 +275,38 @@ fn legend(
         }
     }
     sheet
+}
+
+fn stroke_fits(
+    board: &Board,
+    line: copperweft_geom::Segment,
+    radius: Nm,
+    obstacles: &[copperweft_geom::Aabb],
+) -> bool {
+    use copperweft_geom::{Containment, Contour};
+    let bounds = line.aabb().inflated(radius);
+    if obstacles.iter().any(|o| {
+        o.intersects(bounds)
+            && (o.contains(line.start)
+                || Contour::from_aabb(*o)
+                    .edges()
+                    .any(|edge| !line.distance_cmp_segment(edge, radius).is_gt()))
+    }) {
+        return false;
+    }
+    !board.outline.is_empty()
+        && board.outline.iter().enumerate().all(|(i, c)| {
+            let expected = if i == 0 {
+                Containment::Inside
+            } else {
+                Containment::Outside
+            };
+            c.contains_point(line.start) == expected
+                && c.edges().all(|edge| {
+                    line.distance_cmp_segment(edge, radius + Nm::new(200_000))
+                        .is_gt()
+                })
+        })
 }
 
 fn fits(board: &Board, ink: copperweft_geom::Aabb, obstacles: &[copperweft_geom::Aabb]) -> bool {
@@ -593,6 +640,7 @@ pub fn write_package(
 #[derive(Debug)]
 pub struct ExportReport {
     pub files: Vec<String>,
+    pub legend_omissions: Vec<String>,
     pub cleanup_warning: Option<String>,
 }
 
@@ -604,8 +652,13 @@ pub fn write_package_report(
 ) -> Result<ExportReport, String> {
     let files = package(board, options)?;
     let names = files.keys().cloned().collect();
+    let legend_omissions = files
+        .get("JLCPCB-legend.txt")
+        .map(|s| s.lines().map(str::to_owned).collect())
+        .unwrap_or_default();
     let cleanup_warning = crate::publish::write(dir, files)?;
     Ok(ExportReport {
+        legend_omissions,
         files: names,
         cleanup_warning,
     })
@@ -673,6 +726,42 @@ mod tests {
         ));
         board.stackup = Stackup::standard(4);
         board
+    }
+
+    #[test]
+    fn legend_avoids_surface_drills_and_tests_diagonal_strokes() {
+        let mut board = a_board();
+        let s = copperweft_geom::Segment::new(p("-5", "-5"), p("5", "5"));
+        assert!(stroke_fits(
+            &board,
+            s,
+            mmv("0.075"),
+            &[Aabb::from_corners(p("-4", "2"), p("-3", "3"))]
+        ));
+        assert!(!stroke_fits(
+            &board,
+            s,
+            mmv("0.075"),
+            &[Aabb::from_corners(p("-1", "-1"), p("1", "1"))]
+        ));
+        board.vias.insert(Via::new(
+            p("0", "1.6"),
+            mmv("0.6"),
+            mmv("0.3"),
+            CopperLayer(0),
+            CopperLayer(3),
+        ));
+        let opts = ExportOptions {
+            jlc_assembly: Some(Default::default()),
+            ..Default::default()
+        };
+        assert!(
+            silkscreen(&board, copperweft_model::Side::Top, &opts)
+                .bounds()
+                .max()
+                .y
+                < Nm::ZERO
+        );
     }
 
     #[test]

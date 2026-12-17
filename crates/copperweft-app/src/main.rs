@@ -2029,6 +2029,12 @@ impl App {
                     dir = dir.display(),
                     count = report.files.len()
                 );
+                if !report.legend_omissions.is_empty() {
+                    status = format!(
+                        "{} · JLCPCB-legend.txt · {status}",
+                        tr!("Silkscreen omissions")
+                    );
+                }
                 if let Some(warning) = report.cleanup_warning {
                     status.push(' ');
                     status.push_str(&warning);

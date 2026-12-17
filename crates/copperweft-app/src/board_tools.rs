@@ -724,7 +724,7 @@ impl App {
         let check = self.board_check();
         Ok(json!({
             "folder": dir.display().to_string(), "preview":mode==FabMode::Preview, "fab_blocked_by":check["fab_blocked_by"],
-            "files": files.files, "cleanup_warning":files.cleanup_warning,
+            "files": files.files, "cleanup_warning":files.cleanup_warning,"legend_omissions":files.legend_omissions,
             "unrouted": check["unrouted"],
             "drc_errors": check["drc_errors"],
             "drc_warnings": check["drc_warnings"],

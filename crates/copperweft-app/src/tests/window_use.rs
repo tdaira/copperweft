@@ -1309,4 +1309,46 @@ fn ui_walk_13_legend() {
     press(&mut w, &mut app, "3D");
     w.settle(&mut app);
     capture(&w, "13-legend");
+    app.rules.fab.jlc_density = None;
+    w.settle(&mut app);
+    capture(&w, "13-off");
+}
+
+#[test]
+fn ui_walk_13_warning() {
+    let (mut w, mut app) = opened(1280., 850.);
+    app.apply_density(copperweft_rules::JlcDensity::Dense)
+        .unwrap();
+    let fp = app.board.components.iter().next().unwrap().1.footprint;
+    app.board
+        .footprints
+        .get_mut(fp)
+        .unwrap()
+        .silkscreen
+        .push(copperweft_geom::Contour::from_aabb(
+            copperweft_geom::Aabb::from_corners(
+                crate::tests::pt("400", "400"),
+                crate::tests::pt("401", "401"),
+            ),
+        ));
+    let dir = std::env::temp_dir().join(format!(
+        "cw-legend-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    press(&mut w, &mut app, "Checks");
+    press(&mut w, &mut app, "Fabrication preview");
+    enter_field(
+        &mut w,
+        &mut app,
+        "Absolute folder path",
+        dir.to_str().unwrap(),
+    );
+    press(&mut w, &mut app, "Write preview");
+    capture(&w, "13-warning");
+    assert!(dir.join("JLCPCB-legend.txt").is_file());
+    std::fs::remove_dir_all(dir).unwrap();
 }
