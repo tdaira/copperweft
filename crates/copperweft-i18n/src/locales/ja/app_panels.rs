@@ -744,7 +744,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Preview matched pair", "等長差動ペアをプレビュー"),
     ("Via drill to track", "ビア穴端と配線"),
-    ("Approved partial vias", "製造承認済みの部分ビア"),
     ("Microvia drill", "マイクロビア穴径"),
     ("Microvia depth/drill ×1000", "マイクロビア 深さ/穴径 ×1000"),
     ("Other depth/drill ×1000", "その他 深さ/穴径 ×1000"),
@@ -784,6 +783,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
         "Apply or cancel before switching pads",
         "パッドの切り替え前に適用またはキャンセルしてください",
+    ),
+    ("Via spans", "ビアの層設定"),
+    ("Router", "自動配線"),
+    ("Approved by fabricator", "製造会社の承認あり"),
+    ("Apply via rules", "ビア設定を適用"),
+    (
+        "Zero clears a limit. Confirm the stack with the fabricator.",
+        "0で上限を解除します。積層は製造会社に確認してください。",
     ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (

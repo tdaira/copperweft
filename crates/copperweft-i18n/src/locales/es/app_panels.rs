@@ -795,7 +795,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Preview matched pair", "Vista previa del par igualado"),
     ("Via drill to track", "Taladro a pista"),
-    ("Approved partial vias", "Vías parciales aprobadas"),
     ("Microvia drill", "Taladro de microvía"),
     ("Microvia depth/drill ×1000", "Microvía profundidad/Ø ×1000"),
     ("Other depth/drill ×1000", "Otras profundidad/Ø ×1000"),
@@ -841,6 +840,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
         "Apply or cancel before switching pads",
         "Aplica o cancela antes de cambiar de pad",
+    ),
+    ("Via spans", "Capas de vías"),
+    ("Router", "Enrutador"),
+    ("Approved by fabricator", "Aprobado por el fabricante"),
+    ("Apply via rules", "Aplicar reglas de vías"),
+    (
+        "Zero clears a limit. Confirm the stack with the fabricator.",
+        "Cero borra el límite. Confirme el apilado con el fabricante.",
     ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (

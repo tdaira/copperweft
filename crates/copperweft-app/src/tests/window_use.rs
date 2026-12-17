@@ -894,3 +894,19 @@ fn ui_walk_02_pads() {
     app.undo_told();
     assert!(!app.board.footprints.get(fp).unwrap().pads[0].no_paste);
 }
+
+#[test]
+fn ui_walk_03_vias() {
+    let (mut w, mut app) = opened(1120., 740.);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Via spans");
+    press(&mut w, &mut app, "L1–L2");
+    capture(&w, "03-vias");
+    press(&mut w, &mut app, "Apply via rules");
+    assert_eq!(app.rules.fab.auto_via_spans, vec![[1, 2]]);
+    assert!(app.rules.fab.approved_via_spans.is_empty());
+    press(&mut w, &mut app, "Via spans");
+    press(&mut w, &mut app, "L1–L2");
+    press(&mut w, &mut app, "Cancel");
+    assert_eq!(app.rules.fab.auto_via_spans, vec![[1, 2]]);
+}

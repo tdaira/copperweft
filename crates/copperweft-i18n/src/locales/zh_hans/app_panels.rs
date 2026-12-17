@@ -717,7 +717,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Preview matched pair", "预览等长差分对"),
     ("Via drill to track", "过孔孔边到走线"),
-    ("Approved partial vias", "已批准的非通孔"),
     ("Microvia drill", "微孔孔径"),
     ("Microvia depth/drill ×1000", "微孔深度/孔径 ×1000"),
     ("Other depth/drill ×1000", "其他深度/孔径 ×1000"),
@@ -754,6 +753,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
         "Apply or cancel before switching pads",
         "切换焊盘前请应用或取消",
+    ),
+    ("Via spans", "过孔层设置"),
+    ("Router", "自动布线"),
+    ("Approved by fabricator", "制造商已批准"),
+    ("Apply via rules", "应用过孔规则"),
+    (
+        "Zero clears a limit. Confirm the stack with the fabricator.",
+        "零清除限制。请与制造商确认叠层。",
     ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (

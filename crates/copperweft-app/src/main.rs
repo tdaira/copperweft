@@ -75,6 +75,7 @@ mod signal;
 mod tests;
 mod theme;
 mod tidy;
+mod via_form;
 mod view3d;
 
 use library::{catalogue, demo_board};
