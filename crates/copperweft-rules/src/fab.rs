@@ -78,7 +78,10 @@ impl FabProfile {
 
     /// Minimum distance from an open via centre to the copper pad.
     /// A smaller mask opening never permits drilling the pad itself.
-    pub fn via_pad_margin(&self, drill: Nm, expansion: Nm) -> Nm {
+    pub fn via_pad_margin(&self, drill: Nm, expansion: Option<Nm>) -> Nm {
+        let Some(expansion) = expansion else {
+            return drill / 2;
+        };
         drill / 2 + (expansion + self.min_via_to_mask.max(Nm::ZERO)).max(Nm::ZERO)
     }
 

@@ -215,6 +215,12 @@ pub struct Pad {
     /// How much the paste stencil opening is expanded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paste_expansion: Option<Nm>,
+    /// Covered copper, with no opening in the solder mask.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_mask: bool,
+    /// No stencil opening, even on a populated component.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_paste: bool,
 }
 
 fn is_zero_angle(a: &Angle) -> bool {
@@ -225,8 +231,18 @@ impl Pad {
     /// Default expansion of each solder mask aperture in fabrication output.
     pub const DEFAULT_MASK_EXPANSION: Nm = Nm::new(50_000);
 
-    pub fn mask_margin(&self) -> Nm {
-        self.mask_expansion.unwrap_or(Self::DEFAULT_MASK_EXPANSION)
+    /// Whether the pads differ only in stencil or mask settings.
+    pub fn same_copper(&self, other: &Self) -> bool {
+        let mut pad = self.clone();
+        pad.no_paste = other.no_paste;
+        pad.no_mask = other.no_mask;
+        pad.mask_expansion = other.mask_expansion;
+        pad.paste_expansion = other.paste_expansion;
+        pad == *other
+    }
+
+    pub fn mask_margin(&self) -> Option<Nm> {
+        (!self.no_mask).then_some(self.mask_expansion.unwrap_or(Self::DEFAULT_MASK_EXPANSION))
     }
 
     pub fn smd(name: impl Into<String>, shape: PadShape, at: Point) -> Self {
@@ -239,6 +255,8 @@ impl Pad {
             side: Side::Top,
             mask_expansion: None,
             paste_expansion: None,
+            no_mask: false,
+            no_paste: false,
         }
     }
 
@@ -252,6 +270,8 @@ impl Pad {
             side: Side::Top,
             mask_expansion: None,
             paste_expansion: None,
+            no_mask: false,
+            no_paste: false,
         }
     }
 

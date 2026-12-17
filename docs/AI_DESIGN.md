@@ -276,7 +276,10 @@ The whole circuit is written in one file. To change it, edit the same file and a
 
 - `part` is a part number in the library. `block` is the functional block the component is grouped into on the schematic
 - `"dnp": true` on a part marks it as not populated: it keeps its place and its copper on the
-  board, and is left out of what is assembled (an optional pull-up, a footprint for a tuning part)
+  board, with no stencil, BOM or pick-and-place entry. Mark bare test lands and fiducials this way.
+  For an existing design use `board population dnp T1 T2` or `board population fit R1`.
+  Do not infer population from a reference prefix alone. Native pad flags `no_mask` and `no_paste`
+  independently omit openings. Signed `paste_expansion` changes the stencil margin on each edge.
 - `role` is `ground` `power` `power_switch_node` `analog_reference` `analog_sense`
   `digital` `bus` `clock` `rf` `debug`. It decides the track width, the clearance and how the net is dropped to a zone
 - Pins written in a net's `by_hand` (`"by_hand": ["U1.5"]`, beside its `pins`, each one also in `pins`) are not connected by the autorouter (connect them with tracks placed by name)
@@ -527,3 +530,5 @@ DNP components retain copper checks but do not count as assembly overlaps.
 Lock both parts only after verifying an intentional overlap, or lock an
 edge part for a deliberate overhang. Copper DRC remains in force. Preview
 folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production set.
+
+Circuit apply preserves an existing population choice when dnp is omitted. An explicit true or false overrides it. Check KiCad import warnings for omitted independent mask and paste apertures. Recreate those windows before manufacturing.

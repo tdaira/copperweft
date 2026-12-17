@@ -60,7 +60,7 @@ pub struct DrcItem {
     /// (`copperweft_rules::RuleSet::role_classes`).
     pub net_role: Option<NetRole>,
     pub hole: Option<Hole>,
-    pub mask_expansion: Nm,
+    pub mask_expansion: Option<Nm>,
     pub round_smd: Option<(Nm, copperweft_model::SurfaceFinish)>,
     pub connectivity: ConnectivityOwnership,
     /// A representative value, such as the track width, used by the dimension checks.
@@ -90,7 +90,7 @@ impl DrcItem {
             net_class: None,
             net_role: None,
             hole: None,
-            mask_expansion: copperweft_model::Pad::DEFAULT_MASK_EXPANSION,
+            mask_expansion: Some(copperweft_model::Pad::DEFAULT_MASK_EXPANSION),
             round_smd: None,
             connectivity: ConnectivityOwnership::Auto,
             width: None,

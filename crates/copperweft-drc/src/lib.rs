@@ -688,7 +688,9 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
                 };
                 let issue = if b.hole.is_none() && near(hole_a.diameter / 2) {
                     Some(("via_in_pad", "drill overlaps SMD copper".to_string()))
-                } else if near(fab.via_pad_margin(hole_a.diameter, b.mask_expansion)) {
+                } else if b.mask_expansion.is_some()
+                    && near(fab.via_pad_margin(hole_a.diameter, b.mask_expansion))
+                {
                     Some((
                         "via_to_mask",
                         format!(
