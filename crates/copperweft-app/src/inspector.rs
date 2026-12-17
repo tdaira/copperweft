@@ -1423,6 +1423,11 @@ impl App {
             if ui.button(tr!("Production checks")).clicked() {
                 self.open_production_checks();
             }
+            if ui.button(tr!("Check 3D fit")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Fit(
+                    crate::mechanical::Fit::start(self, Default::default()),
+                ));
+            }
             self.drc_section(ui);
         }
         self.erc_section(ui);

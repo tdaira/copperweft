@@ -96,7 +96,15 @@ impl Hole {
 /// **A board with no outline gives an empty model.** There is no laminate to
 /// stand anything on, and copper floating in the air would be a picture of
 /// something that cannot be made.
-pub fn build(board: &Board, mut shapes: Option<&mut Shapes>) -> Model {
+pub fn build(board: &Board, shapes: Option<&mut Shapes>) -> Model {
+    build_highlighted(board, shapes, &[])
+}
+/// As build, tinting selected component bodies for mechanical review.
+pub fn build_highlighted(
+    board: &Board,
+    mut shapes: Option<&mut Shapes>,
+    selected: &[String],
+) -> Model {
     if let Some(shapes) = shapes.as_deref_mut() {
         shapes.begin();
     }
@@ -182,7 +190,7 @@ pub fn build(board: &Board, mut shapes: Option<&mut Shapes>) -> Model {
         );
     }
 
-    crate::parts::place(board, thickness, shapes, &mut model);
+    crate::parts::place(board, thickness, shapes, &mut model, selected);
     model
 }
 

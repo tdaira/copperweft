@@ -1023,3 +1023,30 @@ fn ui_walk_06_tables() {
     assert_eq!(app.rules.pin_tables[0].source, "sheet.pdf");
     assert!(!app.pin_issues().is_empty());
 }
+
+#[test]
+fn ui_walk_07_fit() {
+    let (mut w, mut app) = opened(1280., 850.);
+    for (_, c) in app.board.components.iter_mut() {
+        if c.reference == "R1" || c.reference == "R2" {
+            c.at = pt(if c.reference == "R1" { "-2" } else { "-0.7" }, "1");
+        }
+    }
+    press(&mut w, &mut app, "Checks");
+    press(&mut w, &mut app, "Check 3D fit");
+    for _ in 0..100 {
+        if w.find("3D · R1").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.settle(&mut app);
+    }
+    capture(&w, "07-fit");
+    let p = w.find("3D · R1").unwrap();
+    w.click(&mut app, p);
+    w.settle(&mut app);
+    assert_eq!(app.view3d.highlighted.len(), 2);
+    capture(&w, "07-highlight");
+    press(&mut w, &mut app, "Clear highlight");
+    assert!(app.view3d.highlighted.is_empty());
+}

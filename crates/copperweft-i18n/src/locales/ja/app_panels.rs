@@ -829,6 +829,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Missing field, duplicate or invalid connection",
         "未入力、重複、または接続の形式が不正です",
     ),
+    ("Check 3D fit", "3D干渉検査"),
+    (
+        "Bounding box candidates (verify clearances)",
+        "境界ボックスでの候補（実際の隙間は要確認）",
+    ),
+    ("Incomplete models", "不完全なモデル"),
+    ("Assumed copper only", "銅箔のみと推定"),
+    ("Clear highlight", "強調を解除"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

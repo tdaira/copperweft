@@ -120,6 +120,101 @@ impl App {
         )
     }
 }
+use copperweft_i18n::tr;
+use eframe::egui;
+type Outcome = Result<Value, Vec<String>>;
+pub(crate) enum Fit {
+    Running(std::sync::mpsc::Receiver<Outcome>),
+    Done(Outcome),
+}
+impl Fit {
+    pub(crate) fn start(app: &App, spec: Spec) -> Self {
+        let (board, path) = (app.board.clone(), app.path.clone());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let trial = App::with(board, path, String::new());
+            let _ = tx.send(trial.mechanical(spec));
+        });
+        Self::Running(rx)
+    }
+    pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Check 3D fit"));
+        if let Self::Running(rx) = self {
+            match rx.try_recv() {
+                Ok(r) => *self = Self::Done(r),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    *self = Self::Done(Err(vec![tr!("Check interrupted").into()]))
+                }
+                Err(_) => {
+                    ui.spinner();
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(40));
+                }
+            }
+        }
+        if let Self::Done(Err(errors)) = self {
+            ui.colored_label(crate::theme::DANGER, errors.join(", "));
+        }
+        if let Self::Done(Ok(data)) = self {
+            let hits = data["candidates"].as_array().unwrap();
+            ui.label(format!(
+                "{} · {}",
+                tr!("Bounding box candidates (verify clearances)"),
+                hits.len()
+            ));
+            egui::ScrollArea::vertical()
+                .max_height(ui.ctx().content_rect().height() * 0.45)
+                .show(ui, |ui| {
+                    for row in hits {
+                        let refs = if let Some(pair) = row["pair"].as_array() {
+                            pair.iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_owned)
+                                .collect::<Vec<_>>()
+                        } else {
+                            vec![
+                                row["outside"]
+                                    .as_str()
+                                    .or(row["part"].as_str())
+                                    .unwrap_or_default()
+                                    .to_owned(),
+                            ]
+                        };
+                        if ui
+                            .button(format!(
+                                "3D · {} {}",
+                                refs.join(" + "),
+                                row["keepout"].as_str().unwrap_or_default()
+                            ))
+                            .clicked()
+                        {
+                            app.show_3d();
+                            app.view3d.fit();
+                            app.status = refs.join(" + ");
+                            app.view3d.highlight(refs);
+                            ui.close_kind(egui::UiKind::Modal);
+                        }
+                    }
+                    for (label, key) in [
+                        (tr!("Incomplete models"), "incomplete_models"),
+                        (tr!("Assumed copper only"), "assumed_copper_only"),
+                    ] {
+                        let names = data[key]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .collect::<Vec<_>>();
+                        ui.label(format!("{label} ({})  {}", names.len(), names.join(", ")));
+                    }
+                });
+        }
+        if ui.button(tr!("Close report")).clicked() {
+            ui.close_kind(egui::UiKind::Modal);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

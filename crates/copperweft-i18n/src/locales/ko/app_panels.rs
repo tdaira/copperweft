@@ -844,6 +844,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Missing field, duplicate or invalid connection",
         "빈 값, 중복 또는 잘못된 연결",
     ),
+    ("Check 3D fit", "3D 간섭 검사"),
+    (
+        "Bounding box candidates (verify clearances)",
+        "경계 상자 후보 (간격 확인 필요)",
+    ),
+    ("Incomplete models", "불완전한 모델"),
+    ("Assumed copper only", "구리만 있다고 가정"),
+    ("Clear highlight", "강조 해제"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

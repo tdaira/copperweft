@@ -796,6 +796,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Missing field, duplicate or invalid connection",
         "字段缺失、重复或连接无效",
     ),
+    ("Check 3D fit", "3D 干涉检查"),
+    (
+        "Bounding box candidates (verify clearances)",
+        "包围盒候选（需确认间隙）",
+    ),
+    ("Incomplete models", "模型不完整"),
+    ("Assumed copper only", "假定仅有铜箔"),
+    ("Clear highlight", "清除高亮"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",
