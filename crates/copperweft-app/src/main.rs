@@ -60,6 +60,7 @@ mod lang;
 mod layout;
 mod library;
 mod local_route;
+mod mechanical;
 mod paint;
 mod pincheck;
 mod procurement;

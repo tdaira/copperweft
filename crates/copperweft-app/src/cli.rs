@@ -28,7 +28,7 @@ use crate::design::Page;
 /// and of `board` both say it.
 const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / compact / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
-     ties / lock / unlock / connect / route / unroute / population / signal / impedance / fanout / via / track / remove / copper / \
+     ties / lock / unlock / connect / route / unroute / population / mechanical / signal / impedance / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
@@ -792,6 +792,8 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
+        ["mechanical"] => return app.mechanical(Default::default()),
+        ["mechanical", path] => return app.mechanical(read_json(path)?),
         ["signal", radius, names @ ..] => return app.signal_report(names, length(radius)?),
         ["impedance", layer, width, gap] => {
             return crate::signal::impedance(
