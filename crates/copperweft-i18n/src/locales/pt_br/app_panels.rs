@@ -828,6 +828,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Close report", "Fechar relatório"),
     ("Locate", "Localizar"),
     ("Check interrupted", "Verificação interrompida"),
+    ("Pad openings", "Aberturas de pads"),
+    ("Shared footprint", "Pegada compartilhada"),
+    ("Mask opening", "Abertura da máscara"),
+    ("Paste opening", "Abertura da pasta"),
+    (
+        "Margin in mm (blank for default)",
+        "Margem em mm (vazio para padrão)",
+    ),
+    (
+        "Invalid margin or empty opening",
+        "Margem inválida ou abertura vazia",
+    ),
+    ("Apply openings", "Aplicar aberturas"),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

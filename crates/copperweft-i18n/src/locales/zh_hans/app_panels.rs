@@ -741,6 +741,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Close report", "关闭报告"),
     ("Locate", "定位"),
     ("Check interrupted", "检查中断"),
+    ("Pad openings", "焊盘开窗"),
+    ("Shared footprint", "共享封装"),
+    ("Mask opening", "阻焊开窗"),
+    ("Paste opening", "锡膏开窗"),
+    (
+        "Margin in mm (blank for default)",
+        "补偿 mm（留空使用默认值）",
+    ),
+    ("Invalid margin or empty opening", "补偿无效或开窗为空"),
+    ("Apply openings", "应用开窗"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

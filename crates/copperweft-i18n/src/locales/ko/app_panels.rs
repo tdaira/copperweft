@@ -786,6 +786,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Close report", "보고서 닫기"),
     ("Locate", "위치 표시"),
     ("Check interrupted", "검사 중단"),
+    ("Pad openings", "패드 개구"),
+    ("Shared footprint", "공유 풋프린트"),
+    ("Mask opening", "마스크 개구"),
+    ("Paste opening", "페이스트 개구"),
+    (
+        "Margin in mm (blank for default)",
+        "보정 mm (빈칸은 기본값)",
+    ),
+    (
+        "Invalid margin or empty opening",
+        "잘못된 보정 또는 빈 개구",
+    ),
+    ("Apply openings", "개구 적용"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",
