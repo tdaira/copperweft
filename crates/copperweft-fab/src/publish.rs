@@ -47,7 +47,11 @@ fn optional(name: &str) -> bool {
     }
     matches!(
         name,
-        PREVIEW | "PnP_bottom.txt" | "copperweft-via-process.txt"
+        PREVIEW
+            | "JLCPCB-BOM.csv"
+            | "JLCPCB-CPL.csv"
+            | "PnP_bottom.txt"
+            | "copperweft-via-process.txt"
     )
 }
 

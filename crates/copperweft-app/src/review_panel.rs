@@ -15,6 +15,7 @@ pub(crate) enum Panel {
     Preview(crate::review_panel::Preview),
     Volumes(crate::mechanical::Volumes),
     Density(crate::density::Density),
+    Lcsc(crate::lcsc::Parts),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -108,13 +109,14 @@ impl App {
                 Panel::Preview(form) => form.show(self, ui),
                 Panel::Volumes(form) => form.show(self, ui),
                 Panel::Density(form) => form.show(self, ui),
+                Panel::Lcsc(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });
         if !response.should_close()
             || (!response.response.should_close()
                 && (matches!(&panel,Panel::Tables(t) if t.dirty(self))
-                    || matches!(&panel, Panel::Volumes(_))))
+                    || matches!(&panel, Panel::Volumes(_) | Panel::Lcsc(_))))
         {
             self.review_panel = Some(panel);
         }

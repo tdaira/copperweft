@@ -171,6 +171,8 @@ pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) volumes: Option<Vec<copperweft_rules::Volume>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lcsc: Option<Vec<copperweft_rules::LcscPart>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -619,6 +621,9 @@ impl App {
         if let Some(v) = &spec.volumes {
             self.volume_spec(v)?;
         }
+        if let Some(parts) = &spec.lcsc {
+            crate::lcsc::validate(parts)?;
+        }
         if let Some(loads) = &spec.loads {
             for name in loads.keys() {
                 self.net_named(name)?;
@@ -696,6 +701,9 @@ impl App {
         if let Some(value) = &spec.volumes {
             self.rules.volumes.clone_from(value);
         }
+        if let Some(value) = &spec.lcsc {
+            self.rules.lcsc.clone_from(value);
+        }
         if let Some(loads) = &spec.loads {
             self.rules.loads.clone_from(loads);
         }
@@ -761,6 +769,7 @@ impl App {
             "require_quotes":self.rules.require_quotes,
             "pin_tables":self.rules.pin_tables,
             "volumes":self.rules.volumes,
+            "lcsc":self.rules.lcsc,
             "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),

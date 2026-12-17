@@ -17,3 +17,7 @@ The selected process enables extra checks on the existing DRC and production pan
 
 We conservatively apply the published 0.45 mm pad-hole spacing to all component holes regardless of plating or net. Identical mask apertures of shared lands on the same component and net count once. Select the exact laser diameter in Via spans. Approving an outer skip span means the fabricator confirmed its complete split build and effective mechanical drill. The tool cannot derive individual laser stages from that span.
 A composite physical pin may consist of many overlapping copper primitives. The mask bridge check measures distinct pins, excluding exact duplicate apertures on one shared land.
+
+## Assembly files
+
+Under Rules → JLCPCB assembly enter verified LCSC codes for the current manufacturer, MPN, value and footprint combinations. A density preset adds JLCPCB-BOM.csv and JLCPCB-CPL.csv to fabrication output. The CLI accepts an `lcsc` array of `manufacturer`, `mpn`, `value`, `package`, and `code` strings in board rules. Empty codes in the output need matching. Check the footprint origin, polarity, rotations and part availability in the supplier preview. DNP parts are excluded. Use the same output origin for Gerbers and the [placement file](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly).

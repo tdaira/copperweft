@@ -246,10 +246,11 @@ impl BomGroup {
 /// **Rows whose part number, value and package all match** become one line.
 /// Parts with no part number are told apart by value and package.
 pub fn group_for_bom(rows: &[AssemblyRow]) -> Vec<BomGroup> {
-    let mut groups: BTreeMap<(String, String, String), BomGroup> = BTreeMap::new();
+    let mut groups: BTreeMap<_, BomGroup> = BTreeMap::new();
 
     for row in rows {
         let key = (
+            row.manufacturer.clone().unwrap_or_default(),
             row.mpn.clone().unwrap_or_default(),
             row.value.clone(),
             row.package.clone(),
@@ -279,6 +280,14 @@ pub fn group_for_bom(rows: &[AssemblyRow]) -> Vec<BomGroup> {
 
 /// Writes the bill of materials.
 pub fn write_bom(rows: &[AssemblyRow], options: &BomOptions) -> String {
+    write_bom_with_codes(rows, options, &BTreeMap::new())
+}
+/// Only an explicit supplier mapping may populate LCSC Part #.
+pub fn write_bom_with_codes(
+    rows: &[AssemblyRow],
+    options: &BomOptions,
+    codes: &BTreeMap<String, String>,
+) -> String {
     let groups = group_for_bom(rows);
     let mut out = String::with_capacity(groups.len() * 128);
     if options.utf8_bom {
@@ -312,7 +321,17 @@ pub fn write_bom(rows: &[AssemblyRow], options: &BomOptions) -> String {
                     csv_field(&group.value),
                     csv_field(&group.references.join(",")),
                     csv_field(&group.package),
-                    csv_field(group.mpn.as_deref().unwrap_or_default())
+                    csv_field(
+                        group
+                            .references
+                            .first()
+                            .and_then(|r| codes.get(r))
+                            .filter(|code| group
+                                .references
+                                .iter()
+                                .all(|r| codes.get(r) == Some(*code)))
+                            .map_or("", String::as_str)
+                    )
                 );
             }
         }
@@ -537,13 +556,19 @@ mod tests {
     #[test]
     fn jlcpcb_bom_uses_its_own_columns() {
         let mut r = row("U1", "0", "0", 0, "MCU48", "QFN48");
-        r.mpn = Some("C123456".into());
-        let text = write_bom(
+        r.mpn = Some("C0402".into());
+        let opts = BomOptions {
+            format: BomFormat::Jlcpcb,
+            ..Default::default()
+        };
+        assert!(!write_bom(std::slice::from_ref(&r), &opts).contains("C0402"));
+        let text = write_bom_with_codes(
             &[r],
             &BomOptions {
                 format: BomFormat::Jlcpcb,
                 ..BomOptions::default()
             },
+            &BTreeMap::from([("U1".into(), "C123456".into())]),
         );
         assert!(text.starts_with("Comment,Designator,Footprint,LCSC Part #\n"));
         assert!(text.contains("MCU48,U1,QFN48,C123456\n"), "{text}");

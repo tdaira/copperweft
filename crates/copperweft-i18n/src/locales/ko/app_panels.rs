@@ -892,6 +892,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Unsupported layer count or copper thickness",
         "지원되지 않는 층 수 또는 동박 두께",
     ),
+    ("JLCPCB assembly", "JLCPCB 실장"),
+    (
+        "Only enter verified LCSC numbers. Blanks require part matching before assembly.",
+        "확인된 LCSC 번호만 입력하세요. 빈칸은 실장 전 확인하세요.",
+    ),
+    ("Save part numbers", "부품 번호 저장"),
+    (
+        "Duplicate part or invalid LCSC code",
+        "중복 부품 또는 잘못된 LCSC 코드",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

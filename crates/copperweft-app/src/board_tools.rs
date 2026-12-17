@@ -694,6 +694,11 @@ impl App {
         copperweft_fab::export::write_package_report(
             &self.board,
             &copperweft_fab::export::ExportOptions {
+                jlc_assembly: self
+                    .rules
+                    .fab
+                    .jlc_density
+                    .map(|_| crate::lcsc::Parts::new(self).codes()),
                 filled_capped_vias: self.rules.fab.filled_capped_vias,
                 preview: mode == FabMode::Preview,
                 ..Default::default()

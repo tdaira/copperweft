@@ -35,6 +35,7 @@ use crate::job::{JobFile, write_job};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportOptions {
+    pub jlc_assembly: Option<std::collections::BTreeMap<String, String>>,
     pub preview: bool,
     /// How far the solder mask opening extends beyond the pad.
     pub mask_expansion: Nm,
@@ -51,6 +52,7 @@ pub struct ExportOptions {
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
+            jlc_assembly: None,
             preview: false,
             mask_expansion: copperweft_model::Pad::DEFAULT_MASK_EXPANSION,
             arc_tolerance: Nm::new(1_000),
@@ -439,6 +441,20 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     }
     out.insert("BOM.csv".into(), write_bom(&rows, &BomOptions::default()));
 
+    if let Some(codes) = &options.jlc_assembly {
+        let bom = BomOptions {
+            format: crate::assembly::BomFormat::Jlcpcb,
+            ..Default::default()
+        };
+        out.insert(
+            "JLCPCB-BOM.csv".into(),
+            crate::assembly::write_bom_with_codes(&rows, &bom, codes),
+        );
+        out.insert(
+            "JLCPCB-CPL.csv".into(),
+            write_pnp(&rows, &PnpOptions::jlcpcb()),
+        );
+    }
     // Board specification
     let extents = board
         .outline
