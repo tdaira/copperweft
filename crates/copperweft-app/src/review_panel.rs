@@ -13,6 +13,7 @@ pub(crate) enum Panel {
     Tables(crate::pin_form::Tables),
     Fit(crate::mechanical::Fit),
     Preview(crate::review_panel::Preview),
+    Volumes(crate::mechanical::Volumes),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -104,12 +105,14 @@ impl App {
                 Panel::Tables(form) => form.show(self, ui),
                 Panel::Fit(form) => form.show(self, ui),
                 Panel::Preview(form) => form.show(self, ui),
+                Panel::Volumes(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });
         if !response.should_close()
             || (!response.response.should_close()
-                && matches!(&panel,Panel::Tables(t) if t.dirty(self)))
+                && (matches!(&panel,Panel::Tables(t) if t.dirty(self))
+                    || matches!(&panel, Panel::Volumes(_))))
         {
             self.review_panel = Some(panel);
         }

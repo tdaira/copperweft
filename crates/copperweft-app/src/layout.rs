@@ -169,6 +169,8 @@ pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pin_tables: Option<Vec<copperweft_rules::PinTable>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) volumes: Option<Vec<copperweft_rules::Volume>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -614,6 +616,9 @@ impl App {
                 self.check_signal_group(group)?;
             }
         }
+        if let Some(v) = &spec.volumes {
+            self.volume_spec(v)?;
+        }
         if let Some(loads) = &spec.loads {
             for name in loads.keys() {
                 self.net_named(name)?;
@@ -688,6 +693,9 @@ impl App {
         if let Some(value) = &spec.pin_tables {
             self.rules.pin_tables.clone_from(value);
         }
+        if let Some(value) = &spec.volumes {
+            self.rules.volumes.clone_from(value);
+        }
         if let Some(loads) = &spec.loads {
             self.rules.loads.clone_from(loads);
         }
@@ -749,6 +757,7 @@ impl App {
             "stock_quotes":self.rules.stock_quotes,
             "require_quotes":self.rules.require_quotes,
             "pin_tables":self.rules.pin_tables,
+            "volumes":self.rules.volumes,
             "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),

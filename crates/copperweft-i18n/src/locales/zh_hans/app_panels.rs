@@ -816,6 +816,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Overlaps the production folder", "与生产目录重叠"),
     ("Choose a folder below the root", "请选择子文件夹"),
     ("Remove parent steps (..)", "移除上级路径 (..)"),
+    ("Mechanical limits", "机械限制"),
+    ("Enclosure", "外壳"),
+    ("Add keepout", "添加禁布空间"),
+    ("Space name", "空间名称"),
+    ("Exempt part (optional)", "排除元件（可选）"),
+    ("Save limits", "保存限制"),
+    (
+        "Board coordinates (mm). Check bounds, unique names and fitted parts.",
+        "基板坐标（毫米）。请检查范围、唯一名称和已装元件。",
+    ),
+    ("Outside enclosure", "超出外壳"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "排除失效（缺失或未装）",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

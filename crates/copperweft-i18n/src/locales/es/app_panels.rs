@@ -906,6 +906,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Choose a folder below the root", "Elija una subcarpeta"),
     ("Remove parent steps (..)", "Quite los pasos (..)"),
+    ("Mechanical limits", "Límites mecánicos"),
+    ("Enclosure", "Carcasa"),
+    ("Add keepout", "Añadir reserva"),
+    ("Space name", "Nombre del espacio"),
+    ("Exempt part (optional)", "Pieza excluida (opcional)"),
+    ("Save limits", "Guardar límites"),
+    (
+        "Board coordinates (mm). Check bounds, unique names and fitted parts.",
+        "Coordenadas (mm). Verifique límites, nombres únicos y componentes montados.",
+    ),
+    ("Outside enclosure", "Fuera de la carcasa"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "Exención inactiva (ausente o DNP)",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

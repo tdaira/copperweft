@@ -509,6 +509,8 @@ pub struct StoredRules {
     pub require_quotes: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pin_tables: Vec<PinTable>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub volumes: Vec<Volume>,
     /// Per-net load and allowable temperature rise. Resolved against the live stack.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, Load>,
@@ -547,6 +549,7 @@ impl Default for StoredRules {
             stock_quotes: Default::default(),
             require_quotes: Default::default(),
             pin_tables: Default::default(),
+            volumes: Default::default(),
             loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
@@ -597,6 +600,16 @@ pub struct PinTable {
     pub source: String,
     pub page: String,
     pub pins: Vec<PinExpectation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Volume {
+    /// None denotes the inside of the enclosure, named spaces are keepouts.
+    pub name: Option<String>,
+    pub owner: Option<String>,
+    pub min: [Nm; 3],
+    pub max: [Nm; 3],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

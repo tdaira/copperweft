@@ -36,6 +36,8 @@ struct Space {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Spec {
+    #[serde(skip)]
+    inactive_exemptions: Vec<String>,
     enclosure: Option<Bounds>,
     #[serde(default)]
     keepouts: Vec<Space>,
@@ -116,7 +118,7 @@ impl App {
             parts.push((r, bounds));
         }
         Ok(
-            json!({"method":"AABB candidates in mm; verify actual clearances","enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"assumed_copper_only":copper_only,"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
+            json!({"method":"AABB candidates in mm; verify actual clearances","inactive_exemptions":spec.inactive_exemptions,"enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"assumed_copper_only":copper_only,"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
         )
     }
 }
@@ -172,6 +174,17 @@ impl Fit {
             egui::ScrollArea::vertical()
                 .max_height(ui.ctx().content_rect().height() * 0.45)
                 .show(ui, |ui| {
+                    for warning in data["inactive_exemptions"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                    {
+                        ui.colored_label(
+                            crate::theme::WARN,
+                            format!("{} · {warning}", tr!("Inactive exemption (missing or DNP)")),
+                        );
+                    }
                     for row in hits {
                         let refs = if let Some(pair) = row["pair"].as_array() {
                             pair.iter()
@@ -191,7 +204,11 @@ impl Fit {
                             .button(format!(
                                 "3D · {} {}",
                                 refs.join(" + "),
-                                row["keepout"].as_str().unwrap_or_default()
+                                if row["outside"].is_string() {
+                                    tr!("Outside enclosure")
+                                } else {
+                                    row["keepout"].as_str().unwrap_or_default()
+                                }
                             ))
                             .clicked()
                         {
@@ -224,6 +241,209 @@ impl Fit {
         if ui.button(tr!("Close report")).clicked() {
             ui.close_kind(egui::UiKind::Modal);
         }
+    }
+}
+
+use copperweft_rules::Volume;
+use copperweft_units::Nm;
+impl App {
+    fn absent(&self, r: &str) -> bool {
+        self.board
+            .component_by_reference(r)
+            .is_none_or(|(_, c)| c.dnp)
+    }
+    /// A stale exemption must not suppress the other checks. Leave the stored rules untouched.
+    pub(crate) fn project_limits(&self) -> Result<Spec, Vec<String>> {
+        let mut volumes = self.rules.volumes.clone();
+        let mut warnings = Vec::new();
+        for volume in &mut volumes {
+            if let Some(name) = &volume.name
+                && let Some(owner) = &volume.owner
+                && self.absent(owner)
+            {
+                warnings.push(format!("{name} · {owner}"));
+                volume.owner = None;
+            }
+        }
+        let mut spec = self.volume_spec(&volumes)?;
+        spec.inactive_exemptions = warnings;
+        Ok(spec)
+    }
+    pub(crate) fn volume_spec(&self, rows: &[Volume]) -> Result<Spec, Vec<String>> {
+        let mut spec = Spec::default();
+        let mut names = std::collections::BTreeSet::new();
+        for row in rows {
+            let bounds = Bounds {
+                min: row.min.map(|v| v.to_f64(Unit::Mm)),
+                max: row.max.map(|v| v.to_f64(Unit::Mm)),
+            };
+            let invalid = || {
+                vec![
+                    tr!("Board coordinates (mm). Check bounds, unique names and fitted parts.")
+                        .to_owned(),
+                ]
+            };
+            if !bounds.valid() {
+                return Err(invalid());
+            }
+            if let Some(name) = &row.name {
+                if name.trim().is_empty()
+                    || !names.insert(name.trim())
+                    || row.owner.as_ref().is_some_and(|r| self.absent(r))
+                {
+                    return Err(invalid());
+                }
+                spec.keepouts.push(Space {
+                    name: name.clone(),
+                    owner: row.owner.clone(),
+                    bounds,
+                });
+            } else if row.owner.is_some() || spec.enclosure.replace(bounds).is_some() {
+                return Err(invalid());
+            }
+        }
+        Ok(spec)
+    }
+}
+#[derive(Default)]
+struct Draft {
+    name: Option<String>,
+    owner: String,
+    xyz: [[String; 3]; 2],
+}
+impl Draft {
+    fn parse(&self) -> Option<Volume> {
+        let mut xyz = [[Nm::ZERO; 3]; 2];
+        for (src, dst) in self.xyz.iter().zip(&mut xyz) {
+            for (s, out) in src.iter().zip(dst) {
+                if s.contains(',') {
+                    return None;
+                }
+                *out = Nm::parse(s.trim(), Unit::Mm).ok()?;
+            }
+        }
+        Some(Volume {
+            name: self.name.as_ref().map(|s| s.trim().to_owned()),
+            owner: (!self.owner.trim().is_empty()).then(|| self.owner.trim().to_owned()),
+            min: xyz[0],
+            max: xyz[1],
+        })
+    }
+}
+pub(crate) struct Volumes {
+    rows: Vec<Draft>,
+    invalid: bool,
+}
+impl Volumes {
+    pub(crate) fn new(v: &[Volume]) -> Self {
+        Self {
+            rows: v
+                .iter()
+                .map(|r| Draft {
+                    name: r.name.clone(),
+                    owner: r.owner.clone().unwrap_or_default(),
+                    xyz: [r.min, r.max].map(|a| a.map(crate::millimetres)),
+                })
+                .collect(),
+            invalid: false,
+        }
+    }
+    fn validated(&self, app: &App) -> Option<Vec<Volume>> {
+        let rows = self
+            .rows
+            .iter()
+            .map(Draft::parse)
+            .collect::<Option<Vec<_>>>()?;
+        app.volume_spec(&rows).ok()?;
+        Some(rows)
+    }
+    pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Mechanical limits"));
+        let hint = tr!("Board coordinates (mm). Check bounds, unique names and fitted parts.");
+        if self.invalid && self.validated(app).is_none() {
+            ui.colored_label(crate::theme::DANGER, hint);
+        } else {
+            ui.label(hint);
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(
+                    !self.rows.iter().any(|v| v.name.is_none()),
+                    egui::Button::new(tr!("Enclosure")),
+                )
+                .clicked()
+            {
+                self.rows.push(Draft::default());
+            }
+            if ui.button(tr!("Add keepout")).clicked() {
+                self.rows.push(Draft {
+                    name: Some(String::new()),
+                    ..Default::default()
+                });
+            }
+        });
+        let mut remove = None;
+        egui::ScrollArea::both()
+            .max_height(ui.ctx().content_rect().height() * 0.45)
+            .show(ui, |ui| {
+                for (i, v) in self.rows.iter_mut().enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            if let Some(name) = &mut v.name {
+                                ui.add(
+                                    egui::TextEdit::singleline(name)
+                                        .desired_width(155.)
+                                        .hint_text(tr!("Space name")),
+                                );
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut v.owner)
+                                        .desired_width(200.)
+                                        .hint_text(tr!("Exempt part (optional)")),
+                                );
+                            } else {
+                                ui.strong(tr!("Enclosure"));
+                            }
+                            if ui.button(tr!("Delete")).clicked() {
+                                remove = Some(i);
+                            }
+                        });
+                        for (key, row) in ["min", "max"].into_iter().zip(&mut v.xyz) {
+                            ui.horizontal(|ui| {
+                                ui.label(key);
+                                for (axis, s) in ["X", "Y", "Z"].into_iter().zip(row) {
+                                    ui.label(axis);
+                                    ui.add(
+                                        egui::TextEdit::singleline(s)
+                                            .desired_width(100.)
+                                            .hint_text(format!("{axis} {key}")),
+                                    );
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        if let Some(i) = remove {
+            self.rows.remove(i);
+        }
+        ui.horizontal(|ui| {
+            if ui.button(tr!("Save limits")).clicked() {
+                if let Some(rows) = self.validated(app) {
+                    if app.rules.volumes != rows {
+                        app.rules.volumes = rows;
+                        app.extra_edits += 1;
+                        app.view3d.forget();
+                    }
+                    ui.close_kind(egui::UiKind::Modal);
+                } else {
+                    self.invalid = true;
+                }
+            }
+            if ui.button(tr!("Cancel")).clicked() {
+                ui.close_kind(egui::UiKind::Modal);
+            }
+        });
     }
 }
 

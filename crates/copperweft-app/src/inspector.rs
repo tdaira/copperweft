@@ -1426,13 +1426,21 @@ impl App {
                 }
                 if ui.button(tr!("Check 3D fit")).clicked() {
                     self.review_panel = Some(crate::review_panel::Panel::Fit(
-                        crate::mechanical::Fit::start(self, Default::default()),
+                        match self.project_limits() {
+                            Ok(spec) => crate::mechanical::Fit::start(self, spec),
+                            Err(e) => crate::mechanical::Fit::Done(Err(e)),
+                        },
                     ));
                 }
             });
             self.drc_section(ui);
         }
         self.erc_section(ui);
+        if !self.workflow.page.is_schematic() && ui.button(tr!("Mechanical limits")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Volumes(
+                crate::mechanical::Volumes::new(&self.rules.volumes),
+            ));
+        }
         if !self.workflow.page.is_schematic() && ui.button(tr!("Fabrication preview")).clicked() {
             self.review_panel = Some(crate::review_panel::Panel::Preview(
                 crate::review_panel::Preview::new(self),

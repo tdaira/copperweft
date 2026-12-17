@@ -792,7 +792,7 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         }
         ["unroute"] => json!({ "dropped_tracks": app.drop_machine_routing() }),
         ["unroute", nets @ ..] => app.unroute_nets(nets)?,
-        ["mechanical"] => return app.mechanical(Default::default()),
+        ["mechanical"] => return app.mechanical(app.project_limits()?),
         ["mechanical", path] => return app.mechanical(read_json(path)?),
         ["signal", radius, names @ ..] => return app.signal_report(names, length(radius)?),
         ["impedance", layer, width, gap] => {

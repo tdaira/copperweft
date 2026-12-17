@@ -1089,3 +1089,105 @@ fn ui_walk_08_preview() {
     press(&mut w, &mut app, "Close report");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn ui_walk_09_limits() {
+    let (mut w, mut app) = opened(1280., 850.);
+    press(&mut w, &mut app, "Checks");
+    press(&mut w, &mut app, "Mechanical limits");
+    press(&mut w, &mut app, "Add keepout");
+    enter_field(&mut w, &mut app, "Space name", "USB");
+    enter_field(&mut w, &mut app, "Exempt part (optional)", "J1");
+    for (field, value) in [
+        ("X min", "-8"),
+        ("Y min", "-7"),
+        ("Z min", "-2"),
+        ("X max", "8"),
+        ("Y max", "7"),
+        ("Z max", "5"),
+    ] {
+        enter_field(&mut w, &mut app, field, value);
+    }
+    capture(&w, "09-keepout");
+    press(&mut w, &mut app, "Save limits");
+    assert_eq!(app.rules.volumes.len(), 1);
+    press(&mut w, &mut app, "Mechanical limits");
+    press(&mut w, &mut app, "Enclosure");
+    press(&mut w, &mut app, "Save limits");
+    assert!(app.review_panel.is_some());
+    capture(&w, "09-invalid");
+    for (field, value) in [
+        ("X min", "-5"),
+        ("Y min", "-5"),
+        ("Z min", "-3"),
+        ("X max", "5"),
+        ("Y max", "5"),
+        ("Z max", "9"),
+    ] {
+        enter_field(&mut w, &mut app, field, value);
+    }
+    capture(&w, "09-enclosure");
+    press(&mut w, &mut app, "Save limits");
+    assert_eq!(app.rules.volumes.len(), 2);
+    let dir = std::env::temp_dir().join(format!(
+        "cw-volume-{}-{}.cwft",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    app.save_to(&dir.display().to_string());
+    let reopened = App::open(Some(dir.clone()), false);
+    let rules = reopened.rules;
+    assert_eq!(rules.volumes, app.rules.volumes);
+    std::fs::remove_dir_all(dir).unwrap();
+    let result = app
+        .mechanical(app.volume_spec(&rules.volumes).unwrap())
+        .unwrap();
+    assert!(
+        result["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["keepout"] == "USB" && v["part"] == "R1")
+    );
+    press(&mut w, &mut app, "Check 3D fit");
+    for _ in 0..100 {
+        if w.find("Keepouts checked · 1").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.settle(&mut app);
+    }
+    assert!(w.find("Keepouts checked · 1").is_some());
+    assert!(w.find("Outside enclosure").is_some());
+    capture(&w, "09-candidates");
+    press(&mut w, &mut app, "Close report");
+    for (_, c) in app.board.components.iter_mut() {
+        if c.reference == "J1" {
+            c.dnp = true;
+        }
+    }
+    assert!(app.volume_spec(&app.rules.volumes).is_err());
+    let result = app.mechanical(app.project_limits().unwrap()).unwrap();
+    assert_eq!(result["inactive_exemptions"][0], "USB · J1");
+    assert_eq!(result["keepouts_checked"], 1);
+    assert!(
+        result["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["part"] == "R1")
+    );
+    press(&mut w, &mut app, "Check 3D fit");
+    for _ in 0..100 {
+        if w.find("Inactive exemption").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.settle(&mut app);
+    }
+    assert!(w.find("Inactive exemption").is_some());
+    capture(&w, "09-warning");
+}

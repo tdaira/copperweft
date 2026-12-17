@@ -858,6 +858,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Remove parent steps (..)",
         "親への移動（..）を除いてください",
     ),
+    ("Mechanical limits", "筐体・挿抜空間"),
+    ("Enclosure", "筐体内寸"),
+    ("Add keepout", "挿抜空間を追加"),
+    ("Space name", "空間名"),
+    ("Exempt part (optional)", "除外部品（任意）"),
+    ("Save limits", "空間設定を保存"),
+    (
+        "Board coordinates (mm). Check bounds, unique names and fitted parts.",
+        "基板座標（mm）。上下限、名称の重複、実装部品を確認してください。",
+    ),
+    ("Outside enclosure", "筐体の外"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "除外指定を無効化（部品なし・未実装）",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",
