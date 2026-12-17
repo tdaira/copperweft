@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 /// The numbers can be overridden per project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FabProfile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jlc_density: Option<JlcDensity>,
     pub name: String,
     /// Minimum trace width.
     pub min_track_width: Nm,
@@ -178,6 +180,7 @@ impl FabProfile {
     /// JLCPCB's standard capability (2 to 6 layers, 1 oz).
     pub fn jlcpcb() -> Self {
         Self {
+            jlc_density: None,
             name: "JLCPCB (standard)".into(),
             min_track_width: Nm::new(127_000), // 5 mil
             min_clearance: Nm::new(127_000),   // 5 mil
@@ -199,6 +202,69 @@ impl FabProfile {
     }
 }
 
+/// Engineering presets for routed FR-4 with up to 1 oz copper. See docs/JLCPCB.md.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JlcDensity {
+    Conservative,
+    Standard,
+    Dense,
+    Hdi,
+}
+impl JlcDensity {
+    pub const ALL: [Self; 4] = [Self::Conservative, Self::Standard, Self::Dense, Self::Hdi];
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Conservative => "conservative",
+            Self::Standard => "standard",
+            Self::Dense => "dense",
+            Self::Hdi => "hdi",
+        }
+    }
+    pub fn supports(self, stack: &copperweft_model::Stackup) -> bool {
+        let n = stack.copper_count();
+        (if self == Self::Hdi {
+            (4..=24).contains(&n)
+        } else if self == Self::Dense {
+            (4..=32).contains(&n)
+        } else {
+            (2..=32).contains(&n)
+        }) && n.is_multiple_of(2)
+            && stack
+                .copper
+                .iter()
+                .all(|c| c.thickness > Nm::ZERO && c.thickness <= Nm::new(35000))
+    }
+    pub fn profile(self) -> FabProfile {
+        let mut f = FabProfile::jlcpcb();
+        f.jlc_density = Some(self);
+        f.name = format!("JLCPCB / {}", self.key());
+        let w = match self {
+            Self::Conservative => 127000,
+            Self::Standard => 100000,
+            Self::Dense => 90000,
+            Self::Hdi => 76200,
+        };
+        f.min_track_width = Nm::new(w);
+        f.min_clearance = Nm::new(w);
+        if self != Self::Conservative {
+            f.min_annular_ring = Nm::new(75000);
+            f.min_hole_to_hole = Nm::new(200000);
+        }
+        if matches!(self, Self::Dense | Self::Hdi) {
+            f.min_drill = Nm::new(150000);
+            f.filled_capped_vias = true;
+        }
+        if self == Self::Hdi {
+            f.min_hole_to_hole = Nm::new(240000);
+            f.min_via_to_track = Nm::new(150000);
+            f.microvia_drill = Some(Nm::new(100000));
+            f.microvia_aspect_milli = Some(1000);
+            f.partial_aspect_milli = Some(16000);
+        }
+        f
+    }
+}
 impl Default for FabProfile {
     fn default() -> Self {
         Self::jlcpcb()

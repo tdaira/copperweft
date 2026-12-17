@@ -875,7 +875,7 @@ impl App {
         let stack = self.board.stackup.clone();
         self.editor.undo(&mut self.board);
         if self.board.stackup != stack {
-            self.rules.fab.clear_via_approval();
+            self.reset_stack_approval();
         }
         self.after_history_step();
         self.sheet.history_edits = self.editor.edits();
@@ -918,7 +918,7 @@ impl App {
         let stack = self.board.stackup.clone();
         self.editor.redo(&mut self.board);
         if self.board.stackup != stack {
-            self.rules.fab.clear_via_approval();
+            self.reset_stack_approval();
         }
         // **Components that were added again are lined up outside the board again.**
         // Lining up happens outside the history, so a redo alone would put them back at

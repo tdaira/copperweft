@@ -1191,3 +1191,42 @@ fn ui_walk_09_limits() {
     assert!(w.find("Inactive exemption").is_some());
     capture(&w, "09-warning");
 }
+
+#[test]
+fn ui_walk_10_density() {
+    use copperweft_rules::JlcDensity;
+    let (mut w, mut app) = opened(1280., 850.);
+    let class = app.rules.track_width;
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    press(&mut w, &mut app, "Rules");
+    for (label, d) in [
+        ("High density", JlcDensity::Dense),
+        ("HDI", JlcDensity::Hdi),
+        ("Standard density", JlcDensity::Standard),
+        ("Conservative", JlcDensity::Conservative),
+    ] {
+        press(&mut w, &mut app, "JLCPCB limits");
+        press(&mut w, &mut app, label);
+        capture(&w, &format!("10-{}", d.key()));
+        press(&mut w, &mut app, "Apply limits");
+        assert_eq!(app.rules.fab, d.profile());
+        assert_eq!(app.rules.track_width, class);
+        assert!(app.rules.fab.approved_via_spans.is_empty());
+    }
+    app.apply_density(JlcDensity::Hdi).unwrap();
+    app.rules.fab.min_track_width = copperweft_units::Nm::new(100000);
+    app.rules.name_fab();
+    assert!(app.rules.fab.name.ends_with('+'));
+    app.rules.fab.min_track_width = JlcDensity::Hdi.profile().min_track_width;
+    app.rules.name_fab();
+    assert_eq!(app.rules.fab, JlcDensity::Hdi.profile());
+    app.set_layer_count_told(2);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "JLCPCB limits");
+    press(&mut w, &mut app, "HDI");
+    assert!(app.rules.fab.jlc_density.is_none());
+    capture(&w, "10-disabled");
+    press(&mut w, &mut app, "Apply limits");
+    assert!(app.review_panel.is_some());
+    press(&mut w, &mut app, "Cancel");
+}

@@ -879,6 +879,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Inactive exemption (missing or DNP)",
         "제외 비활성화 (없음 또는 DNP)",
     ),
+    ("JLCPCB limits", "JLCPCB 한계"),
+    ("Conservative", "보수적"),
+    ("Standard density", "표준 밀도"),
+    ("High density", "고밀도"),
+    ("Apply limits", "한계 적용"),
+    (
+        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
+        "제조 설정 교체 및 비아 승인 초기화. 배선 치수 및 구리 유지.",
+    ),
+    (
+        "Unsupported layer count or copper thickness",
+        "지원되지 않는 층 수 또는 동박 두께",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

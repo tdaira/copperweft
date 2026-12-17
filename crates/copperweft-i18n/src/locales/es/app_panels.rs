@@ -921,6 +921,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Inactive exemption (missing or DNP)",
         "Exención inactiva (ausente o DNP)",
     ),
+    ("JLCPCB limits", "Límites JLCPCB"),
+    ("Conservative", "Conservador"),
+    ("Standard density", "Densidad estándar"),
+    ("High density", "Alta densidad"),
+    ("Apply limits", "Aplicar límites"),
+    (
+        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
+        "Sustituye límites y borra aprobaciones de vías. No altera pistas ni cobre.",
+    ),
+    (
+        "Unsupported layer count or copper thickness",
+        "Número de capas o cobre incompatible",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",
