@@ -289,6 +289,28 @@ fn placement_refers_to_footprints_instead_of_embedding_them() {
 
 /// Even when two components use the same footprint, it is stored once.
 #[test]
+fn same_named_stencil_variants_survive_two_saves() {
+    let dir = scratch("variants");
+    let mut b = a_board();
+    let mut variant = b.footprints.values().next().unwrap().clone();
+    variant.pads[0].no_paste = true;
+    let id = b.add_footprint(variant);
+    b.add_component(Component::new("XX1", id, Point::ORIGIN));
+    for _ in 0..2 {
+        save(&dir, &b);
+    }
+    let loaded = read(&dir).unwrap().board;
+    assert_eq!(loaded.footprints.len(), 3);
+    assert!(
+        loaded
+            .footprint_of(loaded.component_by_reference("XX1").unwrap().1)
+            .unwrap()
+            .pads[0]
+            .no_paste
+    );
+}
+
+#[test]
 fn one_footprint_is_stored_once_however_many_components_use_it() {
     let dir = scratch("shared");
     save(&dir, &a_board());

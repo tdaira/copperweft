@@ -42,6 +42,7 @@ fn a_circuit_from_the_library_becomes_parts_nets_and_a_sheet() {
 #[test]
 fn applying_the_circuit_again_keeps_what_a_person_moved() {
     let project = with_circuit("reapply");
+    tool(&project, &["board", "population", "dnp", "U2"]);
     tool(
         &project,
         &["schematic", "move", "U2", "101.6", "50.8", "90"],
@@ -56,6 +57,7 @@ fn applying_the_circuit_again_keeps_what_a_person_moved() {
     tool(&project, &["circuit", "apply", &file("circuit.json")]);
     tool(&project, &["schematic", "layout"]);
     let after = App::open(Some(project), false);
+    assert!(after.board.component_by_reference("U2").unwrap().1.dnp);
     assert_eq!(after.schematic.get("U2"), Some(&moved));
 }
 

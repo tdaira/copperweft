@@ -24,7 +24,7 @@ struct Pad {
     radius: Nm,
     net: Option<NetId>,
     hole: Option<Nm>,
-    mask: Nm,
+    mask: Option<Nm>,
     count: usize,
     pitch: Nm,
 }
@@ -796,7 +796,7 @@ mod tests {
             radius: Nm::new(100_000),
             net: None,
             hole: None,
-            mask: Nm::ZERO,
+            mask: Some(Nm::ZERO),
             count: 16,
             pitch: Nm::new(500_000),
         };

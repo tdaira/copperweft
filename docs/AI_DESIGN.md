@@ -530,3 +530,5 @@ DNP components retain copper checks but do not count as assembly overlaps.
 Lock both parts only after verifying an intentional overlap, or lock an
 edge part for a deliberate overhang. Copper DRC remains in force. Preview
 folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production set.
+
+Circuit apply preserves an existing population choice when dnp is omitted. An explicit true or false overrides it. Check KiCad import warnings for omitted independent mask and paste apertures. Recreate those windows before manufacturing.

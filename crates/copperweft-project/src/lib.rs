@@ -450,9 +450,18 @@ fn save(
     // The footprints themselves go in library/, and placement holds references only.
     let mut refs: BTreeMap<FootprintId, FootprintRef> = BTreeMap::new();
     let mut manifest: Vec<LibraryEntry> = Vec::new();
+    let mut paths = std::collections::BTreeSet::new();
     for (id, footprint) in board.footprints.iter() {
         let mut stored = footprint.clone();
-        let reference = reference_for(footprint);
+        let mut reference = reference_for(footprint);
+        // Variants with different stencil layers can share a display name.
+        // Give each ID a stable library path, even on case-insensitive volumes.
+        let base = reference.name.clone();
+        let mut suffix = 1;
+        while !paths.insert(library_path(&reference).to_lowercase()) {
+            suffix += 1;
+            reference.name = format!("{base}-{suffix}");
+        }
         // No reference is written inside the copy. The reference is held on the library.json side.
         stored.origin = None;
         let text = to_json(&stored)?;

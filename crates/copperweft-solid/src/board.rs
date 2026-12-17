@@ -288,7 +288,7 @@ fn openings(board: &Board, side: Side, options: &ExportOptions) -> Vec<Polygon> 
                     on == side
                 }
             };
-            if !here {
+            if !here || pad.no_mask {
                 continue;
             }
             let outline = Polygon::new(pad.outline_in_board(placement, ARC_TOLERANCE));
@@ -560,6 +560,8 @@ mod tests {
         assert!((track - 3.196).abs() < 0.01, "the track is {track} mm²");
         let all = area_at(&model, MASK, top) + ring + track + area_at(&model, metal, top);
         assert!((all - 100.0).abs() < 1e-3, "the face adds up to {all} mm²");
+        board.footprints.get_mut(footprint).unwrap().pads[0].no_mask = true;
+        assert!(openings(&board, Side::Top, &ExportOptions::default()).is_empty());
         // Nothing of it is on the bottom.
         assert!((area_at(&model, MASK, 0.0) - 100.0).abs() < 1e-6);
     }

@@ -1592,7 +1592,7 @@ struct Copper {
 enum Kind {
     /// A pad (bounding box). On the layers where it was handed over as a terminal, the
     /// terminal claims it.
-    Pad(Aabb, Nm, Option<(Point, Nm)>),
+    Pad(Aabb, Option<Nm>, Option<(Point, Nm)>),
     Track,
     Via(Point, Nm),
     /// A track routed in this run (index into `tracks`). Its shape changes when it is
@@ -2410,7 +2410,11 @@ mod tests {
             fab.filled_capped_vias = filled;
             for kind in [
                 Kind::Via(origin, drill),
-                Kind::Pad(Aabb::from_point(origin), Nm::ZERO, Some((origin, drill))),
+                Kind::Pad(
+                    Aabb::from_point(origin),
+                    Some(Nm::ZERO),
+                    Some((origin, drill)),
+                ),
             ] {
                 let copper = [Copper {
                     kind,

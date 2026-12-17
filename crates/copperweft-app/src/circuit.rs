@@ -81,8 +81,8 @@ pub(crate) struct PartSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) block: Option<String>,
     /// Not populated (only the lands are provided).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) dnp: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) dnp: Option<bool>,
     /// Why this part and this value (which part of the datasheet it rests on). **A lead for a person to check.**
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) why: String,
@@ -127,7 +127,7 @@ impl App {
                     .schematic
                     .get(&component.reference)
                     .and_then(|instance| instance.block.clone()),
-                dnp: component.dnp,
+                dnp: Some(component.dnp),
                 why: component
                     .sourcing
                     .as_ref()
@@ -341,13 +341,26 @@ impl App {
                 .find(|component| component.reference == part.reference)
             {
                 Some(component) => {
-                    if component.footprint != footprint_id {
+                    if component.footprint != footprint_id
+                        && !self
+                            .board
+                            .footprints
+                            .get(component.footprint)
+                            .zip(self.board.footprints.get(footprint_id))
+                            .is_some_and(|(a, b)| {
+                                a.name == b.name
+                                    && a.pads.len() == b.pads.len()
+                                    && a.pads.iter().zip(&b.pads).all(|(a, b)| a.same_copper(b))
+                            })
+                    {
                         reshaped.insert(part.reference.clone());
                     }
                     component.footprint = footprint_id;
                     component.value = value;
                     component.sourcing = Some(sourcing);
-                    component.dnp = part.dnp;
+                    if let Some(dnp) = part.dnp {
+                        component.dnp = dnp;
+                    }
                 }
                 None => {
                     let mut component = Component::new(
@@ -357,7 +370,7 @@ impl App {
                     )
                     .with_value(value);
                     component.sourcing = Some(sourcing);
-                    component.dnp = part.dnp;
+                    component.dnp = part.dnp.unwrap_or_default();
                     component.provenance.author = copperweft_edit::Author::Agent;
                     self.board.components.insert(component);
                     added.push(part.reference.clone());

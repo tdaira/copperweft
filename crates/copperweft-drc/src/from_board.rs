@@ -153,6 +153,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
             item.mask_expansion = pad.mask_margin();
+
             if let Some(diameter) = pad.kind.drill() {
                 item.hole = Some(crate::Hole {
                     at: placement.apply(pad.at),

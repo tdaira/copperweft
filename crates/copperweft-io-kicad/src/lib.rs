@@ -319,6 +319,24 @@ fn is_bottom_only(node: &Node) -> bool {
 
 fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
     if !has_copper(node) {
+        if let Some(layers) = node.get("layers") {
+            for layer in layers
+                .items()
+                .iter()
+                .filter_map(Node::word)
+                .filter(|s| s.ends_with(".Mask") || s.ends_with(".Paste"))
+            {
+                unsupported.push(Unsupported::PadAttribute {
+                    pad: node
+                        .items()
+                        .get(1)
+                        .and_then(Node::word)
+                        .unwrap_or_default()
+                        .into(),
+                    attribute: format!("standalone {layer} aperture omitted"),
+                });
+            }
+        }
         return None;
     }
     let name = node.items().get(1).and_then(Node::word)?.to_string();
@@ -1329,6 +1347,15 @@ mod tests {
 
     /// ★ The solder-mask and solder-paste expansion come in. Dropping them
     /// changes the openings.
+    #[test]
+    fn separate_apertures_are_reported() {
+        let read = read_footprint(
+            r#"(footprint "EP" (pad "" smd rect (at 0 0) (size 1 1) (layers "F.Paste" "F.Mask")))"#,
+        )
+        .unwrap();
+        assert_eq!(read.unsupported.len(), 2);
+    }
+
     #[test]
     fn the_mask_and_paste_margins_are_read() {
         let read = read_footprint(RICH).expect("cannot be read");
