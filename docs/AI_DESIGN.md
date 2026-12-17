@@ -546,3 +546,16 @@ Confirm the definition with the fabricator. This check does not certify the
 lamination sequence or the capability of any particular shop.
 
 Changing the stack clears manufacturing approvals and aspect limits. In the window use Fabrication limits → Approved partial vias. Zero clears a limit. Smaller adjacent outer drills are screened against the microvia aspect limit, while the special minimum drill exception still requires the exact approved diameter.
+
+### Matched signals
+
+Set `signal_groups` in board rules to an array of objects such as
+`{"nets":["P","N"],"max_spread":"0.1mm","stitch_radius":"1mm","require_ground":true}`.
+Use project-specific limits. The array replaces previous groups. An empty array clears them.
+Production checks total planar track length per net, rejecting missing tracks or excessive spread.
+With require_ground enabled, each track must be inside one adjacent GND fill and each via
+must have a nearby GND via spanning its layers. Inspect board check signal_issues and
+board signal for details. This conservative geometric screen can flag antipads and split fills.
+It does not model coupling, delay through vias, branches, impedance or plane connectivity.
+
+Set reference_ground to select one named Ground net for both plane and stitching checks. Otherwise GND or the sole ground net is used. Coverage checks the full track width except for group pad and via clearances within the plane. The Rules tab lists invalid groups and allows removal. Resolve these before compaction.

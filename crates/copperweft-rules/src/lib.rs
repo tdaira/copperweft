@@ -15,4 +15,6 @@ pub use expr::{
 pub use fab::FabProfile;
 pub use netclass::{DEFAULT_CLASS, NetClass, NetClassError, NetClasses, ResolvedNetClass};
 pub use policy::{AreaReservation, RolePolicy, RoleProfile, RoleScope, RoleSeparation};
-pub use ruleset::{Load, NetTie, Resolved, Rule, RuleSet, StoredRule, StoredRules, TiePlace};
+pub use ruleset::{
+    Load, NetTie, Resolved, Rule, RuleSet, SignalGroup, StoredRule, StoredRules, TiePlace,
+};

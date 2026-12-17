@@ -525,6 +525,7 @@ impl App {
             "added_parts": added,
             "removed_parts": removed,
             "new_nets": new_nets,
+            "signal_issues":self.signal_issues(),
             "removed_nets": dropped_nets,
             "board": {
                 "parked_outside": parked,

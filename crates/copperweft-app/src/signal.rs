@@ -348,19 +348,142 @@ pub(crate) fn impedance(stack: &Stackup, layer: u8, width: Nm, gap: Nm) -> Resul
 }
 
 impl App {
-    /// Uses actual poured polygons including holes. A continuous reference
-    /// must exist on one adjacent layer for the entire track section.
-    pub(crate) fn signal_report(&self, names: &[&str], radius: Nm) -> Result<Value> {
-        if names.is_empty() || radius <= Nm::ZERO {
-            return fail("expected signal nets and positive stitching radius");
+    pub(crate) fn check_signal_group(&self, g: &copperweft_rules::SignalGroup) -> Result<()> {
+        let mut ids = std::collections::BTreeSet::new();
+        for name in &g.nets {
+            if !ids.insert(self.net_named(name)?) {
+                return fail("duplicate signal group member");
+            }
         }
-        let gnd = |net: Option<copperweft_model::NetId>| {
-            net.and_then(|id| self.board.netlist.get(id))
-                .is_some_and(|n| {
+        if let Some(name) = &g.reference_ground {
+            let id = self.net_named(name)?;
+            if ids.contains(&id)
+                || !self.board.netlist.get(id).is_some_and(|n| {
                     n.role == copperweft_model::NetRole::Ground
                         || n.name.eq_ignore_ascii_case("GND")
                 })
+            {
+                return fail("expected a separate ground net for reference_ground");
+            }
+        }
+        if ids.len() < 2 || g.max_spread < Nm::ZERO || g.stitch_radius <= Nm::ZERO {
+            return fail(
+                "expected at least two distinct nets, nonnegative max_spread and positive stitch_radius",
+            );
+        }
+        Ok(())
+    }
+    pub(crate) fn signal_issues(&self) -> Vec<Value> {
+        self.rules
+            .signal_groups
+            .iter()
+            .filter_map(|g| {
+                if let Err(errors) = self.check_signal_group(g) {
+                    return Some(json!({"group":g,"errors":errors}));
+                }
+                let names = g.nets.iter().map(String::as_str).collect::<Vec<_>>();
+                match self.measure_signals(&names, g.stitch_radius, g.reference_ground.as_deref()) {
+                    Err(errors) => Some(json!({"group":g,"errors":errors})),
+                    Ok((report, spread, ground_ok)) => {
+                        let mut reasons = vec![];
+                        match spread {
+                            None => reasons.push("missing_track"),
+                            Some(d) if d > g.max_spread => reasons.push("planar_spread"),
+                            _ => {}
+                        }
+                        if g.require_ground && !ground_ok {
+                            reasons.push("ground_return");
+                        }
+                        (!reasons.is_empty())
+                            .then(|| json!({"group":g,"errors":reasons,"report":report}))
+                    }
+                }
+            })
+            .collect()
+    }
+    pub(crate) fn signal_report(&self, names: &[&str], radius: Nm) -> Result<Value> {
+        self.measure_signals(names, radius, None).map(|m| m.0)
+    }
+    /// Uses actual poured polygons including holes. A continuous reference
+    /// must exist on one adjacent layer for the entire track section.
+    fn measure_signals(
+        &self,
+        names: &[&str],
+        radius: Nm,
+        reference: Option<&str>,
+    ) -> Result<(Value, Option<Nm>, bool)> {
+        let mut ground_ok = true;
+        if names.is_empty() || radius <= Nm::ZERO {
+            return fail("expected signal nets and positive stitching radius");
+        }
+        let grounds = self
+            .board
+            .netlist
+            .nets()
+            .filter(|n| {
+                n.role == copperweft_model::NetRole::Ground || n.name.eq_ignore_ascii_case("GND")
+            })
+            .collect::<Vec<_>>();
+        let ground = match reference {
+            Some(name) => Some(self.net_named(name)?),
+            None => grounds
+                .iter()
+                .find(|n| n.name.eq_ignore_ascii_case("GND"))
+                .or_else(|| (grounds.len() == 1).then(|| &grounds[0]))
+                .and_then(|n| self.net_named(&n.name).ok()),
         };
+        let gnd = |net| ground.is_some() && net == ground;
+        let items = copperweft_drc::items(&self.board, &self.board.netlist, &Default::default());
+        let rules = self.rules.board_rules(&self.board);
+        // Only restore clearances of this group's own pads and vias, clipped
+        // to internal holes. Never extend a plane edge across a split.
+        use copperweft_rules::ItemKind;
+        let zone_context = copperweft_rules::ItemContext {
+            kind: Some(ItemKind::Zone),
+            net_name: ground
+                .and_then(|id| self.board.netlist.get(id))
+                .map(|n| n.name.clone()),
+            net_role: ground
+                .and_then(|id| self.board.netlist.get(id))
+                .map(|n| n.role),
+            ..Default::default()
+        };
+        let mut planes = vec![];
+        for z in self.board.zones.values().filter(|z| gnd(z.net)) {
+            let mut relief = vec![];
+            for item in &items {
+                if !matches!(item.kind, ItemKind::Via | ItemKind::Pad)
+                    || !item.net.as_deref().is_some_and(|n| names.contains(&n))
+                    || !z.layers.iter().any(|l| item.on_layer(*l))
+                {
+                    continue;
+                }
+                let gap = rules
+                    .clearance_between(
+                        &zone_context,
+                        &item.context(),
+                        z.layers.first().copied(),
+                        self.board.stackup.copper_count(),
+                    )
+                    .value
+                    .max(z.clearance)
+                    + crate::POLYGON_SLACK * 2;
+                relief.extend(copperweft_geom::offset(
+                    &item.shape,
+                    gap,
+                    copperweft_geom::JoinStyle::CLEARANCE,
+                ));
+            }
+            let relief = std::rc::Rc::new(copperweft_geom::union_all(&relief));
+            for fill in z.filled.iter().flatten() {
+                planes.push((
+                    &z.layers,
+                    fill,
+                    copperweft_geom::Polygon::new(fill.outer().clone()),
+                    relief.clone(),
+                ));
+            }
+        }
         let mut lines = Vec::new();
         let mut lengths = Vec::new();
         for name in names {
@@ -373,18 +496,18 @@ impl App {
                 length += t.length();
                 widths.insert(t.width);
                 layers.insert(t.layer.0 + 1);
-                let covered = self.board.zones.values().any(|z| {
-                    gnd(z.net)
-                        && z.layers.iter().any(|l| l.0.abs_diff(t.layer.0) == 1)
-                        && z.filled.iter().flatten().any(|p| {
-                            t.start().is_some_and(|at| {
-                                p.contains_point(at) == copperweft_geom::Containment::Inside
-                            }) && t.segments().all(|s| {
-                                !p.outer().intersects_segment(s)
-                                    && !p.holes().iter().any(|h| h.intersects_segment(s))
-                            })
-                        })
-                });
+                let copper = t.copper();
+                let covered = !copper.is_empty()
+                    && planes.iter().any(|(layers, fill, outer, relief)| {
+                        layers.iter().any(|l| l.0.abs_diff(t.layer.0) == 1)
+                            && copperweft_geom::difference(&copper, std::slice::from_ref(outer))
+                                .is_empty()
+                            && copperweft_geom::difference(
+                                &copperweft_geom::difference(&copper, std::slice::from_ref(*fill)),
+                                relief,
+                            )
+                            .is_empty()
+                    });
                 if !covered {
                     gaps.push(format!("track#{id}"));
                 }
@@ -400,6 +523,7 @@ impl App {
                     missing.push(format!("via#{id}"));
                 }
             }
+            ground_ok &= gaps.is_empty() && missing.is_empty();
             lengths.push(length);
             lines.push(
                 json!({"net":name,"planar_length":length,"widths":widths,"layers":layers,
@@ -411,7 +535,11 @@ impl App {
         } else {
             None
         };
-        Ok(json!({"signals":lines,"stitch_radius":radius,"planar_spread":spread}))
+        Ok((
+            json!({"signals":lines,"stitch_radius":radius,"planar_spread":spread}),
+            spread,
+            ground_ok,
+        ))
     }
 }
 
@@ -492,6 +620,44 @@ mod tests {
         pair["spine"] = json!([["6mm", "-4mm"], ["6mm", "4mm"]]);
         assert!(batch(&app, json!({"pairs":[pair]})).is_err());
         assert_eq!(app.board.tracks.len(), 2);
+    }
+    #[test]
+    fn signal_groups_fail_closed_and_survive_reload() {
+        let mut app = test_app();
+        let group = json!({"nets":["P","N"],"max_spread":"0.1mm","stitch_radius":"1mm","require_ground":false});
+        let spec = |g: Value| serde_json::from_value(json!({"signal_groups":[g]})).unwrap();
+        let mut duplicate = group.clone();
+        duplicate["nets"] = json!(["P", "P"]);
+        assert!(app.set_rules(&spec(duplicate)).is_err());
+        app.set_rules(&spec(group)).unwrap();
+        assert_eq!(app.signal_issues()[0]["errors"], json!(["missing_track"]));
+        assert!(crate::compact::require_clean(&json!({"drc_errors":0,"unrouted":0,"preview_blocked_by":[],"signal_issues":app.signal_issues()})).is_err());
+        for (name, x) in [("P", 1000000), ("N", 1100000)] {
+            app.board.add_track(
+                Track::segment(
+                    Point::ORIGIN,
+                    Point::from_nm(x, 0),
+                    Nm::new(200000),
+                    CopperLayer(0),
+                )
+                .with_net(app.net_named(name).unwrap()),
+            );
+        }
+        assert!(app.signal_issues().is_empty());
+        app.rules.signal_groups[0].max_spread = Nm::new(99999);
+        app.rules.signal_groups[0].require_ground = true;
+        assert_eq!(
+            app.signal_issues()[0]["errors"],
+            json!(["planar_spread", "ground_return"])
+        );
+        assert_eq!(crate::Rules::from_stored(&app.rules.stored()), app.rules);
+        assert!(
+            app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["rule"] == "signal_group")
+        );
     }
     #[test]
     fn existing_auto_section_can_be_tuned_once_then_undone() {
@@ -655,6 +821,39 @@ mod tests {
             .add_via(via(Point::from_nm(2000000, 0)).with_net(p));
         let read =
             |a: &App| a.signal_report(&["P"], Nm::new(1000000)).unwrap()["signals"][0].clone();
+        let hole = copperweft_model::circle_contour(
+            Point::from_nm(2000000, 0),
+            Nm::new(500000),
+            Nm::new(2000),
+        );
+        app.board
+            .zones
+            .get_mut(id)
+            .unwrap()
+            .filled
+            .as_mut()
+            .unwrap()[0]
+            .add_hole(hole);
+        let mut other = copperweft_model::Net::new("AGND");
+        other.role = copperweft_model::NetRole::Ground;
+        let agnd = app.board.netlist.add(other);
+        app.board
+            .add_via(via(Point::from_nm(2200000, 0)).with_net(agnd));
+        let saved = app
+            .board
+            .zones
+            .get_mut(id)
+            .unwrap()
+            .filled
+            .replace(vec![Polygon::new(rect(2050000))]);
+        assert_eq!(
+            read(&app)["without_continuous_adjacent_ground"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        app.board.zones.get_mut(id).unwrap().filled = saved;
         let before = read(&app);
         assert_eq!(before["without_continuous_adjacent_ground"], json!([]));
         assert_eq!(
