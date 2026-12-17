@@ -816,6 +816,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Set loads under Auto → Signal & power.",
         "負荷は自動 → 信号と電源で設定します。",
     ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "測定は配線幅のみです。ベタ銅とビアは対象外です。",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

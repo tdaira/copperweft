@@ -885,6 +885,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Set loads under Auto → Signal & power.",
         "Réglez les charges dans Auto → Signal et alimentation.",
     ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "Pistes uniquement. Zones et vias exclus.",
+    ),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

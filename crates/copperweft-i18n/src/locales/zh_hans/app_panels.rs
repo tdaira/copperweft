@@ -783,6 +783,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Set loads under Auto → Signal & power.",
         "在自动 → 信号与电源中设置负载。",
     ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "仅测量走线宽度，不包括铜区和过孔。",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

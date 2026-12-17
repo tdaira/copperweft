@@ -831,6 +831,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Set loads under Auto → Signal & power.",
         "자동 → 신호 및 전원에서 부하 설정",
     ),
+    (
+        "Track widths only. Copper zones and vias are excluded.",
+        "배선 폭만 측정합니다. 구리 영역과 비아는 제외됩니다.",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

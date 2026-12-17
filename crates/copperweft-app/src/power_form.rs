@@ -8,6 +8,9 @@ impl Power {
     pub(crate) fn show(&self, app: &mut App, ui: &mut egui::Ui) {
         ui.heading(tr!("Power rails"));
         theme::hint(ui, tr!("Set loads under Auto → Signal & power."));
+        ui.label(tr!(
+            "Track widths only. Copper zones and vias are excluded."
+        ));
         if self.0.is_empty() {
             ui.label(tr!("No power nets or loads"));
         }
@@ -48,12 +51,16 @@ impl Power {
                                 ui.menu_button(
                                     format!("{} × {}", tr!("Locate"), ids.len()),
                                     |ui| {
-                                        for name in ids.iter().filter_map(Value::as_str) {
-                                            if ui.button(name).clicked() {
-                                                target = Some(name);
-                                                ui.close();
-                                            }
-                                        }
+                                        egui::ScrollArea::vertical()
+                                            .max_height(ui.ctx().content_rect().height() * 0.35)
+                                            .show(ui, |ui| {
+                                                for name in ids.iter().filter_map(Value::as_str) {
+                                                    if ui.button(name).clicked() {
+                                                        target = Some(name);
+                                                        ui.close();
+                                                    }
+                                                }
+                                            });
                                     },
                                 );
                             } else if let Some(issue) = row["issue"].as_str() {
