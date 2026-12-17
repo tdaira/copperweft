@@ -891,6 +891,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Incomplete models", "Unvollständige Modelle"),
     ("Assumed copper only", "Nur Kupfer angenommen"),
     ("Clear highlight", "Markierung entfernen"),
+    ("Enclosures checked", "Geprüfte Gehäuse"),
+    ("Keepouts checked", "Geprüfte Sperrräume"),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

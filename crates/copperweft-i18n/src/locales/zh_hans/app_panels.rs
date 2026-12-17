@@ -804,6 +804,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Incomplete models", "模型不完整"),
     ("Assumed copper only", "假定仅有铜箔"),
     ("Clear highlight", "清除高亮"),
+    ("Enclosures checked", "已检查外壳数"),
+    ("Keepouts checked", "已检查禁布空间数"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

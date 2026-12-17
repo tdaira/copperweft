@@ -156,6 +156,13 @@ impl Fit {
             ui.colored_label(crate::theme::DANGER, errors.join(", "));
         }
         if let Self::Done(Ok(data)) = self {
+            ui.label(format!(
+                "{} · {}    {} · {}",
+                tr!("Enclosures checked"),
+                u8::from(data["enclosure_checked"] == true),
+                tr!("Keepouts checked"),
+                data["keepouts_checked"]
+            ));
             let hits = data["candidates"].as_array().unwrap();
             ui.label(format!(
                 "{} · {}",
@@ -189,7 +196,12 @@ impl Fit {
                             .clicked()
                         {
                             app.show_3d();
-                            app.view3d.fit();
+                            let bottom = refs
+                                .first()
+                                .and_then(|r| app.board.component_by_reference(r))
+                                .is_some_and(|(_, c)| c.side == copperweft_model::Side::Bottom);
+                            app.view3d
+                                .look_from(25., if bottom { -55. } else { 55. }, 1.);
                             app.status = refs.join(" + ");
                             app.view3d.highlight(refs);
                             ui.close_kind(egui::UiKind::Modal);

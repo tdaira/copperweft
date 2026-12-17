@@ -852,6 +852,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Incomplete models", "불완전한 모델"),
     ("Assumed copper only", "구리만 있다고 가정"),
     ("Clear highlight", "강조 해제"),
+    ("Enclosures checked", "검사된 케이스"),
+    ("Keepouts checked", "검사된 금지 공간"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -837,6 +837,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Incomplete models", "不完全なモデル"),
     ("Assumed copper only", "銅箔のみと推定"),
     ("Clear highlight", "強調を解除"),
+    ("Enclosures checked", "検査した筐体数"),
+    ("Keepouts checked", "検査した挿抜空間数"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

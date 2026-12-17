@@ -1029,6 +1029,7 @@ fn ui_walk_07_fit() {
     let (mut w, mut app) = opened(1280., 850.);
     for (_, c) in app.board.components.iter_mut() {
         if c.reference == "R1" || c.reference == "R2" {
+            c.side = copperweft_model::Side::Bottom;
             c.at = pt(if c.reference == "R1" { "-2" } else { "-0.7" }, "1");
         }
     }
@@ -1041,6 +1042,7 @@ fn ui_walk_07_fit() {
         std::thread::sleep(std::time::Duration::from_millis(10));
         w.settle(&mut app);
     }
+    assert!(w.find("Enclosures checked · 0").is_some());
     capture(&w, "07-fit");
     let p = w.find("3D · R1").unwrap();
     w.click(&mut app, p);
