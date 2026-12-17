@@ -889,6 +889,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Track widths only. Copper zones and vias are excluded.",
         "Pistes uniquement. Zones et vias exclus.",
     ),
+    ("Edit pin tables", "Modifier les tables des broches"),
+    ("New table", "Nouvelle table"),
+    ("Import JSON", "Importer JSON"),
+    ("Add pin row", "Ajouter une broche"),
+    ("Save tables", "Enregistrer les tables"),
+    (
+        "Missing field, duplicate or invalid connection",
+        "Champ vide, doublon ou connexion invalide",
+    ),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

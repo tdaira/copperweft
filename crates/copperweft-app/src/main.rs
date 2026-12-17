@@ -63,6 +63,7 @@ mod local_route;
 mod mechanical;
 mod pad_form;
 mod paint;
+mod pin_form;
 mod pincheck;
 mod power_form;
 mod procurement;

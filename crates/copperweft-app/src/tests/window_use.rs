@@ -996,3 +996,26 @@ fn ui_walk_05_rails() {
     assert_eq!(app.focus_mark, Some(at));
     capture(&w, "05-location");
 }
+
+#[test]
+fn ui_walk_06_tables() {
+    let (mut w, mut app) = opened(1280., 850.);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Edit pin tables");
+    let json = r#"{"reference":"R1","mpn":"EXAMPLE","source":"example.pdf","page":"10","pins":[{"pad":"1","function":"A","connection":"net:VCC"}]}"#;
+    enter_field(&mut w, &mut app, "JSON · PinTable / [PinTable]", json);
+    press(&mut w, &mut app, "Import JSON");
+    press(&mut w, &mut app, "Add pin row");
+    enter_field(&mut w, &mut app, "net:…", "unconnected");
+    capture(&w, "06-import");
+    press(&mut w, &mut app, "Save tables");
+    assert!(app.rules.pin_tables.is_empty());
+    press(&mut w, &mut app, "Cancel");
+    press(&mut w, &mut app, "Edit pin tables");
+    enter_field(&mut w, &mut app, "JSON · PinTable / [PinTable]", json);
+    press(&mut w, &mut app, "Import JSON");
+    enter_field(&mut w, &mut app, "example.pdf", "sheet.pdf");
+    press(&mut w, &mut app, "Save tables");
+    assert_eq!(app.rules.pin_tables[0].source, "sheet.pdf");
+    assert!(!app.pin_issues().is_empty());
+}

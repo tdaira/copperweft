@@ -820,6 +820,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Track widths only. Copper zones and vias are excluded.",
         "測定は配線幅のみです。ベタ銅とビアは対象外です。",
     ),
+    ("Edit pin tables", "ピン照合表を編集"),
+    ("New table", "新規照合表"),
+    ("Import JSON", "JSONを取り込む"),
+    ("Add pin row", "ピン行を追加"),
+    ("Save tables", "照合表を保存"),
+    (
+        "Missing field, duplicate or invalid connection",
+        "未入力、重複、または接続の形式が不正です",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",
