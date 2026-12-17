@@ -554,6 +554,8 @@ pub struct SignalGroup {
     pub nets: Vec<String>,
     pub max_spread: Nm,
     pub stitch_radius: Nm,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_ground: Option<String>,
     pub require_ground: bool,
 }
 

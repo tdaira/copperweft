@@ -557,3 +557,5 @@ With require_ground enabled, each track must be inside one adjacent GND fill and
 must have a nearby GND via spanning its layers. Inspect board check signal_issues and
 board signal for details. This conservative geometric screen can flag antipads and split fills.
 It does not model coupling, delay through vias, branches, impedance or plane connectivity.
+
+Set reference_ground to select one named Ground net for both plane and stitching checks. Otherwise GND or the sole ground net is used. Coverage checks the full track width except for group pad and via clearances within the plane. The Rules tab lists invalid groups and allows removal. Resolve these before compaction.

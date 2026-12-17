@@ -1048,6 +1048,24 @@ impl App {
             );
         });
 
+        let mut remove = None;
+        for (i, g) in self.rules.signal_groups.iter().enumerate() {
+            ui.push_id(("matched", i), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(format!("Δ ≤ {}: {}", g.max_spread, g.nets.join(", ")));
+                    if ui.button(tr!("Delete")).clicked() {
+                        remove = Some(i);
+                    }
+                });
+                if let Err(errors) = self.check_signal_group(g) {
+                    ui.colored_label(ui.visuals().error_fg_color, errors.join(", "));
+                }
+            });
+        }
+        if let Some(i) = remove {
+            self.rules.signal_groups.remove(i);
+            self.invalidate_drc();
+        }
         self.fab_limits_card(ui);
         self.roles_card(ui);
 

@@ -7,14 +7,20 @@ use std::collections::BTreeSet;
 
 pub(crate) fn require_clean(check: &Value) -> Result<(), Vec<String>> {
     if check["unrouted"] != 0
+        || check["signal_issues"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty())
         || check["drc_errors"] != 0
         || !check["preview_blocked_by"]
             .as_array()
             .is_some_and(Vec::is_empty)
     {
         return Err(vec![format!(
-            "Trial discarded: {} opens, {} DRC errors, fabrication blockers {}. Try another placement or size within approved limits.",
-            check["unrouted"], check["drc_errors"], check["preview_blocked_by"]
+            "Trial discarded: {} opens, {} DRC errors, fabrication blockers {}, signal issues {}. Try another placement or size within approved limits.",
+            check["unrouted"],
+            check["drc_errors"],
+            check["preview_blocked_by"],
+            check["signal_issues"]
         )]);
     }
     Ok(())
