@@ -909,4 +909,17 @@ fn ui_walk_03_vias() {
     press(&mut w, &mut app, "L1–L2");
     press(&mut w, &mut app, "Cancel");
     assert_eq!(app.rules.fab.auto_via_spans, vec![[1, 2]]);
+    let at = pt("2", "2");
+    let mut v = copperweft_model::Via::through(
+        at,
+        copperweft_units::Nm::new(600000),
+        copperweft_units::Nm::new(300000),
+        &app.board.stackup,
+    );
+    v.to = copperweft_model::CopperLayer(1);
+    app.board.vias.insert(v);
+    press(&mut w, &mut app, "Via spans");
+    capture(&w, "03-issue");
+    press(&mut w, &mut app, "Locate");
+    assert_eq!(app.focus_mark, Some(at));
 }

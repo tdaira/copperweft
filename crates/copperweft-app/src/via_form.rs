@@ -58,6 +58,7 @@ impl Spans {
             }
         });
         ui.separator();
+        let mut locate = None;
         egui::ScrollArea::vertical()
             .max_height(ui.ctx().content_rect().height() * 0.37)
             .show(ui, |ui| {
@@ -83,15 +84,32 @@ impl Spans {
                 });
                 for (id, v) in app.board.vias.iter() {
                     if let Some(reason) = fab.via_process_issue(&app.board.stackup, v) {
-                        ui.label(format!(
-                            "via#{id}  L{}–L{}  Ø {}  ·  {reason}",
-                            u16::from(v.from.0) + 1,
-                            u16::from(v.to.0) + 1,
-                            v.drill
-                        ));
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(
+                                    app.rules.fab == *fab,
+                                    egui::Button::new(tr!("Locate")),
+                                )
+                                .clicked()
+                            {
+                                locate = Some((v.at, v.from));
+                            }
+                            ui.label(format!(
+                                "via#{id} ({}, {})  L{}–L{}  Ø {}  ·  {reason}",
+                                v.at.x,
+                                v.at.y,
+                                u16::from(v.from.0) + 1,
+                                u16::from(v.to.0) + 1,
+                                v.drill
+                            ));
+                        });
                     }
                 }
             });
+        if let Some((at, layer)) = locate {
+            app.locate_check(at, Some(layer));
+            ui.close_kind(egui::UiKind::Modal);
+        }
         ui.horizontal(|ui| {
             if ui.add(theme::primary(tr!("Apply via rules"))).clicked() {
                 if app.rules.fab != *fab {

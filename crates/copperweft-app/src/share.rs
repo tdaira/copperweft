@@ -194,6 +194,10 @@ impl crate::App {
 
     /// Loads the project if its revision differs from the one in hand.
     fn pull(&mut self, project: &Path) {
+        // Let the user finish or cancel the active dialog before replacing its board.
+        if self.review_panel.is_some() {
+            return;
+        }
         let disk = Stamp::read(project);
         if disk.revision == self.revision {
             return;
