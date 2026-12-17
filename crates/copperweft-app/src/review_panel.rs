@@ -1,0 +1,294 @@
+//! On-demand snapshots of the same checks used for fabrication.
+use crate::{App, theme};
+use copperweft_geom::Point;
+use copperweft_i18n::tr;
+use copperweft_model::CopperLayer;
+use eframe::egui;
+
+pub(crate) enum Panel {
+    Report(Report),
+    Running(std::sync::mpsc::Receiver<Report>),
+}
+
+pub(crate) type Finding = (String, Option<Point>, Option<CopperLayer>);
+#[derive(Default)]
+pub(crate) struct Report {
+    summary: Vec<String>,
+    rows: Vec<Finding>,
+}
+impl Report {
+    fn show(&self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Production checks"));
+        if self.summary.is_empty() {
+            ui.colored_label(theme::OK, tr!("No production blockers"));
+        } else {
+            ui.colored_label(theme::DANGER, self.summary.join("  ·  "));
+        }
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .max_height(ui.ctx().content_rect().height() * 0.48)
+            .show(ui, |ui| {
+                for (i, (line, at, layer)) in self.rows.iter().enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.horizontal_top(|ui| {
+                            if let Some(at) = at
+                                && ui.button(tr!("Locate")).clicked()
+                            {
+                                app.view3d.on = false;
+                                if let Some(layer) = layer
+                                    && app.board.stackup.has(*layer)
+                                {
+                                    app.editor.move_to_layer(*layer);
+                                    app.hidden_layers.retain(|l| l != layer);
+                                }
+                                app.focus_mark = Some(*at);
+                                app.look_at(*at);
+                                app.status = line.clone();
+                                ui.close_kind(egui::UiKind::Modal);
+                            }
+                            ui.add(egui::Label::new(line).wrap());
+                        });
+                    });
+                }
+            });
+        if ui.button(tr!("Close report")).clicked() {
+            ui.close_kind(egui::UiKind::Modal);
+        }
+    }
+}
+
+impl App {
+    pub(crate) fn show_review_panel(&mut self, ctx: &egui::Context) {
+        let Some(mut panel) = self.review_panel.take() else {
+            return;
+        };
+        if self.locked() {
+            return;
+        }
+        if let Panel::Running(rx) = &panel {
+            match rx.try_recv() {
+                Ok(report) => panel = Panel::Report(report),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(50))
+                }
+                Err(_) => {
+                    self.status = tr!("Check interrupted").into();
+                    return;
+                }
+            }
+        }
+        let response = egui::Modal::new("board-review".into()).show(ctx, |ui| {
+            ui.set_width((ctx.content_rect().width() - 62.).clamp(180., 610.));
+            match &mut panel {
+                Panel::Running(_) => {
+                    ui.heading(tr!("Production checks"));
+                    ui.spinner();
+                    if ui.button(tr!("Close report")).clicked() {
+                        ui.close();
+                    }
+                }
+                Panel::Report(report) => report.show(self, ui),
+            }
+        });
+        if !response.should_close() {
+            self.review_panel = Some(panel);
+        }
+    }
+
+    pub(crate) fn open_production_checks(&mut self) {
+        let (board, rules, settings, symbols, schematic) = (
+            self.board.clone(),
+            self.rules.clone(),
+            self.settings.clone(),
+            self.symbols.clone(),
+            self.schematic.clone(),
+        );
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut trial = Self::with(board, None, String::new());
+            trial.rules = rules;
+            trial.settings = settings;
+            trial.symbols = symbols;
+            trial.schematic = schematic;
+            let _ = tx.send(trial.production_report());
+        });
+        self.review_panel = Some(Panel::Running(rx));
+    }
+    fn production_report(&mut self) -> Report {
+        self.refill_zones();
+        let (items, drc) = self.drc_report();
+        let opens = copperweft_drc::named_ratsnest(&items);
+        let mut counts = std::collections::BTreeMap::new();
+        let mut out = Report::default();
+        if self.board.outline.is_empty() {
+            counts.insert("no_outline", 1);
+        }
+        if !opens.is_empty() {
+            counts.insert("unrouted", opens.len());
+        }
+        for v in drc.errors() {
+            if v.constraint == "unconnected" && !opens.is_empty() {
+                continue;
+            }
+            *counts.entry(v.constraint).or_default() += 1;
+            out.rows
+                .push((v.message.clone(), Some(v.location), v.layer));
+        }
+        for (name, a, b) in opens {
+            out.rows.push((
+                format!("{name}  ({}, {}) → ({}, {})", a.x, a.y, b.x, b.y),
+                Some(a),
+                None,
+            ));
+        }
+        for (rule, row) in self.production_details() {
+            *counts.entry(rule).or_default() += 1;
+            out.rows.push(row);
+        }
+        out.summary = counts
+            .into_iter()
+            .map(|(rule, n)| format!("{} × {n}", rule.replace('_', " ")))
+            .collect();
+        out
+    }
+    pub(crate) fn production_details(&self) -> Vec<(&'static str, Finding)> {
+        let mut rows = vec![];
+        let mut add = |key: &'static str, row: Finding| rows.push((key, row));
+        let part = |r: &str| self.board.component_by_reference(r).map(|(_, c)| c.at);
+        let placement = self.placement_checks(true);
+        for rule in [
+            "unplaced",
+            "outside_board",
+            "overlapping",
+            "in_antenna_strip",
+        ] {
+            for r in placement[rule]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str())
+            {
+                add(
+                    rule,
+                    (
+                        format!("{rule} · {r}"),
+                        part(r.split(" and ").next().unwrap_or(r)),
+                        None,
+                    ),
+                );
+            }
+        }
+        for (id, v) in self.board.vias.iter() {
+            if let Some(reason) = self.rules.fab.via_process_issue(&self.board.stackup, v) {
+                add(
+                    reason,
+                    (
+                        format!(
+                            "via#{id} · {reason} · L{}–L{} · Ø {}",
+                            u16::from(v.from.0) + 1,
+                            u16::from(v.to.0) + 1,
+                            v.drill
+                        ),
+                        Some(v.at),
+                        Some(v.from),
+                    ),
+                );
+            }
+        }
+        let circuit = !self.symbols.is_empty() || !self.schematic.is_empty();
+        if circuit {
+            let erc = copperweft_circuit::check(
+                &self.board.netlist,
+                |r| self.symbol_of(r),
+                &self.settings.erc,
+            );
+            for v in erc.errors() {
+                add(
+                    "erc",
+                    (
+                        v.to_string(),
+                        v.pins.iter().find_map(|p| self.pin_position(p)),
+                        None,
+                    ),
+                );
+            }
+        }
+        let mut missing = std::collections::BTreeSet::new();
+        for n in self.board.netlist.nets() {
+            for p in &n.pins {
+                let r = &p.pin.reference;
+                if circuit && self.symbol_of(r).is_none() && missing.insert(r) {
+                    add(
+                        "missing_symbol",
+                        (format!("missing symbol · {r}"), part(r), None),
+                    );
+                }
+                if !self
+                    .board
+                    .component_by_reference(r)
+                    .and_then(|(_, c)| self.board.footprint_of(c))
+                    .is_some_and(|fp| {
+                        fp.pads
+                            .iter()
+                            .any(|pad| pad.kind.is_connectable() && pad.name == p.pin.pad)
+                    })
+                {
+                    add(
+                        "missing_pad",
+                        (format!("missing pad · {}", p.pin), part(r), None),
+                    );
+                }
+            }
+        }
+        for p in self.pin_issues() {
+            let r = p["reference"].as_str().unwrap_or_default();
+            add(
+                "datasheet",
+                (
+                    format!("{}.{} · {}", r, p["pad"], p["error"]),
+                    part(r),
+                    None,
+                ),
+            );
+        }
+        if self.rules.require_quotes {
+            for b in self.bom_issues() {
+                add(
+                    "bom",
+                    (
+                        format!("BOM · {} · {}", b["references"], b["errors"]),
+                        b["references"][0].as_str().and_then(part),
+                        None,
+                    ),
+                );
+            }
+        }
+        for row in self.power_report() {
+            if matches!(
+                row["issue"].as_str(),
+                Some("unknown_net" | "no_routing_width")
+            ) || (self.rules.require_power_loads && row["issue"] == "missing_load")
+            {
+                add(
+                    if row["issue"] == "missing_load" {
+                        "missing_power_load"
+                    } else {
+                        "invalid_power_load"
+                    },
+                    (format!("{} · {}", row["net"], row["issue"]), None, None),
+                );
+            }
+        }
+        for row in self.signal_issues() {
+            add(
+                "signal_group",
+                (
+                    format!("{} · {}", row["group"]["nets"], row["errors"]),
+                    None,
+                    None,
+                ),
+            );
+        }
+        rows
+    }
+}

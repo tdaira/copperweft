@@ -1455,6 +1455,9 @@ impl App {
     fn checks_tab(&mut self, ui: &mut egui::Ui) {
         // While the schematic is shown, only the circuit check (ERC) is shown
         if !self.workflow.page.is_schematic() {
+            if ui.button(tr!("Production checks")).clicked() {
+                self.open_production_checks();
+            }
             self.drc_section(ui);
         }
         self.erc_section(ui);

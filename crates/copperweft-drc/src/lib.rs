@@ -1004,6 +1004,13 @@ pub fn connectivity_counts(items: &[DrcItem]) -> (usize, usize) {
 /// counts only if it holds an item that must be connected. Otherwise the count of
 /// unrouted connections would stay above zero on a board the check calls connected.
 pub fn ratsnest(items: &[DrcItem]) -> Vec<(Point, Point)> {
+    named_ratsnest(items)
+        .into_iter()
+        .map(|(_, a, b)| (a, b))
+        .collect()
+}
+
+pub fn named_ratsnest(items: &[DrcItem]) -> Vec<(&str, Point, Point)> {
     lines_between_islands(items, false)
 }
 
@@ -1014,9 +1021,12 @@ pub fn ratsnest(items: &[DrcItem]) -> Vec<(Point, Point)> {
 /// check asks for that connection. What is shown and counted as unrouted is [`ratsnest`].
 pub fn ratsnest_of_all_copper(items: &[DrcItem]) -> Vec<(Point, Point)> {
     lines_between_islands(items, true)
+        .into_iter()
+        .map(|(_, a, b)| (a, b))
+        .collect()
 }
 
-fn lines_between_islands(items: &[DrcItem], by_hand_too: bool) -> Vec<(Point, Point)> {
+fn lines_between_islands(items: &[DrcItem], by_hand_too: bool) -> Vec<(&str, Point, Point)> {
     let mut by_net: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (index, item) in items.iter().enumerate() {
         if let Some(net) = &item.net
@@ -1026,8 +1036,8 @@ fn lines_between_islands(items: &[DrcItem], by_hand_too: bool) -> Vec<(Point, Po
         }
     }
 
-    let mut lines: Vec<(Point, Point)> = Vec::new();
-    for (_, members) in by_net {
+    let mut lines = Vec::new();
+    for (name, members) in by_net {
         // Only items whose connectivity ownership is Auto are ones that "should be connected"
         let required: Vec<usize> = members
             .iter()
@@ -1075,7 +1085,7 @@ fn lines_between_islands(items: &[DrcItem], by_hand_too: bool) -> Vec<(Point, Po
             }
             let Some((_, from, to)) = best else { break };
             joined[to] = true;
-            lines.push((points[from], points[to]));
+            lines.push((name, points[from], points[to]));
         }
     }
     lines

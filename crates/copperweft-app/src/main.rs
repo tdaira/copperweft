@@ -65,6 +65,7 @@ mod paint;
 mod pincheck;
 mod procurement;
 mod propose;
+mod review_panel;
 mod route_progress;
 mod share;
 mod sheet_edit;
@@ -256,6 +257,7 @@ struct App {
     /// The component copied into the value and part number fields. **When the selection changes, the fields are swapped too.**
     part_shown: Option<copperweft_model::ComponentId>,
     /// The position of the violation selected from the list. Highlighted on the board.
+    review_panel: Option<review_panel::Panel>,
     focus_mark: Option<copperweft_geom::Point>,
     /// The table of net names shown on pads, and the state of the board when it was built.
     pin_nets_at: Option<(u64, usize, usize)>,
@@ -932,6 +934,7 @@ impl App {
             net_filter: String::new(),
             part_filter: String::new(),
             part_shown: None,
+            review_panel: None,
             focus_mark: None,
             pin_nets_at: None,
             title_shown: String::new(),
@@ -2851,6 +2854,11 @@ impl App {
         // The violation marks go last, on top of the board. **One that is overlooked stays until shipping.**
         let hover = response.hover_pos();
         let mut nearest: Option<(f32, egui::Pos2, &str, egui::Color32)> = None;
+        if let Some(at) = self.focus_mark {
+            let p = self.camera.to_screen(at, self.view);
+            let center = rect.min + egui::vec2(narrow(p.x), narrow(p.y));
+            painter.circle_stroke(center, 15., egui::Stroke::new(2., theme::WARN));
+        }
         let marks = self
             .erc
             .marks
@@ -2863,16 +2871,14 @@ impl App {
             if !rect.contains(center) {
                 continue;
             }
-            let focused = self.focus_mark == Some(*at);
+
             painter.circle(
                 center,
                 radius,
                 color.gamma_multiply(0.18),
                 egui::Stroke::new(2.0, color),
             );
-            if focused {
-                painter.circle_stroke(center, radius + 6.0, egui::Stroke::new(1.5, color));
-            }
+
             if let Some(hover) = hover {
                 let distance = hover.distance(center);
                 if distance <= radius + 5.0 && nearest.is_none_or(|(best, ..)| distance < best) {
@@ -2918,7 +2924,9 @@ impl eframe::App for App {
         // Before looking at input, load what others (the AI) wrote ([`share`])
         self.ai_poll(&ctx);
         self.share_begin(&ctx);
-        self.keys(&ctx);
+        if self.review_panel.is_none() {
+            self.keys(&ctx);
+        }
         if !self.locked() {
             self.take_dropped_files(&ctx);
         }
@@ -2997,6 +3005,7 @@ impl eframe::App for App {
         });
         self.save_as_dialog(&ctx);
         self.file_dialogs(&ctx);
+        self.show_review_panel(&ctx);
         self.share_end();
     }
 }
