@@ -649,6 +649,42 @@ mod tests {
     }
 
     #[test]
+    fn missing_files_are_named_even_if_the_new_board_no_longer_needs_them() {
+        let dir = output_dir("missing");
+        six_layers(&dir);
+        for name in ["BOM.csv", "drill_1_6.xln"] {
+            std::fs::remove_file(dir.join(name)).unwrap();
+        }
+        let why = write_package(&a_board(), &ExportOptions::default(), &dir).unwrap_err();
+        assert!(
+            why.contains("BOM.csv") && why.contains("drill_1_6.xln"),
+            "{why}"
+        );
+        assert!(!dir.join("BOM.csv").exists());
+        assert!(dir.join("copper_bottom_l6.gbr").exists());
+    }
+
+    #[test]
+    fn untracked_layer_files_are_ignored_until_they_would_be_overwritten() {
+        let dir = output_dir("extra-layers");
+        let export = || write_package(&a_board(), &ExportOptions::default(), &dir);
+        export().unwrap();
+        let foreign = ["drill_1_2.xln", "copper_inner_l5.gbr"];
+        for name in foreign {
+            std::fs::write(dir.join(name), "supplier").unwrap();
+        }
+        export().unwrap();
+        let mut board = a_board();
+        board.stackup = Stackup::standard(6);
+        let why = write_package(&board, &ExportOptions::default(), &dir).unwrap_err();
+        assert!(why.contains("copper_inner_l5.gbr"), "{why}");
+        for name in foreign {
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), b"supplier");
+        }
+        assert!(dir.join("copper_bottom_l4.gbr").exists());
+    }
+
+    #[test]
     fn failed_write_restores_the_previous_set_and_its_record() {
         let dir = output_dir("rollback");
         six_layers(&dir);

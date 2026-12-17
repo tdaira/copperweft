@@ -244,12 +244,17 @@ Use a dedicated folder. Copperweft keeps a local `.copperweft-fab` record of
 the last export. On re-export it replaces that set and removes obsolete files
 only after checking their names and contents. If an output was edited, removed,
 or comes from an older version without a record, choose a fresh folder.
-Unrelated files remain in place. Send only the listed fabrication files to
-the manufacturer. Exclude hidden metadata and unrelated files.
+With a valid record, extra files such as a supplier's `drill_1_2.xln` stay in
+place unless the new export needs the same name. In that case the export stops
+before overwriting anything. Without a record, existing layer or drill files
+with Copperweft output names also stop the export. Send only the listed
+fabrication files to the manufacturer. Exclude hidden metadata and unrelated files.
 
 If an export is interrupted, keep the folder including `.copperweft-export`
 for recovery. It can contain earlier files moved aside during the update.
 Export again to a new folder before sending anything to the manufacturer.
+Directories named `.copperweft-export.done-*` contain retired files after a
+successful export. They can be removed after closing any files still in use.
 
 The zones are refilled and the board is checked first. Nothing is written, and
 the status bar says why, while the board has no outline, or while copper of two

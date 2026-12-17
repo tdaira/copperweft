@@ -9,6 +9,7 @@ use std::{
     path::Path,
 };
 
+const HEADER: &str = "Copperweft fabrication files v1";
 const RECORD: &str = ".copperweft-fab";
 const STAGE: &str = ".copperweft-export";
 
@@ -21,7 +22,7 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 
 fn record(entries: &BTreeMap<String, u64>) -> String {
     use std::fmt::Write;
-    let mut text = String::from("Copperweft fabrication files v1\n");
+    let mut text = format!("{HEADER}\n");
     for (name, digest) in entries {
         writeln!(text, "{digest:016x} {name}").expect("writing a string");
     }
@@ -46,48 +47,100 @@ fn optional(name: &str) -> bool {
     matches!(name, "PnP_bottom.txt" | "copperweft-via-process.txt")
 }
 
+// Validate the complete record before using it to select directory entries.
+// Only names from read_dir ever become filesystem paths.
+fn recorded(data: &[u8], files: &Package) -> io::Result<BTreeMap<String, u64>> {
+    let invalid = || io::Error::other(format!("invalid {RECORD}"));
+    let text = std::str::from_utf8(data).map_err(|_| invalid())?;
+    let mut lines = text.lines();
+    if lines.next() != Some(HEADER) {
+        return Err(invalid());
+    }
+    let mut entries = BTreeMap::new();
+    for line in lines {
+        let (hash, name) = line.split_once(' ').ok_or_else(invalid)?;
+        let digest = u64::from_str_radix(hash, 16).map_err(|_| invalid())?;
+        if (!files.contains_key(name) && !optional(name))
+            || entries.insert(name.to_owned(), digest).is_some()
+        {
+            return Err(invalid());
+        }
+    }
+    if entries.is_empty() || record(&entries) != text {
+        return Err(invalid());
+    }
+    Ok(entries)
+}
+
+fn contents(entry: &fs::DirEntry) -> io::Result<Vec<u8>> {
+    if !entry.file_type()?.is_file() || entry.metadata()?.permissions().readonly() {
+        return Err(io::Error::other(format!(
+            "cannot replace {}",
+            entry.path().display()
+        )));
+    }
+    fs::read(entry.path())
+}
+
 fn previous(dir: &Path, files: &Package) -> io::Result<BTreeMap<String, u64>> {
     let mut old = BTreeMap::new();
-    let mut manifest = None;
+    let mut candidates = Vec::new();
+    let mut expected = None;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        if name != RECORD && !files.contains_key(&name) && !optional(&name) {
-            continue;
-        }
-        if !entry.file_type()?.is_file() || entry.metadata()?.permissions().readonly() {
-            return Err(io::Error::other(format!("cannot replace {name}")));
-        }
-        let data = fs::read(entry.path())?;
         if name == RECORD {
-            manifest = Some(data);
-        } else {
+            let data = contents(&entry)?;
+            expected = Some(recorded(&data, files)?);
             old.insert(name, fingerprint(&data));
+        } else if files.contains_key(&name) || optional(&name) {
+            candidates.push((name, entry));
         }
     }
-    if let Some(data) = manifest {
-        let expected = record(&old);
-        if data != expected.as_bytes() {
-            let changed = old.keys().find(|name| {
-                let entry = format!("{:016x} {name}", old[*name]);
-                !data
-                    .split(|b| *b == b'\n')
-                    .any(|line| line == entry.as_bytes())
-            });
+    for (name, entry) in candidates {
+        let Some(remaining) = expected.as_mut() else {
             return Err(io::Error::other(format!(
-                "previous export changed or incomplete ({})",
-                changed.map_or(RECORD, String::as_str)
+                "no previous export record for {name}"
+            )));
+        };
+        let Some(hash) = remaining.remove(&name) else {
+            if files.contains_key(&name) {
+                return Err(io::Error::other(format!(
+                    "cannot overwrite untracked file {name}"
+                )));
+            }
+            continue;
+        };
+        if fingerprint(&contents(&entry)?) != hash {
+            return Err(io::Error::other(format!(
+                "previous export changed ({name})"
             )));
         }
-        old.insert(RECORD.into(), fingerprint(&data));
-    } else if let Some(name) = old.keys().next() {
+        old.insert(name, hash);
+    }
+    if let Some(remaining) = expected
+        && !remaining.is_empty()
+    {
         return Err(io::Error::other(format!(
-            "no previous export record for {name}"
+            "missing previous output: {}",
+            remaining.into_keys().collect::<Vec<_>>().join(", ")
         )));
     }
     Ok(old)
+}
+
+// Free the fixed staging name before cleanup: an indexer can keep a file
+// open and prevent recursive deletion without invalidating this export.
+fn retire(stage: &Path) -> io::Result<std::path::PathBuf> {
+    let id = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let done = stage.with_file_name(format!("{STAGE}.done-{}-{id}", std::process::id()));
+    fs::rename(stage, &done)?;
+    Ok(done)
 }
 
 pub(super) fn write(dir: &Path, files: Package) -> Result<(), String> {
@@ -96,19 +149,28 @@ pub(super) fn write(dir: &Path, files: Package) -> Result<(), String> {
     fs::create_dir(&stage).map_err(|e| {
         format!("Cannot start export in {}: {e}. Check for an active or interrupted export and choose a new folder.", dir.display())
     })?;
-    let result = publish(dir, &stage, files);
-    if result.is_ok() {
-        let _ = fs::remove_dir_all(&stage);
-    } else {
+    if let Err(e) = publish(dir, &stage, files) {
         // Only an empty directory is safe to discard after failure.
         let _ = fs::remove_dir(&stage);
-    }
-    result.map_err(|e| {
-        format!(
+        return Err(format!(
             "Cannot export to {}: {e}. Choose a new folder.",
             dir.display()
-        )
-    })
+        ));
+    }
+    match retire(&stage) {
+        Ok(done) => {
+            let _ = fs::remove_dir_all(done);
+        }
+        Err(_) => {
+            fs::remove_dir_all(&stage).map_err(|e| {
+                format!(
+                    "Export completed, but cleanup of {} failed: {e}. Close open files and remove this staging folder before re-exporting.",
+                    stage.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn publish(dir: &Path, stage: &Path, files: Package) -> io::Result<()> {
@@ -165,4 +227,26 @@ fn publish(dir: &Path, stage: &Path, files: Package) -> io::Result<()> {
         return Err(reason);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retained_cleanup_files_do_not_block_another_export() {
+        let dir = std::env::temp_dir().join(format!("cwft-cleanup-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let stage = dir.join(STAGE);
+        fs::create_dir_all(&stage).unwrap();
+        fs::write(stage.join("old"), "still open").unwrap();
+        let done = retire(&stage).unwrap();
+        // Leave the retired directory in place as if deletion failed.
+        let files = Package::from([("BOM.csv".into(), "new".into())]);
+        write(&dir, files.clone()).unwrap();
+        write(&dir, files).unwrap();
+        assert_eq!(fs::read(done.join("old")).unwrap(), b"still open");
+        assert!(!stage.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
