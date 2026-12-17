@@ -53,13 +53,16 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
                 if a.hole.is_none()
                     && b.hole.is_none()
                     && !a.same_net_as(b)
-                    && !same_pin(a, b)
+                    && !(same_pin(a, b)
+                        && matches!(&a.reference,ItemRef::Pad{pad,..} if !pad.is_empty()))
                     && violates_clearance(&a.shape, &b.shape, Nm::new(150000))
                 {
                     emit("smd_spacing", b, Nm::new(150000), layer);
                 }
                 if !masks[i].is_empty()
                     && !masks[j].is_empty()
+                    && !(same_pin(a, b)
+                        && matches!(&a.reference,ItemRef::Pad{pad,..} if !pad.is_empty()))
                     && !(a.same_net_as(b)
                         && a.component.is_some()
                         && a.component == b.component
