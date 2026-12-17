@@ -532,3 +532,15 @@ edge part for a deliberate overhang. Copper DRC remains in force. Preview
 folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production set.
 
 Circuit apply preserves an existing population choice when dnp is omitted. An explicit true or false overrides it. Check KiCad import warnings for omitted independent mask and paste apertures. Recreate those windows before manufacturing.
+
+### HDI process limits
+
+For production specify only fabricator-approved partial spans in `fab.approved_via_spans` (one-based pairs in ascending order). Routing permission alone in `auto_via_spans` does not approve manufacturing.
+Use `microvia_aspect_milli` for the configured outer adjacent microvia drill and
+`partial_aspect_milli` for other partial drills, both inside `fab`. Values are
+the maximum permitted depth divided by drill diameter times 1000. Zero clears
+a limit. Obtain limits for this stack and combined drilling, filling, capping
+and lamination process before setting them. Missing limits block production.
+Depth counts the dielectrics and intervening copper between the landing foils.
+Confirm the definition with the fabricator. This check does not certify the
+lamination sequence or the capability of any particular shop.

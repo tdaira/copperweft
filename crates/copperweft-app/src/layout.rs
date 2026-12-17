@@ -228,6 +228,12 @@ pub(crate) struct FabSpec {
     pub(crate) auto_via_spans: Option<Vec<[u8; 2]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) microvia_drill: Option<Nm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) approved_via_spans: Option<Vec<[u8; 2]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) microvia_aspect_milli: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) partial_aspect_milli: Option<u32>,
 }
 
 /// Whether re-routing may throw this copper away: the machine drew it and
@@ -609,10 +615,11 @@ impl App {
             if fab
                 .auto_via_spans
                 .iter()
+                .chain(&fab.approved_via_spans)
                 .flatten()
                 .any(|&[a, b]| a == 0 || a >= b || b > self.board.stackup.copper_count())
             {
-                return Err(vec!["invalid automatic via spans".into()]);
+                return Err(vec!["invalid automatic or approved via spans".into()]);
             }
         }
         if let Some(value) = spec.clearance {
@@ -676,8 +683,17 @@ impl App {
             if let Some(value) = fab.filled_capped_vias {
                 self.rules.fab.filled_capped_vias = value;
             }
+            if let Some(n) = fab.microvia_aspect_milli {
+                self.rules.fab.microvia_aspect_milli = (n > 0).then_some(n);
+            }
+            if let Some(n) = fab.partial_aspect_milli {
+                self.rules.fab.partial_aspect_milli = (n > 0).then_some(n);
+            }
             if let Some(drill) = fab.microvia_drill {
                 self.rules.fab.microvia_drill = (drill > Nm::ZERO).then_some(drill);
+            }
+            if let Some(spans) = &fab.approved_via_spans {
+                self.rules.fab.approved_via_spans.clone_from(spans);
             }
             if let Some(spans) = &fab.auto_via_spans {
                 self.rules.fab.auto_via_spans.clone_from(spans);
@@ -738,7 +754,10 @@ impl App {
             "min_via_to_track": fab.min_via_to_track.to_string(),
             "enig_up_to": fab.enig_up_to.to_string(),
             "auto_via_spans":fab.auto_via_spans,
+            "approved_via_spans":fab.approved_via_spans,
             "microvia_drill":fab.microvia_drill,
+            "microvia_aspect_milli":fab.microvia_aspect_milli,
+            "partial_aspect_milli":fab.partial_aspect_milli,
         })
     }
 
@@ -2042,6 +2061,7 @@ impl App {
             "drc_warnings": warnings,
             "drc_warnings_by_rule": warning_counts,
             "drc_warning_list": warning_list,
+            "via_process_issues":self.via_process_issues(),
             "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
             "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)
