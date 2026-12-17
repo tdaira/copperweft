@@ -499,6 +499,8 @@ impl StoredRule {
 /// crushed by generated rules**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredRules {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signal_groups: Vec<SignalGroup>,
     /// Per-net load and allowable temperature rise. Resolved against the live stack.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, Load>,
@@ -532,6 +534,7 @@ pub struct StoredRules {
 impl Default for StoredRules {
     fn default() -> Self {
         Self {
+            signal_groups: Default::default(),
             loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
@@ -542,6 +545,16 @@ impl Default for StoredRules {
             net_ties: Vec::new(),
         }
     }
+}
+
+/// A pair or bus with explicit planar skew and optional return-path checks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalGroup {
+    pub nets: Vec<String>,
+    pub max_spread: Nm,
+    pub stitch_radius: Nm,
+    pub require_ground: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

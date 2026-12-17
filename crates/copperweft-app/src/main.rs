@@ -344,6 +344,7 @@ impl Proposal {
 /// on screen but tracks are still routed with the old one**. A person edits them in one place.
 #[derive(Debug, Clone, PartialEq)]
 struct Rules {
+    signal_groups: Vec<copperweft_rules::SignalGroup>,
     loads: std::collections::BTreeMap<String, copperweft_rules::Load>,
     clearance: Nm,
     track_width: Nm,
@@ -374,6 +375,7 @@ struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            signal_groups: Default::default(),
             loads: Default::default(),
             clearance: Nm::new(150_000),
             track_width: Nm::new(200_000),
@@ -538,6 +540,7 @@ impl Rules {
     /// The form that can be saved.
     fn stored(&self) -> copperweft_rules::StoredRules {
         copperweft_rules::StoredRules {
+            signal_groups: self.signal_groups.clone(),
             loads: self.loads.clone(),
             default_class: copperweft_rules::NetClass::new(copperweft_rules::DEFAULT_CLASS)
                 .with_clearance(self.clearance)
@@ -556,6 +559,7 @@ impl Rules {
     fn from_stored(stored: &copperweft_rules::StoredRules) -> Self {
         let fallback = Self::default();
         Self {
+            signal_groups: stored.signal_groups.clone(),
             loads: stored.loads.clone(),
             clearance: stored.default_class.clearance.unwrap_or(fallback.clearance),
             track_width: stored

@@ -255,6 +255,7 @@ impl App {
             }
         }
         if mode == FabMode::Production {
+            counts.insert("signal_group", self.signal_issues().len());
             counts.insert("unrouted", opens);
             for via in self.board.vias.values() {
                 if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {

@@ -348,9 +348,55 @@ pub(crate) fn impedance(stack: &Stackup, layer: u8, width: Nm, gap: Nm) -> Resul
 }
 
 impl App {
+    pub(crate) fn check_signal_group(&self, g: &copperweft_rules::SignalGroup) -> Result<()> {
+        let mut ids = std::collections::BTreeSet::new();
+        for name in &g.nets {
+            if !ids.insert(self.net_named(name)?) {
+                return fail("duplicate signal group member");
+            }
+        }
+        if ids.len() < 2 || g.max_spread < Nm::ZERO || g.stitch_radius <= Nm::ZERO {
+            return fail(
+                "expected at least two distinct nets, nonnegative max_spread and positive stitch_radius",
+            );
+        }
+        Ok(())
+    }
+    pub(crate) fn signal_issues(&self) -> Vec<Value> {
+        self.rules
+            .signal_groups
+            .iter()
+            .filter_map(|g| {
+                if let Err(errors) = self.check_signal_group(g) {
+                    return Some(json!({"group":g,"errors":errors}));
+                }
+                let names = g.nets.iter().map(String::as_str).collect::<Vec<_>>();
+                match self.measure_signals(&names, g.stitch_radius) {
+                    Err(errors) => Some(json!({"group":g,"errors":errors})),
+                    Ok((report, spread, ground_ok)) => {
+                        let mut reasons = vec![];
+                        match spread {
+                            None => reasons.push("missing_track"),
+                            Some(d) if d > g.max_spread => reasons.push("planar_spread"),
+                            _ => {}
+                        }
+                        if g.require_ground && !ground_ok {
+                            reasons.push("ground_return");
+                        }
+                        (!reasons.is_empty())
+                            .then(|| json!({"group":g,"errors":reasons,"report":report}))
+                    }
+                }
+            })
+            .collect()
+    }
+    pub(crate) fn signal_report(&self, names: &[&str], radius: Nm) -> Result<Value> {
+        self.measure_signals(names, radius).map(|m| m.0)
+    }
     /// Uses actual poured polygons including holes. A continuous reference
     /// must exist on one adjacent layer for the entire track section.
-    pub(crate) fn signal_report(&self, names: &[&str], radius: Nm) -> Result<Value> {
+    fn measure_signals(&self, names: &[&str], radius: Nm) -> Result<(Value, Option<Nm>, bool)> {
+        let mut ground_ok = true;
         if names.is_empty() || radius <= Nm::ZERO {
             return fail("expected signal nets and positive stitching radius");
         }
@@ -400,6 +446,7 @@ impl App {
                     missing.push(format!("via#{id}"));
                 }
             }
+            ground_ok &= gaps.is_empty() && missing.is_empty();
             lengths.push(length);
             lines.push(
                 json!({"net":name,"planar_length":length,"widths":widths,"layers":layers,
@@ -411,7 +458,11 @@ impl App {
         } else {
             None
         };
-        Ok(json!({"signals":lines,"stitch_radius":radius,"planar_spread":spread}))
+        Ok((
+            json!({"signals":lines,"stitch_radius":radius,"planar_spread":spread}),
+            spread,
+            ground_ok,
+        ))
     }
 }
 
@@ -492,6 +543,43 @@ mod tests {
         pair["spine"] = json!([["6mm", "-4mm"], ["6mm", "4mm"]]);
         assert!(batch(&app, json!({"pairs":[pair]})).is_err());
         assert_eq!(app.board.tracks.len(), 2);
+    }
+    #[test]
+    fn signal_groups_fail_closed_and_survive_reload() {
+        let mut app = test_app();
+        let group = json!({"nets":["P","N"],"max_spread":"0.1mm","stitch_radius":"1mm","require_ground":false});
+        let spec = |g: Value| serde_json::from_value(json!({"signal_groups":[g]})).unwrap();
+        let mut duplicate = group.clone();
+        duplicate["nets"] = json!(["P", "P"]);
+        assert!(app.set_rules(&spec(duplicate)).is_err());
+        app.set_rules(&spec(group)).unwrap();
+        assert_eq!(app.signal_issues()[0]["errors"], json!(["missing_track"]));
+        for (name, x) in [("P", 1000000), ("N", 1100000)] {
+            app.board.add_track(
+                Track::segment(
+                    Point::ORIGIN,
+                    Point::from_nm(x, 0),
+                    Nm::new(200000),
+                    CopperLayer(0),
+                )
+                .with_net(app.net_named(name).unwrap()),
+            );
+        }
+        assert!(app.signal_issues().is_empty());
+        app.rules.signal_groups[0].max_spread = Nm::new(99999);
+        app.rules.signal_groups[0].require_ground = true;
+        assert_eq!(
+            app.signal_issues()[0]["errors"],
+            json!(["planar_spread", "ground_return"])
+        );
+        assert_eq!(crate::Rules::from_stored(&app.rules.stored()), app.rules);
+        assert!(
+            app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["rule"] == "signal_group")
+        );
     }
     #[test]
     fn existing_auto_section_can_be_tuned_once_then_undone() {

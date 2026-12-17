@@ -159,6 +159,8 @@ impl LayerRefusal {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) signal_groups: Option<Vec<copperweft_rules::SignalGroup>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -599,6 +601,11 @@ impl App {
     /// Rewrites the design rules.
     pub(crate) fn set_rules(&mut self, spec: &RulesSpec) -> Result<Value, Vec<String>> {
         // Validate the entire update before changing any rule.
+        if let Some(groups) = &spec.signal_groups {
+            for group in groups {
+                self.check_signal_group(group)?;
+            }
+        }
         if let Some(loads) = &spec.loads {
             for name in loads.keys() {
                 self.net_named(name)?;
@@ -658,6 +665,9 @@ impl App {
                 profile.track_width = Some(value);
             }
         }
+        if let Some(value) = &spec.signal_groups {
+            self.rules.signal_groups.clone_from(value);
+        }
         if let Some(loads) = &spec.loads {
             self.rules.loads.clone_from(loads);
         }
@@ -714,6 +724,7 @@ impl App {
             "via_drill": self.rules.via_drill.to_string(),
             // **The state in force**, not what the file said
             "fine_pitch": self.rules.fine_pitch,
+            "signal_groups":self.rules.signal_groups,
             "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),
@@ -2063,6 +2074,7 @@ impl App {
             "drc_warnings_by_rule": warning_counts,
             "drc_warning_list": warning_list,
             "via_process_issues":self.via_process_issues(),
+            "signal_issues":self.signal_issues(),
             "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
             "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)
