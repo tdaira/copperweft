@@ -230,6 +230,13 @@ pub(crate) enum FabMode {
 }
 
 impl App {
+    pub(crate) fn via_process_issues(&self) -> Vec<Value> {
+        let stack = &self.board.stackup;
+        self.board.vias.iter().filter_map(|(id,v)|{
+            let issue=self.rules.fab.via_process_issue(stack,v)?;
+            Some(json!({"via":format!("via#{id}"),"rule":issue,"layers":[u16::from(v.from.0)+1,u16::from(v.to.0)+1],"drill":v.drill}))
+        }).collect()
+    }
     fn fab_stopping(
         &self,
         report: &copperweft_drc::DrcReport,
@@ -249,6 +256,11 @@ impl App {
         }
         if mode == FabMode::Production {
             counts.insert("unrouted", opens);
+            for via in self.board.vias.values() {
+                if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {
+                    *counts.entry(issue).or_default() += 1;
+                }
+            }
             let placement = self.placement_checks(true);
             for rule in [
                 "unplaced",
@@ -802,6 +814,17 @@ mod tests {
         netlist.add(Net::new("GND"));
         app.board.netlist = netlist;
         app
+    }
+
+    #[test]
+    fn changing_layers_requires_new_fabrication_approval() {
+        let mut app = board();
+        app.set_layer_count(4).unwrap();
+        app.rules.fab.approved_via_spans = vec![[3, 4]];
+        app.rules.fab.partial_aspect_milli = Some(1000);
+        app.set_layer_count(6).unwrap();
+        assert!(app.rules.fab.approved_via_spans.is_empty());
+        assert_eq!(app.rules.fab.partial_aspect_milli, None);
     }
 
     #[test]

@@ -52,6 +52,15 @@ pub struct FabProfile {
     /// Other holes retain the ordinary fabrication minimum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub microvia_drill: Option<Nm>,
+    /// One-based spans qualified for production, independent of the router.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approved_via_spans: Vec<[u8; 2]>,
+    /// Manufacturer limits for the approved partial drill spans, expressed
+    /// as maximum depth / drill diameter in thousandths (800 means 0.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub microvia_aspect_milli: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial_aspect_milli: Option<u32>,
 }
 
 fn default_mask_gap() -> Nm {
@@ -62,13 +71,94 @@ impl FabProfile {
     /// One-based, ordered layer pair. Only an outer layer and its neighbour
     /// qualify. Two-layer boards, buried and through holes are excluded.
     pub fn blind_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
-        if count < 3
-            || !(pair == [1, 2] || pair == [count - 1, count])
-            || !self.auto_via_spans.contains(&pair)
-        {
+        if !self.auto_via_spans.contains(&pair) {
+            return None;
+        }
+        self.process_microvia_drill(pair, count)
+    }
+    /// Dimensions allowed by DRC for both manual and routed copper.
+    pub fn allowed_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
+        if self.approved_via_spans.contains(&pair) {
+            self.process_microvia_drill(pair, count)
+        } else {
+            self.blind_microvia_drill(pair, count)
+        }
+    }
+
+    pub fn clear_via_approval(&mut self) {
+        self.approved_via_spans.clear();
+        self.microvia_aspect_milli = None;
+        self.partial_aspect_milli = None;
+    }
+    fn process_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
+        if count < 3 || !(pair == [1, 2] || pair == [count - 1, count]) {
             return None;
         }
         self.microvia_drill.filter(|d| *d > Nm::ZERO)
+    }
+
+    /// Check a finished via independently of how it was routed. Measure
+    /// dielectric plus intervening foils, excluding the two landing foils.
+    pub fn via_process_issue(
+        &self,
+        stack: &copperweft_model::Stackup,
+        via: &copperweft_model::Via,
+    ) -> Option<&'static str> {
+        let lo = usize::from(via.from.min(via.to).0);
+        let hi = usize::from(via.from.max(via.to).0);
+        if (lo == hi && stack.copper.len() != 1)
+            || hi >= stack.copper.len()
+            || via.drill <= Nm::ZERO
+        {
+            return Some("invalid_via_span");
+        }
+        if lo == 0 && hi + 1 == stack.copper.len() {
+            return None;
+        }
+        let pair = [via.from.min(via.to).0 + 1, via.from.max(via.to).0 + 1];
+        if !self.approved_via_spans.contains(&pair) {
+            return Some("unapproved_via_span");
+        }
+        let Some(gaps) = stack.dielectrics.get(lo..hi) else {
+            return Some("invalid_stackup");
+        };
+        let mut depth = 0i128;
+        for t in gaps
+            .iter()
+            .map(|d| d.thickness)
+            .chain(stack.copper[lo + 1..hi].iter().map(|c| c.thickness))
+        {
+            if t <= Nm::ZERO {
+                return Some("invalid_stackup");
+            }
+            depth += i128::from(t.as_nm());
+        }
+        let micro = self
+            .process_microvia_drill(pair, stack.copper_count())
+            .is_some_and(|d| via.drill <= d);
+        if !micro && via.drill < self.min_drill {
+            return Some("missing_via_process");
+        }
+        let limit = if micro {
+            self.microvia_aspect_milli
+        } else {
+            self.partial_aspect_milli
+        };
+        match limit {
+            None | Some(0) => Some(if micro {
+                "microvia_limit_missing"
+            } else {
+                "partial_via_limit_missing"
+            }),
+            Some(n) if depth * 1000 > i128::from(n) * i128::from(via.drill.as_nm()) => {
+                Some(if micro {
+                    "microvia_aspect"
+                } else {
+                    "partial_via_aspect"
+                })
+            }
+            _ => None,
+        }
     }
 
     /// Minimum centre distance between two drills, regardless of net or via fill.
@@ -101,7 +191,10 @@ impl FabProfile {
             filled_capped_vias: false,
             enig_up_to: Nm::new(250_000),
             auto_via_spans: Vec::new(),
+            approved_via_spans: Vec::new(),
             microvia_drill: None,
+            microvia_aspect_milli: None,
+            partial_aspect_milli: None,
         }
     }
 }
@@ -115,6 +208,64 @@ impl Default for FabProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn via_depth_uses_the_actual_stack_and_the_approved_process() {
+        use copperweft_model::{CopperLayer, Stackup, Via};
+        let mut stack = Stackup::standard(6);
+        let mut fab = FabProfile::default();
+        let mut v = Via::new(
+            Default::default(),
+            Nm::new(300000),
+            Nm::new(100000),
+            CopperLayer(1),
+            CopperLayer(0),
+        );
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("unapproved_via_span")
+        );
+        fab.auto_via_spans = vec![[1, 2], [1, 3]];
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("unapproved_via_span")
+        );
+        fab.approved_via_spans = fab.auto_via_spans.clone();
+        fab.auto_via_spans.clear();
+        fab.min_drill = Nm::new(150000);
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("missing_via_process")
+        );
+        fab.microvia_drill = Some(Nm::new(125000));
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("microvia_limit_missing")
+        );
+        let mut single = v.clone();
+        single.from = single.to;
+        assert_eq!(fab.via_process_issue(&Stackup::standard(1), &single), None);
+        fab.microvia_drill = Some(v.drill);
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("microvia_limit_missing")
+        );
+        fab.microvia_aspect_milli = Some(800);
+        stack.dielectrics[0].thickness = Nm::new(80000);
+        assert_eq!(fab.via_process_issue(&stack, &v), None);
+        stack.dielectrics[0].thickness = Nm::new(80001);
+        assert_eq!(fab.via_process_issue(&stack, &v), Some("microvia_aspect"));
+        v.from = CopperLayer(2);
+        v.drill = Nm::new(200000);
+        fab.partial_aspect_milli = Some(1000);
+        stack.dielectrics[1].thickness = Nm::new(100000);
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("partial_via_aspect")
+        );
+        v.from = CopperLayer(5);
+        assert_eq!(fab.via_process_issue(&stack, &v), None);
+    }
 
     #[test]
     fn profiles_round_trip_through_json() {

@@ -1147,6 +1147,63 @@ impl App {
                 &mut fab.filled_capped_vias,
                 tr!("Filled and copper-capped vias (via-in-pad)"),
             );
+            let count = self.board.stackup.copper_count();
+            if count >= 3 {
+                ui.collapsing(tr!("Approved partial vias"), |ui| {
+                    let mut drill = fab.microvia_drill.unwrap_or_default().as_nm();
+                    ui.horizontal(|ui| {
+                        ui.label(tr!("Microvia drill"));
+                        if ui
+                            .add(
+                                egui::DragValue::new(&mut drill)
+                                    .range(0..=i64::MAX)
+                                    .speed(1000)
+                                    .suffix(" nm"),
+                            )
+                            .changed()
+                        {
+                            fab.microvia_drill =
+                                (drill > 0).then_some(copperweft_units::Nm::new(drill));
+                        }
+                    });
+                    for (name, target) in [
+                        (
+                            tr!("Microvia depth/drill ×1000"),
+                            &mut fab.microvia_aspect_milli,
+                        ),
+                        (
+                            tr!("Other depth/drill ×1000"),
+                            &mut fab.partial_aspect_milli,
+                        ),
+                    ] {
+                        let mut value = target.unwrap_or_default();
+                        ui.horizontal(|ui| {
+                            ui.label(name);
+                            if ui.add(egui::DragValue::new(&mut value)).changed() {
+                                *target = (value > 0).then_some(value);
+                            }
+                        });
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        for a in 1..count {
+                            for b in a + 1..=count {
+                                if a == 1 && b == count {
+                                    continue;
+                                }
+                                let pair = [a, b];
+                                let mut approved = fab.approved_via_spans.contains(&pair);
+                                if ui.checkbox(&mut approved, format!("L{a}–L{b}")).changed() {
+                                    if approved {
+                                        fab.approved_via_spans.push(pair);
+                                    } else {
+                                        fab.approved_via_spans.retain(|p| *p != pair);
+                                    }
+                                }
+                            }
+                        }
+                    });
+                });
+            }
             let standard = copperweft_rules::FabProfile::default();
             let back = ui
                 .add_enabled(
