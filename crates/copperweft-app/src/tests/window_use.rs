@@ -1264,6 +1264,13 @@ fn ui_walk_12_assembly() {
     enter_field(&mut w, &mut app, "C…", "C0402");
     press(&mut w, &mut app, "Save part numbers");
     assert!(app.rules.lcsc.is_empty());
+    app.rules.lcsc.push(copperweft_rules::LcscPart {
+        manufacturer: String::new(),
+        value: String::new(),
+        mpn: "OLD".into(),
+        package: String::new(),
+        code: "C0123".into(),
+    });
     enter_field(&mut w, &mut app, "C0402", "C123456");
     press(&mut w, &mut app, "Save part numbers");
     assert_eq!(app.rules.lcsc.len(), 1);

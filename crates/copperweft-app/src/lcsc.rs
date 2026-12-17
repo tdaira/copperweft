@@ -92,7 +92,16 @@ impl Parts {
         }
         ui.horizontal(|ui| {
             if ui.button(tr!("Save part numbers")).clicked() {
-                let mut parts = app.rules.lcsc.clone();
+                // Preserve valid mappings for absent parts, without making stale
+                // entries that have no editable row block every future save.
+                let mut seen = BTreeSet::new();
+                let mut parts: Vec<_> = app
+                    .rules
+                    .lcsc
+                    .iter()
+                    .filter(|p| validate(std::slice::from_ref(*p)).is_ok() && seen.insert(key(p)))
+                    .cloned()
+                    .collect();
                 for (_, p) in &self.rows {
                     parts.retain(|old| key(old) != key(p));
                     if !p.code.is_empty() {
