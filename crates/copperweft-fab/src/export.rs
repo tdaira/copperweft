@@ -443,37 +443,18 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     Ok(out)
 }
 
-/// Writes the full set to a directory.
+/// Writes the full set to a directory. Only a complete, unchanged prior
+/// export can be replaced. The local ownership record is excluded from
+/// the returned list of files intended for manufacturing.
 pub fn write_package(
     board: &Board,
     options: &ExportOptions,
     dir: &Path,
 ) -> Result<Vec<String>, String> {
     let files = package(board, options)?;
-    std::fs::create_dir_all(dir).map_err(err)?;
-    // **What an earlier export left and this one does not write is removed.** The names
-    // of the copper and drill files carry the layer numbers, so after the number of layers
-    // changes (or another board is written to the same folder) `copper_bottom_l4.gbr`
-    // would stay beside `copper_bottom_l6.gbr`, and the folder would not be one board.
-    // Only names this function writes are touched; anything else in the folder is left.
-    if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let ours = (name.starts_with("copper_") && name.ends_with(".gbr"))
-                || (name.starts_with("drill_") && name.ends_with(".xln"))
-                || name == "PnP_bottom.txt"
-                || name == "copperweft-via-process.txt";
-            if ours && !files.contains_key(&name) {
-                std::fs::remove_file(entry.path()).map_err(err)?;
-            }
-        }
-    }
-    let mut written = Vec::new();
-    for (name, text) in files {
-        std::fs::write(dir.join(&name), text).map_err(err)?;
-        written.push(name);
-    }
-    Ok(written)
+    let names = files.keys().cloned().collect();
+    crate::publish::write(dir, files)?;
+    Ok(names)
 }
 
 fn err(why: impl std::fmt::Display) -> String {
@@ -585,37 +566,119 @@ mod tests {
         assert_eq!(openings("solderpaste_bottom.gbr"), 0);
     }
 
-    /// ★ A folder written to twice holds one board: the copper and drill files an earlier
-    /// export left under other layer numbers are removed, and nothing else is touched.
-    #[test]
-    fn an_export_removes_what_an_earlier_one_left() {
-        let board = a_board();
-        let dir = std::env::temp_dir().join(format!("copperweft-stale-{}", std::process::id()));
+    fn output_dir(case: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("copperweft-fab-{case}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a folder");
-        for name in [
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn six_layers(dir: &Path) {
+        let mut board = a_board();
+        board.stackup = Stackup::standard(6);
+        for via in board.vias.values_mut() {
+            via.to = board.stackup.bottom();
+        }
+        for c in board.components.values_mut() {
+            c.side = copperweft_model::Side::Bottom;
+        }
+        write_package(
+            &board,
+            &ExportOptions {
+                filled_capped_vias: true,
+                ..Default::default()
+            },
+            dir,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn only_unchanged_files_from_the_previous_export_are_retired() {
+        let dir = output_dir("stale");
+        let unrelated = ["copper_supplier.gbr", "drill_backup.xln", "notes.txt"];
+        for name in unrelated {
+            std::fs::write(dir.join(name), "keep me").unwrap();
+        }
+        six_layers(&dir);
+        let stale = [
             "copper_bottom_l6.gbr",
             "copper_inner_l5.gbr",
             "drill_1_6.xln",
             "PnP_bottom.txt",
             "copperweft-via-process.txt",
-            "notes.txt",
-        ] {
-            std::fs::write(dir.join(name), "left by an earlier export").expect("writes");
+        ];
+        for name in stale {
+            assert!(dir.join(name).is_file(), "{name}");
         }
-        let written = write_package(&board, &ExportOptions::default(), &dir).expect("export");
-        let mut found: Vec<String> = std::fs::read_dir(&dir)
-            .expect("the folder")
-            .flatten()
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .collect();
-        found.sort();
-        let mut expected = written.clone();
-        expected.push("notes.txt".into());
-        expected.sort();
-        assert_eq!(found, expected);
-        assert!(found.contains(&"copper_bottom_l4.gbr".to_owned()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let files = write_package(&a_board(), &ExportOptions::default(), &dir).unwrap();
+        for name in stale {
+            assert!(!dir.join(name).exists(), "{name}");
+        }
+        for name in unrelated {
+            assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), "keep me");
+        }
+        assert!(files.contains(&"copper_bottom_l4.gbr".to_owned()));
+        assert_eq!(
+            files,
+            write_package(&a_board(), &ExportOptions::default(), &dir).unwrap()
+        );
+        assert_eq!(
+            files.len(),
+            package(&a_board(), &ExportOptions::default())
+                .unwrap()
+                .len()
+        );
+    }
+
+    #[test]
+    fn modified_outputs_and_invalid_records_stop_the_entire_export() {
+        for name in ["BOM.csv", "drill_1_6.xln", ".copperweft-fab"] {
+            let dir = output_dir(name);
+            six_layers(&dir);
+            std::fs::write(dir.join(name), "edited").unwrap();
+            let before = std::fs::read(dir.join("board.gbrjob")).unwrap();
+            let why = write_package(&a_board(), &ExportOptions::default(), &dir).unwrap_err();
+            assert!(why.contains("new folder"), "{why}");
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), b"edited");
+            assert_eq!(std::fs::read(dir.join("board.gbrjob")).unwrap(), before);
+            assert!(dir.join("copper_bottom_l6.gbr").exists());
+            assert!(!dir.join("copper_bottom_l4.gbr").exists());
+        }
+    }
+
+    #[test]
+    fn failed_write_restores_the_previous_set_and_its_record() {
+        let dir = output_dir("rollback");
+        six_layers(&dir);
+        let before = || {
+            std::fs::read_dir(&dir)
+                .unwrap()
+                .map(|entry| {
+                    let entry = entry.unwrap();
+                    (entry.file_name(), std::fs::read(entry.path()).unwrap())
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        let original = before();
+        let mut files = package(&a_board(), &ExportOptions::default()).unwrap();
+        // Force create_new to fail after all real outputs have been written.
+        files.insert("z\0".into(), String::new());
+        assert!(crate::publish::write(&dir, files).is_err());
+        assert_eq!(before(), original);
+        write_package(&a_board(), &ExportOptions::default(), &dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_an_output_name_is_never_followed() {
+        let dir = output_dir("link");
+        std::fs::write(dir.join("supplier"), "original").unwrap();
+        std::os::unix::fs::symlink("supplier", dir.join("BOM.csv")).unwrap();
+        assert!(write_package(&a_board(), &ExportOptions::default(), &dir).is_err());
+        assert!(dir.join("BOM.csv").is_symlink());
+        assert_eq!(std::fs::read(dir.join("supplier")).unwrap(), b"original");
     }
 
     /// **Components on the bottom go into a separate file.** They are not mixed into the top file.
