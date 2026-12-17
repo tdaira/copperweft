@@ -45,7 +45,7 @@ mod raster;
 mod shapes;
 pub mod step;
 
-pub use board::build;
+pub use board::{build, build_highlighted};
 pub use mesh::{Material, Model, Triangle, V3};
 pub use raster::{Camera, Image, render};
 pub use shapes::{Problem, Shapes, Tally};

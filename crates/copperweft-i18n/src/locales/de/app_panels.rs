@@ -883,6 +883,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Missing field, duplicate or invalid connection",
         "Fehlender Wert, Duplikat oder ungültige Verbindung",
     ),
+    ("Check 3D fit", "3D prüfen"),
+    (
+        "Bounding box candidates (verify clearances)",
+        "Hüllkörper-Treffer (Abstände prüfen)",
+    ),
+    ("Incomplete models", "Unvollständige Modelle"),
+    ("Assumed copper only", "Nur Kupfer angenommen"),
+    ("Clear highlight", "Markierung entfernen"),
+    ("Enclosures checked", "Geprüfte Gehäuse"),
+    ("Keepouts checked", "Geprüfte Sperrräume"),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

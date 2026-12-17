@@ -11,6 +11,7 @@ pub(crate) enum Panel {
     Signals(crate::signal_form::Signals),
     Power(crate::power_form::Power),
     Tables(crate::pin_form::Tables),
+    Fit(crate::mechanical::Fit),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -100,6 +101,7 @@ impl App {
                 Panel::Signals(form) => form.show(self, ui),
                 Panel::Power(form) => form.show(self, ui),
                 Panel::Tables(form) => form.show(self, ui),
+                Panel::Fit(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });

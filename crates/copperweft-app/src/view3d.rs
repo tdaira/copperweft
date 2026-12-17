@@ -48,6 +48,7 @@ type Stamp = (u64, u64);
 
 #[derive(Default)]
 pub(crate) struct View3d {
+    pub(crate) highlighted: Vec<String>,
     /// Whether the preview is shown in place of the layout's canvas.
     pub(crate) on: bool,
     /// `None` until the first picture: the camera is fitted to the model then.
@@ -75,7 +76,13 @@ struct Picture {
 impl View3d {
     /// The board was replaced by someone else: the count of edits no longer
     /// says whether the model is of this board.
+    pub(crate) fn highlight(&mut self, refs: Vec<String>) {
+        self.forget();
+        self.highlighted = refs;
+    }
     pub(crate) fn forget(&mut self) {
+        self.highlighted.clear();
+        self.picture = None;
         self.model = None;
     }
 
@@ -168,6 +175,14 @@ impl App {
         let [r, g, b] = BACKGROUND;
         painter.rect_filled(rect, 0.0, egui::Color32::from_rgb(r, g, b));
 
+        if self
+            .view3d
+            .model
+            .as_ref()
+            .is_some_and(|(s, _)| *s != (self.editor.edits(), self.extra_edits))
+        {
+            self.view3d.highlighted.clear();
+        }
         let stamp: Stamp = (self.editor.edits(), self.extra_edits);
         if self
             .view3d
@@ -192,7 +207,14 @@ impl App {
                 Shapes::installed
             });
             shapes.near(near);
-            self.view3d.model = Some((stamp, copperweft_solid::build(&self.board, Some(shapes))));
+            self.view3d.model = Some((
+                stamp,
+                copperweft_solid::build_highlighted(
+                    &self.board,
+                    Some(shapes),
+                    &self.view3d.highlighted,
+                ),
+            ));
         }
         let view = &mut self.view3d;
         let Some((_, model)) = &view.model else {
@@ -330,6 +352,7 @@ impl App {
             |ui| {
                 theme::floating().show(ui, |ui| {
                     ui.horizontal(|ui| {
+if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clicked(){self.view3d.forget();ui.ctx().request_repaint();}
                         ui.label(egui::RichText::new(tr!("3D")).strong());
                         crate::chrome::divider(ui);
                         if ui

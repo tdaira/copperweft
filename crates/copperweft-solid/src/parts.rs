@@ -402,11 +402,13 @@ pub(crate) fn place(
     thickness: f64,
     mut shapes: Option<&mut Shapes>,
     model: &mut Model,
+    selected: &[String],
 ) {
     for component in board.components.values() {
         let Some(footprint) = board.footprint_of(component) else {
             continue;
         };
+        let start = model.triangles.len();
         draw_component(
             component,
             footprint,
@@ -414,6 +416,11 @@ pub(crate) fn place(
             shapes.as_deref_mut(),
             model,
         );
+        if selected.contains(&component.reference) {
+            for t in &mut model.triangles[start..] {
+                t.material = Material::matt(255, 49, 25);
+            }
+        }
     }
 }
 
