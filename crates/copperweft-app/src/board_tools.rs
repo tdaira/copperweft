@@ -267,6 +267,14 @@ impl App {
                     _ => {}
                 }
             }
+            counts.insert(
+                "bom",
+                if self.rules.require_quotes {
+                    self.bom_issues().len()
+                } else {
+                    0
+                },
+            );
             counts.insert("unrouted", opens);
             for via in self.board.vias.values() {
                 if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {

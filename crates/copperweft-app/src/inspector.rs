@@ -1093,6 +1093,15 @@ impl App {
             self.rules.loads.remove(&name);
             self.invalidate_drc();
         }
+        if ui
+            .checkbox(
+                &mut self.rules.require_quotes,
+                tr!("Require BOM stock quotes"),
+            )
+            .changed()
+        {
+            self.invalidate_drc();
+        }
         self.fab_limits_card(ui);
         self.roles_card(ui);
 

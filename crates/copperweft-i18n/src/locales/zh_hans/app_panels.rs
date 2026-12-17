@@ -725,6 +725,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "要求指定电源网络的电流",
     ),
+    ("Require BOM stock quotes", "要求 BOM 库存信息"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

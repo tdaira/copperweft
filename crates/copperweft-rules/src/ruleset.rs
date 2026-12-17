@@ -503,6 +503,10 @@ pub struct StoredRules {
     pub signal_groups: Vec<SignalGroup>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub require_power_loads: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stock_quotes: Vec<StockQuote>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_quotes: bool,
     /// Per-net load and allowable temperature rise. Resolved against the live stack.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, Load>,
@@ -538,6 +542,8 @@ impl Default for StoredRules {
         Self {
             signal_groups: Default::default(),
             require_power_loads: Default::default(),
+            stock_quotes: Default::default(),
+            require_quotes: Default::default(),
             loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
@@ -560,6 +566,16 @@ pub struct SignalGroup {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_ground: Option<String>,
     pub require_ground: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StockQuote {
+    pub manufacturer: String,
+    pub mpn: String,
+    pub supplier: String,
+    pub checked_on: String,
+    pub available: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

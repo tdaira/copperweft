@@ -770,6 +770,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "전원 네트 전류 지정 필수",
     ),
+    ("Require BOM stock quotes", "BOM 재고 정보 필수"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

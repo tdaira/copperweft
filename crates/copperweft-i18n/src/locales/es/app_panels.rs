@@ -803,6 +803,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require current budgets for power nets",
         "Exigir corriente en redes de alimentación",
     ),
+    (
+        "Require BOM stock quotes",
+        "Exigir existencias en la lista de materiales",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",
