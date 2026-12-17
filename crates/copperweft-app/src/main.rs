@@ -1986,8 +1986,7 @@ impl App {
         }
         match dialog.save_file() {
             Some(picked) => {
-                self.export_to(&picked);
-                if picked.is_dir() {
+                if self.export_to(&picked) {
                     self.fab_chosen = Some(picked);
                 }
             }
@@ -1997,8 +1996,10 @@ impl App {
 
     /// Writes the fabrication files into `dir` the way the `fab` command does
     /// ([`Self::write_fab_files`]), and says what happened in the bottom bar.
-    pub(crate) fn export_to(&mut self, dir: &Path) {
-        self.status = self.export_status(dir, board_tools::FabMode::Production).1;
+    pub(crate) fn export_to(&mut self, dir: &Path) -> bool {
+        let (ok, status) = self.export_status(dir, board_tools::FabMode::Production);
+        self.status = status;
+        ok
     }
     fn export_status(&mut self, dir: &Path, mode: board_tools::FabMode) -> (bool, String) {
         match self.write_fab_files(dir, mode) {

@@ -349,24 +349,11 @@ impl Preview {
             self.result = None;
         }
         let dir = std::path::Path::new(&self.path);
-        let production = std::iter::once(app.fab_dir())
-            .chain(app.fab_chosen.clone())
-            .filter_map(|p| std::path::absolute(p).ok())
-            .any(|p| dir.starts_with(&p) || p.starts_with(dir));
-        let allowed = dir.is_absolute()
-            && dir.file_name().is_some()
-            && !production
-            && !dir
-                .components()
-                .any(|c| c == std::path::Component::ParentDir);
-        if !allowed {
-            ui.label(tr!("Absolute folder path"));
-        }
-        if ui
-            .add_enabled(allowed, egui::Button::new(tr!("Write preview")))
-            .clicked()
-        {
-            self.result = Some(app.export_status(dir, crate::board_tools::FabMode::Preview));
+        if ui.button(tr!("Write preview")).clicked() {
+            self.result = Some(match preview_target(app, dir) {
+                Ok(()) => app.export_status(dir, crate::board_tools::FabMode::Preview),
+                Err(e) => (false, e),
+            });
         }
         if let Some((ok, s)) = &self.result {
             ui.colored_label(if *ok { theme::OK } else { theme::DANGER }, s);
@@ -375,4 +362,44 @@ impl Preview {
             ui.close_kind(egui::UiKind::Modal);
         }
     }
+}
+
+fn resolved(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let path = std::path::absolute(path)?;
+    for ancestor in path.ancestors() {
+        if ancestor.try_exists()? {
+            let real = ancestor
+                .canonicalize()?
+                .join(path.strip_prefix(ancestor).expect("ancestor"));
+            if cfg!(any(target_os = "macos", windows))
+                && let Some(s) = real.to_str()
+            {
+                return Ok(s.to_lowercase().into());
+            }
+            return Ok(real);
+        }
+    }
+    Err(std::io::ErrorKind::NotFound.into())
+}
+fn preview_target(app: &App, dir: &std::path::Path) -> Result<(), String> {
+    if !dir.is_absolute() {
+        return Err(tr!("Absolute folder path").into());
+    }
+    if dir
+        .components()
+        .any(|c| c == std::path::Component::ParentDir)
+    {
+        return Err(tr!("Remove parent steps (..)").into());
+    }
+    let dir = resolved(dir).map_err(|e| e.to_string())?;
+    if dir.file_name().is_none() {
+        return Err(tr!("Choose a folder below the root").into());
+    }
+    for target in std::iter::once(app.fab_dir()).chain(app.fab_chosen.clone()) {
+        let p = resolved(&target).map_err(|e| e.to_string())?;
+        if dir.starts_with(&p) || p.starts_with(&dir) {
+            return Err(tr!("Overlaps the production folder").into());
+        }
+    }
+    Ok(())
 }

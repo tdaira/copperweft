@@ -900,6 +900,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Write preview", "Guardar vista previa"),
     ("Absolute folder path", "Ruta absoluta de carpeta"),
+    (
+        "Overlaps the production folder",
+        "Coincide con la carpeta de fabricación",
+    ),
+    ("Choose a folder below the root", "Elija una subcarpeta"),
+    ("Remove parent steps (..)", "Quite los pasos (..)"),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

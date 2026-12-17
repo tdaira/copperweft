@@ -1077,6 +1077,12 @@ fn ui_walk_08_preview() {
         "Absolute folder path",
         dir.to_str().unwrap(),
     );
+    app.fab_chosen = Some(root.join("preview"));
+    press(&mut w, &mut app, "Write preview");
+    assert!(!dir.exists());
+    assert!(w.find("Overlaps the production folder").is_some());
+    capture(&w, "08-rejected");
+    app.fab_chosen = None;
     press(&mut w, &mut app, "Write preview");
     capture(&w, "08-preview");
     assert!(dir.join("PREVIEW-DO-NOT-MANUFACTURE.txt").is_file());

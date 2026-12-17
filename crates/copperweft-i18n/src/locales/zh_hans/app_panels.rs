@@ -813,6 +813,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Write preview", "写入预览"),
     ("Absolute folder path", "文件夹绝对路径"),
+    ("Overlaps the production folder", "与生产目录重叠"),
+    ("Choose a folder below the root", "请选择子文件夹"),
+    ("Remove parent steps (..)", "移除上级路径 (..)"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -846,6 +846,18 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Write preview", "プレビューを書き出す"),
     ("Absolute folder path", "フォルダーの絶対パス"),
+    (
+        "Overlaps the production folder",
+        "製造用フォルダーと重複しています",
+    ),
+    (
+        "Choose a folder below the root",
+        "ルート直下以降のフォルダーを指定してください",
+    ),
+    (
+        "Remove parent steps (..)",
+        "親への移動（..）を除いてください",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",
