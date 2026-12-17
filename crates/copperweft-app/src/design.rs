@@ -32,6 +32,7 @@ use copperweft_circuit::Drawing;
 use copperweft_geom::Point;
 use copperweft_i18n::{tr, tr_key};
 use copperweft_model::{Placed, Symbol};
+use copperweft_project::WORKFLOW_FILE;
 use copperweft_units::{Angle, Nm};
 use copperweft_view::{Camera, Screen, Viewport};
 use eframe::egui;
@@ -209,8 +210,6 @@ pub(crate) struct Workflow {
     #[serde(default)]
     pub(crate) log: Vec<LogEntry>,
 }
-
-const WORKFLOW_FILE: &str = "workflow.json";
 
 impl Workflow {
     /// The default if there is none (start from the schematic). **It also opens with the default when the file cannot be read**:

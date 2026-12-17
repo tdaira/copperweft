@@ -1048,10 +1048,19 @@ fn read_only_keepouts_leave_the_previous_project_readable() {
     let mut locked = permissions.clone();
     locked.set_readonly(true);
     std::fs::set_permissions(&path, locked).unwrap();
+    // Unchanged read-only files do not prevent updates elsewhere.
+    let mut changed = Board::new();
+    save(&dir, &changed);
+    let before = read(&dir).unwrap().board;
+    changed.keepouts.insert(copperweft_model::Keepout::antenna(
+        "A",
+        original.outline[0].clone(),
+    ));
+    changed.outline = original.outline.clone();
     let result = write(
         &dir,
         &Project {
-            board: &Board::new(),
+            board: &changed,
             symbols: &[],
             schematic: &Schematic::default(),
             settings: &Settings::default(),
@@ -1059,6 +1068,6 @@ fn read_only_keepouts_leave_the_previous_project_readable() {
     );
     std::fs::set_permissions(&path, permissions).unwrap();
     assert!(result.is_err());
-    assert_eq!(read(&dir).unwrap().board, adopted(&original));
+    assert_eq!(read(&dir).unwrap().board, before);
     assert!(!dir.join(".cwft-saving").exists());
 }

@@ -1533,7 +1533,14 @@ impl App {
         };
         // **Hold the pen while writing** ([`share`]).
         let tool = self.writer.is_some();
-        let own = share::Pen::take(&path, std::time::Duration::from_secs(10));
+        let own = match share::Pen::try_take(&path, std::time::Duration::from_secs(10)) {
+            Ok(pen) => pen,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !path.exists() => None,
+            Err(why) => {
+                self.status = tr!("Cannot save: {why}", why = why);
+                return;
+            }
+        };
         if own.is_none() && path.exists() {
             self.status = tr!(
                 "Cannot save: someone else is writing and the turn to write has not come. \

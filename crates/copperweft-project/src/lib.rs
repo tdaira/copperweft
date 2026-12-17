@@ -331,6 +331,10 @@ pub struct Settings {
 
 // ── Writing ─────────────────────────────────
 
+/// Application history, outside the design digests.
+pub const WORKFLOW_FILE: &str = "workflow.json";
+/// Last writer and revision, outside the design digests.
+pub const REVISION_FILE: &str = "revision.json";
 const PROJECT: &str = "project.json";
 const NETLIST: &str = "netlist.json";
 const PLACEMENT: &str = "placement.json";
@@ -550,8 +554,8 @@ fn save(
 
     files.push((PROJECT.into(), to_json(&project)?));
     if let Some((workflow, revision)) = state {
-        files.push(("workflow.json".into(), workflow));
-        files.push(("revision.json".into(), revision));
+        files.push((WORKFLOW_FILE.into(), workflow));
+        files.push((REVISION_FILE.into(), revision));
     }
     transaction::commit(dir, files)
 }

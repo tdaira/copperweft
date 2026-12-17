@@ -33,12 +33,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use copperweft_i18n::tr;
+use copperweft_project::REVISION_FILE;
 use serde::{Deserialize, Serialize};
 
 /// A pen whose beat is older than this is treated as one whose holder has crashed.
 pub(crate) const STALE: Duration = Duration::from_secs(15);
 
-const REVISION_FILE: &str = "revision.json";
 const BEAT_FILE: &str = "beat";
 
 /// The project's revision. Advances by 1 on every write.
@@ -61,7 +61,7 @@ impl Stamp {
     }
 
     pub(crate) fn write(&self, project: &Path) -> Result<(), String> {
-        let text = serde_json::to_string(self).map_err(|why| why.to_string())?;
+        let text = serde_json::to_string_pretty(self).map_err(|why| why.to_string())?;
         std::fs::write(project.join(REVISION_FILE), text + "\n").map_err(|why| why.to_string())
     }
 }
@@ -85,6 +85,12 @@ pub(crate) struct Pen {
 impl Pen {
     /// Takes the pen. If someone else holds it, waits up to `wait`; `None` if it cannot be taken.
     pub(crate) fn take(project: &Path, wait: Duration) -> Option<Pen> {
+        Self::try_take(project, wait).ok().flatten()
+    }
+
+    /// A timeout means another writer still owns the pen. Filesystem errors
+    /// need a different remedy and are passed on to the caller.
+    pub(crate) fn try_take(project: &Path, wait: Duration) -> std::io::Result<Option<Pen>> {
         // Once the AI work area exists the sandboxed CLI can lock the
         // document there without write access to all its siblings. Wait for
         // any pre-existing writer before moving to the shared work area.
@@ -94,7 +100,11 @@ impl Pen {
         loop {
             let in_work = work.is_dir();
             let path = if in_work && !original.exists() {
-                work.join(original.file_name()?)
+                work.join(
+                    original
+                        .file_name()
+                        .ok_or_else(|| std::io::Error::other("invalid lock path"))?,
+                )
             } else {
                 original.clone()
             };
@@ -106,20 +116,20 @@ impl Pen {
                         continue;
                     }
                     let _ = std::fs::write(pen.path.join(BEAT_FILE), b"");
-                    return Some(pen);
+                    return Ok(Some(pen));
                 }
                 Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
                     if is_stale(&path) {
                         // The holder has crashed. Take it away and try to take it once more
-                        let _ = std::fs::remove_dir_all(&path);
+                        std::fs::remove_dir_all(&path)?;
                         continue;
                     }
                 }
                 // There is no place to put it, or it cannot be written. Waiting will not help
-                Err(_) => return None,
+                Err(e) => return Err(e),
             }
             if started.elapsed() >= wait {
-                return None;
+                return Ok(None);
             }
             std::thread::sleep(Duration::from_millis(10));
         }
