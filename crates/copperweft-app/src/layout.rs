@@ -2016,7 +2016,8 @@ impl App {
             "drc_warnings": warnings,
             "drc_warnings_by_rule": warning_counts,
             "drc_warning_list": warning_list,
-            "fab_blocked_by": crate::board_tools::fab_blockers(&report, !self.board.outline.is_empty()),
+            "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
+            "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)
             "fab": self.fab_told(),
             "tracks": self.board.tracks.len(),

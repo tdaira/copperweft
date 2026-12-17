@@ -244,8 +244,8 @@ name>-fab` beside the project (`logger.cwft` → `logger-fab`).
 
 Use a dedicated folder. Copperweft keeps a local `.copperweft-fab` record of
 the last export. On re-export it replaces that set and removes obsolete files
-only after checking their names and contents. If an output was edited, only part of the set was removed,
-or comes from an older version without a record, choose a fresh folder.
+only after checking their names and contents. Choose a fresh folder if you edited an output, removed part of the set,
+or exported with an older version without a record.
 After archiving all outputs, the folder with its record can be reused.
 With a valid record, extra files such as a supplier's `drill_1_2.xln` stay in
 place unless the new export needs the same name. In that case the export stops
@@ -265,7 +265,13 @@ nets is closer than the required clearance (a short included), copper is in a
 keepout, copper is too close to the board's edge, or a track or a gap is
 below what the fab can make, whatever the rules allow. Those limits are set
 under "Fabrication limits (mm)" in the "Rules" tab; they are the standard ones
-(0.127 mm for both) until changed. Unrouted connections do not stop it.
+(0.127 mm for both) until changed. Production export also stops on open connections,
+any DRC error, unplaced, overlapping or out-of-bounds parts and antenna strip
+intrusions. For projects with symbols or a schematic it checks ERC errors,
+skipped nets and missing symbols. Board-only projects have no schematic ERC.
+For work in progress, use `fab --preview <folder>` in a separate folder.
+It still enforces outline and fabrication limits. The JSON response identifies
+a preview and lists outstanding production blockers. Never order a preview.
 
 ## The 3D page
 

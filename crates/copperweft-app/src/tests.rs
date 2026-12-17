@@ -4316,8 +4316,8 @@ mod rotate_and_flip {
                 *app.board.components.iter().next().expect("component").0,
             ));
         app.editor.flip_components(&mut app.board);
-        app.export();
-        assert!(app.status.contains("files to"), "{}", app.status);
+        app.export_report(&app.fab_dir(), crate::board_tools::FabMode::Preview)
+            .unwrap();
         let flipped = app
             .board
             .components

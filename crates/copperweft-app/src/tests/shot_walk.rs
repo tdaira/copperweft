@@ -301,11 +301,15 @@ fn shot_walk() {
     assert_eq!(app.rules.fab.name, "Custom");
     window.save("57-fab-limits");
     // What is left is the design rule the track was drawn below (the default
-    // 0.2 mm), which the fab's own minimum had spoken over; it does not stop the files
+    // 0.2 mm). It still blocks production, but preview is possible.
     assert_eq!(rules_broken(&app), ["track_width"]);
     assert_eq!(app.drc.marks.len(), 1, "the list was not checked again");
     assert!(app.drc.marks[0].1.contains("0.2mm"), "{:?}", app.drc.marks);
-    assert!(app.fab_refusal().is_none(), "{:?}", app.fab_refusal());
+    assert!(app.fab_refusal().is_some());
+    assert_eq!(
+        app.board_check()["preview_blocked_by"],
+        serde_json::json!([])
+    );
     assert!(
         window.find("Back to the standard limits").is_some(),
         "{:?}",

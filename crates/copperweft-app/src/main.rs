@@ -709,7 +709,7 @@ fn fab_refusal_told(refusal: &board_tools::FabRefusal) -> String {
             why = tr!("Draw the board outline first")
         ),
         // **Shorts, intrusions into keepouts, copper at the board edge and copper
-        // below the fab's minimum stop the output.** Unrouted connections do not (sometimes output is wanted midway).
+        // below the fab's minimum stop the output.** Unrouted connections also stop production.
         // A missing outline is said with them, first: everything to fix at once
         FabRefusal::Board {
             no_outline,
@@ -1963,7 +1963,7 @@ impl App {
     /// Writes the fabrication files into `dir` the way the `fab` command does
     /// ([`Self::write_fab_files`]), and says what happened in the bottom bar.
     pub(crate) fn export_to(&mut self, dir: &Path) {
-        self.status = match self.write_fab_files(dir) {
+        self.status = match self.write_fab_files(dir, board_tools::FabMode::Production) {
             Ok(report) => {
                 let mut status = tr!(
                     "Wrote {count} files to {dir}",

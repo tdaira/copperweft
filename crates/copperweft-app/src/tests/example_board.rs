@@ -245,6 +245,32 @@ fn the_example_routes_completely() {
     assert_eq!(&bytes[1..4], b"PNG");
 }
 
+#[test]
+fn incomplete_boards_need_an_explicit_preview() {
+    let project = with_board("production-gate");
+    let dir = project.with_file_name("fab");
+    let folder = dir.to_str().unwrap();
+    let mut app = App::open(Some(project.clone()), false);
+    app.export_to(&dir);
+    assert!(app.status.contains("unrouted"), "{}", app.status);
+    assert!(try_tool(&project, &["fab", folder]).is_err());
+    assert!(!dir.exists());
+    let result = tool(&project, &["fab", "--preview", folder]);
+    assert_eq!(result["preview"], true);
+    assert!(count(&result, "unrouted") > 0);
+    assert_eq!(
+        result["fab_blocked_by"],
+        tool(&project, &["board", "check"])["fab_blocked_by"]
+    );
+    assert!(dir.join("board.gbrjob").exists());
+}
+
+fn outlined(name: &str) -> std::path::PathBuf {
+    let project = scratch(name);
+    tool(&project, &["board", "outline", "30", "30"]);
+    project
+}
+
 /// ★ "Fabrication files" writes into the project's own folder, `<name>-fab` beside it,
 /// and what is there afterwards is this board and nothing of another.
 ///
@@ -252,7 +278,7 @@ fn the_example_routes_completely() {
 /// folder, and a folder never holds the copper and drill files of two boards.
 #[test]
 fn the_fabrication_files_go_to_the_projects_own_folder() {
-    let project = with_board("export");
+    let project = outlined("export");
     let mut app = App::open(Some(project.clone()), false);
     let dir = app.fab_dir();
     let stem = project.file_stem().expect("a name").to_string_lossy();
@@ -308,7 +334,7 @@ fn the_fabrication_files_go_to_the_projects_own_folder() {
 /// not exist yet is made, and a file is never written over.
 #[test]
 fn the_fabrication_files_go_to_the_chosen_folder() {
-    let project = with_board("export-chosen");
+    let project = outlined("export-chosen");
     let mut app = App::open(Some(project.clone()), false);
     let chosen = project.with_file_name("to the fab").join("rev A");
     app.export_to(&chosen);
