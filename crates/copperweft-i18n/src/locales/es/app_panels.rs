@@ -807,6 +807,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Require BOM stock quotes",
         "Exigir existencias en la lista de materiales",
     ),
+    (
+        "DNP (no BOM, placement or paste)",
+        "DNP (sin lista, montaje ni pasta)",
+    ),
+    ("Manufacturer", "Fabricante"),
+    ("BOM stock quotes", "Existencias de la lista"),
+    ("Supplier", "Proveedor"),
+    ("Available quantity", "Cantidad disponible"),
+    ("Add stock quote", "Añadir existencias"),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

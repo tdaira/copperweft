@@ -55,7 +55,7 @@ impl App {
                 .iter()
                 .map(|c| {
                     (
-                        key(&c.value),
+                        c.value.trim(),
                         self.board.footprint_of(c).map(|fp| key(&fp.name)),
                     )
                 })
@@ -114,7 +114,7 @@ mod tests {
         let fp = b.add_footprint(Footprint::new("0402"));
         for r in ["C1", "C2", "C3"] {
             let mut c = Component::new(r, fp, Default::default());
-            c.value = "1uF".into();
+            c.value = "1mΩ".into();
             c.dnp = r == "C3";
             c.sourcing = Some(Sourcing {
                 manufacturer: Some("Maker".into()),
@@ -130,7 +130,7 @@ mod tests {
         assert_eq!(app.bom_issues()[0]["errors"], json!(["insufficient_stock"]));
         app.rules.stock_quotes[0].available = 2;
         assert!(app.bom_issues().is_empty());
-        app.board.components.values_mut().next().unwrap().value = "10uF".into();
+        app.board.components.values_mut().next().unwrap().value = "1MΩ".into();
         assert_eq!(
             app.bom_issues()[0]["errors"],
             json!(["conflicting_value_or_package"])

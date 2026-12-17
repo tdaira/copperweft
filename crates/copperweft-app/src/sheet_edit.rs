@@ -508,6 +508,7 @@ impl App {
         .with(Change::SetComponentInfo {
             id,
             value: value.to_owned(),
+            dnp: component.dnp,
             sourcing: component.sourcing.clone().map(Box::new),
         });
         if self.sheet_apply(vec![set]) {
@@ -942,6 +943,7 @@ impl App {
     }
 
     fn after_history_step(&mut self) {
+        self.part_shown = None;
         self.sync_sheet();
         // The step may have been a change of the number of layers
         self.fit_layers(None);

@@ -579,3 +579,5 @@ Set `require_quotes` to true to block production on unresolved identities, incon
 values or packages, missing evidence and shortages. Quantity covers one assembly.
 These are user-provided snapshots. Verify dates, authenticity, stock, lot size and
 substitutions with the supplier before ordering. No live availability is inferred.
+
+In Layout, select a component and set its manufacturer or mark unpopulated copper-only features DNP, then apply. This explicitly omits BOM, placement and paste. Do not use DNP for purchased test points or antennas. In Rules expand BOM stock quotes to review affected references and edit supplier snapshots.
