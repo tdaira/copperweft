@@ -864,6 +864,17 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Overlaps the production folder", "제조 폴더와 겹칩니다"),
     ("Choose a folder below the root", "하위 폴더를 선택하세요"),
     ("Remove parent steps (..)", "상위 경로(..)를 제거하세요"),
+    ("Mechanical limits", "기구 제한"),
+    ("Enclosure", "인클로저"),
+    ("Add keepout", "금지 공간 추가"),
+    ("Space name", "공간 이름"),
+    ("Exempt part (optional)", "제외 부품 (선택)"),
+    ("Save limits", "제한 저장"),
+    (
+        "Board coordinates (mm). Check bounds, unique names and fitted parts.",
+        "기판 좌표(mm). 범위, 고유 이름과 실장 부품을 확인하세요.",
+    ),
+    ("Outside enclosure", "케이스 외부"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -18,6 +18,7 @@ pub use policy::{AreaReservation, RolePolicy, RoleProfile, RoleScope, RoleSepara
 pub use ruleset::PinExpectation;
 pub use ruleset::PinTable;
 pub use ruleset::StockQuote;
+pub use ruleset::Volume;
 pub use ruleset::{
     Load, NetTie, Resolved, Rule, RuleSet, SignalGroup, StoredRule, StoredRules, TiePlace,
 };

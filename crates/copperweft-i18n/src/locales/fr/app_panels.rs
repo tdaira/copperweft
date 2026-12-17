@@ -924,6 +924,17 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Choisissez un sous-dossier",
     ),
     ("Remove parent steps (..)", "Retirez les segments (..)"),
+    ("Mechanical limits", "Limites mécaniques"),
+    ("Enclosure", "Boîtier"),
+    ("Add keepout", "Ajouter un dégagement"),
+    ("Space name", "Nom du volume"),
+    ("Exempt part (optional)", "Pièce exclue (facultatif)"),
+    ("Save limits", "Enregistrer les limites"),
+    (
+        "Board coordinates (mm). Check bounds, unique names and fitted parts.",
+        "Coordonnées (mm). Vérifiez les bornes, les noms uniques et les composants montés.",
+    ),
+    ("Outside enclosure", "Hors du boîtier"),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

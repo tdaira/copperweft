@@ -608,3 +608,5 @@ Incomplete models can miss collisions. This advisory does not validate the PCB
 outline, connector fit, moving parts or manufacturing tolerances.
 
 Review assumed_copper_only for naming-based exclusions (an explicit STEP reference always takes precedence). Unsupported or skipped STEP geometry is reported as incomplete even when other solids can be shown. A half-nanometre tolerance avoids rounding errors at contact.
+
+The Checks panel stores mechanical limits with each project. The mechanical command uses these limits when no JSON file is supplied. A supplied file replaces the limits for that run. Board coordinates are in mm, with the bottom surface at Z = 0 and the top surface at Z = board thickness. Only component bounding boxes are tested.
