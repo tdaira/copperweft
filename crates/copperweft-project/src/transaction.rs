@@ -20,6 +20,7 @@ fn error(path: &Path, source: io::Error) -> ProjectError {
 }
 
 const OWNER: &str = "cwft-owner-v1";
+const LOCK: &str = ".cwft-saving.lock";
 const INSTALLING: &str = "installing";
 
 fn recovery(stage: &Path, why: impl std::fmt::Display) -> ProjectError {
@@ -44,7 +45,26 @@ fn retire(stage: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn begin(stage: &Path) -> Result<fs::File, ProjectError> {
+fn begin(dir: &Path, stage: &Path) -> Result<fs::File, ProjectError> {
+    let blocked = || {
+        recovery(
+            stage,
+            "Another save is active or a previous save was interrupted",
+        )
+    };
+    // Lock a file beside the staging directory, not inside it. Windows will
+    // not rename a directory while a file in it is open, so a lock held
+    // inside would stop the stage from being retired by its own holder.
+    let path = dir.join(LOCK);
+    if path.is_symlink() {
+        return Err(blocked());
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let lock = options.open(&path).map_err(|e| error(&path, e))?;
+    lock.try_lock().map_err(|_| blocked())?;
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -54,36 +74,33 @@ fn begin(stage: &Path) -> Result<fs::File, ProjectError> {
             return Err(error(stage, e));
         }
         // Older versions had no owner marker. Their install state is unknown.
-        let blocked = || {
-            recovery(
-                stage,
-                "Another save is active or a previous save was interrupted",
-            )
-        };
         if stage.is_symlink() || owner.is_symlink() || !owner.is_file() {
             return Err(blocked());
         }
-        let lock = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&owner)
-            .map_err(|_| blocked())?;
-        lock.try_lock().map_err(|_| blocked())?;
+        // A writer from before the outer lock held the marker itself.
+        // Close the probe before the rename.
+        {
+            let marker = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&owner)
+                .map_err(|_| blocked())?;
+            marker.try_lock().map_err(|_| blocked())?;
+        }
         if stage.join(INSTALLING).try_exists().map_err(|_| blocked())? {
             return Err(blocked());
         }
         retire(stage).map_err(|e| recovery(stage, e))?;
         builder.create(stage).map_err(|e| error(stage, e))?;
     }
-    let lock = fs::File::create_new(&owner).map_err(|e| error(&owner, e))?;
-    lock.try_lock().map_err(|e| error(&owner, e.into()))?;
+    fs::File::create_new(&owner).map_err(|e| error(&owner, e))?;
     Ok(lock)
 }
 
 pub(super) fn commit(dir: &Path, files: Vec<(String, String)>) -> Result<(), ProjectError> {
     fs::create_dir_all(dir).map_err(|e| error(dir, e))?;
     let stage = dir.join(STAGE);
-    let lock = begin(&stage)?;
+    let lock = begin(dir, &stage)?;
     let mut changes = Vec::new();
     let mut created = Vec::new();
     let marker = stage.join(INSTALLING);
@@ -282,11 +299,42 @@ mod tests {
     fn abandoned_preparation_can_be_reused_but_an_active_writer_is_protected() {
         let dir = directory("prepare");
         let stage = dir.join(STAGE);
-        let lock = begin(&stage).unwrap();
+        let lock = begin(&dir, &stage).unwrap();
         fs::write(stage.join("temporary"), "unfinished").unwrap();
-        assert!(begin(&stage).is_err());
+        assert!(begin(&dir, &stage).is_err());
         assert!(stage.join("temporary").exists());
         drop(lock);
+        commit(&dir, vec![]).unwrap();
+        assert!(!stage.exists());
+    }
+
+    #[test]
+    fn the_stage_is_retired_while_its_lock_is_held_outside_it() {
+        let dir = directory("outside-lock");
+        let stage = dir.join(STAGE);
+        let lock = begin(&dir, &stage).unwrap();
+        // No handle inside the stage stays open, so it can be renamed on
+        // every platform while the save still owns the lock.
+        retire(&stage).unwrap();
+        assert!(!stage.exists());
+        drop(lock);
+        commit(&dir, vec![("a.json".into(), "{}".into())]).unwrap();
+        commit(&dir, vec![("a.json".into(), "[]".into())]).unwrap();
+        assert!(!stage.exists());
+        assert_eq!(fs::read_to_string(dir.join("a.json")).unwrap(), "[]");
+    }
+
+    #[test]
+    fn a_writer_holding_the_old_inner_marker_still_blocks_the_save() {
+        let dir = directory("inner-marker");
+        let stage = dir.join(STAGE);
+        fs::create_dir(&stage).unwrap();
+        let marker = fs::File::create_new(stage.join(OWNER)).unwrap();
+        marker.try_lock().unwrap();
+        let err = commit(&dir, vec![]).unwrap_err();
+        assert!(err.to_string().contains("Save recovery"), "{err}");
+        assert!(stage.join(OWNER).exists());
+        drop(marker);
         commit(&dir, vec![]).unwrap();
         assert!(!stage.exists());
     }
@@ -295,7 +343,7 @@ mod tests {
     fn interrupted_install_and_unknown_stage_request_manual_recovery() {
         let dir = directory("install");
         let stage = dir.join(STAGE);
-        drop(begin(&stage).unwrap());
+        drop(begin(&dir, &stage).unwrap());
         fs::write(stage.join(INSTALLING), "").unwrap();
         for _ in 0..2 {
             let err = commit(&dir, vec![]).unwrap_err();
