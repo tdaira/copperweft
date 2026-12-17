@@ -835,6 +835,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Track widths only. Copper zones and vias are excluded.",
         "배선 폭만 측정합니다. 구리 영역과 비아는 제외됩니다.",
     ),
+    ("Edit pin tables", "핀 표 편집"),
+    ("New table", "새 표"),
+    ("Import JSON", "JSON 가져오기"),
+    ("Add pin row", "핀 행 추가"),
+    ("Save tables", "표 저장"),
+    (
+        "Missing field, duplicate or invalid connection",
+        "빈 값, 중복 또는 잘못된 연결",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

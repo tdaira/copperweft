@@ -1032,6 +1032,11 @@ impl App {
                 self.power_report(),
             )));
         }
+        if ui.button(tr!("Edit pin tables")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Tables(
+                crate::pin_form::Tables::new(self.rules.pin_tables.clone()),
+            ));
+        }
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();

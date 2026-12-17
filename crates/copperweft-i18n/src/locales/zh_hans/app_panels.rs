@@ -787,6 +787,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Track widths only. Copper zones and vias are excluded.",
         "仅测量走线宽度，不包括铜区和过孔。",
     ),
+    ("Edit pin tables", "编辑引脚表"),
+    ("New table", "新表"),
+    ("Import JSON", "导入 JSON"),
+    ("Add pin row", "添加引脚行"),
+    ("Save tables", "保存表格"),
+    (
+        "Missing field, duplicate or invalid connection",
+        "字段缺失、重复或连接无效",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",
