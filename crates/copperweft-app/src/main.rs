@@ -64,6 +64,7 @@ mod mechanical;
 mod pad_form;
 mod paint;
 mod pincheck;
+mod power_form;
 mod procurement;
 mod propose;
 mod review_panel;

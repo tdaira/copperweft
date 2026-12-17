@@ -1027,6 +1027,11 @@ impl App {
         if ui.button(tr!("Matched signals")).clicked() {
             self.review_panel = Some(crate::review_panel::Panel::Signals(Default::default()));
         }
+        if ui.button(tr!("Power rails")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Power(crate::power_form::Power(
+                self.power_report(),
+            )));
+        }
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();

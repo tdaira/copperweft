@@ -805,6 +805,17 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Save or cancel before switching groups",
         "切り替える前に保存またはキャンセルしてください",
     ),
+    ("Power rails", "電源ネット一覧"),
+    ("Required width", "必要幅"),
+    ("Measured minimum", "実測最小幅"),
+    (
+        "No power nets or loads",
+        "電源ネットまたは負荷設定がありません",
+    ),
+    (
+        "Set loads under Auto → Signal & power.",
+        "負荷は自動 → 信号と電源で設定します。",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -865,6 +865,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Save or cancel before switching groups",
         "Salve ou cancele antes de mudar de grupo",
     ),
+    ("Power rails", "Redes de alimentação"),
+    ("Required width", "Largura necessária"),
+    ("Measured minimum", "Mínimo medido"),
+    ("No power nets or loads", "Sem alimentação ou cargas"),
+    (
+        "Set loads under Auto → Signal & power.",
+        "Defina em Auto → Sinal e alimentação.",
+    ),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

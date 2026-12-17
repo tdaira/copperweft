@@ -823,6 +823,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Save or cancel before switching groups",
         "전환 전에 저장하거나 취소하세요",
     ),
+    ("Power rails", "전원 네트"),
+    ("Required width", "필요 폭"),
+    ("Measured minimum", "측정 최소 폭"),
+    ("No power nets or loads", "전원 네트 및 부하 없음"),
+    (
+        "Set loads under Auto → Signal & power.",
+        "자동 → 신호 및 전원에서 부하 설정",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

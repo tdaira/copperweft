@@ -965,3 +965,34 @@ fn ui_walk_04_signals() {
         copperweft_units::Nm::new(175000)
     );
 }
+
+#[test]
+fn ui_walk_05_rails() {
+    let (mut w, mut app) = opened(1280., 850.);
+    let mut rail = copperweft_model::Net::new("VCORE");
+    rail.role = copperweft_model::NetRole::Power;
+    let id = app.board.netlist.add(rail);
+    app.rules.loads.insert(
+        "VCORE".into(),
+        serde_json::from_value(serde_json::json!({"milliamps":2000,"rise_c":10})).unwrap(),
+    );
+    let at = pt("1", "2");
+    app.board.add_track(
+        copperweft_model::Track::segment(
+            at,
+            pt("2", "2"),
+            copperweft_units::Nm::new(100000),
+            copperweft_model::CopperLayer::TOP,
+        )
+        .with_net(id),
+    );
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Power rails");
+    capture(&w, "05-power");
+    assert!(w.find("2000").is_some());
+    press(&mut w, &mut app, "Locate × 1");
+    assert!(w.click_text(&mut app, "track#"));
+    w.settle(&mut app);
+    assert_eq!(app.focus_mark, Some(at));
+    capture(&w, "05-location");
+}
