@@ -559,3 +559,13 @@ board signal for details. This conservative geometric screen can flag antipads a
 It does not model coupling, delay through vias, branches, impedance or plane connectivity.
 
 Set reference_ground to select one named Ground net for both plane and stitching checks. Otherwise GND or the sole ground net is used. Coverage checks the full track width except for group pad and via clearances within the plane. The Rules tab lists invalid groups and allows removal. Resolve these before compaction.
+
+### Current budgets
+
+Review board check power. Set `loads` to the complete map of net names to objects
+such as `{"milliamps":800,"rise_c":10}` using the actual design budgets.
+Enable `require_power_loads` in board rules to block production for missing budgets
+on Power and PowerSwitchNode nets. Assign net roles first. Stale budgets and
+unresolvable widths block production. Routing and DRC use the worst permitted
+layer's IPC-2221 estimate, including short necks. Inspect no_tracks entries,
+planes, vias, branches, voltage drop and thermal conditions separately.

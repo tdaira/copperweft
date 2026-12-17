@@ -766,6 +766,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Microvia drill", "마이크로비아 홀 지름"),
     ("Microvia depth/drill ×1000", "마이크로비아 깊이/직경 ×1000"),
     ("Other depth/drill ×1000", "기타 깊이/직경 ×1000"),
+    (
+        "Require current budgets for power nets",
+        "전원 네트 전류 지정 필수",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",
