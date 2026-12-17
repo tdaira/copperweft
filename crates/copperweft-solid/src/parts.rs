@@ -144,6 +144,15 @@ fn letters(reference: &str) -> String {
         .collect()
 }
 
+/// A declared model takes precedence over the fallback naming convention.
+pub fn copper_only(component: &Component, footprint: &Footprint) -> bool {
+    footprint.models.is_empty()
+        && is_copper_only(
+            &letters(&component.reference),
+            &footprint.name.to_ascii_uppercase(),
+        )
+}
+
 /// Footprints that are copper and nothing else.
 fn is_copper_only(letters: &str, name: &str) -> bool {
     matches!(letters, "TP" | "FID" | "H" | "MH" | "ANT" | "AE")
@@ -398,71 +407,102 @@ pub(crate) fn place(
         let Some(footprint) = board.footprint_of(component) else {
             continue;
         };
-        let placement = component.transform();
-        let on_board = |at: [f64; 2]| {
-            let moved = placement.apply(Point::from_nm(nm(at[0]), nm(at[1])));
-            [mm(moved.x), mm(moved.y)]
-        };
-        let lifted = |height: f64| match component.side {
-            Side::Top => thickness + height,
-            Side::Bottom => -height,
-        };
-        if let Some(shapes) = shapes.as_deref_mut() {
-            // Every model of the footprint that can be read. One that cannot
-            // is noted in `shapes`; if none can, the body is guessed.
-            let read: Vec<_> = footprint
-                .models
-                .iter()
-                .filter_map(|reference| Some((reference, shapes.model(&reference.path)?)))
-                .collect();
-            if read.is_empty() {
-                shapes.tally.guessed += 1;
-            } else {
-                shapes.tally.from_files += 1;
-                for (reference, shape) in read {
-                    for triangle in &shape.triangles {
-                        let corners = triangle.corners.map(|corner| {
-                            let [x, y, z] = crate::shapes::seated(reference, corner);
-                            let [x, y] = on_board([x, y]);
-                            [x, y, lifted(z)]
-                        });
-                        model.push(corners, triangle.material);
-                    }
+        draw_component(
+            component,
+            footprint,
+            thickness,
+            shapes.as_deref_mut(),
+            model,
+        );
+    }
+}
+
+/// World-space geometry using the same placement and model seating as the preview.
+/// The boolean means all referenced models were read, without fallback blocks.
+pub fn placed_model(
+    component: &Component,
+    footprint: &Footprint,
+    thickness: f64,
+    shapes: &mut Shapes,
+) -> (Model, bool) {
+    let mut model = Model::default();
+    let complete = draw_component(component, footprint, thickness, Some(shapes), &mut model);
+    (model, complete)
+}
+fn draw_component(
+    component: &Component,
+    footprint: &Footprint,
+    thickness: f64,
+    shapes: Option<&mut Shapes>,
+    model: &mut Model,
+) -> bool {
+    let placement = component.transform();
+    let on_board = |at: [f64; 2]| {
+        let moved = placement.apply(Point::from_nm(nm(at[0]), nm(at[1])));
+        [mm(moved.x), mm(moved.y)]
+    };
+    let lifted = |height: f64| match component.side {
+        Side::Top => thickness + height,
+        Side::Bottom => -height,
+    };
+    if let Some(shapes) = shapes {
+        // Every model of the footprint that can be read. One that cannot
+        // is noted in `shapes`; if none can, the body is guessed.
+        let read: Vec<_> = footprint
+            .models
+            .iter()
+            .filter_map(|reference| Some((reference, shapes.model_with_status(&reference.path)?)))
+            .collect();
+        if read.is_empty() {
+            shapes.tally.guessed += 1;
+        } else {
+            shapes.tally.from_files += 1;
+            let complete =
+                read.len() == footprint.models.len() && read.iter().all(|(_, (_, ok))| *ok);
+            for (reference, (shape, _)) in read {
+                for triangle in &shape.triangles {
+                    let corners = triangle.corners.map(|corner| {
+                        let [x, y, z] = crate::shapes::seated(reference, corner);
+                        let [x, y] = on_board([x, y]);
+                        [x, y, lifted(z)]
+                    });
+                    model.push(corners, triangle.material);
                 }
-                continue;
             }
-        }
-        let body = body(component, footprint, thickness);
-        for block in &body.blocks {
-            let Rect { min, max } = block.area;
-            let base = [
-                [min[0], min[1]],
-                [max[0], min[1]],
-                [max[0], max[1]],
-                [min[0], max[1]],
-            ]
-            .map(on_board);
-            model.block(base, lifted(block.from), lifted(block.to), block.material);
-        }
-        if let Some(mark) = body.mark {
-            const SIDES: u32 = 16;
-            // Just clear of the top of the package, so that it is not the
-            // same surface as the package.
-            let z = lifted(mark.height + 0.004);
-            let rim = |step: u32| {
-                let angle = core::f64::consts::TAU * f64::from(step) / f64::from(SIDES);
-                let [x, y] = on_board([
-                    mark.at[0] + mark.radius * angle.cos(),
-                    mark.at[1] + mark.radius * angle.sin(),
-                ]);
-                [x, y, z]
-            };
-            let [x, y] = on_board(mark.at);
-            for step in 0..SIDES {
-                model.push([[x, y, z], rim(step), rim(step + 1)], PACKAGE_MARK);
-            }
+            return complete;
         }
     }
+    let body = body(component, footprint, thickness);
+    for block in &body.blocks {
+        let Rect { min, max } = block.area;
+        let base = [
+            [min[0], min[1]],
+            [max[0], min[1]],
+            [max[0], max[1]],
+            [min[0], max[1]],
+        ]
+        .map(on_board);
+        model.block(base, lifted(block.from), lifted(block.to), block.material);
+    }
+    if let Some(mark) = body.mark {
+        const SIDES: u32 = 16;
+        // Just clear of the top of the package, so that it is not the
+        // same surface as the package.
+        let z = lifted(mark.height + 0.004);
+        let rim = |step: u32| {
+            let angle = core::f64::consts::TAU * f64::from(step) / f64::from(SIDES);
+            let [x, y] = on_board([
+                mark.at[0] + mark.radius * angle.cos(),
+                mark.at[1] + mark.radius * angle.sin(),
+            ]);
+            [x, y, z]
+        };
+        let [x, y] = on_board(mark.at);
+        for step in 0..SIDES {
+            model.push([[x, y, z], rim(step), rim(step + 1)], PACKAGE_MARK);
+        }
+    }
+    false
 }
 
 /// Millimetres to the nearest nanometre.

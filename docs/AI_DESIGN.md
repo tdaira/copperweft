@@ -593,3 +593,18 @@ are outside the check. Verify the source, package, pin aliases and approved
 connections independently. The CAD does not read PDFs or infer electrical intent.
 
 Unnamed mechanical lands have no pin number and need no table entry. Use an empty function only when the numbered symbol pin also has an empty name.
+
+### Mechanical review
+
+Run `board mechanical [limits.json]` to list possible collisions and missing or
+partial models. Supply an optional enclosure and named reserved spaces:
+`{"enclosure":{"min":[-30,-40,-3],"max":[30,40,6]},"keepouts":[{"name":"plug","owner":"J1","bounds":{"min":[-5,32,1],"max":[5,55,5]}}]}`.
+Coordinates are board X,Y in mm with Z=0 on the underside and Z=thickness on top.
+Update fixed insertion volumes when connectors move. Omit owner for a general
+keepout. The enclosure applies to populated parts only. DNP parts are skipped.
+Touching boxes do not count as penetration. Include required clearance in the
+input volumes. Transformed axis-aligned boxes can flag free space around parts.
+Incomplete models can miss collisions. This advisory does not validate the PCB
+outline, connector fit, moving parts or manufacturing tolerances.
+
+Review assumed_copper_only for naming-based exclusions (an explicit STEP reference always takes precedence). Unsupported or skipped STEP geometry is reported as incomplete even when other solids can be shown. A half-nanometre tolerance avoids rounding errors at contact.

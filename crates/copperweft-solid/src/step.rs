@@ -71,6 +71,12 @@ const DEPTH: usize = 24;
 /// The triangles of a STEP file, in millimetres, in the file's own
 /// coordinates.
 pub fn read(text: &str) -> Result<Model, StepError> {
+    read_with_status(text).map(|(model, _)| model)
+}
+
+/// Preserve a partial mesh for rendering, while flagging lost geometry
+/// for consumers that depend on its extent.
+pub(crate) fn read_with_status(text: &str) -> Result<(Model, bool), StepError> {
     let text = text.trim_start_matches('\u{feff}');
     if !text.trim_start().starts_with("ISO-10303-21") {
         return Err(StepError::Malformed(
@@ -85,6 +91,7 @@ pub fn read(text: &str) -> Result<Model, StepError> {
         file: &file,
         edges: HashMap::new(),
         faces: HashMap::new(),
+        complete: std::cell::Cell::new(true),
     };
     let mut model = Model::default();
     reader.assembled(&mut model);
@@ -102,7 +109,7 @@ pub fn read(text: &str) -> Result<Model, StepError> {
     if model.is_empty() {
         return Err(StepError::Empty);
     }
-    Ok(model)
+    Ok((model, reader.complete.get()))
 }
 
 /// The millimetres in one unit of length of the file.
@@ -273,6 +280,7 @@ struct Link {
 
 struct Reader<'a> {
     file: &'a File,
+    complete: std::cell::Cell<bool>,
     unit: f64,
     angle: f64,
     colours: HashMap<u32, [f64; 3]>,
@@ -349,7 +357,10 @@ impl<'a> Reader<'a> {
     }
 
     fn curve(&self, id: u32, depth: usize) -> Curve {
-        self.known_curve(id, depth).unwrap_or(Curve::Unknown)
+        self.known_curve(id, depth).unwrap_or_else(|| {
+            self.complete.set(false);
+            Curve::Unknown
+        })
     }
 
     fn known_curve(&self, id: u32, depth: usize) -> Option<Curve> {
@@ -416,7 +427,10 @@ impl<'a> Reader<'a> {
     }
 
     fn surface(&self, id: u32) -> Surface {
-        self.known_surface(id).unwrap_or(Surface::Unknown)
+        self.known_surface(id).unwrap_or_else(|| {
+            self.complete.set(false);
+            Surface::Unknown
+        })
     }
 
     fn known_surface(&self, id: u32) -> Option<Surface> {
@@ -593,9 +607,14 @@ impl<'a> Reader<'a> {
                 // nothing; one that cannot be read is left out.
                 if let Some(points) = inner.and_then(|inner| self.round(inner)) {
                     loops.push(points);
+                } else {
+                    self.complete.set(false);
                 }
             }
             face::split(&surface, &loops, self.unit, &mut triangles);
+        }
+        if triangles.is_empty() {
+            self.complete.set(false);
         }
         let triangles = Rc::new(triangles);
         self.faces.insert(id, Rc::clone(&triangles));
@@ -613,6 +632,7 @@ impl<'a> Reader<'a> {
         model: &mut Model,
     ) {
         if depth > DEPTH {
+            self.complete.set(false);
             return;
         }
         let colour = self.colours.get(&id).copied().or(colour);
@@ -652,6 +672,7 @@ impl<'a> Reader<'a> {
             "MAPPED_ITEM" => {
                 // A copy of another representation, put where `target` is.
                 let Some(copy) = self.arguments(id, "MAPPED_ITEM") else {
+                    self.complete.set(false);
                     return;
                 };
                 let source = copy
@@ -670,11 +691,20 @@ impl<'a> Reader<'a> {
                 if let (Some(origin), Some(target), Some(copied)) = (origin, target, copied) {
                     let here = after(placed, &after(&target, &undone(&origin)));
                     self.representation(copied, &here, colour, depth + 1, model);
+                } else {
+                    self.complete.set(false);
                 }
                 return;
             }
-            _ => return,
+            "AXIS2_PLACEMENT_3D" | "AXIS2_PLACEMENT_2D" => return,
+            _ => {
+                self.complete.set(false);
+                return;
+            }
         };
+        if inside.is_empty() {
+            self.complete.set(false);
+        }
         for inner in inside {
             self.item(inner, placed, colour, depth + 1, model);
         }
@@ -698,6 +728,9 @@ impl<'a> Reader<'a> {
             .map(Value::ids)
             .unwrap_or_default();
         let colour = self.colours.get(&id).copied().or(colour);
+        if items.is_empty() {
+            self.complete.set(false);
+        }
         for item in items {
             self.item(item, placed, colour, depth, model);
         }
@@ -740,6 +773,13 @@ impl<'a> Reader<'a> {
                 .and_then(|arguments| arguments.first())
                 .and_then(Value::id)
                 .and_then(|id| file.part(id, "ITEM_DEFINED_TRANSFORMATION"));
+            if moved.is_none()
+                && file
+                    .part(id, "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION")
+                    .is_some()
+            {
+                self.complete.set(false);
+            }
             if let Some(moved) = moved {
                 // The first representation is the part, the second what it
                 // sits in; the two placements are where the part's origin is
@@ -760,6 +800,8 @@ impl<'a> Reader<'a> {
                         parent: second,
                         placed: after(&in_parent, &undone(&in_child)),
                     });
+                } else {
+                    self.complete.set(false);
                 }
             } else if same.contains_key(&first) && same.contains_key(&second) {
                 let (a, b) = (group(&same, first), group(&same, second));
@@ -800,6 +842,7 @@ impl<'a> Reader<'a> {
         model: &mut Model,
     ) {
         if depth > DEPTH {
+            self.complete.set(false);
             return;
         }
         for id in representations {
@@ -963,6 +1006,24 @@ mod tests {
             .sum()
     }
 
+    #[test]
+    fn partial_assemblies_keep_readable_solids_but_warn() {
+        let text = box_text([1., 2., 3.], [0.5; 3]);
+        assert!(read_with_status(&text).unwrap().1);
+        for entity in ["UNKNOWN_HOUSING('')", "MAPPED_ITEM('',#999998,#999999)"] {
+            let mixed = text
+                .replace(
+                    "ADVANCED_BREP_SHAPE_REPRESENTATION('',(",
+                    "ADVANCED_BREP_SHAPE_REPRESENTATION('',(#999997,",
+                )
+                .replace(
+                    "ENDSEC;\nEND-ISO",
+                    &format!("#999997 = {entity};\nENDSEC;\nEND-ISO"),
+                );
+            let (model, complete) = read_with_status(&mixed).unwrap();
+            assert!(!model.is_empty() && !complete);
+        }
+    }
     #[test]
     fn a_box_is_read_with_its_size_and_its_colour() {
         let model = read(&box_text([1.0, 0.5, 0.35], [0.2, 0.4, 0.8])).expect("the box");
