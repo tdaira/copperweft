@@ -222,11 +222,6 @@ impl Workflow {
             .unwrap_or_default()
     }
 
-    pub(crate) fn save(&self, project: &Path) -> Result<(), String> {
-        let text = serde_json::to_string_pretty(self).map_err(|why| why.to_string())?;
-        std::fs::write(project.join(WORKFLOW_FILE), text + "\n").map_err(|why| why.to_string())
-    }
-
     pub(crate) fn note(&mut self, who: &str, text: impl Into<String>) {
         self.log.push(LogEntry {
             page: self.page,

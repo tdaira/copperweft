@@ -27,3 +27,7 @@
 
 # Projects created from the AI dock
 /generated/
+
+# Local recovery data may include previous board contents and AI logs.
+/**/.cwft-saving/
+.cwft-previous.json

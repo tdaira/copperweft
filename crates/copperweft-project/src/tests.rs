@@ -992,3 +992,73 @@ fn the_model_reference_of_a_footprint_survives_the_round_trip() {
             .expect("the footprint file");
     assert!(!stored.contains("models"), "{stored}");
 }
+
+#[test]
+fn late_save_failure_restores_board_schematic_and_app_state() {
+    let dir = scratch("rollback");
+    let original = a_board();
+    let drawing = a_schematic();
+    let settings = Settings::default();
+    let first = Project {
+        board: &original,
+        symbols: &[],
+        schematic: &drawing,
+        settings: &settings,
+    };
+    write_with_state(&dir, &first, &"before", &1).unwrap();
+    let changed = Project {
+        board: &Board::new(),
+        schematic: &Schematic::default(),
+        ..first
+    };
+    let note = dir.join("notes.txt");
+    std::fs::write(&note, "unmanaged").unwrap();
+    // A directory cannot be replaced with a file. This fails the final
+    // rename, after both the optional deletion and revision update.
+    let backup = dir.join(".cwft-previous.json");
+    std::fs::create_dir(&backup).unwrap();
+    assert!(write_with_state(&dir, &changed, &"after", &2).is_err());
+    let loaded = read(&dir).unwrap();
+    assert_eq!(loaded.board, adopted(&original));
+    assert_eq!(loaded.schematic, drawing);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("revision.json")).unwrap(),
+        "1\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("workflow.json")).unwrap(),
+        "\"before\"\n"
+    );
+    std::fs::remove_dir(&backup).unwrap();
+    write_with_state(&dir, &changed, &"after", &2).unwrap();
+    assert!(read(&dir).unwrap().schematic.is_empty());
+    assert_eq!(std::fs::read_to_string(note).unwrap(), "unmanaged");
+    let undo: BTreeMap<String, Option<String>> = read_json(&dir, ".cwft-previous.json").unwrap();
+    assert_eq!(undo["revision.json"].as_deref(), Some("1\n"));
+    assert!(undo[SCHEMATIC].is_some());
+}
+
+#[test]
+fn read_only_keepouts_leave_the_previous_project_readable() {
+    let dir = scratch("readonly-keepouts");
+    let original = a_board();
+    save(&dir, &original);
+    let path = dir.join(KEEPOUTS);
+    let permissions = std::fs::metadata(&path).unwrap().permissions();
+    let mut locked = permissions.clone();
+    locked.set_readonly(true);
+    std::fs::set_permissions(&path, locked).unwrap();
+    let result = write(
+        &dir,
+        &Project {
+            board: &Board::new(),
+            symbols: &[],
+            schematic: &Schematic::default(),
+            settings: &Settings::default(),
+        },
+    );
+    std::fs::set_permissions(&path, permissions).unwrap();
+    assert!(result.is_err());
+    assert_eq!(read(&dir).unwrap().board, adopted(&original));
+    assert!(!dir.join(".cwft-saving").exists());
+}

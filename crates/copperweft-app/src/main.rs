@@ -1534,7 +1534,7 @@ impl App {
         // **Hold the pen while writing** ([`share`]).
         let tool = self.writer.is_some();
         let own = share::Pen::take(&path, std::time::Duration::from_secs(10));
-        if tool && own.is_none() && path.exists() {
+        if own.is_none() && path.exists() {
             self.status = tr!(
                 "Cannot save: someone else is writing and the turn to write has not come. \
                  Wait a little, read again, and retry"
@@ -1560,7 +1560,11 @@ impl App {
         copperweft_project::adopt(&mut self.board);
         // **Copy the design rules edited on screen into the form that is written out.**
         self.settings.rules = self.rules.stored();
-        let written = copperweft_project::write(
+        let stamp = share::Stamp {
+            revision: disk.revision.max(self.revision) + 1,
+            by: self.writer.clone().unwrap_or_else(|| "window".to_owned()),
+        };
+        let written = copperweft_project::write_with_state(
             &path,
             &copperweft_project::Project {
                 board: &self.board,
@@ -1568,21 +1572,13 @@ impl App {
                 schematic: &self.schematic,
                 settings: &self.settings,
             },
-        )
-        .map_err(|why| why.to_string())
-        .and_then(|()| self.workflow.save(&path))
-        .and_then(|()| {
-            let stamp = share::Stamp {
-                revision: disk.revision.max(self.revision) + 1,
-                by: self.writer.clone().unwrap_or_else(|| "window".to_owned()),
-            };
-            stamp.write(&path)?;
-            self.revision = stamp.revision;
-            Ok(())
-        });
+            &self.workflow,
+            &stamp,
+        );
         drop(own);
         match written {
             Ok(()) => {
+                self.revision = stamp.revision;
                 self.saved_edits = self.editor.edits();
                 self.saved_extra = self.extra_edits;
                 self.save_failed = false;
