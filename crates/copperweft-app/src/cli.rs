@@ -532,14 +532,17 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
         }
         ["board", rest @ ..] => board(project, rest),
         // The files a board house is sent. Refused while a short or a keepout violation remains
-        ["fab", folder] => {
+        ["fab", "--preview", folder] => {
+            open(project)?.export_report(Path::new(folder), crate::board_tools::FabMode::Preview)
+        }
+        ["fab", folder] if *folder != "--preview" => {
             let mut app = open(project)?;
             app.write_fab(Path::new(folder))
         }
         _ => fail(format!(
             "do commands: status / ai <instruction> / page [show|go <page>] / circuit show|apply <circuit.json>|erc / \
              schematic layout|move <reference designator> <x> <y> [angle]|png <out.png> [--net name] [--block block] / \
-             board <command> / fab <folder>. {BOARD_COMMANDS}"
+             board <command> / fab [--preview] <folder>. {BOARD_COMMANDS}"
         )),
     }
 }

@@ -757,14 +757,14 @@ impl App {
         let summary = self.board_check();
         if summary["unrouted"] != 0
             || summary["drc_errors"] != 0
-            || summary["fab_blocked_by"] != json!([])
+            || summary["preview_blocked_by"] != json!([])
         {
             return Err(vec![format!(
                 "routing discarded, {} open, {} DRC errors ({}), fab blockers {}",
                 summary["unrouted"],
                 summary["drc_errors"],
                 summary["drc_errors_by_rule"],
-                summary["fab_blocked_by"]
+                summary["preview_blocked_by"]
             )]);
         }
         Ok(summary)

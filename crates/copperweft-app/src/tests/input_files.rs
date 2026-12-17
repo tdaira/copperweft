@@ -516,8 +516,10 @@ fn the_fab_limits_are_set_saved_and_decide_what_stops_the_files() {
     assert_eq!(reopened.fab_text[0], "0.09");
     let after = check();
     assert_eq!(after["fab"]["min_track_width"], "0.09mm", "{after}");
-    assert_eq!(after["fab_blocked_by"], json!([]));
-    fab().expect("the files are written");
+    assert_eq!(after["preview_blocked_by"], json!([]));
+    assert_eq!(after["fab_blocked_by"][0]["rule"], "track_width");
+    assert!(fab().is_err());
+    tool(&project, &["fab", "--preview", &out.display().to_string()]);
 
     // A file that does not write `fab` leaves the limits as they are
     let reply = rules(json!({ "track_width": "0.2mm" }));

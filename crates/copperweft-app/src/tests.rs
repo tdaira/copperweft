@@ -3880,6 +3880,20 @@ mod net_ties {
         let gnd = netlist.add(Net::new("GND").with_pins([NetPin::new(PinRef::new("Y", "1"))]));
         app.board.netlist = netlist;
         let at = |x: &str, y: &str| Point::new(mmv(x), mmv(y));
+        use copperweft_model::{Component, Footprint, Pad, PadShape};
+        let pad = app
+            .board
+            .footprints
+            .insert(Footprint::new("contact").with_pads([Pad::smd(
+                "1",
+                PadShape::Circle {
+                    diameter: mmv("0.5"),
+                },
+                Point::ORIGIN,
+            )]));
+        for (name, pos) in [("X", at("0", "5")), ("Y", at("4", "0"))] {
+            app.board.components.insert(Component::new(name, pad, pos));
+        }
         let mut arm = Track::segment(at("0", "5"), at("20", "5"), mmv("0.5"), CopperLayer(0));
         arm.net = Some(ant);
         let mut short = Track::segment(at("4", "0"), at("4", "5"), mmv("0.5"), CopperLayer(0));
@@ -4316,8 +4330,8 @@ mod rotate_and_flip {
                 *app.board.components.iter().next().expect("component").0,
             ));
         app.editor.flip_components(&mut app.board);
-        app.export();
-        assert!(app.status.contains("files to"), "{}", app.status);
+        app.export_report(&app.fab_dir(), crate::board_tools::FabMode::Preview)
+            .unwrap();
         let flipped = app
             .board
             .components

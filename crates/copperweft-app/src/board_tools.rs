@@ -202,8 +202,7 @@ fn filled_mm2(zone: &Zone) -> f64 {
 /// copper at or beyond the edge of the board, and copper below the fab's own
 /// minimum width or clearance. Each is a board that comes back
 /// from the fab not working, or is not what was drawn — a track outside the
-/// outline is milled away. Unrouted connections do not stop it (output is
-/// sometimes wanted midway).
+/// outline is milled away. The explicit preview command retains these minimum checks.
 pub(crate) const FAB_STOPPERS: [&str; 12] = [
     "clearance",
     "keepout",
@@ -222,40 +221,100 @@ pub(crate) const FAB_STOPPERS: [&str; 12] = [
 /// What a board without an outline is blocked by, in the list of [`fab_blockers`].
 pub(crate) const NO_OUTLINE: &str = "outline";
 
-/// What stops the fabrication files from being written: the count of each
-/// kind of violation in [`FAB_STOPPERS`], and a missing outline
-/// ([`NO_OUTLINE`], counted once). Empty: they may be written — everything
-/// [`App::fab_refusal`] refuses for is here.
-pub(crate) fn fab_blockers(report: &copperweft_drc::DrcReport, has_outline: bool) -> Vec<Value> {
-    fab_stopping(report)
-        .into_iter()
-        .chain((!has_outline).then_some((NO_OUTLINE, 1)))
-        .map(|(rule, count)| json!({ "rule": rule, "count": count }))
-        .collect()
+/// A preview retains the physical safety checks. Production also checks
+/// every DRC error, electrical connectivity, placement and schematic ERC.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FabMode {
+    Production,
+    Preview,
 }
 
-/// The rules in [`FAB_STOPPERS`] that `report` holds errors of, and how many.
-fn fab_stopping(report: &copperweft_drc::DrcReport) -> Vec<(&'static str, usize)> {
-    FAB_STOPPERS
-        .into_iter()
-        .filter_map(|rule| {
-            let count = report.errors().filter(|v| v.constraint == rule).count();
-            (count > 0).then_some((rule, count))
-        })
-        .collect()
+impl App {
+    fn fab_stopping(
+        &self,
+        report: &copperweft_drc::DrcReport,
+        opens: usize,
+        mode: FabMode,
+    ) -> Vec<(&'static str, usize)> {
+        let mut counts = std::collections::BTreeMap::new();
+        for v in report.errors() {
+            // Ratsnest and DRC may count the same opens differently. Report
+            // one actionable count when both checks see missing connections.
+            if v.constraint == "unconnected" && opens > 0 {
+                continue;
+            }
+            if mode == FabMode::Production || FAB_STOPPERS.contains(&v.constraint) {
+                *counts.entry(v.constraint).or_default() += 1usize;
+            }
+        }
+        if mode == FabMode::Production {
+            counts.insert("unrouted", opens);
+            let placement = self.placement_checks(true);
+            for rule in [
+                "unplaced",
+                "outside_board",
+                "overlapping",
+                "in_antenna_strip",
+            ] {
+                counts.insert(rule, placement[rule].as_array().map_or(0, Vec::len));
+            }
+            let pins = self.board.netlist.nets().flat_map(|net| &net.pins);
+            let mut missing = std::collections::BTreeSet::new();
+            for pin in pins {
+                let reference = &pin.pin.reference;
+                if !self
+                    .board
+                    .component_by_reference(reference)
+                    .and_then(|(_, c)| self.board.footprint_of(c))
+                    .is_some_and(|fp| {
+                        fp.pads
+                            .iter()
+                            .any(|p| p.name == pin.pin.pad && p.kind.is_connectable())
+                    })
+                {
+                    *counts.entry("missing_pad").or_default() += 1;
+                }
+                if self.symbol_of(reference).is_none() {
+                    missing.insert(reference);
+                }
+            }
+            if !self.symbols.is_empty() || !self.schematic.is_empty() {
+                let erc = copperweft_circuit::check(
+                    &self.board.netlist,
+                    |r| self.symbol_of(r),
+                    &self.settings.erc,
+                );
+                counts.insert("erc", erc.errors().count());
+                counts.insert("missing_symbol", missing.len());
+            }
+        }
+        counts.into_iter().filter(|(_, count)| *count > 0).collect()
+    }
+
+    pub(crate) fn fab_blockers(
+        &self,
+        report: &copperweft_drc::DrcReport,
+        opens: usize,
+        mode: FabMode,
+    ) -> Vec<Value> {
+        self.fab_stopping(report, opens, mode)
+            .into_iter()
+            .chain(self.board.outline.is_empty().then_some((NO_OUTLINE, 1)))
+            .map(|(rule, count)| json!({"rule":rule,"count":count}))
+            .collect()
+    }
 }
 
 /// Why the fabrication files were not written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FabRefusal {
     /// The board is not ready. **Everything that stops it at once**, as
-    /// [`fab_blockers`] lists it: a board with no outline and a short is told
+    /// [`App::fab_blockers`] lists it: a board with no outline and a short is told
     /// of both, not of one and then, after fixing it, of the other.
     Board {
         /// The board has no outline.
         no_outline: bool,
-        /// Violations that stop the output: the rule (one of
-        /// [`FAB_STOPPERS`]) and how many.
+        /// Rule identifiers and counts for the requested export mode.
         violations: Vec<(&'static str, usize)>,
     },
     /// The place chosen is a file.
@@ -629,13 +688,15 @@ impl App {
         }))
     }
 
-    /// What stops the fabrication files of this board, if anything: a violation
-    /// in [`FAB_STOPPERS`], or no outline. The zones are refilled first, so the
-    /// check is of the copper that would be written.
+    /// Check production readiness against the refilled copper.
     pub(crate) fn fab_refusal(&mut self) -> Option<FabRefusal> {
+        self.refusal_for(FabMode::Production)
+    }
+
+    fn refusal_for(&mut self, mode: FabMode) -> Option<FabRefusal> {
         self.refill_zones();
-        let (_, report) = self.drc_report();
-        let violations = fab_stopping(&report);
+        let (items, report) = self.drc_report();
+        let violations = self.fab_stopping(&report, copperweft_drc::ratsnest(&items).len(), mode);
         let no_outline = self.board.outline.is_empty();
         (no_outline || !violations.is_empty()).then_some(FabRefusal::Board {
             no_outline,
@@ -650,8 +711,9 @@ impl App {
     pub(crate) fn write_fab_files(
         &mut self,
         dir: &Path,
+        mode: FabMode,
     ) -> Result<copperweft_fab::export::ExportReport, FabRefusal> {
-        if let Some(refusal) = self.fab_refusal() {
+        if let Some(refusal) = self.refusal_for(mode) {
             return Err(refusal);
         }
         if dir.exists() && !dir.is_dir() {
@@ -661,6 +723,7 @@ impl App {
             &self.board,
             &copperweft_fab::export::ExportOptions {
                 filled_capped_vias: self.rules.fab.filled_capped_vias,
+                preview: mode == FabMode::Preview,
                 ..Default::default()
             },
             dir,
@@ -668,15 +731,22 @@ impl App {
         .map_err(FabRefusal::Write)
     }
 
-    /// The `fab` command: [`Self::write_fab_files`], answered in JSON. Unrouted
-    /// connections do not stop it, and are said.
+    /// Normal production export.
     pub(crate) fn write_fab(&mut self, dir: &Path) -> Result<Value, Vec<String>> {
+        self.export_report(dir, FabMode::Production)
+    }
+
+    pub(crate) fn export_report(
+        &mut self,
+        dir: &Path,
+        mode: FabMode,
+    ) -> Result<Value, Vec<String>> {
         let files = self
-            .write_fab_files(dir)
+            .write_fab_files(dir, mode)
             .map_err(|refusal| refusal.lines())?;
         let check = self.board_check();
         Ok(json!({
-            "folder": dir.display().to_string(),
+            "folder": dir.display().to_string(), "preview":mode==FabMode::Preview, "fab_blocked_by":check["fab_blocked_by"],
             "files": files.files, "cleanup_warning":files.cleanup_warning,
             "unrouted": check["unrouted"],
             "drc_errors": check["drc_errors"],
@@ -750,6 +820,19 @@ mod tests {
     }
 
     #[test]
+    fn deleting_a_component_does_not_make_its_net_complete() {
+        let mut app = board();
+        app.board.components.retain(|_, c| c.reference != "C");
+        assert!(
+            app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["rule"] == "missing_pad")
+        );
+    }
+
+    #[test]
     fn open_drills_respect_pad_and_mask_even_on_their_own_net() {
         use copperweft_model::Via;
         // A ends at -4.6. With 0.15 radius, 0.05 expansion and 0.05
@@ -765,7 +848,7 @@ mod tests {
             let via =
                 Via::through(pt(x, "0"), mmv("0.6"), mmv("0.3"), &app.board.stackup).with_net(net);
             app.board.add_via(via);
-            let blockers = app.board_check()["fab_blocked_by"].clone();
+            let blockers = app.board_check()["preview_blocked_by"].clone();
             if expected.is_empty() {
                 assert_eq!(blockers, json!([]));
             } else {
@@ -773,7 +856,7 @@ mod tests {
                 assert!(app.fab_refusal().is_some());
             }
             app.rules.fab.filled_capped_vias = true;
-            assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+            assert_eq!(app.board_check()["preview_blocked_by"], json!([]));
         }
     }
 
@@ -791,13 +874,13 @@ mod tests {
         )
         .with_net(net);
         app.board.add_via(via.clone());
-        assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+        assert_eq!(app.board_check()["preview_blocked_by"], json!([]));
         app.board.vias.retain(|_, _| false);
         via.from = CopperLayer(0);
         app.board.add_via(via);
         app.rules.fab.filled_capped_vias = true;
         assert!(
-            !app.board_check()["fab_blocked_by"]
+            !app.board_check()["preview_blocked_by"]
                 .as_array()
                 .unwrap()
                 .is_empty()
@@ -1065,13 +1148,13 @@ mod tests {
     #[test]
     fn copper_below_the_fabs_minimum_stops_the_files() {
         let mut app = board();
-        assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+        assert_eq!(app.board_check()["preview_blocked_by"], json!([]));
 
         let mut thin = track(&app, "N1", Author::Agent, vec![pt("-5", "0"), pt("0", "0")]);
         thin.width = mmv("0.05");
         app.board.tracks.insert(thin);
         assert_eq!(
-            app.board_check()["fab_blocked_by"],
+            app.board_check()["preview_blocked_by"],
             json!([{ "rule": "fab_track_width", "count": 1 }])
         );
 
@@ -1117,7 +1200,7 @@ mod tests {
                 .as_u64()
                 .is_some_and(|n| n > 0)
         );
-        assert_eq!(check["fab_blocked_by"][0]["rule"], "clearance");
+        assert_eq!(check["preview_blocked_by"][0]["rule"], "clearance");
 
         let dir = std::env::temp_dir().join(format!("cw-fab-cli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1128,7 +1211,7 @@ mod tests {
         // ★ With no outline as well, **both are said**, as `board check` lists
         // both: not the short alone, and the outline only once it is fixed
         let outline = std::mem::take(&mut app.board.outline);
-        let rules: Vec<Value> = app.board_check()["fab_blocked_by"]
+        let rules: Vec<Value> = app.board_check()["preview_blocked_by"]
             .as_array()
             .expect("a list")
             .iter()
@@ -1157,7 +1240,7 @@ mod tests {
             0,
             "the pair is still called a short"
         );
-        assert_eq!(app.board_check()["fab_blocked_by"], json!([]));
+        assert_eq!(app.board_check()["preview_blocked_by"], json!([]));
 
         // ★ Tied in one place: the join at B's pad (5,0) is allowed, and a
         // second touch elsewhere is a short again
@@ -1217,7 +1300,7 @@ mod tests {
         };
         assert!(app.tie_nets("N1", "N2", Some(none)).is_err());
 
-        let reply = app.write_fab(&dir).expect("written");
+        let reply = app.export_report(&dir, FabMode::Preview).expect("written");
         let files = reply["files"].as_array().expect("files");
         assert!(files.len() > 5, "{files:?}");
         for file in files {

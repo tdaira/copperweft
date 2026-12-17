@@ -8,13 +8,13 @@ use std::collections::BTreeSet;
 pub(crate) fn require_clean(check: &Value) -> Result<(), Vec<String>> {
     if check["unrouted"] != 0
         || check["drc_errors"] != 0
-        || !check["fab_blocked_by"]
+        || !check["preview_blocked_by"]
             .as_array()
             .is_some_and(Vec::is_empty)
     {
         return Err(vec![format!(
             "Trial discarded: {} opens, {} DRC errors, fabrication blockers {}. Try another placement or size within approved limits.",
-            check["unrouted"], check["drc_errors"], check["fab_blocked_by"]
+            check["unrouted"], check["drc_errors"], check["preview_blocked_by"]
         )]);
     }
     Ok(())
@@ -29,6 +29,9 @@ impl App {
     ) -> Result<Value, Vec<String>> {
         let mut trial = Self::with(self.board.clone(), None, String::new());
         trial.rules = self.rules.clone();
+        trial.settings = self.settings.clone();
+        trial.symbols = self.symbols.clone();
+        trial.schematic = self.schematic.clone();
         let result = trial.try_compact(width, height, refs)?;
         self.board = trial.board;
         self.invalidate_drc();

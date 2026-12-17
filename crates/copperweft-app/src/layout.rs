@@ -1003,16 +1003,32 @@ impl App {
 
     /// The placement check. Components not placed, outside the board, and overlapping.
     pub(crate) fn placement_report(&self) -> Value {
+        self.placement_checks(false)
+    }
+
+    pub(crate) fn placement_checks(&self, production: bool) -> Value {
         let board = self.board_box();
         let ground = self.ground_box();
         let mut boxes: Vec<(&str, Aabb)> = Vec::new();
         let mut faces: Vec<Faces> = Vec::new();
         let mut piled: BTreeMap<(i64, i64, bool), Vec<&str>> = BTreeMap::new();
+        let mut locked = BTreeSet::new();
+        let mut dnp = BTreeSet::new();
         for component in self.board.components.values() {
             if let Some(footprint) = self.board.footprint_of(component) {
                 let standing = Faces::of(component, footprint);
+                if standing.extent == Aabb::EMPTY {
+                    continue;
+                }
+                if production && component.provenance.locked {
+                    locked.insert(component.reference.as_str());
+                }
                 boxes.push((component.reference.as_str(), standing.extent));
                 faces.push(standing);
+            }
+            if production && component.dnp {
+                dnp.insert(component.reference.as_str());
+                continue;
             }
             piled
                 .entry((
@@ -1026,7 +1042,7 @@ impl App {
         // Two or more at the same point of the same face is a pile that has not been placed yet
         let unplaced: Vec<&str> = piled
             .values()
-            .filter(|pile| pile.len() > 1)
+            .filter(|pile| pile.len() > 1 && !pile.iter().all(|r| locked.contains(r)))
             .flatten()
             .copied()
             .collect();
@@ -1035,7 +1051,10 @@ impl App {
         let edge = self.board.outline.first();
         let outside: Vec<&str> = boxes
             .iter()
-            .filter(|(_, extent)| {
+            .filter(|(reference, extent)| {
+                if locked.contains(reference) && board.is_some_and(|b| b.intersects(*extent)) {
+                    return false;
+                }
                 let (min, max) = (extent.min(), extent.max());
                 board.is_some_and(|board| !(board.contains(min) && board.contains(max)))
                     || edge.is_some_and(|edge| {
@@ -1061,6 +1080,13 @@ impl App {
         // the front ([`Faces`])
         for (index, (a, _)) in boxes.iter().enumerate() {
             for (other, (b, _)) in boxes.iter().enumerate().skip(index + 1) {
+                if production
+                    && ((locked.contains(a) && locked.contains(b))
+                        || dnp.contains(a)
+                        || dnp.contains(b))
+                {
+                    continue;
+                }
                 if unplaced.contains(a) && unplaced.contains(b) {
                     continue;
                 }
@@ -2016,7 +2042,8 @@ impl App {
             "drc_warnings": warnings,
             "drc_warnings_by_rule": warning_counts,
             "drc_warning_list": warning_list,
-            "fab_blocked_by": crate::board_tools::fab_blockers(&report, !self.board.outline.is_empty()),
+            "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
+            "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)
             "fab": self.fab_told(),
             "tracks": self.board.tracks.len(),
