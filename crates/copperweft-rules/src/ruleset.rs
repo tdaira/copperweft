@@ -501,6 +501,8 @@ impl StoredRule {
 pub struct StoredRules {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signal_groups: Vec<SignalGroup>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_power_loads: bool,
     /// Per-net load and allowable temperature rise. Resolved against the live stack.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, Load>,
@@ -535,6 +537,7 @@ impl Default for StoredRules {
     fn default() -> Self {
         Self {
             signal_groups: Default::default(),
+            require_power_loads: Default::default(),
             loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),

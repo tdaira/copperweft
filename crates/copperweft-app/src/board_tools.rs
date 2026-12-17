@@ -256,6 +256,17 @@ impl App {
         }
         if mode == FabMode::Production {
             counts.insert("signal_group", self.signal_issues().len());
+            for row in self.power_report() {
+                match row["issue"].as_str() {
+                    Some("missing_load") if self.rules.require_power_loads => {
+                        *counts.entry("missing_power_load").or_default() += 1
+                    }
+                    Some("unknown_net" | "no_routing_width") => {
+                        *counts.entry("invalid_power_load").or_default() += 1
+                    }
+                    _ => {}
+                }
+            }
             counts.insert("unrouted", opens);
             for via in self.board.vias.values() {
                 if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {

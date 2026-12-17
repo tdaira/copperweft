@@ -392,3 +392,24 @@ fn a_footprint_changed_in_the_part_library_is_named_on_open_and_in_status() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn renamed_rail_reports_both_budget_problems() {
+    let project = with_circuit("budget-rename");
+    let mut app = App::open(Some(project.clone()), false);
+    app.rules.loads.insert(
+        "VDD".into(),
+        serde_json::from_value(serde_json::json!({"milliamps":1200,"rise_c":10})).unwrap(),
+    );
+    app.extra_edits += 1;
+    app.save();
+    let result = reapply(&project, |spec| {
+        let rail = spec.nets.iter_mut().find(|n| n.name == "VDD").unwrap();
+        rail.name = "VDD_3V3".into();
+        rail.role = Some(copperweft_model::NetRole::Power);
+    });
+    let rows = result["power"].as_array().unwrap();
+    for (net, issue) in [("VDD", "unknown_net"), ("VDD_3V3", "missing_load")] {
+        assert!(rows.iter().any(|r| r["net"] == net && r["issue"] == issue));
+    }
+}

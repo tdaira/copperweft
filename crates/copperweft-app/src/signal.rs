@@ -401,6 +401,36 @@ impl App {
             })
             .collect()
     }
+    /// Report both budget coverage and actual necks. This uses the same
+    /// worst permitted layer as automatic routing and the current DRC.
+    pub(crate) fn power_report(&self) -> Vec<Value> {
+        use copperweft_model::NetRole;
+        let rules = self.rules.board_rules(&self.board);
+        let mut rails = self
+            .rules
+            .loads
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>();
+        for net in self.board.netlist.nets() {
+            if matches!(net.role, NetRole::Power | NetRole::PowerSwitchNode) {
+                rails.insert(net.name.clone());
+            }
+        }
+        rails.into_iter().map(|name|{
+            let load=self.rules.loads.get(&name);
+            let id=self.net_named(&name).ok();
+            let required=rules.load_widths.get(&name).copied().filter(|w|*w>Nm::ZERO);
+            let mut narrow=vec![];
+            let actual=self.board.tracks.iter().filter(|(_,t)|id.is_some() && t.net==id).map(|(i,t)|{
+                if required.is_some_and(|w|t.width<w){narrow.push(format!("track#{i}"));}
+                t.width
+            }).min();
+            let issue=if id.is_none(){Some("unknown_net")}else if load.is_none(){Some("missing_load")}else if required.is_none(){Some("no_routing_width")}else if !narrow.is_empty(){Some("undersized")}else if actual.is_none(){Some("no_tracks")}else{None};
+            json!({"net":name,"load":load,"required":required,"minimum_track":actual,"narrow_tracks":narrow,"issue":issue})
+        }).collect()
+    }
+
     pub(crate) fn signal_report(&self, names: &[&str], radius: Nm) -> Result<Value> {
         self.measure_signals(names, radius, None).map(|m| m.0)
     }
@@ -658,6 +688,38 @@ mod tests {
                 .iter()
                 .any(|v| v["rule"] == "signal_group")
         );
+    }
+    #[test]
+    fn current_budget_checks_necks_and_stale_names() {
+        let mut app = test_app();
+        let id = app.net_named("P").unwrap();
+        app.board.netlist.get_mut(id).unwrap().role = copperweft_model::NetRole::Power;
+        assert_eq!(app.power_report()[0]["issue"], "missing_load");
+        app.rules.require_power_loads = true;
+        assert!(
+            app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|x| x["rule"] == "missing_power_load")
+        );
+        let load = serde_json::from_value(json!({"milliamps":2000,"rise_c":10})).unwrap();
+        app.rules.loads.insert("P".into(), load);
+        app.rules.loads.insert("Z".into(), load);
+        app.board.add_track(
+            Track::segment(
+                Point::ORIGIN,
+                Point::from_nm(200000, 0),
+                Nm::new(100000),
+                CopperLayer(0),
+            )
+            .with_net(id),
+        );
+        let report = app.power_report();
+        assert_eq!(report[0]["issue"], "undersized");
+        assert_eq!(report[0]["narrow_tracks"].as_array().unwrap().len(), 1);
+        assert_eq!(report[1]["issue"], "unknown_net");
+        assert_eq!(crate::Rules::from_stored(&app.rules.stored()), app.rules);
     }
     #[test]
     fn existing_auto_section_can_be_tuned_once_then_undone() {

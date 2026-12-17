@@ -799,6 +799,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Microvia drill", "Mikrovia-Bohrung"),
     ("Microvia depth/drill ×1000", "Mikrovia Tiefe/Ø ×1000"),
     ("Other depth/drill ×1000", "Sonstige Tiefe/Ø ×1000"),
+    (
+        "Require current budgets for power nets",
+        "Stromangaben für Versorgungsnetze verlangen",
+    ),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

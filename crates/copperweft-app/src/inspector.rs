@@ -1066,6 +1066,33 @@ impl App {
             self.rules.signal_groups.remove(i);
             self.invalidate_drc();
         }
+        if ui
+            .checkbox(
+                &mut self.rules.require_power_loads,
+                tr!("Require current budgets for power nets"),
+            )
+            .changed()
+        {
+            self.invalidate_drc();
+        }
+        let mut discard = None;
+        for name in self
+            .rules
+            .loads
+            .keys()
+            .filter(|name| self.board.netlist.find_by_name(name).is_none())
+        {
+            ui.horizontal(|ui| {
+                ui.label(name);
+                if ui.button(tr!("Delete")).clicked() {
+                    discard = Some(name.clone());
+                }
+            });
+        }
+        if let Some(name) = discard {
+            self.rules.loads.remove(&name);
+            self.invalidate_drc();
+        }
         self.fab_limits_card(ui);
         self.roles_card(ui);
 

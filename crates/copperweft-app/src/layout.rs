@@ -161,6 +161,8 @@ pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) signal_groups: Option<Vec<copperweft_rules::SignalGroup>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) require_power_loads: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -668,6 +670,9 @@ impl App {
         if let Some(value) = &spec.signal_groups {
             self.rules.signal_groups.clone_from(value);
         }
+        if let Some(value) = &spec.require_power_loads {
+            self.rules.require_power_loads.clone_from(value);
+        }
         if let Some(loads) = &spec.loads {
             self.rules.loads.clone_from(loads);
         }
@@ -725,6 +730,7 @@ impl App {
             // **The state in force**, not what the file said
             "fine_pitch": self.rules.fine_pitch,
             "signal_groups":self.rules.signal_groups,
+            "require_power_loads":self.rules.require_power_loads,
             "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),
@@ -2075,6 +2081,7 @@ impl App {
             "drc_warning_list": warning_list,
             "via_process_issues":self.via_process_issues(),
             "signal_issues":self.signal_issues(),
+            "power":self.power_report(),
             "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
             "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)

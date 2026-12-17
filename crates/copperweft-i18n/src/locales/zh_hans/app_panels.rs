@@ -721,6 +721,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Microvia drill", "微孔孔径"),
     ("Microvia depth/drill ×1000", "微孔深度/孔径 ×1000"),
     ("Other depth/drill ×1000", "其他深度/孔径 ×1000"),
+    (
+        "Require current budgets for power nets",
+        "要求指定电源网络的电流",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",
