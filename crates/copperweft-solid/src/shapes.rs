@@ -73,7 +73,7 @@ pub struct Shapes {
     kicad: Option<PathBuf>,
     /// Where a relative path is looked for. The first is the project.
     near: Vec<PathBuf>,
-    read: HashMap<PathBuf, Result<Arc<Model>, Problem>>,
+    read: HashMap<PathBuf, Result<(Arc<Model>, bool), Problem>>,
     problems: BTreeMap<String, Problem>,
     pub(crate) tally: Tally,
 }
@@ -246,6 +246,10 @@ impl Shapes {
     /// The model a reference stands for, read from its file the first time
     /// it is asked for.
     pub fn model(&mut self, written: &str) -> Option<Arc<Model>> {
+        self.model_with_status(written).map(|(model, _)| model)
+    }
+
+    pub(crate) fn model_with_status(&mut self, written: &str) -> Option<(Arc<Model>, bool)> {
         let outcome = match self.locate(written) {
             Ok(path) => self
                 .read
@@ -253,8 +257,8 @@ impl Shapes {
                 .or_insert_with_key(|path| {
                     let bytes =
                         std::fs::read(path).map_err(|why| Problem::Unreadable(why.to_string()))?;
-                    crate::step::read(&String::from_utf8_lossy(&bytes))
-                        .map(Arc::new)
+                    crate::step::read_with_status(&String::from_utf8_lossy(&bytes))
+                        .map(|(model, complete)| (Arc::new(model), complete))
                         .map_err(|why| Problem::Unreadable(why.to_string()))
                 })
                 .clone(),

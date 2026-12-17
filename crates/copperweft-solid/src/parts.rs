@@ -144,6 +144,15 @@ fn letters(reference: &str) -> String {
         .collect()
 }
 
+/// A declared model takes precedence over the fallback naming convention.
+pub fn copper_only(component: &Component, footprint: &Footprint) -> bool {
+    footprint.models.is_empty()
+        && is_copper_only(
+            &letters(&component.reference),
+            &footprint.name.to_ascii_uppercase(),
+        )
+}
+
 /// Footprints that are copper and nothing else.
 fn is_copper_only(letters: &str, name: &str) -> bool {
     matches!(letters, "TP" | "FID" | "H" | "MH" | "ANT" | "AE")
@@ -442,15 +451,15 @@ fn draw_component(
         let read: Vec<_> = footprint
             .models
             .iter()
-            .filter_map(|reference| Some((reference, shapes.model(&reference.path)?)))
+            .filter_map(|reference| Some((reference, shapes.model_with_status(&reference.path)?)))
             .collect();
         if read.is_empty() {
             shapes.tally.guessed += 1;
         } else {
             shapes.tally.from_files += 1;
             let complete =
-                read.len() == footprint.models.len() && read.iter().all(|(_, m)| !m.is_empty());
-            for (reference, shape) in read {
+                read.len() == footprint.models.len() && read.iter().all(|(_, (_, ok))| *ok);
+            for (reference, (shape, _)) in read {
                 for triangle in &shape.triangles {
                     let corners = triangle.corners.map(|corner| {
                         let [x, y, z] = crate::shapes::seated(reference, corner);

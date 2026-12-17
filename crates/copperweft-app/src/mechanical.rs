@@ -11,6 +11,8 @@ struct Bounds {
     min: V3,
     max: V3,
 }
+// Half a nanometre in mm: rotation roundoff must not turn contact into overlap.
+const EPS: f64 = 0.000_000_5;
 impl Bounds {
     fn valid(&self) -> bool {
         (0..3).all(|i| {
@@ -18,10 +20,10 @@ impl Bounds {
         })
     }
     fn intersects(&self, b: &Self) -> bool {
-        (0..3).all(|i| self.min[i] < b.max[i] && b.min[i] < self.max[i])
+        (0..3).all(|i| self.min[i] + EPS < b.max[i] && b.min[i] + EPS < self.max[i])
     }
     fn encloses(&self, b: &Self) -> bool {
-        (0..3).all(|i| self.min[i] <= b.min[i] && self.max[i] >= b.max[i])
+        (0..3).all(|i| self.min[i] <= b.min[i] + EPS && self.max[i] + EPS >= b.max[i])
     }
 }
 #[derive(Deserialize)]
@@ -75,6 +77,7 @@ impl App {
                 .collect(),
         );
         let mut parts = vec![];
+        let mut copper_only = vec![];
         let mut incomplete = vec![];
         let mut hits = vec![];
         for c in self.board.components.values().filter(|c| !c.dnp) {
@@ -83,6 +86,10 @@ impl App {
                 incomplete.push(r);
                 continue;
             };
+            if copperweft_solid::parts::copper_only(c, fp) {
+                copper_only.push(r);
+                continue;
+            }
             let (model, complete) =
                 copperweft_solid::parts::placed_model(c, fp, thickness, &mut shapes);
             let Some((min, max)) = model.bounds() else {
@@ -109,7 +116,7 @@ impl App {
             parts.push((r, bounds));
         }
         Ok(
-            json!({"method":"AABB candidates in mm; verify actual clearances","enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
+            json!({"method":"AABB candidates in mm; verify actual clearances","enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"assumed_copper_only":copper_only,"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
         )
     }
 }
@@ -117,6 +124,24 @@ impl App {
 mod tests {
     use super::*;
     use copperweft_model::{Board, Component, Footprint, Pad, PadShape, Side};
+    #[test]
+    fn touching_is_not_penetration() {
+        let top = Bounds {
+            min: [0.; 3],
+            max: [1.; 3],
+        };
+        let mut below = Bounds {
+            min: [0., 0., -1.],
+            max: [1., 1., 6e-17],
+        };
+        assert!(!below.intersects(&top));
+        below.max[2] = 1e-6;
+        assert!(below.intersects(&top));
+        let mut inside = top;
+        inside.min[2] = -6e-17;
+        assert!(top.encloses(&inside));
+    }
+
     #[test]
     fn enclosure_insertion_and_population() {
         let mut b = Board::new();
@@ -131,6 +156,7 @@ mod tests {
                 )
             }),
         ));
+        b.add_component(Component::new("TP1", fp, Default::default()));
         let first = b.add_component(Component::new("R1", fp, Default::default()));
         let second = b.add_component(Component::new("R2", fp, Default::default()));
         let mut app = App::with(b, None, String::new());
@@ -138,6 +164,7 @@ mod tests {
             serde_json::from_value(json!({"enclosure":{"min":[-5,-5,0],"max":[5,5,10]},"keepouts":[{"name":"plug","owner":"R1","bounds":{"min":[-5,-5,0],"max":[5,5,10]}}]})).unwrap()
         };
         let result = app.mechanical(spec()).unwrap();
+        assert_eq!(result["assumed_copper_only"], json!(["TP1"]));
         assert_eq!(result["incomplete_models"].as_array().unwrap().len(), 2);
         assert_eq!(result["candidates"].as_array().unwrap().len(), 2);
         app.board.components.get_mut(second).unwrap().side = Side::Bottom;

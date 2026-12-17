@@ -606,3 +606,5 @@ Touching boxes do not count as penetration. Include required clearance in the
 input volumes. Transformed axis-aligned boxes can flag free space around parts.
 Incomplete models can miss collisions. This advisory does not validate the PCB
 outline, connector fit, moving parts or manufacturing tolerances.
+
+Review assumed_copper_only for naming-based exclusions (an explicit STEP reference always takes precedence). Unsupported or skipped STEP geometry is reported as incomplete even when other solids can be shown. A half-nanometre tolerance avoids rounding errors at contact.
