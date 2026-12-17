@@ -768,6 +768,23 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Close report", "レポートを閉じる"),
     ("Locate", "位置を表示"),
     ("Check interrupted", "検査が中断されました"),
+    ("Pad openings", "パッド開口"),
+    ("Shared footprint", "共有フットプリント"),
+    ("Mask opening", "マスク開口"),
+    ("Paste opening", "ペースト開口"),
+    (
+        "Margin in mm (blank for default)",
+        "補正値 mm（空欄で既定値）",
+    ),
+    (
+        "Invalid margin or empty opening",
+        "補正値が不正か開口が消えます",
+    ),
+    ("Apply openings", "開口を適用"),
+    (
+        "Apply or cancel before switching pads",
+        "パッドの切り替え前に適用またはキャンセルしてください",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

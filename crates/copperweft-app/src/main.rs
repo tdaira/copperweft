@@ -61,6 +61,7 @@ mod layout;
 mod library;
 mod local_route;
 mod mechanical;
+mod pad_form;
 mod paint;
 mod pincheck;
 mod procurement;

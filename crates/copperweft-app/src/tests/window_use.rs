@@ -863,3 +863,34 @@ fn ui_walk_01_preflight() {
     assert!(app.review_panel.is_none());
     assert_eq!(app.focus_mark, Some(app.camera.center()));
 }
+
+#[test]
+fn ui_walk_02_pads() {
+    let (mut w, mut app) = opened(1280., 850.);
+    let pos = app.screen_of(pt("-4.75", "3"));
+    w.click(&mut app, pos);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Selection");
+    capture(&w, "02-selection");
+    press(&mut w, &mut app, "Pad openings");
+    press(&mut w, &mut app, "Paste opening");
+    let input = w.find("± mm").unwrap();
+    w.click(&mut app, input);
+    w.type_text(&mut app, "-0.025");
+    w.settle(&mut app);
+    capture(&w, "02-pads");
+    let fp = app.selected_part().unwrap().footprint;
+    let original = app.board.footprints.get(fp).unwrap().clone();
+    press(&mut w, &mut app, "Apply openings");
+    assert!(crate::sheet_edit::matches_library(
+        app.board.footprints.get(fp).unwrap(),
+        &original
+    ));
+    assert!(app.board.footprints.get(fp).unwrap().pads[0].no_paste);
+    assert_eq!(
+        app.board.footprints.get(fp).unwrap().pads[0].mask_expansion,
+        Some(copperweft_units::Nm::new(-25000))
+    );
+    app.undo_told();
+    assert!(!app.board.footprints.get(fp).unwrap().pads[0].no_paste);
+}

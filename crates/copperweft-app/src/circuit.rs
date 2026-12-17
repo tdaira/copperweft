@@ -319,7 +319,7 @@ impl App {
                 .board
                 .footprints
                 .iter()
-                .find(|(_, held)| held.name == footprint.name && held.pads == footprint.pads)
+                .find(|(_, held)| crate::sheet_edit::matches_library(held, &footprint))
                 .map(|(id, _)| *id);
             let footprint_id = existing.unwrap_or_else(|| self.board.footprints.insert(footprint));
             let sourcing = Sourcing {

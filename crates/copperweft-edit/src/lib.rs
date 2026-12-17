@@ -174,6 +174,15 @@ pub enum Change {
     ///
     /// **The sourcing information is held whole.** Holding only the part number, undo
     /// could not bring back "sourcing information that was not there".
+    SetOpenings {
+        footprint: copperweft_model::FootprintId,
+        index: usize,
+        mask: Option<copperweft_units::Nm>,
+        paste: Option<copperweft_units::Nm>,
+        no_mask: bool,
+        no_paste: bool,
+        local_openings: bool,
+    },
     SetComponentInfo {
         id: ComponentId,
         value: String,
@@ -226,6 +235,7 @@ impl Change {
             | Change::RemoveNet { .. }
             | Change::AssignPin { .. }
             | Change::SetNetRole { .. }
+            | Change::SetOpenings { .. }
             | Change::SetOutline { .. }
             | Change::SetStackup { .. }
             | Change::AddKeepout { .. }
@@ -263,6 +273,7 @@ impl Change {
             | Change::RemoveNet { .. }
             | Change::AssignPin { .. }
             | Change::SetNetRole { .. }
+            | Change::SetOpenings { .. }
             | Change::SetOutline { .. }
             | Change::SetStackup { .. }
             | Change::AddKeepout { .. }
@@ -402,6 +413,8 @@ impl Undo {
 /// Why applying failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ApplyError {
+    #[error("pad unavailable for manual editing")]
+    InvalidPad,
     #[error("{object:?} is protected and cannot be changed by an operation of {author:?}")]
     Protected { object: ObjectRef, author: Author },
     #[error("{object:?} was not found")]
@@ -420,6 +433,18 @@ pub fn apply(board: &mut Board, set: &ChangeSet) -> Result<Undo, ApplyError> {
     // 1. Check everything first
     let automatic = set.author.is_regenerable();
     for change in &set.changes {
+        if let Change::SetOpenings {
+            footprint, index, ..
+        } = change
+            && (automatic
+                || board
+                    .footprints
+                    .get(*footprint)
+                    .and_then(|fp| fp.pads.get(*index))
+                    .is_none())
+        {
+            return Err(ApplyError::InvalidPad);
+        }
         if let Change::SetStackup { stackup, .. } = change
             && let Some(layer) = layers_in_the_way(board, stackup).first()
         {
@@ -763,6 +788,30 @@ fn apply_one(board: &mut Board, change: &Change) -> Change {
             component.side = *side;
             previous
         }
+        Change::SetOpenings {
+            footprint,
+            index,
+            mask,
+            paste,
+            no_mask,
+            no_paste,
+            local_openings,
+        } => {
+            let pad = &mut board
+                .footprints
+                .get_mut(*footprint)
+                .expect("validated footprint")
+                .pads[*index];
+            Change::SetOpenings {
+                footprint: *footprint,
+                index: *index,
+                mask: std::mem::replace(&mut pad.mask_expansion, *mask),
+                paste: std::mem::replace(&mut pad.paste_expansion, *paste),
+                no_mask: std::mem::replace(&mut pad.no_mask, *no_mask),
+                local_openings: std::mem::replace(&mut pad.local_openings, *local_openings),
+                no_paste: std::mem::replace(&mut pad.no_paste, *no_paste),
+            }
+        }
         Change::SetComponentInfo {
             id,
             value,
@@ -945,7 +994,8 @@ pub fn diff(board: &Board, set: &ChangeSet) -> Diff {
             Change::SetLocked { .. } => out.lock_changes += 1,
             Change::SetComponentInfo { .. } => out.part_changes += 1,
             Change::SetComponentSide { .. } => out.moved_components += 1,
-            Change::SetOutline { .. }
+            Change::SetOpenings { .. }
+            | Change::SetOutline { .. }
             | Change::SetStackup { .. }
             | Change::AddKeepout { .. }
             | Change::RemoveKeepout { .. } => out.board_changes += 1,

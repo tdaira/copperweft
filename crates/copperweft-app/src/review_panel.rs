@@ -6,6 +6,7 @@ use copperweft_model::CopperLayer;
 use eframe::egui;
 
 pub(crate) enum Panel {
+    Pads(crate::pad_form::Pads),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -87,6 +88,7 @@ impl App {
                         ui.close();
                     }
                 }
+                Panel::Pads(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });

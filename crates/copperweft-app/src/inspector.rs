@@ -596,6 +596,9 @@ impl App {
                     enter |= labelled(ui, tr!("Value"), &mut self.part_value).lost_focus()
                         && ui.input(|input| input.key_pressed(egui::Key::Enter));
                     if self.editor.selection().len() == 1 {
+                        if ui.button(tr!("Pad openings")).clicked() {
+                            self.open_pads();
+                        }
                         ui.checkbox(&mut self.part_dnp, tr!("DNP (no BOM, placement or paste)"));
                         enter |= labelled(ui, tr!("Manufacturer"), &mut self.part_maker)
                             .lost_focus()
