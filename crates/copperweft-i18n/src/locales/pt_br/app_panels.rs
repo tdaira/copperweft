@@ -937,6 +937,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Unsupported layer count or copper thickness",
         "Camadas ou espessura incompatíveis",
     ),
+    ("JLCPCB assembly", "Montagem JLCPCB"),
+    (
+        "Only enter verified LCSC numbers. Blanks require part matching before assembly.",
+        "Use apenas códigos LCSC verificados. Confira os campos vazios antes da montagem.",
+    ),
+    ("Save part numbers", "Salvar códigos"),
+    (
+        "Duplicate part or invalid LCSC code",
+        "Peça duplicada ou código LCSC inválido",
+    ),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

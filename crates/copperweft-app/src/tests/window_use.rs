@@ -1252,3 +1252,50 @@ fn ui_walk_11_process() {
     press(&mut w, &mut app, "Locate");
     assert!(app.focus_mark.is_some());
 }
+
+#[test]
+fn ui_walk_12_assembly() {
+    let (mut w, mut app) = opened(1280., 850.);
+    app.apply_density(copperweft_rules::JlcDensity::Dense)
+        .unwrap();
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "JLCPCB assembly");
+    enter_field(&mut w, &mut app, "C…", "C0402");
+    press(&mut w, &mut app, "Save part numbers");
+    assert!(app.rules.lcsc.is_empty());
+    app.rules.lcsc.push(copperweft_rules::LcscPart {
+        manufacturer: String::new(),
+        value: String::new(),
+        mpn: "OLD".into(),
+        package: String::new(),
+        code: "C0123".into(),
+    });
+    enter_field(&mut w, &mut app, "C0402", "C123456");
+    press(&mut w, &mut app, "Save part numbers");
+    assert_eq!(app.rules.lcsc.len(), 1);
+    press(&mut w, &mut app, "JLCPCB assembly");
+    capture(&w, "12-assembly");
+    press(&mut w, &mut app, "Cancel");
+    let dir = std::env::temp_dir().join(format!(
+        "cw-lcsc-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    app.write_fab_files(&dir, crate::board_tools::FabMode::Preview)
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(dir.join("JLCPCB-BOM.csv"))
+            .unwrap()
+            .contains(",C123456")
+    );
+    assert!(
+        std::fs::read_to_string(dir.join("JLCPCB-CPL.csv"))
+            .unwrap()
+            .contains("Mid X,Mid Y")
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

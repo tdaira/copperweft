@@ -15,6 +15,7 @@ pub use expr::{
 pub use fab::{FabProfile, JlcDensity};
 pub use netclass::{DEFAULT_CLASS, NetClass, NetClassError, NetClasses, ResolvedNetClass};
 pub use policy::{AreaReservation, RolePolicy, RoleProfile, RoleScope, RoleSeparation};
+pub use ruleset::LcscPart;
 pub use ruleset::PinExpectation;
 pub use ruleset::PinTable;
 pub use ruleset::StockQuote;

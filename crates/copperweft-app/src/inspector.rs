@@ -1049,6 +1049,11 @@ impl App {
                 ));
             }
         });
+        if self.rules.fab.jlc_density.is_some() && ui.button(tr!("JLCPCB assembly")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Lcsc(crate::lcsc::Parts::new(
+                self,
+            )));
+        }
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();
