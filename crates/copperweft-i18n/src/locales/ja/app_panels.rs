@@ -744,6 +744,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Preview matched pair", "等長差動ペアをプレビュー"),
     ("Via drill to track", "ビア穴端と配線"),
+    ("Approved partial vias", "製造承認済みの部分ビア"),
+    ("Microvia drill", "マイクロビア穴径"),
+    ("Microvia depth/drill ×1000", "マイクロビア 深さ/穴径 ×1000"),
+    ("Other depth/drill ×1000", "その他 深さ/穴径 ×1000"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

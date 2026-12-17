@@ -817,6 +817,17 @@ mod tests {
     }
 
     #[test]
+    fn changing_layers_requires_new_fabrication_approval() {
+        let mut app = board();
+        app.set_layer_count(4).unwrap();
+        app.rules.fab.approved_via_spans = vec![[3, 4]];
+        app.rules.fab.partial_aspect_milli = Some(1000);
+        app.set_layer_count(6).unwrap();
+        assert!(app.rules.fab.approved_via_spans.is_empty());
+        assert_eq!(app.rules.fab.partial_aspect_milli, None);
+    }
+
+    #[test]
     fn channel_route_connects_and_preserves_existing_copper() {
         let mut app = board();
         app.set_layer_count(2).map_err(|e| e.lines()).unwrap();

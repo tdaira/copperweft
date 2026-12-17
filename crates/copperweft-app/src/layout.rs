@@ -585,6 +585,7 @@ impl App {
             .apply_changes(&mut self.board, &set)
             .map_err(|why| LayerRefusal::Edit(why.to_string()))?;
         self.proposal = None;
+        self.rules.fab.clear_via_approval();
         self.fit_layers(Some(&before));
         self.refill_zones();
         Ok(json!({

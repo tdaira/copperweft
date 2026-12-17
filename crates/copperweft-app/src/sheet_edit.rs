@@ -871,7 +871,11 @@ impl App {
             self.status = tr!("Nothing to undo").into();
             return;
         };
+        let stack = self.board.stackup.clone();
         self.editor.undo(&mut self.board);
+        if self.board.stackup != stack {
+            self.rules.fab.clear_via_approval();
+        }
         self.after_history_step();
         self.sheet.history_edits = self.editor.edits();
         let label = copperweft_edit::Undo::original_label(&label);
@@ -910,7 +914,11 @@ impl App {
             .values()
             .map(|component| component.reference.clone())
             .collect();
+        let stack = self.board.stackup.clone();
         self.editor.redo(&mut self.board);
+        if self.board.stackup != stack {
+            self.rules.fab.clear_via_approval();
+        }
         // **Components that were added again are lined up outside the board again.**
         // Lining up happens outside the history, so a redo alone would put them back at
         // the origin (on top of the board)

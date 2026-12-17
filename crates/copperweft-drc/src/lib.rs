@@ -449,7 +449,7 @@ fn microvia_drill(input: &DrcInput<'_>, item: &DrcItem) -> Option<Nm> {
     input
         .rules
         .fab
-        .blind_microvia_drill(
+        .allowed_microvia_drill(
             [first.0.min(last.0) + 1, first.0.max(last.0) + 1],
             input.layer_count,
         )
@@ -1686,7 +1686,8 @@ mod tests {
     fn only_approved_blind_microvias_get_the_smaller_drill() {
         let mut rules = rules();
         rules.fab.microvia_drill = Some(mm("0.1").unwrap());
-        rules.fab.auto_via_spans = vec![[1, 2], [2, 3], [3, 4]];
+        rules.fab.auto_via_spans = vec![[1, 2], [2, 3]];
+        rules.fab.approved_via_spans = vec![[3, 4]];
         let undersize = |layers: &[u8], diameter: &str, count| {
             let item = DrcItem::new(
                 ItemRef::Via(1),

@@ -544,3 +544,5 @@ and lamination process before setting them. Missing limits block production.
 Depth counts the dielectrics and intervening copper between the landing foils.
 Confirm the definition with the fabricator. This check does not certify the
 lamination sequence or the capability of any particular shop.
+
+Changing the stack clears manufacturing approvals and aspect limits. In the window use Fabrication limits → Approved partial vias. Zero clears a limit. Smaller adjacent outer drills are screened against the microvia aspect limit, while the special minimum drill exception still requires the exact approved diameter.

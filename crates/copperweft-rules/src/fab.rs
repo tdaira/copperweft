@@ -76,6 +76,20 @@ impl FabProfile {
         }
         self.process_microvia_drill(pair, count)
     }
+    /// Dimensions allowed by DRC for both manual and routed copper.
+    pub fn allowed_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
+        if self.approved_via_spans.contains(&pair) {
+            self.process_microvia_drill(pair, count)
+        } else {
+            self.blind_microvia_drill(pair, count)
+        }
+    }
+
+    pub fn clear_via_approval(&mut self) {
+        self.approved_via_spans.clear();
+        self.microvia_aspect_milli = None;
+        self.partial_aspect_milli = None;
+    }
     fn process_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
         if count < 3 || !(pair == [1, 2] || pair == [count - 1, count]) {
             return None;
@@ -92,7 +106,10 @@ impl FabProfile {
     ) -> Option<&'static str> {
         let lo = usize::from(via.from.min(via.to).0);
         let hi = usize::from(via.from.max(via.to).0);
-        if lo == hi || hi >= stack.copper.len() || via.drill <= Nm::ZERO {
+        if (lo == hi && stack.copper.len() != 1)
+            || hi >= stack.copper.len()
+            || via.drill <= Nm::ZERO
+        {
             return Some("invalid_via_span");
         }
         if lo == 0 && hi + 1 == stack.copper.len() {
@@ -116,7 +133,12 @@ impl FabProfile {
             }
             depth += i128::from(t.as_nm());
         }
-        let micro = self.process_microvia_drill(pair, stack.copper_count()) == Some(via.drill);
+        let micro = self
+            .process_microvia_drill(pair, stack.copper_count())
+            .is_some_and(|d| via.drill <= d);
+        if !micro && via.drill < self.min_drill {
+            return Some("missing_via_process");
+        }
         let limit = if micro {
             self.microvia_aspect_milli
         } else {
@@ -210,6 +232,19 @@ mod tests {
         );
         fab.approved_via_spans = fab.auto_via_spans.clone();
         fab.auto_via_spans.clear();
+        fab.min_drill = Nm::new(150000);
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("missing_via_process")
+        );
+        fab.microvia_drill = Some(Nm::new(125000));
+        assert_eq!(
+            fab.via_process_issue(&stack, &v),
+            Some("microvia_limit_missing")
+        );
+        let mut single = v.clone();
+        single.from = single.to;
+        assert_eq!(fab.via_process_issue(&Stackup::standard(1), &single), None);
         fab.microvia_drill = Some(v.drill);
         assert_eq!(
             fab.via_process_issue(&stack, &v),
