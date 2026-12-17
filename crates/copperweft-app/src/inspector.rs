@@ -1420,17 +1420,24 @@ impl App {
     fn checks_tab(&mut self, ui: &mut egui::Ui) {
         // While the schematic is shown, only the circuit check (ERC) is shown
         if !self.workflow.page.is_schematic() {
-            if ui.button(tr!("Production checks")).clicked() {
-                self.open_production_checks();
-            }
-            if ui.button(tr!("Check 3D fit")).clicked() {
-                self.review_panel = Some(crate::review_panel::Panel::Fit(
-                    crate::mechanical::Fit::start(self, Default::default()),
-                ));
-            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr!("Production checks")).clicked() {
+                    self.open_production_checks();
+                }
+                if ui.button(tr!("Check 3D fit")).clicked() {
+                    self.review_panel = Some(crate::review_panel::Panel::Fit(
+                        crate::mechanical::Fit::start(self, Default::default()),
+                    ));
+                }
+            });
             self.drc_section(ui);
         }
         self.erc_section(ui);
+        if !self.workflow.page.is_schematic() && ui.button(tr!("Fabrication preview")).clicked() {
+            self.review_panel = Some(crate::review_panel::Panel::Preview(
+                crate::review_panel::Preview::new(self),
+            ));
+        }
         self.symbols_section(ui);
     }
 

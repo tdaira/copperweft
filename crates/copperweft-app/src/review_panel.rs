@@ -12,6 +12,7 @@ pub(crate) enum Panel {
     Power(crate::power_form::Power),
     Tables(crate::pin_form::Tables),
     Fit(crate::mechanical::Fit),
+    Preview(crate::review_panel::Preview),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -102,6 +103,7 @@ impl App {
                 Panel::Power(form) => form.show(self, ui),
                 Panel::Tables(form) => form.show(self, ui),
                 Panel::Fit(form) => form.show(self, ui),
+                Panel::Preview(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });
@@ -309,4 +311,95 @@ impl App {
         }
         rows
     }
+}
+
+pub(crate) struct Preview {
+    path: String,
+    result: Option<(bool, String)>,
+}
+impl Preview {
+    pub(crate) fn new(app: &App) -> Self {
+        let path = app
+            .path
+            .as_ref()
+            .and_then(|p| {
+                p.file_stem()
+                    .and_then(|n| n.to_str())
+                    .map(|n| p.with_file_name(format!("{n}-preview")))
+            })
+            .and_then(|p| std::path::absolute(p).ok())
+            .and_then(|p| p.into_os_string().into_string().ok())
+            .unwrap_or_default();
+        Self { path, result: None }
+    }
+    fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Fabrication preview"));
+        ui.colored_label(
+            theme::WARN,
+            tr!("Preview only. Do not manufacture. Use a separate folder."),
+        );
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut self.path)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(tr!("Absolute folder path")),
+            )
+            .changed()
+        {
+            self.result = None;
+        }
+        let dir = std::path::Path::new(&self.path);
+        if ui.button(tr!("Write preview")).clicked() {
+            self.result = Some(match preview_target(app, dir) {
+                Ok(()) => app.export_status(dir, crate::board_tools::FabMode::Preview),
+                Err(e) => (false, e),
+            });
+        }
+        if let Some((ok, s)) = &self.result {
+            ui.colored_label(if *ok { theme::OK } else { theme::DANGER }, s);
+        }
+        if ui.button(tr!("Close report")).clicked() {
+            ui.close_kind(egui::UiKind::Modal);
+        }
+    }
+}
+
+fn resolved(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let path = std::path::absolute(path)?;
+    for ancestor in path.ancestors() {
+        if ancestor.try_exists()? {
+            let real = ancestor
+                .canonicalize()?
+                .join(path.strip_prefix(ancestor).expect("ancestor"));
+            if cfg!(any(target_os = "macos", windows))
+                && let Some(s) = real.to_str()
+            {
+                return Ok(s.to_lowercase().into());
+            }
+            return Ok(real);
+        }
+    }
+    Err(std::io::ErrorKind::NotFound.into())
+}
+fn preview_target(app: &App, dir: &std::path::Path) -> Result<(), String> {
+    if !dir.is_absolute() {
+        return Err(tr!("Absolute folder path").into());
+    }
+    if dir
+        .components()
+        .any(|c| c == std::path::Component::ParentDir)
+    {
+        return Err(tr!("Remove parent steps (..)").into());
+    }
+    let dir = resolved(dir).map_err(|e| e.to_string())?;
+    if dir.file_name().is_none() {
+        return Err(tr!("Choose a folder below the root").into());
+    }
+    for target in std::iter::once(app.fab_dir()).chain(app.fab_chosen.clone()) {
+        let p = resolved(&target).map_err(|e| e.to_string())?;
+        if dir.starts_with(&p) || p.starts_with(&dir) {
+            return Err(tr!("Overlaps the production folder").into());
+        }
+    }
+    Ok(())
 }

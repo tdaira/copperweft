@@ -893,6 +893,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "Markierung entfernen"),
     ("Enclosures checked", "Geprüfte Gehäuse"),
     ("Keepouts checked", "Geprüfte Sperrräume"),
+    ("Fabrication preview", "Fertigungsvorschau"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "Nur zur Vorschau. Nicht fertigen. Separaten Ordner verwenden.",
+    ),
+    ("Write preview", "Vorschau schreiben"),
+    ("Absolute folder path", "Absoluter Ordnerpfad"),
+    (
+        "Overlaps the production folder",
+        "Überschneidung mit Fertigungsordner",
+    ),
+    ("Choose a folder below the root", "Unterordner wählen"),
+    ("Remove parent steps (..)", "Elternverweise (..) entfernen"),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

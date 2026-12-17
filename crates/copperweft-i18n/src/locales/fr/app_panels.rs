@@ -908,6 +908,22 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "Effacer le surlignage"),
     ("Enclosures checked", "Boîtiers vérifiés"),
     ("Keepouts checked", "Dégagements vérifiés"),
+    ("Fabrication preview", "Aperçu de fabrication"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "Aperçu seulement. Ne pas fabriquer. Utilisez un dossier distinct.",
+    ),
+    ("Write preview", "Écrire l’aperçu"),
+    ("Absolute folder path", "Chemin absolu du dossier"),
+    (
+        "Overlaps the production folder",
+        "Conflit avec le dossier de fabrication",
+    ),
+    (
+        "Choose a folder below the root",
+        "Choisissez un sous-dossier",
+    ),
+    ("Remove parent steps (..)", "Retirez les segments (..)"),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

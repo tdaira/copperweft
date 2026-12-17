@@ -854,6 +854,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "강조 해제"),
     ("Enclosures checked", "검사된 케이스"),
     ("Keepouts checked", "검사된 금지 공간"),
+    ("Fabrication preview", "제조 미리보기"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "미리보기 전용입니다. 제조 금지. 별도 폴더를 사용하세요.",
+    ),
+    ("Write preview", "미리보기 저장"),
+    ("Absolute folder path", "폴더 절대 경로"),
+    ("Overlaps the production folder", "제조 폴더와 겹칩니다"),
+    ("Choose a folder below the root", "하위 폴더를 선택하세요"),
+    ("Remove parent steps (..)", "상위 경로(..)를 제거하세요"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",
