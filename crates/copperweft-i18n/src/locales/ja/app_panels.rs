@@ -869,6 +869,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "基板座標（mm）。上下限、名称の重複、実装部品を確認してください。",
     ),
     ("Outside enclosure", "筐体の外"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "除外指定を無効化（部品なし・未実装）",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

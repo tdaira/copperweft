@@ -827,6 +827,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "基板坐标（毫米）。请检查范围、唯一名称和已装元件。",
     ),
     ("Outside enclosure", "超出外壳"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "排除失效（缺失或未装）",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

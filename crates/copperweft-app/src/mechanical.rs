@@ -36,6 +36,8 @@ struct Space {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Spec {
+    #[serde(skip)]
+    inactive_exemptions: Vec<String>,
     enclosure: Option<Bounds>,
     #[serde(default)]
     keepouts: Vec<Space>,
@@ -116,7 +118,7 @@ impl App {
             parts.push((r, bounds));
         }
         Ok(
-            json!({"method":"AABB candidates in mm; verify actual clearances","enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"assumed_copper_only":copper_only,"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
+            json!({"method":"AABB candidates in mm; verify actual clearances","inactive_exemptions":spec.inactive_exemptions,"enclosure_checked":spec.enclosure.is_some(),"keepouts_checked":spec.keepouts.len(),"assumed_copper_only":copper_only,"incomplete_models":incomplete,"candidates":hits,"bounds":parts,"board_thickness":thickness}),
         )
     }
 }
@@ -172,6 +174,17 @@ impl Fit {
             egui::ScrollArea::vertical()
                 .max_height(ui.ctx().content_rect().height() * 0.45)
                 .show(ui, |ui| {
+                    for warning in data["inactive_exemptions"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                    {
+                        ui.colored_label(
+                            crate::theme::WARN,
+                            format!("{} · {warning}", tr!("Inactive exemption (missing or DNP)")),
+                        );
+                    }
                     for row in hits {
                         let refs = if let Some(pair) = row["pair"].as_array() {
                             pair.iter()
@@ -234,6 +247,28 @@ impl Fit {
 use copperweft_rules::Volume;
 use copperweft_units::Nm;
 impl App {
+    fn absent(&self, r: &str) -> bool {
+        self.board
+            .component_by_reference(r)
+            .is_none_or(|(_, c)| c.dnp)
+    }
+    /// A stale exemption must not suppress the other checks. Leave the stored rules untouched.
+    pub(crate) fn project_limits(&self) -> Result<Spec, Vec<String>> {
+        let mut volumes = self.rules.volumes.clone();
+        let mut warnings = Vec::new();
+        for volume in &mut volumes {
+            if let Some(name) = &volume.name
+                && let Some(owner) = &volume.owner
+                && self.absent(owner)
+            {
+                warnings.push(format!("{name} · {owner}"));
+                volume.owner = None;
+            }
+        }
+        let mut spec = self.volume_spec(&volumes)?;
+        spec.inactive_exemptions = warnings;
+        Ok(spec)
+    }
     pub(crate) fn volume_spec(&self, rows: &[Volume]) -> Result<Spec, Vec<String>> {
         let mut spec = Spec::default();
         let mut names = std::collections::BTreeSet::new();
@@ -254,11 +289,7 @@ impl App {
             if let Some(name) = &row.name {
                 if name.trim().is_empty()
                     || !names.insert(name.trim())
-                    || row.owner.as_ref().is_some_and(|r| {
-                        self.board
-                            .component_by_reference(r)
-                            .is_none_or(|(_, c)| c.dnp)
-                    })
+                    || row.owner.as_ref().is_some_and(|r| self.absent(r))
                 {
                     return Err(invalid());
                 }
@@ -317,10 +348,19 @@ impl Volumes {
             invalid: false,
         }
     }
+    fn validated(&self, app: &App) -> Option<Vec<Volume>> {
+        let rows = self
+            .rows
+            .iter()
+            .map(Draft::parse)
+            .collect::<Option<Vec<_>>>()?;
+        app.volume_spec(&rows).ok()?;
+        Some(rows)
+    }
     pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
         ui.heading(tr!("Mechanical limits"));
         let hint = tr!("Board coordinates (mm). Check bounds, unique names and fitted parts.");
-        if self.invalid {
+        if self.invalid && self.validated(app).is_none() {
             ui.colored_label(crate::theme::DANGER, hint);
         } else {
             ui.label(hint);
@@ -389,13 +429,7 @@ impl Volumes {
         }
         ui.horizontal(|ui| {
             if ui.button(tr!("Save limits")).clicked() {
-                if let Some(rows) = self
-                    .rows
-                    .iter()
-                    .map(Draft::parse)
-                    .collect::<Option<Vec<_>>>()
-                    && app.volume_spec(&rows).is_ok()
-                {
+                if let Some(rows) = self.validated(app) {
                     if app.rules.volumes != rows {
                         app.rules.volumes = rows;
                         app.extra_edits += 1;

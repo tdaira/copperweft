@@ -917,6 +917,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Platinenkoordinaten (mm). Grenzen, Namen und Bestückung prüfen.",
     ),
     ("Outside enclosure", "Außerhalb des Gehäuses"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "Ausnahme inaktiv (fehlt oder DNP)",
+    ),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

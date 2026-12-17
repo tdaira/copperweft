@@ -875,6 +875,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "기판 좌표(mm). 범위, 고유 이름과 실장 부품을 확인하세요.",
     ),
     ("Outside enclosure", "케이스 외부"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "제외 비활성화 (없음 또는 DNP)",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

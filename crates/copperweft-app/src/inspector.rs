@@ -1426,7 +1426,7 @@ impl App {
                 }
                 if ui.button(tr!("Check 3D fit")).clicked() {
                     self.review_panel = Some(crate::review_panel::Panel::Fit(
-                        match self.volume_spec(&self.rules.volumes) {
+                        match self.project_limits() {
                             Ok(spec) => crate::mechanical::Fit::start(self, spec),
                             Err(e) => crate::mechanical::Fit::Done(Err(e)),
                         },

@@ -920,6 +920,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Coordenadas (mm). Verifique limites, nomes exclusivos e peças montadas.",
     ),
     ("Outside enclosure", "Fora do gabinete"),
+    (
+        "Inactive exemption (missing or DNP)",
+        "Isenção inativa (ausente ou DNP)",
+    ),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

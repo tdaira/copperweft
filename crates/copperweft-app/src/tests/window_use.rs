@@ -1164,4 +1164,30 @@ fn ui_walk_09_limits() {
     assert!(w.find("Outside enclosure").is_some());
     capture(&w, "09-candidates");
     press(&mut w, &mut app, "Close report");
+    for (_, c) in app.board.components.iter_mut() {
+        if c.reference == "J1" {
+            c.dnp = true;
+        }
+    }
+    assert!(app.volume_spec(&app.rules.volumes).is_err());
+    let result = app.mechanical(app.project_limits().unwrap()).unwrap();
+    assert_eq!(result["inactive_exemptions"][0], "USB · J1");
+    assert_eq!(result["keepouts_checked"], 1);
+    assert!(
+        result["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["part"] == "R1")
+    );
+    press(&mut w, &mut app, "Check 3D fit");
+    for _ in 0..100 {
+        if w.find("Inactive exemption").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.settle(&mut app);
+    }
+    assert!(w.find("Inactive exemption").is_some());
+    capture(&w, "09-warning");
 }
