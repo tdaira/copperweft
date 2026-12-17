@@ -1149,6 +1149,37 @@ impl App {
                 });
             }
         });
+        if !self.rules.pin_tables.is_empty() {
+            ui.collapsing(tr!("Datasheet pin checks"), |ui| {
+                let issues = self.pin_issues();
+                let mut remove = None;
+                for (i, t) in self.rules.pin_tables.iter().enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.label(format!(
+                            "{} · {} · {} p.{}",
+                            t.reference, t.mpn, t.source, t.page
+                        ));
+                        for issue in issues.iter().filter(|x| x["reference"] == t.reference) {
+                            ui.colored_label(
+                                ui.visuals().error_fg_color,
+                                format!(
+                                    "{} {}",
+                                    issue["pad"].as_str().unwrap_or_default(),
+                                    issue["error"].as_str().unwrap_or_default()
+                                ),
+                            );
+                        }
+                        if ui.button(tr!("Delete")).clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = remove {
+                    self.rules.pin_tables.remove(i);
+                    self.invalidate_drc();
+                }
+            });
+        }
         self.fab_limits_card(ui);
         self.roles_card(ui);
 

@@ -167,6 +167,8 @@ pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) require_quotes: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pin_tables: Option<Vec<copperweft_rules::PinTable>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) loads: Option<BTreeMap<String, copperweft_rules::Load>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) clearance: Option<Nm>,
@@ -683,6 +685,9 @@ impl App {
         if let Some(value) = &spec.require_quotes {
             self.rules.require_quotes.clone_from(value);
         }
+        if let Some(value) = &spec.pin_tables {
+            self.rules.pin_tables.clone_from(value);
+        }
         if let Some(loads) = &spec.loads {
             self.rules.loads.clone_from(loads);
         }
@@ -743,6 +748,7 @@ impl App {
             "require_power_loads":self.rules.require_power_loads,
             "stock_quotes":self.rules.stock_quotes,
             "require_quotes":self.rules.require_quotes,
+            "pin_tables":self.rules.pin_tables,
             "loads":self.rules.loads,
             "roles": self.roles_told(),
             "fab": self.fab_told(),
@@ -2095,6 +2101,7 @@ impl App {
             "signal_issues":self.signal_issues(),
             "power":self.power_report(),
             "bom_issues":self.bom_issues(),
+            "pin_issues":self.pin_issues(),
             "fab_blocked_by": self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Production),
             "preview_blocked_by":self.fab_blockers(&report,unrouted.len(),crate::board_tools::FabMode::Preview),
             // What the `fab_*` rules were measured against (`board rules` sets them)

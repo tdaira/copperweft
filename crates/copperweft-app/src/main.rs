@@ -61,6 +61,7 @@ mod layout;
 mod library;
 mod local_route;
 mod paint;
+mod pincheck;
 mod procurement;
 mod propose;
 mod route_progress;
@@ -351,6 +352,7 @@ struct Rules {
     require_power_loads: bool,
     stock_quotes: Vec<copperweft_rules::StockQuote>,
     require_quotes: bool,
+    pin_tables: Vec<copperweft_rules::PinTable>,
     loads: std::collections::BTreeMap<String, copperweft_rules::Load>,
     clearance: Nm,
     track_width: Nm,
@@ -385,6 +387,7 @@ impl Default for Rules {
             require_power_loads: Default::default(),
             stock_quotes: Default::default(),
             require_quotes: Default::default(),
+            pin_tables: Default::default(),
             loads: Default::default(),
             clearance: Nm::new(150_000),
             track_width: Nm::new(200_000),
@@ -553,6 +556,7 @@ impl Rules {
             require_power_loads: self.require_power_loads,
             stock_quotes: self.stock_quotes.clone(),
             require_quotes: self.require_quotes,
+            pin_tables: self.pin_tables.clone(),
             loads: self.loads.clone(),
             default_class: copperweft_rules::NetClass::new(copperweft_rules::DEFAULT_CLASS)
                 .with_clearance(self.clearance)
@@ -575,6 +579,7 @@ impl Rules {
             require_power_loads: stored.require_power_loads,
             stock_quotes: stored.stock_quotes.clone(),
             require_quotes: stored.require_quotes,
+            pin_tables: stored.pin_tables.clone(),
             loads: stored.loads.clone(),
             clearance: stored.default_class.clearance.unwrap_or(fallback.clearance),
             track_width: stored

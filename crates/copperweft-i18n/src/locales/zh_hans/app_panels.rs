@@ -735,6 +735,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
     ("Add stock quote", "添加库存"),
+    ("Datasheet pin checks", "数据手册引脚检查"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

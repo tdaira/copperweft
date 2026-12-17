@@ -581,3 +581,13 @@ These are user-provided snapshots. Verify dates, authenticity, stock, lot size a
 substitutions with the supplier before ordering. No live availability is inferred.
 
 In Layout, select a component and set its manufacturer or mark unpopulated copper-only features DNP, then apply. This explicitly omits BOM, placement and paste. Do not use DNP for purchased test points or antennas. In Rules expand BOM stock quotes to review affected references and edit supplier snapshots.
+
+### Datasheet comparison
+
+Supply `pin_tables` in board rules as an array of independently transcribed tables.
+Example element: `{"reference":"U1","mpn":"ABC","source":"datasheet rev B","page":"12","pins":[{"pad":"1","function":"VDD","connection":"net:VCC"},{"pad":"2","function":"NC","connection":"unconnected"}]}`.
+Use the exact symbol function and approved net for each pad. Use net:NC for a net
+literally named NC. Include every connectable pad and symbol pin of each listed
+part. Inspect board check pin_issues. Mismatches block production. Unlisted parts
+are outside the check. Verify the source, package, pin aliases and approved
+connections independently. The CAD does not read PDFs or infer electrical intent.
