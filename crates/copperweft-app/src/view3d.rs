@@ -209,10 +209,14 @@ impl App {
             shapes.near(near);
             self.view3d.model = Some((
                 stamp,
-                copperweft_solid::build_highlighted(
+                copperweft_solid::build_with_options(
                     &self.board,
                     Some(shapes),
                     &self.view3d.highlighted,
+                    &copperweft_fab::export::ExportOptions {
+                        jlc_assembly: self.rules.fab.jlc_density.map(|_| Default::default()),
+                        ..Default::default()
+                    },
                 ),
             ));
         }

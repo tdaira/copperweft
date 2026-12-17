@@ -97,30 +97,11 @@ pub fn copper_files(stackup: &Stackup) -> Vec<(CopperLayer, String)> {
 /// or read straight back in a test.
 pub type Package = BTreeMap<String, String>;
 
-/// Places one reference designator on top of a component.
-///
-/// **Without reference designators nobody knows which component goes where.**
-/// Even with all the copper in place, the board cannot be assembled.
-///
-/// `over` is the area the component's pads occupy (board coordinates). The text is centred directly above it.
-fn label(
-    sheet: &mut GerberLayer,
-    text: &str,
-    over: copperweft_geom::Aabb,
-    options: &ExportOptions,
-) {
-    if options.silk_height <= Nm::ZERO || over == copperweft_geom::Aabb::EMPTY || text.is_empty() {
-        return;
-    }
-    let width = crate::text::width(text, options.silk_height);
-    let origin = Point::new(
-        (over.min().x + over.max().x) / 2 - width / 2,
-        over.max().y + options.silk_height / 2,
-    );
-    for line in crate::text::strokes(text, origin, options.silk_height) {
+fn draw_label(sheet: &mut GerberLayer, text: &str, origin: Point, height: Nm, width: Nm) {
+    for line in crate::text::strokes(text, origin, height) {
         if line.len() >= 2 {
             sheet.push(Primitive::Draw {
-                aperture: Aperture::circle(options.silk_width),
+                aperture: Aperture::circle(width),
                 points: line,
                 polarity: Polarity::Dark,
             });
@@ -144,49 +125,162 @@ pub fn silkscreen(
     side: copperweft_model::Side,
     options: &ExportOptions,
 ) -> GerberLayer {
+    legend(board, side, options, &mut String::new())
+}
+
+fn legend(
+    board: &Board,
+    side: copperweft_model::Side,
+    options: &ExportOptions,
+    omitted: &mut String,
+) -> GerberLayer {
+    use copperweft_geom::Aabb;
     let mut sheet = GerberLayer::new(FileFunction::Legend {
         top: side == copperweft_model::Side::Top,
     });
-    if options.silk_height <= Nm::ZERO {
+    if options.silk_height <= Nm::ZERO || options.silk_width <= Nm::ZERO {
         return sheet;
     }
+    let jlc = options.jlc_assembly.is_some();
+    let height = if jlc {
+        options.silk_height.max(Nm::new(1_000_000))
+    } else {
+        options.silk_height
+    };
+    let width = if jlc {
+        options.silk_width.max(Nm::new(150_000))
+    } else {
+        options.silk_width
+    };
+    let mut obstacles = Vec::new();
+    let gap = Nm::new(150_000);
+    if jlc {
+        for (_, c) in board.components.iter() {
+            if let Some(fp) = board.footprints.get(c.footprint) {
+                for pad in &fp.pads {
+                    if pad.kind.drill().is_some()
+                        || (!pad.no_mask
+                            && (c.side == pad.side) == (side == copperweft_model::Side::Top))
+                    {
+                        let margin = pad
+                            .mask_expansion
+                            .unwrap_or(options.mask_expansion)
+                            .max(Nm::ZERO);
+                        obstacles.push(pad.bounds_in_board(c.transform()).inflated(margin + gap));
+                    }
+                }
+            }
+        }
+    }
+    let mut outlines = Vec::new();
     for (_, component) in board.components.iter() {
         if component.side != side {
             continue;
         }
-        let Some(footprint) = board.footprints.get(component.footprint) else {
+        let Some(fp) = board.footprints.get(component.footprint) else {
             continue;
         };
         let placement = component.transform();
-        // The component's outline (the footprint's silkscreen)
-        for contour in &footprint.silkscreen {
-            let mut points: Vec<Point> = contour.transformed(placement).points().to_vec();
+        for contour in &fp.silkscreen {
+            let mut points = contour.transformed(placement).points().to_vec();
             if points.first() != points.last()
                 && let Some(first) = points.first().copied()
             {
                 points.push(first);
             }
-            if points.len() >= 2 {
+            if points.len() < 2 {
+                continue;
+            }
+            if jlc {
+                outlines.push((component.reference.as_str(), points));
+            } else {
                 sheet.push(Primitive::Draw {
-                    aperture: Aperture::circle(options.silk_width),
+                    aperture: Aperture::circle(width),
                     points,
                     polarity: Polarity::Dark,
                 });
             }
         }
-        // The reference designator. Centred on top of the component.
-        let bounds = footprint
-            .pads
-            .iter()
-            .fold(copperweft_geom::Aabb::EMPTY, |all, pad| {
-                all.union(pad.bounds_in_board(placement))
-            });
-        if bounds == copperweft_geom::Aabb::EMPTY {
+        let over = fp.pads.iter().fold(Aabb::EMPTY, |all, pad| {
+            all.union(pad.bounds_in_board(placement))
+        });
+        let text = &component.reference;
+        if over == Aabb::EMPTY || text.is_empty() {
             continue;
         }
-        label(&mut sheet, &component.reference, bounds, options);
+        let span = crate::text::width(text, height);
+        let x = (over.min().x + over.max().x) / 2 - span / 2;
+        let y = (over.min().y + over.max().y) / 2 - height / 2;
+        let above = Point::new(x, over.max().y + height / 2);
+        if !jlc {
+            draw_label(&mut sheet, text, above, height, width);
+            continue;
+        }
+        let origins = [
+            above,
+            Point::new(x, over.min().y - height - height / 2),
+            Point::new(over.max().x + height / 2, y),
+            Point::new(over.min().x - span - height / 2, y),
+        ];
+        let mut placed = false;
+        for origin in origins {
+            let mut candidate = GerberLayer::new(sheet.function.clone());
+            draw_label(&mut candidate, text, origin, height, width);
+            let bounds = candidate.bounds();
+            if bounds != Aabb::EMPTY && fits(board, bounds, &obstacles) {
+                obstacles.push(bounds.inflated(gap));
+                sheet.primitives.extend(candidate.primitives);
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            omitted.push_str(&format!("{side:?} {text} reference\n"));
+        }
+    }
+    // Text takes priority. Never print fragments of a reference.
+    for (reference, points) in outlines {
+        let mut skipped = 0;
+        for pair in points.windows(2) {
+            let line = Primitive::Draw {
+                aperture: Aperture::circle(width),
+                points: pair.to_vec(),
+                polarity: Polarity::Dark,
+            };
+            if fits(board, line.bounds(), &obstacles) {
+                sheet.push(line);
+            } else {
+                skipped += 1;
+            }
+        }
+        if skipped > 0 {
+            omitted.push_str(&format!(
+                "{side:?} {reference} outline segments omitted: {skipped}\n"
+            ));
+        }
     }
     sheet
+}
+
+fn fits(board: &Board, ink: copperweft_geom::Aabb, obstacles: &[copperweft_geom::Aabb]) -> bool {
+    use copperweft_geom::{Containment, Contour};
+    if obstacles.iter().any(|o| o.intersects(ink)) {
+        return false;
+    }
+    let area = ink.inflated(Nm::new(200_000));
+    let rect = Contour::from_aabb(area);
+    !board.outline.is_empty()
+        && board.outline.iter().enumerate().all(|(i, c)| {
+            let expected = if i == 0 {
+                Containment::Inside
+            } else {
+                Containment::Outside
+            };
+            c.contains_point(area.min()) == expected
+                && !c
+                    .edges()
+                    .any(|e| area.contains(e.start) || rect.intersects_segment(e))
+        })
 }
 
 /// Assembles the full set. The copper files and the job file follow the board's own stackup.
@@ -355,8 +449,12 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     }
 
     // Silkscreen. **Without reference designators nobody knows which component goes where.**
-    let silk_top = silkscreen(board, copperweft_model::Side::Top, options);
-    let silk_bottom = silkscreen(board, copperweft_model::Side::Bottom, options);
+    let mut omitted = String::new();
+    let silk_top = legend(board, copperweft_model::Side::Top, options, &mut omitted);
+    let silk_bottom = legend(board, copperweft_model::Side::Bottom, options, &mut omitted);
+    if !omitted.is_empty() {
+        out.insert("JLCPCB-legend.txt".into(), omitted);
+    }
     for (name, sheet) in [
         ("silkscreen_top.gbr", &silk_top),
         ("silkscreen_bottom.gbr", &silk_bottom),
@@ -575,6 +673,34 @@ mod tests {
         ));
         board.stackup = Stackup::standard(4);
         board
+    }
+
+    #[test]
+    fn process_legend_respects_cutouts_and_reports_unplaceable_labels() {
+        let mut board = a_board();
+        let opts = ExportOptions {
+            jlc_assembly: Some(Default::default()),
+            ..Default::default()
+        };
+        let top = copperweft_model::Side::Top;
+        let first = silkscreen(&board, top, &opts);
+        assert!(first.bounds().min().y > Nm::ZERO);
+        assert_eq!(first.apertures(), vec![Aperture::circle(mmv("0.15"))]);
+        board.outline.push(Contour::from_aabb(Aabb::from_corners(
+            p("-0.1", "1.5"),
+            p("0.1", "1.6"),
+        )));
+        assert!(silkscreen(&board, top, &opts).bounds().max().y < Nm::ZERO);
+        board.outline = vec![Contour::from_aabb(Aabb::from_corners(
+            p("-1.6", "-1"),
+            p("1.6", "1"),
+        ))];
+        assert!(package(&board, &opts).unwrap()["JLCPCB-legend.txt"].contains("R1 reference"));
+        assert!(
+            !silkscreen(&board, top, &ExportOptions::default())
+                .primitives
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1092,9 +1218,13 @@ mod tests {
     /// run over the neighbouring component.
     #[test]
     fn a_reference_designator_becomes_strokes_above_the_part() {
-        let over = Aabb::from_corners(p("1", "2"), p("3", "2.5"));
-        let mut sheet = GerberLayer::new(FileFunction::Legend { top: true });
-        label(&mut sheet, "U12", over, &ExportOptions::default());
+        let board = a_board();
+        let over = Aabb::from_corners(p("-1.15", "-0.7"), p("1.45", "0.7"));
+        let sheet = silkscreen(
+            &board,
+            copperweft_model::Side::Top,
+            &ExportOptions::default(),
+        );
         assert!(!sheet.primitives.is_empty(), "no text was output");
 
         let drawn = sheet.bounds();
@@ -1117,13 +1247,7 @@ mod tests {
             silk_height: Nm::ZERO,
             ..ExportOptions::default()
         };
-        let mut sheet = GerberLayer::new(FileFunction::Legend { top: true });
-        label(
-            &mut sheet,
-            "R1",
-            Aabb::from_corners(p("0", "0"), p("1", "1")),
-            &options,
-        );
+        let sheet = silkscreen(&a_board(), copperweft_model::Side::Top, &options);
         assert!(sheet.primitives.is_empty());
     }
 }

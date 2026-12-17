@@ -100,10 +100,14 @@ pub fn build(board: &Board, shapes: Option<&mut Shapes>) -> Model {
     build_highlighted(board, shapes, &[])
 }
 /// As build, tinting selected component bodies for mechanical review.
-pub fn build_highlighted(
+pub fn build_highlighted(board: &Board, shapes: Option<&mut Shapes>, selected: &[String]) -> Model {
+    build_with_options(board, shapes, selected, &ExportOptions::default())
+}
+pub fn build_with_options(
     board: &Board,
     mut shapes: Option<&mut Shapes>,
     selected: &[String],
+    options: &ExportOptions,
 ) -> Model {
     if let Some(shapes) = shapes.as_deref_mut() {
         shapes.begin();
@@ -120,7 +124,7 @@ pub fn build_highlighted(
         thickness if thickness > 0.0 => thickness,
         _ => FALLBACK_THICKNESS,
     };
-    let options = ExportOptions::default();
+
     let metal = finish(board.stackup.finish);
     let holes = holes(board);
 
@@ -164,7 +168,7 @@ pub fn build_highlighted(
             copper_on(board, board.stackup.copper_for_side(side))
         };
         let copper = copperweft_geom::intersection(&copperweft_geom::union_all(&copper), &face);
-        let open = copperweft_geom::union_all(&openings(board, side, &options));
+        let open = copperweft_geom::union_all(&openings(board, side, options));
 
         let laminate = copperweft_geom::difference(&face, &copper);
         model.sheet(&copperweft_geom::difference(&laminate, &open), z, MASK);
@@ -182,7 +186,7 @@ pub fn build_highlighted(
 
         // **The legend is not printed into the openings**: a fab clips it
         // there, so a designator drawn across a pad shows as cut.
-        let legend = copperweft_geom::difference(&legend(board, side, &options), &open);
+        let legend = copperweft_geom::difference(&legend(board, side, options), &open);
         model.sheet(
             &copperweft_geom::intersection(&legend, &face),
             z + outward * LEGEND_LIFT,
