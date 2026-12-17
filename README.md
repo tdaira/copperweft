@@ -93,6 +93,29 @@ window is closed, and `COPPERWEFT_LANG=ja` forces one. The command-line tools
 always answer in English. The translations other than Japanese are machine-made
 and unreviewed — corrections are welcome (`crates/copperweft-i18n/src/locales/`).
 
+### Save recovery
+
+Copperweft stages edits inside the project before replacing files. If a file
+operation fails during replacement, it restores the files already changed.
+After a successful update, `.cwft-previous.json` holds the previous text of
+each changed file. A null value means the file was newly created. This covers
+one save, including saves by the AI. Exclude this private file from shared
+archives if you do not want to share earlier edits or logs.
+
+If preparation is interrupted, the next save automatically clears the abandoned
+staging directory after checking that its owner lock is free and installation
+has not started. A leftover `.cwft-saving.done-*` directory is no longer in use
+and may be removed once all writers have closed.
+
+File replacement is sequential. A forced shutdown or a second disk failure
+during rollback can leave `.cwft-saving/` behind and block further saves.
+Older staging directories without a recognised owner marker also require
+manual review. Close all writers and copy the entire folder before recovery.
+On a copy, use the staged `.cwft-saving/new/.cwft-previous.json` if present
+to restore the listed project files to their prior contents. Check paths
+before restoring. Move the staging folder out of the copy and verify that
+the project opens before continuing. Keep separate backups of your projects.
+
 ### Pages
 
 The schematic and the layout are two views of one netlist, so they cannot

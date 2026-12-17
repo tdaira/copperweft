@@ -331,6 +331,10 @@ pub struct Settings {
 
 // ── Writing ─────────────────────────────────
 
+/// Application history, outside the design digests.
+pub const WORKFLOW_FILE: &str = "workflow.json";
+/// Last writer and revision, outside the design digests.
+pub const REVISION_FILE: &str = "revision.json";
 const PROJECT: &str = "project.json";
 const NETLIST: &str = "netlist.json";
 const PLACEMENT: &str = "placement.json";
@@ -402,6 +406,27 @@ pub struct Project<'a> {
 /// Leaving it would bring the previous schematic back on reopening, after saving with every component removed.
 /// This does not go against "unknown files are not deleted" — this is our own file.
 pub fn write(dir: &Path, project: &Project<'_>) -> Result<(), ProjectError> {
+    save(dir, project, None)
+}
+
+mod transaction;
+
+/// Include the window's workflow and revision in the same save, outside
+/// the board digests so existing readers can still open the project.
+pub fn write_with_state(
+    dir: &Path,
+    project: &Project<'_>,
+    workflow: &impl Serialize,
+    revision: &impl Serialize,
+) -> Result<(), ProjectError> {
+    save(dir, project, Some((to_json(workflow)?, to_json(revision)?)))
+}
+
+fn save(
+    dir: &Path,
+    project: &Project<'_>,
+    state: Option<(String, String)>,
+) -> Result<(), ProjectError> {
     let Project {
         board,
         symbols,
@@ -527,23 +552,12 @@ pub fn write(dir: &Path, project: &Project<'_>) -> Result<(), ProjectError> {
             .collect(),
     };
 
-    std::fs::create_dir_all(dir).map_err(|source| ProjectError::Write {
-        path: dir.to_path_buf(),
-        source,
-    })?;
-    for (name, text) in &files {
-        write_file(dir, name, text)?;
+    files.push((PROJECT.into(), to_json(&project)?));
+    if let Some((workflow, revision)) = state {
+        files.push((WORKFLOW_FILE.into(), workflow));
+        files.push((REVISION_FILE.into(), revision));
     }
-    if schematic.is_empty() {
-        let path = dir.join(SCHEMATIC);
-        match std::fs::remove_file(&path) {
-            Ok(()) => {}
-            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {}
-            Err(source) => return Err(ProjectError::Write { path, source }),
-        }
-    }
-    write_file(dir, PROJECT, &to_json(&project)?)?;
-    Ok(())
+    transaction::commit(dir, files)
 }
 
 fn routing(tracks: Vec<(u64, Track)>, vias: Vec<(u64, Via)>) -> RoutingFile {
@@ -583,17 +597,6 @@ fn to_json<T: Serialize>(value: &T) -> Result<String, ProjectError> {
             path: PathBuf::from("(writing)"),
             source,
         })
-}
-
-fn write_file(dir: &Path, name: &str, text: &str) -> Result<(), ProjectError> {
-    let path = dir.join(name);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| ProjectError::Write {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-    }
-    std::fs::write(&path, text).map_err(|source| ProjectError::Write { path, source })
 }
 
 // ── Reading ─────────────────────────────────

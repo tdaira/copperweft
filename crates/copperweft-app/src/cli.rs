@@ -363,7 +363,11 @@ fn open(project: &Path) -> Result<App, Vec<String>> {
         return fail(format!("{} is not a Copperweft project", project.display()));
     }
     // **Hold the pen while reading too.** Do not read files someone else is in the middle of writing
-    let pen = crate::share::Pen::take(project, std::time::Duration::from_secs(10));
+    let pen = match crate::share::Pen::try_take(project, std::time::Duration::from_secs(10)) {
+        Ok(pen) => pen,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !project.exists() => None,
+        Err(e) => return fail(format!("Cannot lock {}: {e}", project.display())),
+    };
     if pen.is_none() && project.exists() {
         return fail(
             "someone else is in the middle of writing, and the turn to read has not come. Wait a little and try again",

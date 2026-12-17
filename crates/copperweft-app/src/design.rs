@@ -32,6 +32,7 @@ use copperweft_circuit::Drawing;
 use copperweft_geom::Point;
 use copperweft_i18n::{tr, tr_key};
 use copperweft_model::{Placed, Symbol};
+use copperweft_project::WORKFLOW_FILE;
 use copperweft_units::{Angle, Nm};
 use copperweft_view::{Camera, Screen, Viewport};
 use eframe::egui;
@@ -210,8 +211,6 @@ pub(crate) struct Workflow {
     pub(crate) log: Vec<LogEntry>,
 }
 
-const WORKFLOW_FILE: &str = "workflow.json";
-
 impl Workflow {
     /// The default if there is none (start from the schematic). **It also opens with the default when the file cannot be read**:
     /// even if the record of how the work proceeds is broken, the design itself must open.
@@ -220,11 +219,6 @@ impl Workflow {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()
-    }
-
-    pub(crate) fn save(&self, project: &Path) -> Result<(), String> {
-        let text = serde_json::to_string_pretty(self).map_err(|why| why.to_string())?;
-        std::fs::write(project.join(WORKFLOW_FILE), text + "\n").map_err(|why| why.to_string())
     }
 
     pub(crate) fn note(&mut self, who: &str, text: impl Into<String>) {
