@@ -35,6 +35,7 @@ use crate::job::{JobFile, write_job};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportOptions {
+    pub preview: bool,
     /// How far the solder mask opening extends beyond the pad.
     pub mask_expansion: Nm,
     pub arc_tolerance: Nm,
@@ -50,6 +51,7 @@ pub struct ExportOptions {
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
+            preview: false,
             mask_expansion: copperweft_model::Pad::DEFAULT_MASK_EXPANSION,
             arc_tolerance: Nm::new(1_000),
             silk_height: Nm::new(800_000),
@@ -440,6 +442,12 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
     if options.filled_capped_vias {
         out.insert("copperweft-via-process.txt".into(), "REQUIRED: Fill and copper-cap all vias, including via-in-pad. Confirm this process with the fabricator before production.\n".into());
     }
+    if options.preview {
+        out.insert(
+            crate::publish::PREVIEW.into(),
+            "INCOMPLETE DESIGN - FOR INSPECTION ONLY. DO NOT MANUFACTURE.\n".into(),
+        );
+    }
     Ok(out)
 }
 
@@ -712,6 +720,22 @@ mod tests {
             assert_eq!(std::fs::read(dir.join(name)).unwrap(), b"supplier");
         }
         assert!(dir.join("copper_bottom_l4.gbr").exists());
+    }
+
+    #[test]
+    fn preview_is_marked_and_cannot_replace_production() {
+        let dir = output_dir("production");
+        let options = ExportOptions {
+            preview: true,
+            ..Default::default()
+        };
+        write_package(&a_board(), &ExportOptions::default(), &dir).unwrap();
+        assert!(write_package(&a_board(), &options, &dir).is_err());
+        assert!(!dir.join(crate::publish::PREVIEW).exists());
+        let dir = output_dir("preview");
+        write_package(&a_board(), &options, &dir).unwrap();
+        assert!(dir.join(crate::publish::PREVIEW).exists());
+        write_package(&a_board(), &options, &dir).unwrap();
     }
 
     #[test]

@@ -328,7 +328,7 @@ The whole circuit is written in one file. To change it, edit the same file and a
 | `do P board check [--all]` | Checks unrouted nets, DRC and placement. Each violation has `at` (where it is), `layer` and `items` (what is involved: `track#N` / `via#N` as `board remove` takes them, `zone#N` as `board zones` lists them, pads as `U1.3`, keepouts by name). The lists stop at 40 errors and 20 warnings (`--all`: every one); `drc_errors_by_rule` counts them all. `fab_track_width` and `fab_clearance` are copper below the fab's own minimum, whatever the rules allow, and stop `fab`; `fab` holds the fabrication limits in force (`min_track_width`, `min_clearance` and the rest, as `board rules` sets them). `fab_blocked_by` says what stops `fab` (a missing outline as `outline`; empty: nothing) |
 | `do P board png <out.png> [--no-overlays] [--layer layer] [--around <x> <y> <view width>] [--tab tab] [--select ref]` | A picture of the board. `--no-overlays` hides airwires and check markers while retaining counts. |
 | `do P board png3d <out.png> [--turn <yaw> <pitch>] [--closer <times>]` | A picture of the board as the object that will be made: solder mask, bare pads, silkscreen, holes, and a body on each component. Angles in degrees: pitch 90 is the top, -90 the bottom (turned over top to bottom); without `--turn` it is seen from the front left. `--closer 2` is twice as close as the whole board. The reply has `triangles`, `parts` (`from_models`: drawn from the 3D model the footprint refers to; `guessed`: drawn as a body sized from the pads) and, when a reference could not be shown, `models_not_shown` with the reason |
-| `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout, board-edge (`edge_clearance`) or manufacturing violation in `fab_blocked_by` remains.** Production also requires zero opens, DRC errors and placement issues. With schematic data it checks ERC errors, skipped nets and missing symbols. Board-only projects cannot verify schematic ERC. Only for an explicitly requested intermediate inspection use `fab --preview <folder>` in a separate directory. Check `preview_blocked_by` first. Never use preview to bypass a failed production check for ordering. |
+| `do P fab <folder>` | Writes the fabrication files into the folder (made if it is not there): Gerber for each layer, drill files, the job file, pick-and-place and the BOM. The zones are refilled first. **Refused while the board has no outline, or a clearance, keepout, board-edge (`edge_clearance`) or manufacturing violation in `fab_blocked_by` remains.** Production also requires zero opens, DRC errors and placement issues. With schematic data it checks ERC errors, missing connected symbols and missing board pads. Board-only projects cannot verify schematic ERC. Only for an explicitly requested intermediate inspection use `fab --preview <folder>` in a separate directory. Check `preview_blocked_by` first. Never use preview to bypass a failed production check for ordering. |
 
 `board check` also reports as an error (`edge_clearance`) copper that is closer to the edge of the
 board than the fabrication limit (`fab.min_edge_clearance`). When you place tracks and vias by
@@ -519,3 +519,11 @@ write only the components to move in `board place`. After moving, run `board rou
 `board check` again. **Congestion that placement cannot resolve is resolved by going back to
 the circuit** (swapping pins and the like. See "Going back and forth between schematic and
 layout" above).
+
+
+Production checks honour the configured ERC severities. Every netlist pin
+needs a physical board pad. Mechanical parts without pins need no symbol.
+DNP components retain copper checks but do not count as assembly overlaps.
+Lock both parts only after verifying an intentional overlap, or lock an
+edge part for a deliberate overhang. Copper DRC remains in force. Preview
+folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production set.

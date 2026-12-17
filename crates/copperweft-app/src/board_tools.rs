@@ -249,7 +249,7 @@ impl App {
         }
         if mode == FabMode::Production {
             counts.insert("unrouted", opens);
-            let placement = self.placement_report();
+            let placement = self.placement_checks(true);
             for rule in [
                 "unplaced",
                 "outside_board",
@@ -258,6 +258,26 @@ impl App {
             ] {
                 counts.insert(rule, placement[rule].as_array().map_or(0, Vec::len));
             }
+            let pins = self.board.netlist.nets().flat_map(|net| &net.pins);
+            let mut missing = std::collections::BTreeSet::new();
+            for pin in pins {
+                let reference = &pin.pin.reference;
+                if !self
+                    .board
+                    .component_by_reference(reference)
+                    .and_then(|(_, c)| self.board.footprint_of(c))
+                    .is_some_and(|fp| {
+                        fp.pads
+                            .iter()
+                            .any(|p| p.name == pin.pin.pad && p.kind.is_connectable())
+                    })
+                {
+                    *counts.entry("missing_pad").or_default() += 1;
+                }
+                if self.symbol_of(reference).is_none() {
+                    missing.insert(reference);
+                }
+            }
             if !self.symbols.is_empty() || !self.schematic.is_empty() {
                 let erc = copperweft_circuit::check(
                     &self.board.netlist,
@@ -265,15 +285,7 @@ impl App {
                     &self.settings.erc,
                 );
                 counts.insert("erc", erc.errors().count());
-                counts.insert("erc_skipped", erc.skipped_nets);
-                counts.insert(
-                    "missing_symbol",
-                    self.board
-                        .components
-                        .values()
-                        .filter(|c| self.symbol_of(&c.reference).is_none())
-                        .count(),
-                );
+                counts.insert("missing_symbol", missing.len());
             }
         }
         counts.into_iter().filter(|(_, count)| *count > 0).collect()
@@ -711,6 +723,7 @@ impl App {
             &self.board,
             &copperweft_fab::export::ExportOptions {
                 filled_capped_vias: self.rules.fab.filled_capped_vias,
+                preview: mode == FabMode::Preview,
                 ..Default::default()
             },
             dir,
@@ -804,6 +817,19 @@ mod tests {
         assert!(count > 0);
         assert!(app.route_channels().is_err());
         assert_eq!(count, app.board.tracks.len());
+    }
+
+    #[test]
+    fn deleting_a_component_does_not_make_its_net_complete() {
+        let mut app = board();
+        app.board.components.retain(|_, c| c.reference != "C");
+        assert!(
+            app.board_check()["fab_blocked_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["rule"] == "missing_pad")
+        );
     }
 
     #[test]

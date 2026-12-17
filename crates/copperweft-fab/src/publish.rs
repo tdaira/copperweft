@@ -10,6 +10,7 @@ use std::{
 };
 
 const HEADER: &str = "Copperweft fabrication files v1";
+pub(crate) const PREVIEW: &str = "PREVIEW-DO-NOT-MANUFACTURE.txt";
 const RECORD: &str = ".copperweft-fab";
 const STAGE: &str = ".copperweft-export";
 
@@ -44,7 +45,10 @@ fn optional(name: &str) -> bool {
             .and_then(|s| s.split_once('_'))
             .is_some_and(|(a, b)| layer(a) && layer(b));
     }
-    matches!(name, "PnP_bottom.txt" | "copperweft-via-process.txt")
+    matches!(
+        name,
+        PREVIEW | "PnP_bottom.txt" | "copperweft-via-process.txt"
+    )
 }
 
 // Validate the complete record before using it to select directory entries.
@@ -93,7 +97,13 @@ fn previous(dir: &Path, files: &Package) -> io::Result<BTreeMap<String, u64>> {
         };
         if name == RECORD {
             let data = contents(&entry)?;
-            expected = Some(recorded(&data, files)?);
+            let entries = recorded(&data, files)?;
+            if entries.contains_key(PREVIEW) != files.contains_key(PREVIEW) {
+                return Err(io::Error::other(
+                    "keep production and preview in separate folders",
+                ));
+            }
+            expected = Some(entries);
             old.insert(name, fingerprint(&data));
         } else if files.contains_key(&name) || optional(&name) {
             candidates.push((name, entry));
