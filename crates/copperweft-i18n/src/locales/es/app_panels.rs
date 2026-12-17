@@ -816,6 +816,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Supplier", "Proveedor"),
     ("Available quantity", "Cantidad disponible"),
     ("Add stock quote", "Añadir existencias"),
+    (
+        "Datasheet pin checks",
+        "Comprobar pines con la ficha técnica",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -780,6 +780,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),
     ("Add stock quote", "재고 추가"),
+    ("Datasheet pin checks", "데이터시트 핀 확인"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

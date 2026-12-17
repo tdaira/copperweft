@@ -507,6 +507,8 @@ pub struct StoredRules {
     pub stock_quotes: Vec<StockQuote>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub require_quotes: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pin_tables: Vec<PinTable>,
     /// Per-net load and allowable temperature rise. Resolved against the live stack.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub loads: BTreeMap<String, Load>,
@@ -544,6 +546,7 @@ impl Default for StoredRules {
             require_power_loads: Default::default(),
             stock_quotes: Default::default(),
             require_quotes: Default::default(),
+            pin_tables: Default::default(),
             loads: BTreeMap::new(),
             default_class: NetClass::default_class(),
             roles: crate::RolePolicy::default(),
@@ -576,6 +579,24 @@ pub struct StockQuote {
     pub supplier: String,
     pub checked_on: String,
     pub available: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PinExpectation {
+    pub pad: String,
+    pub function: String,
+    pub connection: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PinTable {
+    pub reference: String,
+    pub mpn: String,
+    pub source: String,
+    pub page: String,
+    pub pins: Vec<PinExpectation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

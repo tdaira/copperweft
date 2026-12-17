@@ -275,6 +275,7 @@ impl App {
                     0
                 },
             );
+            counts.insert("datasheet", self.pin_issues().len());
             counts.insert("unrouted", opens);
             for via in self.board.vias.values() {
                 if let Some(issue) = self.rules.fab.via_process_issue(&self.board.stackup, via) {
