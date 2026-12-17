@@ -614,3 +614,5 @@ The Checks panel stores mechanical limits with each project. The mechanical comm
 If an exempt part is later removed or marked DNP, the project check keeps the space active, lists the inactive exemption in `inactive_exemptions`, and continues checking the remaining parts. Fix the part reference before saving changes to mechanical limits.
 
 For density-based fabrication limits see [JLCPCB presets](JLCPCB.md). Use `board jlcpcb conservative|standard|dense|hdi` only with approval to replace process settings. Check the result with `board check --all`.
+
+Custom dimensions retain the selected process and add a + to its display name. A custom fab name in `board rules` leaves the preset. Recheck process assumptions after changing the stack.

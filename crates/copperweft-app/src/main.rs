@@ -539,6 +539,7 @@ impl Rules {
     fn name_fab(&mut self) {
         if let Some(d) = self.fab.jlc_density {
             let base = d.profile();
+            self.fab.name.clone_from(&base.name);
             self.fab.name = if self.fab == base {
                 base.name
             } else {

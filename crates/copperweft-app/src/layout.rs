@@ -597,7 +597,7 @@ impl App {
             .apply_changes(&mut self.board, &set)
             .map_err(|why| LayerRefusal::Edit(why.to_string()))?;
         self.proposal = None;
-        self.rules.fab.clear_via_approval();
+        self.reset_stack_approval();
         self.fit_layers(Some(&before));
         self.refill_zones();
         Ok(json!({
@@ -738,7 +738,10 @@ impl App {
                 self.rules.fab.auto_via_spans.clone_from(spans);
             }
             match &fab.name {
-                Some(name) => self.rules.fab.name.clone_from(name),
+                Some(name) => {
+                    self.rules.fab.jlc_density = None;
+                    self.rules.fab.name.clone_from(name);
+                }
                 None => self.rules.name_fab(),
             }
         }

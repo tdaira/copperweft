@@ -4,6 +4,23 @@ use copperweft_rules::JlcDensity;
 use eframe::egui;
 pub(crate) struct Density(pub(crate) JlcDensity);
 impl App {
+    pub(crate) fn reset_stack_approval(&mut self) {
+        let fab = &mut self.rules.fab;
+        fab.clear_via_approval();
+        if let Some(d) = fab.jlc_density {
+            if d.supports(&self.board.stackup) {
+                let base = d.profile();
+                fab.microvia_aspect_milli = base.microvia_aspect_milli;
+                fab.partial_aspect_milli = base.partial_aspect_milli;
+            } else {
+                fab.jlc_density = None;
+                fab.name = crate::Rules::CUSTOM_FAB.into();
+                fab.auto_via_spans.clear();
+                fab.microvia_drill = None;
+            }
+            self.rules.name_fab();
+        }
+    }
     pub(crate) fn apply_density(&mut self, d: JlcDensity) -> Result<(), Vec<String>> {
         if !d.supports(&self.board.stackup) {
             return Err(vec![
