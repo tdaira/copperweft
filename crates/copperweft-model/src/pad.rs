@@ -221,6 +221,9 @@ pub struct Pad {
     /// No stencil opening, even on a populated component.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_paste: bool,
+    /// The project explicitly overrides library mask and stencil settings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub local_openings: bool,
 }
 
 fn is_zero_angle(a: &Angle) -> bool {
@@ -234,6 +237,7 @@ impl Pad {
     /// Whether the pads differ only in stencil or mask settings.
     pub fn same_copper(&self, other: &Self) -> bool {
         let mut pad = self.clone();
+        pad.local_openings = other.local_openings;
         pad.no_paste = other.no_paste;
         pad.no_mask = other.no_mask;
         pad.mask_expansion = other.mask_expansion;
@@ -257,6 +261,7 @@ impl Pad {
             paste_expansion: None,
             no_mask: false,
             no_paste: false,
+            local_openings: false,
         }
     }
 
@@ -272,6 +277,7 @@ impl Pad {
             paste_expansion: None,
             no_mask: false,
             no_paste: false,
+            local_openings: false,
         }
     }
 

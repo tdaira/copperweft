@@ -664,7 +664,7 @@ impl App {
             .board
             .footprints
             .iter()
-            .find(|(_, held)| held.name == footprint.name && held.pads == footprint.pads)
+            .find(|(_, held)| crate::sheet_edit::matches_library(held, &footprint))
             .map(|(id, _)| *id);
         let footprint_id = existing.unwrap_or_else(|| self.board.footprints.insert(footprint));
         let mut component = Component::new(reference.clone(), footprint_id, Point::ORIGIN)
@@ -1311,6 +1311,9 @@ pub(crate) fn footprints_differing_from_library(
             library.footprint(&copy.name).is_ok_and(|mut current| {
                 // Where a copy came from is the project's own note, not part of the shape
                 current.origin.clone_from(&copy.origin);
+                if matches_library(copy, &current) {
+                    current.pads.clone_from(&copy.pads);
+                }
                 current != **copy
             })
         })
@@ -1319,4 +1322,19 @@ pub(crate) fn footprints_differing_from_library(
     names.sort();
     names.dedup();
     names
+}
+
+pub(crate) fn matches_library(
+    held: &copperweft_model::Footprint,
+    library: &copperweft_model::Footprint,
+) -> bool {
+    held.name == library.name
+        && held.pads.len() == library.pads.len()
+        && held.pads.iter().zip(&library.pads).all(|(a, b)| {
+            if a.local_openings {
+                a.same_copper(b)
+            } else {
+                a == b
+            }
+        })
 }

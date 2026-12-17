@@ -835,6 +835,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Ungültige Zugabe oder leere Öffnung",
     ),
     ("Apply openings", "Öffnungen anwenden"),
+    (
+        "Apply or cancel before switching pads",
+        "Vor Padwechsel anwenden oder abbrechen",
+    ),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -781,6 +781,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "補正値が不正か開口が消えます",
     ),
     ("Apply openings", "開口を適用"),
+    (
+        "Apply or cancel before switching pads",
+        "パッドの切り替え前に適用またはキャンセルしてください",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

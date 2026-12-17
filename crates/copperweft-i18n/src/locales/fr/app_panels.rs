@@ -850,6 +850,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Marge invalide ou ouverture vide",
     ),
     ("Apply openings", "Appliquer les ouvertures"),
+    (
+        "Apply or cancel before switching pads",
+        "Appliquez ou annulez avant de changer de pastille",
+    ),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",

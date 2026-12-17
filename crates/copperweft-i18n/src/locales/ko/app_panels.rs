@@ -799,6 +799,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "잘못된 보정 또는 빈 개구",
     ),
     ("Apply openings", "개구 적용"),
+    (
+        "Apply or cancel before switching pads",
+        "패드 전환 전 적용하거나 취소하세요",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -39,8 +39,11 @@ impl Pads {
             return Ok(None);
         }
         let invalid = || tr!("Invalid margin or empty opening").to_owned();
+        if self.mm[i].contains(',') {
+            return Err(invalid());
+        }
         let m = Nm::parse(self.mm[i].trim(), Unit::Mm).map_err(|_| invalid())?;
-        if m.as_nm().unsigned_abs() > 100_000_000 {
+        if m.as_nm().unsigned_abs() > 1_000_000 {
             return Err(invalid());
         }
         if enabled
@@ -81,15 +84,23 @@ impl Pads {
         };
         let label =
             |i: usize, p: &Pad| format!("#{}   {}   ({}, {})", i + 1, p.name, p.at.x, p.at.y);
-        egui::ComboBox::from_id_salt("pad")
-            .selected_text(label(self.index, p))
-            .show_ui(ui, |ui| {
-                for (i, p) in fp.pads.iter().enumerate() {
-                    if ui.selectable_label(i == self.index, label(i, p)).clicked() {
-                        *self = Self::new(self.fp, i, p);
+        let initial = Self::new(self.fp, self.index, p);
+        let dirty =
+            self.mask != initial.mask || self.paste != initial.paste || self.mm != initial.mm;
+        ui.add_enabled_ui(!dirty, |ui| {
+            egui::ComboBox::from_id_salt("pad")
+                .selected_text(label(self.index, p))
+                .show_ui(ui, |ui| {
+                    for (i, p) in fp.pads.iter().enumerate() {
+                        if ui.selectable_label(i == self.index, label(i, p)).clicked() {
+                            *self = Self::new(self.fp, i, p);
+                        }
                     }
-                }
-            });
+                });
+        });
+        if dirty {
+            ui.label(tr!("Apply or cancel before switching pads"));
+        }
         let p = fp.pads[self.index].clone();
         let smd = p.kind.drill().is_none();
         ui.separator();
@@ -129,6 +140,7 @@ impl Pads {
                         } else {
                             p.paste_expansion
                         },
+                        local_openings: true,
                         no_mask: !self.mask,
                         no_paste: !self.paste,
                     })

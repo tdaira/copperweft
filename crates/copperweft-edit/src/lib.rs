@@ -181,6 +181,7 @@ pub enum Change {
         paste: Option<copperweft_units::Nm>,
         no_mask: bool,
         no_paste: bool,
+        local_openings: bool,
     },
     SetComponentInfo {
         id: ComponentId,
@@ -794,6 +795,7 @@ fn apply_one(board: &mut Board, change: &Change) -> Change {
             paste,
             no_mask,
             no_paste,
+            local_openings,
         } => {
             let pad = &mut board
                 .footprints
@@ -806,6 +808,7 @@ fn apply_one(board: &mut Board, change: &Change) -> Change {
                 mask: std::mem::replace(&mut pad.mask_expansion, *mask),
                 paste: std::mem::replace(&mut pad.paste_expansion, *paste),
                 no_mask: std::mem::replace(&mut pad.no_mask, *no_mask),
+                local_openings: std::mem::replace(&mut pad.local_openings, *local_openings),
                 no_paste: std::mem::replace(&mut pad.no_paste, *no_paste),
             }
         }

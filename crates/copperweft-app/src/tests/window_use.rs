@@ -880,7 +880,12 @@ fn ui_walk_02_pads() {
     w.settle(&mut app);
     capture(&w, "02-pads");
     let fp = app.selected_part().unwrap().footprint;
+    let original = app.board.footprints.get(fp).unwrap().clone();
     press(&mut w, &mut app, "Apply openings");
+    assert!(crate::sheet_edit::matches_library(
+        app.board.footprints.get(fp).unwrap(),
+        &original
+    ));
     assert!(app.board.footprints.get(fp).unwrap().pads[0].no_paste);
     assert_eq!(
         app.board.footprints.get(fp).unwrap().pads[0].mask_expansion,

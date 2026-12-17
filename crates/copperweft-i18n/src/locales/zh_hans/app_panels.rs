@@ -751,6 +751,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Invalid margin or empty opening", "补偿无效或开窗为空"),
     ("Apply openings", "应用开窗"),
+    (
+        "Apply or cancel before switching pads",
+        "切换焊盘前请应用或取消",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",
