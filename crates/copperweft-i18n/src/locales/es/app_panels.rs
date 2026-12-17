@@ -820,6 +820,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Datasheet pin checks",
         "Comprobar pines con la ficha técnica",
     ),
+    ("Production checks", "Verificación de fabricación"),
+    ("No production blockers", "Sin bloqueos de fabricación"),
+    ("Close report", "Cerrar informe"),
+    ("Locate", "Localizar"),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

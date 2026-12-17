@@ -763,6 +763,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Available quantity", "在庫数"),
     ("Add stock quote", "在庫情報を追加"),
     ("Datasheet pin checks", "データシートとのピン照合"),
+    ("Production checks", "製造前検査"),
+    ("No production blockers", "製造出力を妨げる問題はありません"),
+    ("Close report", "レポートを閉じる"),
+    ("Locate", "位置を表示"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

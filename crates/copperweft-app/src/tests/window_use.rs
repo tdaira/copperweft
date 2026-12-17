@@ -826,3 +826,29 @@ fn tabs_that_do_not_fit_go_behind_the_more_button() {
         vec![0, 1, 2, 3, 5]
     );
 }
+
+fn capture(window: &Window, name: &str) {
+    if std::env::var_os("COPPERWEFT_SHOTS").is_some() {
+        window.save(name);
+    }
+}
+#[test]
+fn ui_walk_01_preflight() {
+    let (mut w, mut app) = opened(1280., 800.);
+    let t = copperweft_model::Track::segment(
+        pt("1", "2"),
+        pt("2", "2"),
+        copperweft_units::Nm::new(1_000),
+        copperweft_model::CopperLayer::TOP,
+    );
+    app.board.add_track(t);
+    press(&mut w, &mut app, "Checks");
+    capture(&w, "01-checks");
+    press(&mut w, &mut app, "Production checks");
+    capture(&w, "01-report");
+    assert!(app.review_panel.is_some());
+    press(&mut w, &mut app, "Locate");
+    capture(&w, "01-focus");
+    assert!(app.review_panel.is_none());
+    assert_eq!(app.focus_mark, Some(app.camera.center()));
+}
