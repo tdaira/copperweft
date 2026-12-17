@@ -39,7 +39,7 @@ impl App {
             let pads = fp
                 .pads
                 .iter()
-                .filter(|p| p.kind.is_connectable())
+                .filter(|p| p.kind.is_connectable() && !p.name.trim().is_empty())
                 .map(|p| p.name.as_str())
                 .collect::<BTreeSet<_>>();
             let symbol = self.symbol_of(r);
@@ -52,10 +52,9 @@ impl App {
                 if !pads.contains(pad) {
                     problem(pad, "missing_pad");
                 }
-                if p.function.trim().is_empty()
-                    || symbol
-                        .and_then(|s| s.pin(pad))
-                        .is_none_or(|pin| pin.name != p.function)
+                if symbol
+                    .and_then(|s| s.pin(pad))
+                    .is_none_or(|pin| pin.name != p.function)
                 {
                     problem(pad, "function");
                 }
@@ -115,6 +114,10 @@ mod tests {
             },
             Default::default(),
         )]));
+        let pads = &mut b.footprints.get_mut(fp).unwrap().pads;
+        let mut mechanical = pads[0].clone();
+        mechanical.name.clear();
+        pads.push(mechanical);
         let mut c = Component::new("U1", fp, Default::default());
         c.sourcing = Some(Sourcing {
             mpn: Some("ABC".into()),
@@ -126,6 +129,16 @@ mod tests {
         sym.pins.push(SymbolPin::new("1", "NC", PinRole::Passive));
         app.symbols.push(sym);
         app.rules.pin_tables=serde_json::from_value(json!([{"reference":"U1","mpn":"ABC","source":"rev A","page":"2","pins":[{"pad":"1","function":"NC","connection":"unconnected"}]}])).unwrap();
+        assert!(app.pin_issues().is_empty());
+        app.rules.pin_tables[0].pins[0].function.clear();
+        assert_eq!(app.pin_issues()[0]["error"], "function");
+        app.symbols
+            .iter_mut()
+            .find(|s| s.name == "ABC")
+            .unwrap()
+            .pins[0]
+            .name
+            .clear();
         assert!(app.pin_issues().is_empty());
         let mut n = Net::new("GND");
         n.pins.push(NetPin::new(PinRef::new("U1", "1")));

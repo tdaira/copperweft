@@ -591,3 +591,5 @@ literally named NC. Include every connectable pad and symbol pin of each listed
 part. Inspect board check pin_issues. Mismatches block production. Unlisted parts
 are outside the check. Verify the source, package, pin aliases and approved
 connections independently. The CAD does not read PDFs or infer electrical intent.
+
+Unnamed mechanical lands have no pin number and need no table entry. Use an empty function only when the numbered symbol pin also has an empty name.
