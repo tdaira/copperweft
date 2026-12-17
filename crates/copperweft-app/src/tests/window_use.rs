@@ -1191,3 +1191,34 @@ fn ui_walk_09_limits() {
     assert!(w.find("Inactive exemption").is_some());
     capture(&w, "09-warning");
 }
+
+#[test]
+fn ui_walk_10_density() {
+    use copperweft_rules::JlcDensity;
+    let (mut w, mut app) = opened(1280., 850.);
+    let class = app.rules.track_width;
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    press(&mut w, &mut app, "Rules");
+    for (label, d) in [
+        ("High density", JlcDensity::Dense),
+        ("HDI", JlcDensity::Hdi),
+        ("Standard density", JlcDensity::Standard),
+        ("Conservative", JlcDensity::Conservative),
+    ] {
+        press(&mut w, &mut app, "JLCPCB limits");
+        press(&mut w, &mut app, label);
+        capture(&w, &format!("10-{}", d.key()));
+        press(&mut w, &mut app, "Apply limits");
+        assert_eq!(app.rules.fab, d.profile());
+        assert_eq!(app.rules.track_width, class);
+        assert!(app.rules.fab.approved_via_spans.is_empty());
+    }
+    app.set_layer_count_told(2);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "JLCPCB limits");
+    press(&mut w, &mut app, "HDI");
+    capture(&w, "10-disabled");
+    press(&mut w, &mut app, "Apply limits");
+    assert!(app.review_panel.is_some());
+    press(&mut w, &mut app, "Cancel");
+}

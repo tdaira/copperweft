@@ -49,6 +49,7 @@ mod circuit;
 mod cli;
 mod compact;
 mod dense;
+mod density;
 mod design;
 mod fetch;
 mod headless;
@@ -536,6 +537,15 @@ impl Rules {
     /// profile's name while they equal it, and no longer that name once a
     /// limit differs. A name someone gave to their own limits is kept.
     fn name_fab(&mut self) {
+        if let Some(d) = self.fab.jlc_density {
+            let base = d.profile();
+            self.fab.name = if self.fab == base {
+                base.name
+            } else {
+                format!("{} +", base.name)
+            };
+            return;
+        }
         let standard = copperweft_rules::FabProfile::default();
         let limits_of = |profile: &copperweft_rules::FabProfile| copperweft_rules::FabProfile {
             name: String::new(),

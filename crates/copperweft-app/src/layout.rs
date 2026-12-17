@@ -787,7 +787,7 @@ impl App {
     pub(crate) fn fab_told(&self) -> Value {
         let fab = &self.rules.fab;
         json!({
-            "name": fab.name,
+        "jlc_density":fab.jlc_density,            "name": fab.name,
             "min_track_width": fab.min_track_width.to_string(),
             "min_clearance": fab.min_clearance.to_string(),
             "min_drill": fab.min_drill.to_string(),

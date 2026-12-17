@@ -1019,24 +1019,36 @@ impl App {
 
     fn rules_tab(&mut self, ui: &mut egui::Ui) {
         let before = self.rules.clone();
-        if self.board.stackup.copper_count() >= 3 && ui.button(tr!("Via spans")).clicked() {
-            self.review_panel = Some(crate::review_panel::Panel::Spans(crate::via_form::Spans(
-                self.rules.fab.clone(),
-            )));
-        }
-        if ui.button(tr!("Matched signals")).clicked() {
-            self.review_panel = Some(crate::review_panel::Panel::Signals(Default::default()));
-        }
-        if ui.button(tr!("Power rails")).clicked() {
-            self.review_panel = Some(crate::review_panel::Panel::Power(crate::power_form::Power(
-                self.power_report(),
-            )));
-        }
-        if ui.button(tr!("Edit pin tables")).clicked() {
-            self.review_panel = Some(crate::review_panel::Panel::Tables(
-                crate::pin_form::Tables::new(self.rules.pin_tables.clone()),
-            ));
-        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr!("JLCPCB limits")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Density(
+                    crate::density::Density(
+                        self.rules
+                            .fab
+                            .jlc_density
+                            .unwrap_or(copperweft_rules::JlcDensity::Conservative),
+                    ),
+                ));
+            }
+            if self.board.stackup.copper_count() >= 3 && ui.button(tr!("Via spans")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Spans(
+                    crate::via_form::Spans(self.rules.fab.clone()),
+                ));
+            }
+            if ui.button(tr!("Matched signals")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Signals(Default::default()));
+            }
+            if ui.button(tr!("Power rails")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Power(
+                    crate::power_form::Power(self.power_report()),
+                ));
+            }
+            if ui.button(tr!("Edit pin tables")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Tables(
+                    crate::pin_form::Tables::new(self.rules.pin_tables.clone()),
+                ));
+            }
+        });
         theme::card(ui, tr!("Default dimensions (mm)"), |ui| {
             let mut rules = self.rules.clone();
             let mut text = self.rule_text.clone();

@@ -12,7 +12,7 @@ pub use expr::{
     CompareOp, EvalContext, Expr, ExprError, ItemContext, Predicate, Property, Subject, Value,
     parse as parse_condition,
 };
-pub use fab::FabProfile;
+pub use fab::{FabProfile, JlcDensity};
 pub use netclass::{DEFAULT_CLASS, NetClass, NetClassError, NetClasses, ResolvedNetClass};
 pub use policy::{AreaReservation, RolePolicy, RoleProfile, RoleScope, RoleSeparation};
 pub use ruleset::PinExpectation;

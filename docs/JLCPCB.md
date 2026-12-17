@@ -1,0 +1,12 @@
+# JLCPCB fabrication presets
+
+Use Rules → JLCPCB limits or `board jlcpcb conservative|standard|dense|hdi`. These engineering choices assume FR-4, routed edges, even layer counts and copper up to 35 µm. The preset sets manufacturing floors, leaves routing classes and copper alone and clears all automatic and approved partial spans. Check the actual stack and use Via spans to enable routing and separately record supplier approval. Save a copy before replacing custom limits.
+
+| Key | Layers | Line / space (mm) | Mechanical via drill (mm) | Ring (mm) | Drill spacing (mm) |
+|---|---|---|---|---|---|
+| conservative | 2–32 | 0.127 | 0.20 | 0.125 | 0.50 |
+| standard | 2–32 | 0.10 | 0.20 | 0.075 | 0.20 |
+| dense | 4–32 | 0.09 | 0.15 | 0.075 | 0.20 |
+| hdi | 4–24 | 0.0762 | 0.15 | 0.075 | 0.24 |
+
+Based on [JLCPCB capabilities](https://jlcpcb.com/capabilities/pcb-capabilities) and the [HDI FAQ](https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq). The conservative margins, preferred rings and uniform spacing for HDI are project choices. Dense and HDI assume filled and capped mechanical vias. Request that option when ordering. HDI suggests a 0.10 mm laser drill, 1:1 laser and 16:1 mechanical aspect limits. Check local pad and mask constraints, impedance, drill spans, material and actual process with CAM before release. A preset does not certify a board.

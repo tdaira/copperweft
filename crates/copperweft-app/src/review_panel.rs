@@ -14,6 +14,7 @@ pub(crate) enum Panel {
     Fit(crate::mechanical::Fit),
     Preview(crate::review_panel::Preview),
     Volumes(crate::mechanical::Volumes),
+    Density(crate::density::Density),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -106,6 +107,7 @@ impl App {
                 Panel::Fit(form) => form.show(self, ui),
                 Panel::Preview(form) => form.show(self, ui),
                 Panel::Volumes(form) => form.show(self, ui),
+                Panel::Density(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });

@@ -28,7 +28,7 @@ use crate::design::Page;
 /// and of `board` both say it.
 const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / compact / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
-     ties / lock / unlock / connect / route / unroute / population / mechanical / signal / impedance / fanout / via / track / remove / copper / \
+     jlcpcb / ties / lock / unlock / connect / route / unroute / population / mechanical / signal / impedance / fanout / via / track / remove / copper / \
      tidy / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
@@ -634,6 +634,14 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         ["stackup", path] => {
             let spec: crate::layout::StackSpec = read_json(path)?;
             app.set_stack_spec(spec)?
+        }
+        ["jlcpcb", key] => {
+            let d = copperweft_rules::JlcDensity::ALL
+                .into_iter()
+                .find(|d| d.key() == *key)
+                .ok_or_else(|| vec!["board jlcpcb conservative|standard|dense|hdi".to_owned()])?;
+            app.apply_density(d)?;
+            json!({"fab":app.rules.fab})
         }
         ["rules", path] => app.set_rules(&read_json(path)?)?,
         ["place", path] => {
