@@ -1002,9 +1002,12 @@ fn ui_walk_06_tables() {
     let (mut w, mut app) = opened(1280., 850.);
     press(&mut w, &mut app, "Rules");
     press(&mut w, &mut app, "Edit pin tables");
-    let json = r#"{"reference":"R1","mpn":"EXAMPLE","source":"example.pdf","page":"10","pins":[{"pad":"1","function":"A","connection":"net:VCC"}]}"#;
+    let json = r#"{"reference":"R1","mpn":"EXAMPLE","source":"example.pdf","page":"10","pins":[{"pad":"1","function":"","connection":"net: VCC "}]}"#;
     enter_field(&mut w, &mut app, "JSON · PinTable / [PinTable]", json);
     press(&mut w, &mut app, "Import JSON");
+    w.click(&mut app, egui::pos2(35., 35.));
+    w.settle(&mut app);
+    assert!(app.review_panel.is_some());
     press(&mut w, &mut app, "Add pin row");
     enter_field(&mut w, &mut app, "net:…", "unconnected");
     capture(&w, "06-import");
@@ -1016,6 +1019,7 @@ fn ui_walk_06_tables() {
     press(&mut w, &mut app, "Import JSON");
     enter_field(&mut w, &mut app, "example.pdf", "sheet.pdf");
     press(&mut w, &mut app, "Save tables");
+    assert_eq!(app.rules.pin_tables[0].pins[0].connection, "net:VCC");
     assert_eq!(app.rules.pin_tables[0].source, "sheet.pdf");
     assert!(!app.pin_issues().is_empty());
 }

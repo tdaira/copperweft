@@ -11,6 +11,22 @@ pub(crate) struct Tables {
     error: String,
 }
 
+fn normalize(rows: &mut [PinTable]) {
+    for t in rows {
+        for s in [&mut t.reference, &mut t.mpn, &mut t.source, &mut t.page] {
+            *s = s.trim().into();
+        }
+        for p in &mut t.pins {
+            p.pad = p.pad.trim().into();
+            p.function = p.function.trim().into();
+            let value = p.connection.trim();
+            p.connection = match value.strip_prefix("net:") {
+                Some(name) => format!("net:{}", name.trim()),
+                None => value.into(),
+            };
+        }
+    }
+}
 fn invalid(rows: &[PinTable]) -> Option<usize> {
     let mut refs = BTreeSet::new();
     rows.iter().position(|t| {
@@ -23,7 +39,6 @@ fn invalid(rows: &[PinTable]) -> Option<usize> {
             || t.pins.iter().any(|p| {
                 p.pad.trim().is_empty()
                     || !pads.insert(&p.pad)
-                    || p.function.trim().is_empty()
                     || !(p.connection == "unconnected"
                         || p.connection
                             .strip_prefix("net:")
@@ -47,13 +62,17 @@ impl Tables {
             error: String::new(),
         }
     }
+    pub(crate) fn dirty(&self, app: &App) -> bool {
+        !self.input.is_empty() || self.rows != app.rules.pin_tables
+    }
     fn import(&mut self) -> Result<(), String> {
         let input = self.input.trim();
-        let rows: Vec<PinTable> = if input.starts_with('[') {
+        let mut rows: Vec<PinTable> = if input.starts_with('[') {
             serde_json::from_str(input).map_err(|e| e.to_string())?
         } else {
             vec![serde_json::from_str(input).map_err(|e| e.to_string())?]
         };
+        normalize(&mut rows);
         if rows.is_empty()
             || invalid(&rows).is_some()
             || rows
@@ -70,12 +89,18 @@ impl Tables {
     pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
         ui.heading(tr!("Datasheet pin checks"));
         ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::multiline(&mut self.input)
-                    .hint_text("JSON · PinTable / [PinTable]")
-                    .desired_rows(2)
-                    .desired_width(360.),
-            );
+            egui::ScrollArea::vertical()
+                .id_salt("pin-import")
+                .max_height(82.)
+                .max_width(385.)
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.input)
+                            .hint_text("JSON · PinTable / [PinTable]")
+                            .desired_rows(2)
+                            .desired_width(360.),
+                    );
+                });
             if ui.button(tr!("Import JSON")).clicked() {
                 self.error = self.import().err().unwrap_or_default();
             }
@@ -157,6 +182,7 @@ impl Tables {
                 )
                 .clicked()
             {
+                normalize(&mut self.rows);
                 if let Some(i) = invalid(&self.rows) {
                     self.current = i;
                     self.error = tr!("Missing field, duplicate or invalid connection").into();

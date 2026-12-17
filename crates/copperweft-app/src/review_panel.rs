@@ -103,7 +103,10 @@ impl App {
                 Panel::Report(report) => report.show(self, ui),
             }
         });
-        if !response.should_close() {
+        if !response.should_close()
+            || (!response.response.should_close()
+                && matches!(&panel,Panel::Tables(t) if t.dirty(self)))
+        {
             self.review_panel = Some(panel);
         }
     }
