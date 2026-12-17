@@ -1230,3 +1230,25 @@ fn ui_walk_10_density() {
     assert!(app.review_panel.is_some());
     press(&mut w, &mut app, "Cancel");
 }
+
+#[test]
+fn ui_walk_11_process() {
+    let (mut w, mut app) = opened(1280., 850.);
+    app.apply_density(copperweft_rules::JlcDensity::Hdi)
+        .unwrap();
+    let mut via = copperweft_model::Via::through(
+        pt("0", "1"),
+        copperweft_units::Nm::new(300000),
+        copperweft_units::Nm::new(100000),
+        &app.board.stackup,
+    );
+    via.to = copperweft_model::CopperLayer(1);
+    app.board.vias.insert(via);
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Via spans");
+    capture(&w, "11-dielectric");
+    assert!(w.find("laser_dielectric").is_some());
+    press(&mut w, &mut app, "Locate");
+    assert!(app.focus_mark.is_some());
+}

@@ -114,6 +114,40 @@ impl FabProfile {
         {
             return Some("invalid_via_span");
         }
+        if let Some(d) = self.jlc_density {
+            let full = lo == 0 && hi + 1 == stack.copper.len();
+            let outside = lo == 0 || hi + 1 == stack.copper.len();
+            let drill = via.drill.as_nm();
+            if !full && d != JlcDensity::Hdi {
+                return Some("hdi_required");
+            }
+            if !full && outside {
+                if hi != lo + 1 {
+                    return Some("confirm_skip_via_build");
+                }
+                let Some(gap) = stack.dielectrics.get(lo) else {
+                    return Some("invalid_stackup");
+                };
+                if !(75000..=125000).contains(&drill) || via.diameter - via.drill < Nm::new(150000)
+                {
+                    return Some("laser_drill_or_land");
+                }
+                if !(50000..=127000).contains(&gap.thickness.as_nm()) || gap.thickness >= via.drill
+                {
+                    return Some("laser_dielectric");
+                }
+            } else {
+                if drill < 150000 || ((!full || self.filled_capped_vias) && drill > 550000) {
+                    return Some("mechanical_drill");
+                }
+                if d == JlcDensity::Hdi
+                    && full
+                    && i128::from(stack.total_thickness().as_nm()) > 16 * i128::from(drill)
+                {
+                    return Some("through_via_aspect");
+                }
+            }
+        }
         if lo == 0 && hi + 1 == stack.copper.len() {
             return None;
         }
@@ -134,6 +168,13 @@ impl FabProfile {
                 return Some("invalid_stackup");
             }
             depth += i128::from(t.as_nm());
+        }
+        if self.jlc_density == Some(JlcDensity::Hdi)
+            && lo > 0
+            && hi + 1 < stack.copper.len()
+            && (depth < 300000 || depth > 16 * i128::from(via.drill.as_nm()))
+        {
+            return Some("buried_via_depth");
         }
         let micro = self
             .process_microvia_drill(pair, stack.copper_count())
