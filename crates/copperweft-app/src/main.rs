@@ -1998,7 +1998,10 @@ impl App {
     /// Writes the fabrication files into `dir` the way the `fab` command does
     /// ([`Self::write_fab_files`]), and says what happened in the bottom bar.
     pub(crate) fn export_to(&mut self, dir: &Path) {
-        self.status = match self.write_fab_files(dir, board_tools::FabMode::Production) {
+        self.status = self.export_status(dir, board_tools::FabMode::Production).1;
+    }
+    fn export_status(&mut self, dir: &Path, mode: board_tools::FabMode) -> (bool, String) {
+        match self.write_fab_files(dir, mode) {
             Ok(report) => {
                 let mut status = tr!(
                     "Wrote {count} files to {dir}",
@@ -2009,10 +2012,10 @@ impl App {
                     status.push(' ');
                     status.push_str(&warning);
                 }
-                status
+                (true, status)
             }
-            Err(refusal) => fab_refusal_told(&refusal),
-        };
+            Err(refusal) => (false, fab_refusal_told(&refusal)),
+        }
     }
 
     /// Changes the number of copper layers from the window, and says what happened

@@ -839,6 +839,13 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "強調を解除"),
     ("Enclosures checked", "検査した筐体数"),
     ("Keepouts checked", "検査した挿抜空間数"),
+    ("Fabrication preview", "製造ファイルのプレビュー"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "確認専用です。製造には使えません。別のフォルダーを指定してください。",
+    ),
+    ("Write preview", "プレビューを書き出す"),
+    ("Absolute folder path", "フォルダーの絶対パス"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

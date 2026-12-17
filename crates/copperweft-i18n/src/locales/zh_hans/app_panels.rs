@@ -806,6 +806,13 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "清除高亮"),
     ("Enclosures checked", "已检查外壳数"),
     ("Keepouts checked", "已检查禁布空间数"),
+    ("Fabrication preview", "制造预览"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "仅供预览，禁止生产。请使用单独的文件夹。",
+    ),
+    ("Write preview", "写入预览"),
+    ("Absolute folder path", "文件夹绝对路径"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

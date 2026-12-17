@@ -12,6 +12,7 @@ pub(crate) enum Panel {
     Power(crate::power_form::Power),
     Tables(crate::pin_form::Tables),
     Fit(crate::mechanical::Fit),
+    Preview(crate::review_panel::Preview),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -102,6 +103,7 @@ impl App {
                 Panel::Power(form) => form.show(self, ui),
                 Panel::Tables(form) => form.show(self, ui),
                 Panel::Fit(form) => form.show(self, ui),
+                Panel::Preview(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });
@@ -308,5 +310,69 @@ impl App {
             );
         }
         rows
+    }
+}
+
+pub(crate) struct Preview {
+    path: String,
+    result: Option<(bool, String)>,
+}
+impl Preview {
+    pub(crate) fn new(app: &App) -> Self {
+        let path = app
+            .path
+            .as_ref()
+            .and_then(|p| {
+                p.file_stem()
+                    .and_then(|n| n.to_str())
+                    .map(|n| p.with_file_name(format!("{n}-preview")))
+            })
+            .and_then(|p| std::path::absolute(p).ok())
+            .and_then(|p| p.into_os_string().into_string().ok())
+            .unwrap_or_default();
+        Self { path, result: None }
+    }
+    fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Fabrication preview"));
+        ui.colored_label(
+            theme::WARN,
+            tr!("Preview only. Do not manufacture. Use a separate folder."),
+        );
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut self.path)
+                    .desired_width(f32::INFINITY)
+                    .hint_text(tr!("Absolute folder path")),
+            )
+            .changed()
+        {
+            self.result = None;
+        }
+        let dir = std::path::Path::new(&self.path);
+        let production = std::iter::once(app.fab_dir())
+            .chain(app.fab_chosen.clone())
+            .filter_map(|p| std::path::absolute(p).ok())
+            .any(|p| dir.starts_with(&p) || p.starts_with(dir));
+        let allowed = dir.is_absolute()
+            && dir.file_name().is_some()
+            && !production
+            && !dir
+                .components()
+                .any(|c| c == std::path::Component::ParentDir);
+        if !allowed {
+            ui.label(tr!("Absolute folder path"));
+        }
+        if ui
+            .add_enabled(allowed, egui::Button::new(tr!("Write preview")))
+            .clicked()
+        {
+            self.result = Some(app.export_status(dir, crate::board_tools::FabMode::Preview));
+        }
+        if let Some((ok, s)) = &self.result {
+            ui.colored_label(if *ok { theme::OK } else { theme::DANGER }, s);
+        }
+        if ui.button(tr!("Close report")).clicked() {
+            ui.close_kind(egui::UiKind::Modal);
+        }
     }
 }

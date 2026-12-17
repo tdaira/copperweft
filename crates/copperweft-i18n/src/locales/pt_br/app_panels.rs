@@ -896,6 +896,13 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Clear highlight", "Limpar destaque"),
     ("Enclosures checked", "Gabinetes verificados"),
     ("Keepouts checked", "Reservas verificadas"),
+    ("Fabrication preview", "Prévia de fabricação"),
+    (
+        "Preview only. Do not manufacture. Use a separate folder.",
+        "Prévia apenas. Não fabricar. Use outra pasta.",
+    ),
+    ("Write preview", "Gravar prévia"),
+    ("Absolute folder path", "Caminho absoluto da pasta"),
     ("Via drill to mask opening", "Furo até abertura da máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

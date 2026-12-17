@@ -72,6 +72,9 @@ fn every_tab_opens_in_a_small_window() {
         ("Selection", "Nothing selected"),
     ] {
         press(&mut window, &mut app, tab);
+        if tab == "Checks" {
+            capture(&window, "08-small");
+        }
         assert!(
             window.find(shows).is_some(),
             "opening \"{tab}\" does not show \"{shows}\""
@@ -1051,4 +1054,32 @@ fn ui_walk_07_fit() {
     capture(&w, "07-highlight");
     press(&mut w, &mut app, "Clear highlight");
     assert!(app.view3d.highlighted.is_empty());
+}
+
+#[test]
+fn ui_walk_08_preview() {
+    let (mut w, mut app) = opened(1280., 850.);
+    let root = std::env::temp_dir().join(format!(
+        "cw-preview-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let dir = root.join("preview");
+    press(&mut w, &mut app, "Checks");
+    press(&mut w, &mut app, "Fabrication preview");
+    enter_field(
+        &mut w,
+        &mut app,
+        "Absolute folder path",
+        dir.to_str().unwrap(),
+    );
+    press(&mut w, &mut app, "Write preview");
+    capture(&w, "08-preview");
+    assert!(dir.join("PREVIEW-DO-NOT-MANUFACTURE.txt").is_file());
+    press(&mut w, &mut app, "Close report");
+    std::fs::remove_dir_all(root).unwrap();
 }
