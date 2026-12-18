@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-autoroute",
  "copperweft-circuit",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-autoroute"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-model",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-circuit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -383,7 +383,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-drc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-edit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-fab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-model",
@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-geom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clipper2-rust",
  "copperweft-units",
@@ -425,11 +425,11 @@ dependencies = [
 
 [[package]]
 name = "copperweft-i18n"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "copperweft-io-kicad"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-library"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-i18n",
@@ -466,7 +466,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-place"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-model",
@@ -476,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-project"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-circuit",
  "copperweft-geom",
@@ -491,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-circuit",
  "copperweft-edit",
@@ -503,7 +503,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-rules"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-i18n",
  "copperweft-model",
@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-solid"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-fab",
  "copperweft-geom",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-units"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-units",
  "serde",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-view"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-drc",
  "copperweft-edit",
@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "copperweft-zone"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "copperweft-geom",
  "copperweft-model",
@@ -3462,7 +3462,7 @@ checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "yoke"

@@ -9,12 +9,12 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-units = { path = "../copperweft-units", version = "0.1.0" }
-copperweft-geom = { path = "../copperweft-geom", version = "0.1.0" }
-copperweft-model = { path = "../copperweft-model", version = "0.1.0" }
+copperweft-units = { path = "../copperweft-units", version = "0.2.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.2.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.2.0" }
 # The silkscreen and the mask openings are taken from the code that writes the
 # fabrication files, so the preview shows what will be made.
-copperweft-fab = { path = "../copperweft-fab", version = "0.1.0" }
+copperweft-fab = { path = "../copperweft-fab", version = "0.2.0" }
 
 [lints]
 workspace = true
