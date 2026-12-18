@@ -9,15 +9,15 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-i18n = { version = "0.1.0", path = "../copperweft-i18n" }
-copperweft-units = { path = "../copperweft-units", version = "0.1.0" }
-copperweft-geom = { path = "../copperweft-geom", version = "0.1.0" }
-copperweft-model = { path = "../copperweft-model", version = "0.1.0" }
-copperweft-edit = { path = "../copperweft-edit", version = "0.1.0" }
+copperweft-i18n = { version = "0.2.0", path = "../copperweft-i18n" }
+copperweft-units = { path = "../copperweft-units", version = "0.2.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.2.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.2.0" }
+copperweft-edit = { path = "../copperweft-edit", version = "0.2.0" }
 
 [dev-dependencies]
-copperweft-drc = { path = "../copperweft-drc", version = "0.1.0" }
-copperweft-rules = { path = "../copperweft-rules", version = "0.1.0" }
+copperweft-drc = { path = "../copperweft-drc", version = "0.2.0" }
+copperweft-rules = { path = "../copperweft-rules", version = "0.2.0" }
 
 [lints]
 workspace = true
