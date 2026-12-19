@@ -902,6 +902,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "중복 부품 또는 잘못된 LCSC 코드",
     ),
+    ("Copy folder path", "폴더 경로 복사"),
+    ("DRC warnings {count}", "DRC 경고 {count}개"),
     ("Silkscreen omissions", "실크 인쇄 생략 항목"),
     ("Manufacturing", "제조 조건"),
     ("Custom process", "사용자 공정"),

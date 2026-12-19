@@ -851,6 +851,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "零件重复或 LCSC 编号无效",
     ),
+    ("Copy folder path", "复制文件夹路径"),
+    ("DRC warnings {count}", "DRC 警告 {count}"),
     ("Silkscreen omissions", "丝印省略项"),
     ("Manufacturing", "制造条件"),
     ("Custom process", "自定义工艺"),

@@ -12,6 +12,7 @@ pub(crate) enum Panel {
     Power(crate::power_form::Power),
     Tables(crate::pin_form::Tables),
     Fit(crate::mechanical::Fit),
+    Receipt(Receipt),
     Preview(crate::review_panel::Preview),
     Volumes(crate::mechanical::Volumes),
     Density(Box<crate::density::Density>),
@@ -149,6 +150,7 @@ impl App {
                 Panel::Power(form) => form.show(self, ui),
                 Panel::Tables(form) => form.show(self, ui),
                 Panel::Fit(form) => form.show(self, ui),
+                Panel::Receipt(receipt) => receipt.show(ui),
                 Panel::Preview(form) => form.show(self, ui),
                 Panel::Volumes(form) => form.show(self, ui),
                 Panel::Density(form) => form.show(self, ui),
@@ -479,4 +481,62 @@ fn preview_target(app: &App, dir: &std::path::Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+pub(crate) struct Receipt {
+    pub folder: String,
+    pub report: copperweft_fab::export::ExportReport,
+    pub warnings: usize,
+}
+impl Receipt {
+    fn show(&self, ui: &mut egui::Ui) {
+        ui.heading(tr!("Fabrication files"));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr!("Copy folder path")).clicked() {
+                ui.ctx().copy_text(self.folder.clone());
+            }
+            ui.colored_label(
+                if self.warnings > 0 {
+                    theme::WARN
+                } else {
+                    theme::OK
+                },
+                tr!("DRC warnings {count}", count = self.warnings),
+            );
+        });
+        egui::ScrollArea::vertical()
+            .max_height((ui.ctx().content_rect().height() - 210.).max(100.))
+            .show(ui, |ui| {
+                ui.add(
+                    egui::Label::new(tr!(
+                        "Wrote {count} files to {dir}",
+                        dir = self.folder,
+                        count = self.report.files.len()
+                    ))
+                    .wrap()
+                    .selectable(true),
+                );
+                if let Some(s) = &self.report.cleanup_warning {
+                    ui.colored_label(theme::WARN, s);
+                }
+                let omitted = &self.report.legend_omissions;
+                if !omitted.is_empty() {
+                    ui.separator();
+                    ui.colored_label(
+                        theme::WARN,
+                        format!(
+                            "{} ({}) · JLCPCB-legend.txt",
+                            tr!("Silkscreen omissions"),
+                            omitted.len()
+                        ),
+                    );
+                    for line in omitted {
+                        ui.add(egui::Label::new(line).wrap().selectable(true));
+                    }
+                }
+            });
+        if ui.button(tr!("Close report")).clicked() {
+            ui.close();
+        }
+    }
 }

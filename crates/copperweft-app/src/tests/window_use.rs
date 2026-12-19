@@ -1112,6 +1112,26 @@ fn ui_walk_07_fit() {
 }
 
 #[test]
+fn ui_walk_19_receipt() {
+    let project = super::example::scratch("receipt");
+    super::example::tool(&project, &["board", "outline", "30", "30"]);
+    let mut app = App::open(Some(project.clone()), false);
+    let dir = project.with_file_name("fabrication-".repeat(12));
+    app.fab_chosen = Some(dir.clone());
+    app.drc.on = false;
+    let mut w = Window::new(960., 600.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Fabrication files");
+    assert!(dir.is_dir(), "{}", app.status);
+    assert!(w.find("DRC warnings 0").is_some());
+    press(&mut w, &mut app, "Copy folder path");
+    capture(&w, "19-receipt");
+    press(&mut w, &mut app, "Close report");
+    assert!(app.review_panel.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn ui_walk_08_preview() {
     let (mut w, mut app) = opened(1280., 850.);
     let root = std::env::temp_dir().join(format!(
