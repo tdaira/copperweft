@@ -982,7 +982,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Inclure les règles de fabrication dans les requêtes IA",
     ),
     (
-        "Larger role dimensions are preserved.",
+        "Larger manual role overrides are preserved.",
         "Les dimensions supérieures par rôle sont conservées.",
     ),
     (

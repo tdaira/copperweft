@@ -44,7 +44,7 @@ checks and output. Verify the values against the intended manufacturer.
 ## Automation
 
 All three options start off. Setting routing defaults copies the four displayed
-dimensions once on Apply. Larger role overrides remain, including the ring
+dimensions once on Apply. Fine-pitch clearance caps follow the new default. Larger manual role overrides remain, including the ring
 needed around larger drills. Check current and impedance before using minima.
 Existing copper and manually specified exception rules remain unchanged.
 

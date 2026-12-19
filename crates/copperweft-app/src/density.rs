@@ -162,7 +162,7 @@ impl Density {
                 ui.end_row();
             }
         });
-        theme::hint(ui, tr!("Larger role dimensions are preserved."));
+        theme::hint(ui, tr!("Larger manual role overrides are preserved."));
         ui.separator();
         ui.checkbox(
             &mut self.place,
@@ -301,7 +301,8 @@ impl crate::Rules {
             ]);
         }
         self.track_width = f.min_track_width;
-        self.clearance = f.min_clearance;
+        self.set_clearance(f.min_clearance);
+        let f = &self.fab;
         self.via_drill = f.min_drill;
         self.via_diameter = self.via_drill + f.min_annular_ring * 2;
         for p in &mut self.roles.profiles {
@@ -358,5 +359,35 @@ fn applying_new_stack_drops_old_process_approvals() {
     assert_eq!(
         app.rules.fab.partial_aspect_milli,
         JlcDensity::Hdi.profile().partial_aspect_milli
+    );
+}
+
+#[test]
+fn routing_follows_fine_pitch_caps_but_keeps_manual_margins() {
+    let mut rules = crate::Rules::default();
+    rules.set_clearance(Nm::new(150_000));
+    rules.set_fine_pitch(true);
+    rules.fab = JlcDensity::Dense.profile();
+    let target = rules.fab.min_clearance;
+    let old = rules.roles.clone();
+    let expected = crate::layout::fine_pitch_policy(target);
+    let idx = old
+        .profiles
+        .iter()
+        .position(|p| {
+            p.clearance == Some(rules.clearance)
+                && expected.profile(p.role).unwrap().clearance == Some(target)
+        })
+        .unwrap();
+    let mut custom = rules.clone();
+    custom.roles.profiles[idx].clearance = Some(Nm::new(300_000));
+    rules.route_to_fab().unwrap();
+    custom.route_to_fab().unwrap();
+    assert_eq!(rules.roles.profiles[idx].clearance, Some(target));
+    assert_eq!(custom.roles.profiles[idx].clearance, Some(Nm::new(300_000)));
+    rules.set_clearance(Nm::new(150_000));
+    assert_eq!(
+        rules.roles.profiles[idx].clearance,
+        old.profiles[idx].clearance
     );
 }

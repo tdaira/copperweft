@@ -871,7 +871,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "在 AI 请求中包含制造条件",
     ),
     (
-        "Larger role dimensions are preserved.",
+        "Larger manual role overrides are preserved.",
         "保留按角色设置的较大尺寸。",
     ),
     (

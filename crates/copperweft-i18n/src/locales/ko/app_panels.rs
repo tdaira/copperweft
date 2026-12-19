@@ -919,7 +919,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "AI 요청에 제조 규칙 포함",
     ),
     (
-        "Larger role dimensions are preserved.",
+        "Larger manual role overrides are preserved.",
         "역할별 큰 치수를 유지합니다.",
     ),
     (

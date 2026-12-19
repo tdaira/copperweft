@@ -916,8 +916,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "AIへの指示に製造条件を含める",
     ),
     (
-        "Larger role dimensions are preserved.",
-        "役割ごとの大きな寸法は維持します。",
+        "Larger manual role overrides are preserved.",
+        "役割ごとに手動で広げた寸法は維持します。",
     ),
     (
         "Routing requires positive minima for width, clearance, drill and ring.",

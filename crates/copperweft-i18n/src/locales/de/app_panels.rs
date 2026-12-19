@@ -964,7 +964,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Fertigungsvorgaben an KI senden",
     ),
     (
-        "Larger role dimensions are preserved.",
+        "Larger manual role overrides are preserved.",
         "Größere Rollenmaße bleiben erhalten.",
     ),
     (
