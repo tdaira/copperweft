@@ -718,8 +718,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Preview matched pair", "预览等长差分对"),
     ("Via drill to track", "过孔孔边到走线"),
     ("Microvia drill", "微孔孔径"),
-    ("Microvia depth/drill ×1000", "微孔深度/孔径 ×1000"),
-    ("Other depth/drill ×1000", "其他深度/孔径 ×1000"),
+    ("Microvia depth/drill", "微孔深度/孔径"),
+    ("Other depth/drill", "其他深度/孔径"),
     (
         "Require current budgets for power nets",
         "要求指定电源网络的电流",

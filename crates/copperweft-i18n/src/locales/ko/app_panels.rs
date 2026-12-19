@@ -763,8 +763,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Preview matched pair", "등장 차동 쌍 미리 보기"),
     ("Via drill to track", "비아 홀과 배선"),
     ("Microvia drill", "마이크로비아 홀 지름"),
-    ("Microvia depth/drill ×1000", "마이크로비아 깊이/직경 ×1000"),
-    ("Other depth/drill ×1000", "기타 깊이/직경 ×1000"),
+    ("Microvia depth/drill", "마이크로비아 깊이/직경"),
+    ("Other depth/drill", "기타 깊이/직경"),
     (
         "Require current budgets for power nets",
         "전원 네트 전류 지정 필수",

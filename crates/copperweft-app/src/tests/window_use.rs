@@ -899,6 +899,35 @@ fn ui_walk_02_pads() {
 }
 
 #[test]
+fn ui_walk_24_via_units() {
+    let (mut w, mut app) = opened(1280., 800.);
+    app.apply_density(copperweft_rules::JlcDensity::Hdi)
+        .unwrap();
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Via spans");
+    capture(&w, "24-units");
+    for (label, old, new) in [
+        ("Microvia drill", "100", "87.5"),
+        ("Microvia depth/drill", "1", "0.85"),
+        ("Other depth/drill", "16", "12.5"),
+    ] {
+        let at = w
+            .find_beside(label, old)
+            .unwrap_or_else(|| panic!("{:?}", w.texts()));
+        w.click(&mut app, at);
+        w.key(&mut app, egui::Key::A, egui::Modifiers::COMMAND);
+        w.type_text(&mut app, new);
+        w.key(&mut app, egui::Key::Enter, egui::Modifiers::default());
+        w.settle(&mut app);
+    }
+    capture(&w, "24-edited");
+    press(&mut w, &mut app, "Apply via rules");
+    assert_eq!(app.rules.fab.microvia_drill.unwrap().as_nm(), 87500);
+    assert_eq!(app.rules.fab.microvia_aspect_milli, Some(850));
+    assert_eq!(app.rules.fab.partial_aspect_milli, Some(12500));
+}
+
+#[test]
 fn ui_walk_03_vias() {
     let (mut w, mut app) = opened(1120., 740.);
     press(&mut w, &mut app, "Rules");
