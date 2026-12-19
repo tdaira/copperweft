@@ -272,6 +272,7 @@ struct App {
     title_shown: String,
     /// The area the tool bar floating over the board occupied in the previous frame.
     options_rect: Option<egui::Rect>,
+    layout_hints: bool,
     /// The name being typed while asking where to save.
     save_as: Option<String>,
     /// The path being typed in the "Open" field. `None` when the field is not shown.
@@ -978,6 +979,7 @@ impl App {
             pin_nets_at: None,
             title_shown: String::new(),
             options_rect: None,
+            layout_hints: true,
             save_as: None,
             open_as: None,
             fab_chosen: None,
@@ -3039,6 +3041,23 @@ impl eframe::App for App {
             .resizable(false)
             .frame(theme::panel(10, 8))
             .show(ui, |ui| self.ai_dock(ui));
+        // Reserve the actual wrapped height before allocating the viewport.
+        // This keeps drawing, picking and Fit on the same coordinate system.
+        if self.layout_hints && !self.workflow.page.is_schematic() && !self.view3d.on {
+            egui::Panel::bottom("layout-hints")
+                .resizable(false)
+                .frame(theme::panel(10, 5))
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(self.next_step())
+                                .size(12.)
+                                .color(theme::TEXT),
+                        )
+                        .wrap(),
+                    );
+                });
+        }
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // The schematic and the layout are 2 pages of the same design ([`design`]).
             if self.view3d.on {

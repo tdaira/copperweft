@@ -464,6 +464,10 @@ impl App {
             {
                 self.show_3d();
             }
+            if !self.workflow.page.is_schematic() && !self.view3d.on {
+                ui.add_space(12.);
+                ui.checkbox(&mut self.layout_hints, tr!("Show hints"));
+            }
         });
     }
 

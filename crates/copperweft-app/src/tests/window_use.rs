@@ -1025,6 +1025,23 @@ fn ui_walk_04_signals() {
 }
 
 #[test]
+fn ui_walk_23_hints() {
+    let (mut w, mut app) = opened(960., 600.);
+    let height = app.canvas_rect.height();
+    let hint = app.next_step();
+    assert!(w.find(&hint).unwrap().y > app.canvas_rect.bottom());
+    capture(&w, "23-hints");
+    press(&mut w, &mut app, "Show hints");
+    assert!(app.canvas_rect.height() > height);
+    assert!(w.find(&hint).is_none());
+    w.key(&mut app, egui::Key::F, egui::Modifiers::NONE);
+    w.settle(&mut app);
+    capture(&w, "23-hidden");
+    press(&mut w, &mut app, "Show hints");
+    assert_eq!(app.canvas_rect.height(), height);
+}
+
+#[test]
 fn ui_walk_05_rails() {
     let (mut w, mut app) = opened(1280., 850.);
     let mut rail = copperweft_model::Net::new("VCORE");

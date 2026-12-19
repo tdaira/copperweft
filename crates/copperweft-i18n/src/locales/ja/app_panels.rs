@@ -282,6 +282,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Fit everything in view (F)", "全体を見る (F)"),
     ("Zoom in", "拡大"),
+    ("Show hints", "操作ヒントを表示"),
     ("Zoom out", "縮小"),
     ("Keys and mouse", "キーとマウス"),
     (
