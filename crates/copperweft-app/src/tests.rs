@@ -467,7 +467,14 @@ mod live_drc {
             std::thread::sleep(std::time::Duration::from_millis(1));
             app.refresh_drc_for_frame(&ctx);
         }
-        assert_eq!((app.drc.marks.clone(), app.drc.rats.clone()), expected);
+        assert_eq!(
+            (
+                app.drc.marks.clone(),
+                app.drc.rats.clone(),
+                app.drc.warnings.clone()
+            ),
+            expected
+        );
         assert_eq!(app.drc.checked, Some(app.editor.edits()));
 
         // If nothing changed, do not run it again.

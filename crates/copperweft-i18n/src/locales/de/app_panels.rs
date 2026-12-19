@@ -618,6 +618,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Not run yet.", "Noch nicht ausgeführt."),
     ("Errors {count}", "Fehler {count}"),
+    (
+        "Filter by rule, layer or item",
+        "Nach Regel, Lage oder Objekt filtern",
+    ),
     ("Warnings {count}", "Warnungen {count}"),
     ("Notes {count}", "Hinweise {count}"),
     (

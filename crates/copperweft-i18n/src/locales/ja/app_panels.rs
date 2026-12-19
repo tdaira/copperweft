@@ -570,7 +570,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Not run yet.", "まだ回していない。"),
     ("Errors {count}", "誤り {count}"),
-    ("Warnings {count}", "注意 {count}"),
+    (
+        "Filter by rule, layer or item",
+        "ルール・層・対象で絞り込み",
+    ),
+    ("Warnings {count}", "警告 {count}"),
     ("Notes {count}", "参考 {count}"),
     (
         "Decided {checked} / undecided {skipped}{note}",

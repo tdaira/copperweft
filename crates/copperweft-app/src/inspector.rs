@@ -1484,6 +1484,16 @@ impl App {
                     if open == 0 { theme::OK } else { theme::WARN },
                 );
             });
+            if !self.drc.warnings.is_empty()
+                && theme::chip(
+                    ui,
+                    &tr!("Warnings {count}", count = self.drc.warnings.len()),
+                    theme::WARN,
+                )
+                .clicked()
+            {
+                self.show_warnings();
+            }
             // **Where the violation is, and why, can be read** (the red circle on the board
             // does not say). Pressing one moves the view there.
             let mut go = None;
