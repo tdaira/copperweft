@@ -250,9 +250,18 @@ impl Grid {
         let port = self.port % self.plane();
         let at = self.point(port % nx, port / nx);
         let mut contact = false;
-        for poly in copperweft_solid::copper_on(board, layer) {
-            contact |= poly.contains_point(at).is_inside_or_boundary();
+        // Overlapping pads, fills and trace strokes can jointly cover
+        // an edge even when neither alone covers both its ends.
+        let copper = copperweft_solid::copper_on(board, layer);
+        let mut islands = Vec::new();
+        let mut occupied = vec![false; self.plane()];
+        for poly in copperweft_geom::union_all(&copper) {
+            checkpoint(progress)?;
+            let feed = poly.contains_point(at).is_inside_or_boundary();
+            contact |= feed;
+            let mut represented = false;
             self.raster(&poly, progress, |i| {
+                occupied[i] = true;
                 let (x, y) = (i % nx, i / nx);
                 let p = self.point(x, y);
                 let edges = [
@@ -269,9 +278,21 @@ impl Grid {
                         && poly.contains_point(mid).is_inside_or_boundary()
                     {
                         *edge = true;
+                        represented = true;
                     }
                 }
             })?;
+            if !represented || feed {
+                let mid = poly.aabb().center();
+                let [x, y] = self.index(mid);
+                if feed || poly.contains_point(mid).is_inside_or_boundary() {
+                    islands.push((
+                        feed,
+                        if feed { port } else { x + nx * y },
+                        poly.aabb().width() >= poly.aabb().height(),
+                    ));
+                }
+            }
         }
         // Preserve connectivity of sub-cell traces with a staircase of Yee edges.
         for t in board.tracks.values().filter(|t| t.layer == layer) {
@@ -296,7 +317,89 @@ impl Grid {
                 }
             }
         }
+        if !islands.is_empty() {
+            Self::through_pads(board, progress, |point| {
+                let [x, y] = self.index(point);
+                occupied[x + nx * y] = true;
+            })?;
+            self.small_lands(board, layer, &mut mask, occupied, islands);
+        }
         Ok((contact, mask))
+    }
+    fn incident(&self, mask: &[[bool; 2]], i: usize) -> bool {
+        mask[i][0] || mask[i][1] || mask[i - 1][0] || mask[i - self.n[0]][1]
+    }
+    fn through_pads(
+        board: &Board,
+        progress: &AtomicUsize,
+        mut mark: impl FnMut(Point),
+    ) -> Result<(), Error> {
+        for c in board.components.values() {
+            checkpoint(progress)?;
+            if let Some(fp) = board.footprint_of(c) {
+                for pad in &fp.pads {
+                    if matches!(pad.kind, PadKind::ThroughHole { .. }) {
+                        mark(c.transform().apply(pad.at));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn small_lands(
+        &self,
+        board: &Board,
+        layer: CopperLayer,
+        mask: &mut [[bool; 2]],
+        mut occupied: Vec<bool>,
+        mut islands: Vec<(bool, usize, bool)>,
+    ) {
+        // An isolated sub-cell land may have no full Yee edge. Give
+        // it one edge along its long axis if a free neighbour exists.
+        // Never attach an edge to a different conductor or to a barrel.
+        let nx = self.n[0];
+        for &(_, i, _) in &islands {
+            occupied[i] = true;
+        }
+        for v in board.vias.values().filter(|v| v.connects(layer)) {
+            let [x, y] = self.index(v.at);
+            occupied[x + nx * y] = true;
+        }
+        for (i, m) in mask.iter().enumerate() {
+            if m[0] && i % nx + 1 < nx {
+                occupied[i] = true;
+                occupied[i + 1] = true;
+            }
+            if m[1] && i + nx < mask.len() {
+                occupied[i] = true;
+                occupied[i + nx] = true;
+            }
+        }
+        islands.sort_by_key(|&(feed, _, _)| !feed);
+        for (_, i, horizontal) in islands {
+            if i % nx == 0
+                || i % nx + 1 == nx
+                || i < nx
+                || i + nx >= mask.len()
+                || self.incident(mask, i)
+            {
+                continue;
+            }
+            let dirs = if horizontal {
+                [(1, 0), (nx, 1)]
+            } else {
+                [(nx, 1), (1, 0)]
+            };
+            'land: for (step, k) in dirs {
+                for j in [i + step, i - step] {
+                    if !occupied[j] {
+                        mask[i.min(j)][k] = true;
+                        occupied[j] = true;
+                        break 'land;
+                    }
+                }
+            }
+        }
     }
     fn material(&self, board: &Board, progress: &AtomicUsize) -> Result<Vec<[f32; 3]>, Error> {
         checkpoint(progress)?;
@@ -331,7 +434,7 @@ impl Grid {
         }
         for (layer, k, error) in [(top, self.depth, Error::Port), (bottom, 0, Error::Return)] {
             let (contact, mask) = self.metal(board, layer, progress)?;
-            if !contact || !(mask[p][0] || mask[p][1] || mask[p - 1][0] || mask[p - nx][1]) {
+            if !contact || !self.incident(&mask, p) {
                 return Err(error);
             }
             for (i, edges) in mask.iter().enumerate() {
@@ -355,16 +458,7 @@ impl Grid {
         {
             barrel(v.at);
         }
-        for c in board.components.values() {
-            checkpoint(progress)?;
-            if let Some(fp) = board.footprint_of(c) {
-                for pad in &fp.pads {
-                    if matches!(pad.kind, PadKind::ThroughHole { .. }) {
-                        barrel(c.transform().apply(pad.at));
-                    }
-                }
-            }
-        }
+        Self::through_pads(board, progress, barrel)?;
         if inv[self.port][2] == 0. {
             return Err(Error::Short);
         }
@@ -379,6 +473,47 @@ mod tests {
             .board
             .clone()
     }
+    #[test]
+    fn fdtd_subcell_feed_and_overlapping_fills() {
+        use crate::tests::{mmv, pt};
+        use copperweft_geom::{Aabb, Contour};
+        use copperweft_model::Zone;
+        let rect = |x0, y0, x1, y1| Contour::from_aabb(Aabb::from_corners(pt(x0, y0), pt(x1, y1)));
+        let mut board = Board::default();
+        board.outline.push(rect("-5", "-5", "5", "5"));
+        let top = board.stackup.top();
+        let bottom = board.stackup.bottom();
+        let mut add = |layer, pieces: Vec<Contour>| {
+            let mut zone = Zone::new(
+                board.outline[0].clone(),
+                vec![layer],
+                mmv("0.1"),
+                mmv("0.1"),
+            );
+            zone.filled = Some(pieces.into_iter().map(Polygon::new).collect());
+            board.add_zone(zone);
+        };
+        add(bottom, vec![rect("-4", "-4", "4", "4")]);
+        add(
+            top,
+            vec![
+                rect("-0.2", "-0.2", "0.2", "0.2"),
+                rect("0.8", "-1", "2.6", "1"),
+                rect("2.4", "-1", "4", "1"),
+            ],
+        );
+        let g = Grid::new(&board, Config::default()).unwrap();
+        let inv = g.material(&board, &AtomicUsize::new(0)).unwrap();
+        let i = g.port + g.depth * g.plane();
+        assert_eq!(inv[i - 1][0], 0., "the tiny feed should use its free side");
+        assert_ne!(inv[i][0], 0., "the feed must not join the nearby fill");
+        assert_eq!(
+            inv[i + 2][0],
+            0.,
+            "the overlapping pours cover the full edge"
+        );
+    }
+
     #[test]
     fn fdtd_parallel_copper_keeps_the_clearance() {
         use crate::tests::{mmv, pt};
