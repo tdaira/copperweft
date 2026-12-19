@@ -258,7 +258,10 @@ impl crate::App {
         self.workflow.page = page;
         self.revision = fresh.revision;
         self.editor.board_replaced(&self.board);
-        self.view3d.forget();
+        self.view3d.highlight(Vec::new());
+        self.view3d
+            .fdtd
+            .sync_board(&self.board, (self.editor.edits(), self.extra_edits));
         self.saved_edits = self.editor.edits();
         self.saved_extra = self.extra_edits;
         // What was built for, or copied from, the old board is thrown away

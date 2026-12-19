@@ -875,6 +875,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Large grids (up to 400 MB, several minutes)",
         "大規模計算（最大約400 MB、数分以上）",
     ),
+    (
+        "Air gap reduced to fit budget. Check low frequencies separately.",
+        "計算上限に合わせて空気層を縮小しました。低周波側は別の帯域で確認してください。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

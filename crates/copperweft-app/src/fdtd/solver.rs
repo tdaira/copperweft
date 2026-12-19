@@ -216,8 +216,10 @@ fn spectrum(
         .collect()
 }
 pub(super) fn run(board: &Board, g: Grid, progress: &AtomicUsize) -> Result<ResultSet, Error> {
-    let inv = g.material(board)?;
+    let inv = g.material(board, progress)?;
+    super::checkpoint(progress)?;
     let mut e = vec![Field::default(); inv.len()];
+    super::checkpoint(progress)?;
     let mut h = e.clone();
     let ae = AxisSet::new(&g, false);
     let ah = AxisSet::new(&g, true);
@@ -292,11 +294,80 @@ mod tests {
         assert!((crossings(&bins).next().unwrap()[0] - 5.).abs() < 1e-8);
     }
 
+    // A unit square of vacuum TEM line looking into two semi-infinite
+    // branches has input resistance Z0/2. Mirror the transverse neighbours
+    // to simulate uniform parallel plates. Run long enough for end echoes
+    // to reach the source, so this also exercises the absorbing layers.
+    #[test]
+    fn fdtd_matched_tem_line() {
+        let n = 65;
+        let plane = 3 * n;
+        let port = plane + n + n / 2;
+        let g = Grid {
+            reduced_padding: false,
+            n: [n, 3, 3],
+            cfg: super::super::Config {
+                resistance: Z / 2.,
+                ..Default::default()
+            },
+            dz: 1.,
+            dt: 0.5 / C,
+            origin: [0.; 2],
+            port,
+            base: 1,
+            depth: 1,
+            er: 1.,
+            steps: 700,
+            tau: 0.05,
+        };
+        let axes = |half| {
+            AxisSet([
+                coefficients(n, 0.5, half),
+                vec![
+                    Axis {
+                        decay: 1.,
+                        gain: 0.5
+                    };
+                    3
+                ],
+                vec![
+                    Axis {
+                        decay: 1.,
+                        gain: 0.5
+                    };
+                    3
+                ],
+            ])
+        };
+        let (ae, ah) = (axes(false), axes(true));
+        let mut e = vec![Field::default(); 3 * plane];
+        let mut h = e.clone();
+        let inv = vec![[1.; 3]; e.len()];
+        let mut waves = Vec::new();
+        for step in 0..g.steps {
+            let old = voltage(&g, &e);
+            e.copy_within(plane + n..plane + 2 * n, plane + 2 * n);
+            curl::<true>(&mut h, &e, &inv, &ah, &g);
+            h.copy_within(plane..2 * plane, 0);
+            curl::<false>(&mut e, &h, &inv, &ae, &g);
+            let vs = (-(((step as f64 + 0.5) * g.dt - 0.25) / g.tau).powi(2)).exp();
+            let v = excite(&g, &mut e, old, vs);
+            waves.push([vs, 2. * v - vs]);
+        }
+        let bins = spectrum(g.cfg.resistance, &waves, g.dt, g.cfg.band).unwrap();
+        let worst = bins
+            .iter()
+            .map(|b| b.point[1])
+            .fold(f64::INFINITY, f64::min);
+        assert!(worst > 35., "matched TEM return loss {worst} dB");
+    }
+
     // TM110 in a square air cavity, L = 20 mm. Ez has nodes on
     // all four walls. H is mirrored in z for the z-independent mode.
     #[test]
     fn fdtd_cavity_resonance() {
         let g = Grid {
+            reduced_padding: false,
             n: [23, 23, 3],
             cfg: Default::default(),
             dz: 1.,

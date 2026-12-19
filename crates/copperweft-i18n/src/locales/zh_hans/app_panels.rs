@@ -842,6 +842,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Large grids (up to 400 MB, several minutes)",
         "大型网格（最多约 400 MB，需数分钟以上）",
     ),
+    (
+        "Air gap reduced to fit budget. Check low frequencies separately.",
+        "为符合计算上限已缩小空气层。请单独检查低频。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

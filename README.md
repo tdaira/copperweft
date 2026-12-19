@@ -381,7 +381,12 @@ Large runs can take many minutes. Cancel stops the calculation.
 
 **Run FDTD** drives a vertical resistive port with a modulated Gaussian pulse.
 The 3D Yee grid uses a Courant factor of 0.96 and seven split-field absorbing
-cells per face. The last third of both waves has a half-cosine taper.
+cells per face. Air padding targets the larger of 10% of the shortest
+wavelength and 8% of the longest wavelength, bounded to 7–18 mm before
+grid rounding. If the extra low-frequency padding exceeds the budget,
+a warning appears before running with just the short-wavelength target.
+At low frequencies the absorber can still affect near fields.
+Check a narrower band and compare grids. The last third of both waves has a half-cosine taper.
 Return Loss is −20 log₁₀ |S₁₁| in dB (display ceiling 120 dB). Hover over
 the graph for values. Its 201 frequencies sample a finite observation window.
 An amber dot marks the strongest interior matching peak. Green rings show
