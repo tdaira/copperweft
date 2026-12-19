@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 fn key(s: &str) -> String {
     s.trim().to_ascii_uppercase()
 }
-fn placeholder(s: &str) -> bool {
+pub(crate) fn placeholder(s: &str) -> bool {
     matches!(
         key(s).as_str(),
         "" | "?" | "-" | "TBD" | "GENERIC" | "N/A" | "UNKNOWN" | "NONE" | "TBC" | "PLACEHOLDER"
@@ -39,7 +39,9 @@ fn valid_date(s: &str) -> bool {
     year > 0 && (1..=last).contains(&day)
 }
 impl App {
-    pub(crate) fn bom_issues(&self) -> Vec<Value> {
+    pub(crate) fn populated_bom(
+        &self,
+    ) -> BTreeMap<(String, String), Vec<&copperweft_model::Component>> {
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         for c in self.board.components.values().filter(|c| !c.dnp) {
             let source = c.sourcing.as_ref();
@@ -49,6 +51,11 @@ impl App {
             let mpn = source.and_then(|s| s.mpn.as_deref()).unwrap_or_default();
             groups.entry((key(maker), key(mpn))).or_default().push(c);
         }
+        groups
+    }
+
+    pub(crate) fn bom_issues(&self) -> Vec<Value> {
+        let groups = self.populated_bom();
         let mut issues = vec![];
         for ((maker, mpn), parts) in groups {
             let variants = parts

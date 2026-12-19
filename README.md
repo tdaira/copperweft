@@ -281,6 +281,27 @@ Lock both parts only after verifying an intentional overlap, or lock an
 edge part for a deliberate overhang. Copper DRC remains in force. Preview
 folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production set.
 
+### Stock and cost estimate
+
+Open **Layout → Rules → Mouser estimate**. Enter the board count and a
+[Mouser Search API key](https://www.mouser.com/api-search/), then choose
+**Check stock and prices**. This uses the system `curl` and sends only part
+numbers from your design to Mouser. The key and results stay in memory for
+this dialog. Closing it stops further batches after any in-flight request.
+
+Each populated part contributes to the required quantity. The estimate skips
+DNP parts, rounds orders up to the minimum and order multiple, and selects
+the quantity price for that order. Compare available stock with both required
+and order quantities. A shortage counts missing parts for the actual build.
+Prices include out-of-stock lines and exclude shipping and taxes. Subtotals
+are separate by currency, with no exchange conversion.
+
+A match requires a unique manufacturer and part number. Missing identifiers,
+conflicting variants, ambiguous matches and unavailable stock figures leave
+stock unverified. Missing prices prevent a complete total. A lookup does
+not place an order or update the manually verified BOM stock quotes used
+by production checks.
+
 ## The 3D page
 
 ![The 3D page](docs/images/3d.png)
