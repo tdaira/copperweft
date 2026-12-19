@@ -381,7 +381,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("front", "正面"),
     ("back", "背面"),
     ("inner", "内层"),
-    ("Tabs that do not fit", "未能显示的选项卡"),
     ("Layers", "层"),
     (
         "{summary} (switch with the {key} key)",

@@ -17,13 +17,8 @@ fn at(app: &App, x: &str, y: &str) -> egui::Pos2 {
     app.screen_of(pt(x, y))
 }
 
-/// Opens a tab of the right panel, wherever it is ("…" holds what does not fit).
 fn tab(window: &mut Window, app: &mut App, name: &str) {
-    if !window.click_text(app, name) {
-        assert!(window.click_text(app, "…"), "no tab {name}");
-        window.settle(app);
-        assert!(window.click_text(app, name), "no tab {name}");
-    }
+    assert!(window.click_text(app, name), "no tab {name}");
     window.settle(app);
 }
 

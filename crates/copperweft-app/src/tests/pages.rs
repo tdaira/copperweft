@@ -275,14 +275,9 @@ fn the_selected_part_follows_across_pages() {
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
-/// ★ The right panel's tabs fit on one row, and the ones that do not fit can be
-/// chosen from "…".
-///
-/// A board before the components are placed has several hundred violations, and
-/// with a count attached, as in "Checks 875", the row of tabs becomes longer
-/// than the panel. Wrapping would drop just the last tab to a second row.
+/// A large check count stays with the manufacturing controls.
 #[test]
-fn inspector_tabs_stay_on_one_row_and_the_rest_hide_behind_more() {
+fn inspector_tabs_stay_in_groups_with_a_check_count() {
     let project = with_circuit("tabs-one-row");
     let mut app = App::open(Some(project.clone()), false);
     app.go_to_page(Page::Layout);
@@ -290,10 +285,8 @@ fn inspector_tabs_stay_on_one_row_and_the_rest_hide_behind_more() {
     window.settle(&mut app);
     let row = |window: &shot::Window, text: &str| window.find(text).map(|at| at.y);
     let first = row(&window, "Selection").expect("Selection");
-    assert!(
-        window.find("Auto").is_none(),
-        "everything is lined up although it is narrow"
-    );
+    let second = row(&window, "Rules").unwrap();
+    assert!(second > first + 10.);
     // The centre of a label's visible glyphs depends on its letters (a "p"
     // reaches below the line), so labels on one row differ by a pixel or two.
     // Another row would be a whole line height away
@@ -301,13 +294,11 @@ fn inspector_tabs_stay_on_one_row_and_the_rest_hide_behind_more() {
         let y = row(&window, name).expect(name);
         assert!((y - first).abs() < 4.0, "{name} is on another row");
     }
-    assert!(window.click_text(&mut app, "…"));
-    window.settle(&mut app);
     assert!(window.click_text(&mut app, "Auto"));
     window.settle(&mut app);
     assert_eq!(app.tab, crate::inspector::Tab::Auto);
     let y = row(&window, "Auto").expect("the selected tab is not shown in the row");
-    assert!((y - first).abs() < 4.0);
+    assert!((y - second).abs() < 4.0);
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 

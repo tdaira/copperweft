@@ -399,7 +399,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("front", "앞면"),
     ("back", "뒷면"),
     ("inner", "내층"),
-    ("Tabs that do not fit", "표시되지 않은 탭"),
     ("Layers", "레이어"),
     (
         "{summary} (switch with the {key} key)",

@@ -423,7 +423,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("front", "frontal"),
     ("back", "posterior"),
     ("inner", "interna"),
-    ("Tabs that do not fit", "Pestañas que no caben"),
     ("Layers", "Capas"),
     (
         "{summary} (switch with the {key} key)",

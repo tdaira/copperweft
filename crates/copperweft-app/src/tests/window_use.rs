@@ -22,11 +22,6 @@ fn opened(width: f32, height: f32) -> (Window, App) {
 }
 
 fn press(window: &mut Window, app: &mut App, text: &str) {
-    // The right panel's tabs do not all fit on the row (the English labels are
-    // wide): a tab that is not shown is picked from "…"
-    if !window.texts().iter().any(|shown| shown == text) && window.click_text(app, "…") {
-        window.settle(app);
-    }
     assert!(window.click_text(app, text), "\"{text}\" is not on screen");
     window.settle(app);
 }
@@ -800,34 +795,29 @@ fn filtering_footprints_does_not_filter_placed_parts() {
     );
 }
 
-/// ★ The right panel's tabs fit on one row, and the ones that do not fit can be
-/// chosen from "…".
-///
-/// When they wrapped, a count such as "Checks 44" pushed just "Auto" down to a
-/// second row.
 #[test]
-fn tabs_that_do_not_fit_go_behind_the_more_button() {
-    use crate::inspector::tabs_that_fit;
-    let widths = [40.0, 40.0, 40.0, 50.0, 50.0, 70.0, 40.0];
-    // Everything fits
-    assert_eq!(
-        tabs_that_fit(&widths, Some(0), 330.0, 24.0),
-        vec![0, 1, 2, 3, 4, 5, 6]
-    );
-    // Does not fit: leave room for the "…" and take from the front
-    assert_eq!(
-        tabs_that_fit(&widths, Some(0), 300.0, 24.0),
-        vec![0, 1, 2, 3, 4]
-    );
-    // If the selected tab falls off, swap it with the last one shown so it is always visible
-    assert_eq!(
-        tabs_that_fit(&widths, Some(6), 300.0, 24.0),
-        vec![0, 1, 2, 3, 4, 6]
-    );
-    assert_eq!(
-        tabs_that_fit(&widths, Some(5), 300.0, 24.0),
-        vec![0, 1, 2, 3, 5]
-    );
+fn ui_walk_21_tabs() {
+    let (mut w, mut app) = opened(960., 600.);
+    let rules = w.find("Rules").unwrap();
+    let checks = w.find("Checks").unwrap();
+    capture(&w, "21-tabs");
+    for name in [
+        "Auto",
+        "Nets",
+        "Rules",
+        "Checks",
+        "Overview",
+        "Components",
+        "Selection",
+    ] {
+        press(&mut w, &mut app, name);
+        if name == "Auto" {
+            capture(&w, "21-auto");
+        }
+        assert_eq!(w.find("Rules"), Some(rules));
+        assert_eq!(w.find("Checks"), Some(checks));
+        assert_eq!(app.tab.label(), name);
+    }
 }
 
 fn capture(window: &Window, name: &str) {
