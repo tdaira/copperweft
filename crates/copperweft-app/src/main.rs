@@ -695,6 +695,7 @@ struct Drc {
     on: bool,
     /// The edit count at the last check. `None` if not checked yet.
     checked: Option<u64>,
+    warnings: Vec<copperweft_drc::Violation>,
     marks: Vec<(copperweft_geom::Point, String)>,
     /// **The thin lines for unrouted connections.** A count alone does not say where they remain.
     rats: Vec<(copperweft_geom::Point, copperweft_geom::Point)>,
@@ -712,6 +713,7 @@ struct Drc {
 type DrcOutcome = (
     Vec<(copperweft_geom::Point, String)>,
     Vec<(copperweft_geom::Point, copperweft_geom::Point)>,
+    Vec<copperweft_drc::Violation>,
 );
 
 /// Checks the board against the design rules. The window's frame and the background thread take the same path.
@@ -742,7 +744,11 @@ fn drc_outcome(board: &copperweft_model::Board, rules: &Rules) -> DrcOutcome {
         .errors()
         .map(|violation| (violation.location, violation.message.clone()))
         .collect();
-    (marks, copperweft_drc::ratsnest(&items))
+    (
+        marks,
+        copperweft_drc::ratsnest(&items),
+        report.warnings().cloned().collect(),
+    )
 }
 
 /// The upper bound on how far a zone can cut inward because circles and round ends are approximated by polygons.
@@ -1506,7 +1512,8 @@ impl App {
         let now = self.editor.edits();
         if let Some((started, results)) = &self.drc.job {
             match results.try_recv() {
-                Ok((marks, rats)) => {
+                Ok((marks, rats, warnings)) => {
+                    self.drc.warnings = warnings;
                     self.drc.marks = marks;
                     self.drc.rats = rats;
                     // Record it under the count at the start. If there were edits meanwhile, it runs once more below.
@@ -1540,6 +1547,7 @@ impl App {
     /// Checks again if the board has changed.
     fn refresh_drc(&mut self) {
         if !self.drc.on {
+            self.drc.warnings.clear();
             self.drc.marks.clear();
             self.drc.rats.clear();
             // **When the marks are cleared, clear "checked" too.** Left set, switching it back on
@@ -1554,7 +1562,7 @@ impl App {
             return;
         }
         self.drc.checked = Some(now);
-        (self.drc.marks, self.drc.rats) = drc_outcome(&self.board, &self.rules);
+        (self.drc.marks, self.drc.rats, self.drc.warnings) = drc_outcome(&self.board, &self.rules);
     }
 
     /// Moves the view so that the board fits the screen.

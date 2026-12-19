@@ -585,6 +585,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Not run yet.", "아직 실행하지 않았습니다."),
     ("Errors {count}", "오류 {count}"),
+    (
+        "Filter by rule, layer or item",
+        "규칙, 레이어 또는 항목으로 필터링",
+    ),
     ("Warnings {count}", "경고 {count}"),
     ("Notes {count}", "참고 {count}"),
     (
