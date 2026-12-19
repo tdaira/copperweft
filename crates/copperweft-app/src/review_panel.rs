@@ -17,6 +17,7 @@ pub(crate) enum Panel {
     Volumes(crate::mechanical::Volumes),
     Density(Box<crate::density::Density>),
     Lcsc(crate::lcsc::Parts),
+    Mouser(crate::mouser::Estimate),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),
 }
@@ -155,6 +156,7 @@ impl App {
                 Panel::Volumes(form) => form.show(self, ui),
                 Panel::Density(form) => form.show(self, ui),
                 Panel::Lcsc(form) => form.show(self, ui),
+                Panel::Mouser(form) => form.show(self, ui),
                 Panel::Report(report) => report.show(self, ui),
             }
         });

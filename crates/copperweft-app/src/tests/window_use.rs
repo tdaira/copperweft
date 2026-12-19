@@ -1626,3 +1626,31 @@ fn ui_walk_16_presets() {
     assert_eq!(app.rules.fab, copperweft_rules::JlcDensity::Dense.profile());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn ui_walk_47_mouser() {
+    let (mut w, mut app) = opened(960., 600.);
+    for (i, c) in app.board.components.values_mut().enumerate() {
+        c.dnp = i > 1;
+        c.sourcing = Some(copperweft_model::Sourcing {
+            manufacturer: Some("Maker".into()),
+            mpn: Some(if i == 1 { "XYZ456" } else { "ABC123" }.into()),
+            ..Default::default()
+        });
+    }
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Mouser estimate");
+    capture(&w, "47-start");
+    let Some(crate::review_panel::Panel::Mouser(form)) = &mut app.review_panel else {
+        panic!()
+    };
+    form.simulate();
+    w.settle(&mut app);
+    capture(&w, "47-prices");
+    assert!(w.find("In stock  2").is_some());
+    assert!(w.find("Short by 4").is_some());
+    assert!(w.find("6 / 10").is_some());
+    assert!(w.find("Unverified").is_some());
+    assert!(w.find("Subtotal  USD 12.5").is_some());
+    press(&mut w, &mut app, "Close report");
+}

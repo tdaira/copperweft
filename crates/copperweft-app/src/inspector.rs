@@ -959,6 +959,11 @@ impl App {
                     crate::density::Density::new(self),
                 )));
             }
+            if ui.button(tr!("Mouser estimate")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Mouser(
+                    crate::mouser::Estimate::new(self),
+                ));
+            }
             if self.board.stackup.copper_count() >= 3 && ui.button(tr!("Via spans")).clicked() {
                 self.review_panel = Some(crate::review_panel::Panel::Spans(
                     crate::via_form::Spans(self.rules.fab.clone()),
