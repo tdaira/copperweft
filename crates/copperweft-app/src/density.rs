@@ -14,21 +14,8 @@ pub(crate) struct Density {
 }
 impl App {
     pub(crate) fn reset_stack_approval(&mut self) {
-        let fab = &mut self.rules.fab;
-        fab.clear_via_approval();
-        if let Some(d) = fab.jlc_density {
-            if d.supports(&self.board.stackup) {
-                let base = d.profile();
-                fab.microvia_aspect_milli = base.microvia_aspect_milli;
-                fab.partial_aspect_milli = base.partial_aspect_milli;
-            } else {
-                fab.jlc_density = None;
-                fab.name = crate::Rules::CUSTOM_FAB.into();
-                fab.auto_via_spans.clear();
-                fab.microvia_drill = None;
-            }
-            self.rules.name_fab();
-        }
+        reset_for_stack(&mut self.rules.fab, &self.board.stackup);
+        self.rules.name_fab();
     }
     pub(crate) fn apply_density(&mut self, d: JlcDensity) -> Result<(), Vec<String>> {
         if !d.supports(&self.board.stackup) {
@@ -62,7 +49,9 @@ impl Density {
     }
     fn apply(&mut self, app: &mut App) -> Result<(), Vec<String>> {
         let mut fab = self.fab.clone();
-        if self.stack != app.board.stackup || fab != app.rules.fab {
+        if self.stack != app.board.stackup {
+            reset_for_stack(&mut fab, &self.stack);
+        } else if fab != app.rules.fab {
             fab.approved_via_spans.clear();
         }
         app.apply_stack(self.stack.clone()).map_err(|e| e.lines())?;
@@ -238,4 +227,42 @@ impl Density {
             }
         });
     }
+}
+
+fn reset_for_stack(fab: &mut FabProfile, stack: &Stackup) {
+    fab.clear_via_approval();
+    if let Some(d) = fab.jlc_density {
+        if d.supports(stack) {
+            let base = d.profile();
+            fab.microvia_aspect_milli = base.microvia_aspect_milli;
+            fab.partial_aspect_milli = base.partial_aspect_milli;
+        } else {
+            fab.jlc_density = None;
+            fab.name = crate::Rules::CUSTOM_FAB.into();
+            fab.auto_via_spans.clear();
+            fab.microvia_drill = None;
+        }
+    }
+}
+
+#[test]
+fn applying_new_stack_drops_old_process_approvals() {
+    let mut app = App::open(None, true);
+    app.rules.fab.jlc_density = None;
+    app.rules.fab.microvia_aspect_milli = Some(1200);
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    let mut draft = Density::new(&app);
+    draft.stack.dielectrics[0].thickness = Nm::new(90000);
+    draft.apply(&mut app).unwrap();
+    assert_eq!(app.rules.fab.microvia_aspect_milli, None);
+    assert!(app.rules.fab.approved_via_spans.is_empty());
+    app.apply_density(JlcDensity::Hdi).unwrap();
+    let mut draft = Density::new(&app);
+    draft.fab.partial_aspect_milli = Some(99999);
+    draft.stack.dielectrics[0].thickness = Nm::new(80000);
+    draft.apply(&mut app).unwrap();
+    assert_eq!(
+        app.rules.fab.partial_aspect_milli,
+        JlcDensity::Hdi.profile().partial_aspect_milli
+    );
 }
