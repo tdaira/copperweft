@@ -296,7 +296,9 @@ impl App {
                     .on_hover_text(tr!(
                         "The number of design rule violations. Press to open the list"
                     ));
-                    if !self.drc.warnings.is_empty() && theme::chip(ui,&tr!("Warnings {count}",count=self.drc.warnings.len()),theme::WARN).clicked(){
+                    if !self.drc.warnings.is_empty()
+                        && theme::chip(ui, &tr!("Warnings {count}", count = self.drc.warnings.len()), theme::WARN).clicked()
+                    {
                         self.show_warnings();
                     }
                     if unrouted.clicked() || drc.clicked() {
