@@ -213,6 +213,7 @@ fn search(key: &str, mpns: &[String]) -> Option<Page> {
     response(&curl(
         &config,
         &[
+            "--fail",
             "--header",
             "Content-Type: application/json",
             "--data-raw",
@@ -225,7 +226,6 @@ fn curl(config: &str, args: &[&str]) -> Option<Vec<u8>> {
         .args([
             "-q",
             "--silent",
-            "--fail",
             "--max-time",
             "20",
             "--max-filesize",
@@ -243,9 +243,6 @@ fn curl(config: &str, args: &[&str]) -> Option<Vec<u8>> {
     let sent = writeln!(child.stdin.take()?, "{config}").is_ok();
     let out = child.wait_with_output().ok()?;
     (sent && out.status.success()).then_some(out.stdout)
-}
-fn request(config: &str) -> Option<Vec<u8>> {
-    curl(config, &[])
 }
 enum Reply {
     Started,

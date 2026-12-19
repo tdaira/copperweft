@@ -25,9 +25,10 @@ fn token(id: &str, secret: &str) -> Option<(String, Instant)> {
         encode(secret)
     );
     let start = Instant::now();
-    let value: Value = serde_json::from_slice(&super::request(&format!(
-        "url = \"https://api.digikey.com/v1/oauth2/token\"\ndata = \"{data}\""
-    ))?)
+    let value: Value = serde_json::from_slice(&super::curl(
+        &format!("url = \"https://api.digikey.com/v1/oauth2/token\"\ndata = \"{data}\""),
+        &["--fail"],
+    )?)
     .ok()?;
     let bearer = text(&value["access_token"]);
     let ttl = quantity(&value["expires_in"])?;
@@ -48,16 +49,30 @@ fn search(id: &str, account: &str, bearer: &str, mpn: &str) -> Option<Vec<Value>
         "https://api.digikey.com/products/v4/search/{}/pricing?limit=10&excludeMarketplace=true",
         encode(mpn)
     );
-    let data = super::request(&format!(
-        r#"url = "{url}"
+    let data = super::curl(
+        &format!(
+            r#"url = "{url}"
 header = "X-DIGIKEY-Client-Id: {id}"
 header = "X-DIGIKEY-Account-Id: {account}"
 header = "Authorization: Bearer {bearer}"
 header = "X-DIGIKEY-Locale-Site: JP"
 header = "X-DIGIKEY-Locale-Language: en"
 header = "X-DIGIKEY-Locale-Currency: JPY""#
-    ))?;
-    parse(&serde_json::from_slice(&data).ok()?, mpn)
+        ),
+        &["--write-out", "%{http_code}"],
+    )?;
+    pricing_response(&data, mpn)
+}
+
+// Only a missing product is recoverable. Do not spend more quota on
+// authentication, transport or rate-limit failures.
+fn pricing_response(data: &[u8], mpn: &str) -> Option<Vec<Value>> {
+    let (body, status) = data.split_at_checked(data.len().checked_sub(3)?)?;
+    match status {
+        b"404" => Some(vec![]),
+        b"200" => parse(&serde_json::from_slice(body).ok()?, mpn),
+        _ => None,
+    }
 }
 
 fn parse(response: &Value, mpn: &str) -> Option<Vec<Value>> {
@@ -91,7 +106,7 @@ fn parse(response: &Value, mpn: &str) -> Option<Vec<Value>> {
                 .map(|p| {
                     json!({
                     "Quantity":p["BreakQuantity"],
-                    "RawPrice":p["UnitPrice"],
+                    "Price":format!("{:.6}",p["UnitPrice"].as_f64().unwrap_or_default()),
                     "Currency":currency
                     })
                 })
@@ -117,9 +132,11 @@ pub(super) fn offer(product: &Value, needed: u64) -> Option<&Value> {
         let stock = quantity(&p["AvailabilityInStock"]);
         let enough =
             stock.is_some_and(|n| order_count(p, needed).is_some_and(|q| u64::from(n) >= q));
+        let price = cost(p, needed);
         (
+            price.is_none(),
             !enough,
-            cost(p, needed).map_or(u128::MAX, |c| c.total()),
+            price.map_or(u128::MAX, |c| c.total()),
             std::cmp::Reverse(stock),
         )
     })
@@ -187,4 +204,39 @@ fn digikey_packages() {
     assert_eq!(offer(&p, 21).unwrap()["SKU"], "reel");
     assert_eq!(order_count(offer(&p, 101).unwrap(), 101), Some(200));
     assert!(parse(&json!({"Error":"denied"}), "ABC123").is_none());
+}
+
+#[test]
+fn digikey_missing_product_is_not_a_failed_request() {
+    assert_eq!(pricing_response(b"not found404", "missing"), Some(vec![]));
+    assert_eq!(
+        pricing_response(br#"{"ProductsCount":0}200"#, "missing"),
+        Some(vec![])
+    );
+    for status in ["401", "403", "429", "500", ""] {
+        assert!(pricing_response(status.as_bytes(), "test").is_none());
+    }
+}
+#[test]
+fn digikey_price_precision_and_unpriced_fallback() {
+    let mut products = parse(
+        &json!({
+        "SettingsUsed":{"SearchLocale":{"Currency":"JPY"}},
+        "ProductPricings":[{"ManufacturerProductNumber":"TEST","Manufacturer":{"Name":"Maker"},
+        "ProductVariations":[
+        {"MinimumOrderQuantity":1,"QuantityAvailableforPackageType":100,"StandardPricing":[]},
+        {"MinimumOrderQuantity":1,"QuantityAvailableforPackageType":5,"StandardPricing":[
+        {"BreakQuantity":1,"UnitPrice":0.1234567},{"BreakQuantity":20,"UnitPrice":0.00001}]}
+        ]}]}),
+        "TEST",
+    )
+    .unwrap();
+    let p = &mut products[0];
+    for (n, unit) in [(10, 123457), (20, 10)] {
+        let package = offer(p, n).unwrap();
+        assert_eq!(package["AvailabilityInStock"], 5);
+        assert_eq!(cost(package, n).unwrap().unit, unit);
+    }
+    p["offers"].as_array_mut().unwrap().pop();
+    assert_eq!(offer(p, 10).unwrap()["AvailabilityInStock"], 100);
 }

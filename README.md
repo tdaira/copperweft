@@ -293,7 +293,8 @@ and the [Account ID](https://developer.digikey.com/products/product-information-
 The DigiKey lookup requests JP/JPY standard prices, uses the returned currency,
 and compares direct, non-fee package offers for exact manufacturer and part
 matches in the first ten search results. It uses the minimum order as the
-package increment and prefers sufficient stock, then lower line cost. Hover
+package increment and prefers priced offers, then sufficient stock, then lower line cost.
+Unit prices are rounded to six decimal places. Hover
 over the supplier in the stock column for the selected SKU. Totals are
 separate per distributor and currency. Use **Mouser API settings** to save, replace or delete a
 shared key in macOS Keychain, Windows Credential Manager or Linux Secret
