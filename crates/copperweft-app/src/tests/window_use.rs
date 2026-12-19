@@ -893,6 +893,25 @@ fn ui_walk_01_preflight() {
 }
 
 #[test]
+fn ui_walk_20_start() {
+    let mut app = App::open(None, false);
+    let mut w = Window::new(960., 600.);
+    w.settle(&mut app);
+    capture(&w, "20-start");
+    press(&mut w, &mut app, "Start a schematic");
+    assert!(app.workflow.page.is_schematic());
+    press(&mut w, &mut app, "Layout");
+    press(&mut w, &mut app, "Add a component");
+    assert!(w.find("Build from the library").is_some());
+    let rect = app.canvas_rect;
+    press(&mut w, &mut app, "Draw board outline");
+    assert_eq!(app.editor.tool(), copperweft_view::Tool::Outline);
+    assert!(w.find("Draw board outline").is_none());
+    assert_eq!(rect, app.canvas_rect);
+    capture(&w, "20-outline");
+}
+
+#[test]
 fn ui_walk_02_pads() {
     let (mut w, mut app) = opened(1280., 850.);
     let pos = app.screen_of(pt("-4.75", "3"));

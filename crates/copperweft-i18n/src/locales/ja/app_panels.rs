@@ -440,6 +440,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "ベタを塗り直す"),
     ("Filled {count} zones", "ベタ {count} 枚を塗った"),
     ("None", "無し"),
+    ("Start a schematic", "回路図を作る"),
+    ("Add a component", "部品を追加"),
+    ("Draw board outline", "基板外形を描く"),
     ("Build from the library", "ライブラリから起こす"),
     (
         "Generic footprints made from dimensions.",
