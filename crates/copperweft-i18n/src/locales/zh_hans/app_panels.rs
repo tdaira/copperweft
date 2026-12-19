@@ -432,6 +432,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "重新填充敷铜"),
     ("Filled {count} zones", "已填充 {count} 块敷铜"),
     ("None", "无"),
+    ("Start a schematic", "绘制原理图"),
+    ("Add a component", "添加元件"),
+    ("Draw board outline", "绘制板框"),
     ("Build from the library", "从库生成"),
     (
         "Generic footprints made from dimensions.",
@@ -852,6 +855,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "零件重复或 LCSC 编号无效",
     ),
+    ("Copy folder path", "复制文件夹路径"),
+    ("DRC warnings {count}", "DRC 警告 {count}"),
     ("Silkscreen omissions", "丝印省略项"),
     ("Manufacturing", "制造条件"),
     ("Custom process", "自定义工艺"),

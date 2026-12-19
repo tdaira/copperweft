@@ -453,6 +453,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "영역 다시 채우기"),
     ("Filled {count} zones", "영역 {count}개를 채웠습니다"),
     ("None", "없음"),
+    ("Start a schematic", "회로도 만들기"),
+    ("Add a component", "부품 추가"),
+    ("Draw board outline", "기판 외곽 그리기"),
     ("Build from the library", "라이브러리에서 생성"),
     (
         "Generic footprints made from dimensions.",
@@ -903,6 +906,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "중복 부품 또는 잘못된 LCSC 코드",
     ),
+    ("Copy folder path", "폴더 경로 복사"),
+    ("DRC warnings {count}", "DRC 경고 {count}개"),
     ("Silkscreen omissions", "실크 인쇄 생략 항목"),
     ("Manufacturing", "제조 조건"),
     ("Custom process", "사용자 공정"),

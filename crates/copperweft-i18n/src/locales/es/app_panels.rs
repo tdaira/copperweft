@@ -477,6 +477,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "Volver a rellenar zonas"),
     ("Filled {count} zones", "Zonas rellenadas: {count}"),
     ("None", "Ninguna"),
+    ("Start a schematic", "Crear esquema"),
+    ("Add a component", "Añadir componente"),
+    ("Draw board outline", "Dibujar contorno de placa"),
     ("Build from the library", "Crear desde la biblioteca"),
     (
         "Generic footprints made from dimensions.",
@@ -945,6 +948,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "Pieza duplicada o código LCSC no válido",
     ),
+    ("Copy folder path", "Copiar ruta de carpeta"),
+    ("DRC warnings {count}", "Avisos DRC {count}"),
     ("Silkscreen omissions", "Omisiones de serigrafía"),
     ("Manufacturing", "Fabricación"),
     ("Custom process", "Proceso personalizado"),

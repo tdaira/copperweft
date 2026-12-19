@@ -695,7 +695,9 @@ struct Drc {
     /// PNG export can omit overlays while retaining check counts in the header.
     hide_overlays: bool,
     on: bool,
-    /// The edit count at the last check. `None` if not checked yet.
+    /// Failed revision. Avoid retrying it every frame or reporting stale counts.
+    failed: Option<u64>,
+    /// The edit count at the last check. None if not checked yet.
     checked: Option<u64>,
     warnings: Vec<copperweft_drc::Violation>,
     marks: Vec<(copperweft_geom::Point, String)>,
@@ -1207,6 +1209,8 @@ impl App {
     /// Call it **when the board changed by a path other than editing** (a refill, a rule change,
     /// replacement from outside). Editing itself is picked up from the `Editor`'s count.
     fn invalidate_drc(&mut self) {
+        self.drc.failed = None;
+        self.drc.job = None;
         self.drc.checked = None;
     }
 
@@ -1508,6 +1512,7 @@ impl App {
     /// the marks flicker on every edit. That a check is running is shown in the top bar.
     fn refresh_drc_for_frame(&mut self, ctx: &egui::Context) {
         if !self.drc.background || !self.drc.on {
+            self.drc.failed = None;
             self.drc.job = None;
             self.refresh_drc();
             return;
@@ -1524,17 +1529,19 @@ impl App {
                     self.drc.job = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
-                // The check crashed. Mark it as done so it is not repeated on the same board.
+                // Do not mark a failed inspection as a successful check.
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.drc.checked = Some(*started);
+                    self.drc.failed = Some(*started);
+                    self.drc.checked = None;
                     self.drc.job = None;
                     self.status = tr!("DRC could not run to the end").to_owned();
                 }
             }
         }
-        if self.drc.checked == Some(now) {
+        if self.drc.checked == Some(now) || self.drc.failed == Some(now) {
             return;
         }
+        self.drc.failed = None;
         let (send, results) = std::sync::mpsc::channel();
         let board = self.board.clone();
         let rules = self.rules.clone();
@@ -2042,7 +2049,7 @@ impl App {
     }
     fn export_status(&mut self, dir: &Path, mode: board_tools::FabMode) -> (bool, String) {
         match self.write_fab_files(dir, mode) {
-            Ok(report) => {
+            Ok((report, warnings)) => {
                 let mut status = tr!(
                     "Wrote {count} files to {dir}",
                     dir = dir.display(),
@@ -2054,9 +2061,19 @@ impl App {
                         tr!("Silkscreen omissions")
                     );
                 }
-                if let Some(warning) = report.cleanup_warning {
+                if let Some(warning) = &report.cleanup_warning {
                     status.push(' ');
-                    status.push_str(&warning);
+                    status.push_str(warning);
+                }
+                if matches!(mode, board_tools::FabMode::Production) {
+                    self.review_panel = Some(review_panel::Panel::Receipt(review_panel::Receipt {
+                        folder: std::path::absolute(dir)
+                            .unwrap_or_else(|_| dir.to_owned())
+                            .display()
+                            .to_string(),
+                        report,
+                        warnings,
+                    }));
                 }
                 (true, status)
             }

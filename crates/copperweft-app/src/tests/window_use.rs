@@ -893,6 +893,25 @@ fn ui_walk_01_preflight() {
 }
 
 #[test]
+fn ui_walk_20_start() {
+    let mut app = App::open(None, false);
+    let mut w = Window::new(960., 600.);
+    w.settle(&mut app);
+    capture(&w, "20-start");
+    press(&mut w, &mut app, "Start a schematic");
+    assert!(app.workflow.page.is_schematic());
+    press(&mut w, &mut app, "Layout");
+    press(&mut w, &mut app, "Add a component");
+    assert!(w.find("Build from the library").is_some());
+    let rect = app.canvas_rect;
+    press(&mut w, &mut app, "Draw board outline");
+    assert_eq!(app.editor.tool(), copperweft_view::Tool::Outline);
+    assert!(w.find("Draw board outline").is_none());
+    assert_eq!(rect, app.canvas_rect);
+    capture(&w, "20-outline");
+}
+
+#[test]
 fn ui_walk_02_pads() {
     let (mut w, mut app) = opened(1280., 850.);
     let pos = app.screen_of(pt("-4.75", "3"));
@@ -1106,6 +1125,47 @@ fn ui_walk_06_tables() {
 }
 
 #[test]
+fn ui_walk_22_work_left() {
+    let mut app = App::open(Some(super::example::with_board("remaining")), false);
+    app.go_to_page(crate::design::Page::Layout);
+    let mut w = Window::new(1280., 800.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Auto");
+    capture(&w, "22-work");
+    assert!(!app.drc.rats.is_empty());
+    let (mut w, mut app) = opened(1280., 800.);
+    press(&mut w, &mut app, "Auto");
+    assert_eq!(app.work_left().to_route, Some(0));
+    assert_eq!(app.work_left().to_place, 0);
+    capture(&w, "22-done");
+    let previous = app.status.clone();
+    for label in ["Place the rest", "Route the rest"] {
+        press(&mut w, &mut app, label);
+        assert!(app.proposal.is_none());
+        assert_eq!(previous, app.status);
+    }
+    app.drc.on = false;
+    w.settle(&mut app);
+    assert_eq!(app.work_left().to_route, None);
+    capture(&w, "22-off");
+    app.drc.on = true;
+    app.drc.background = true;
+    let (tx, rx) = std::sync::mpsc::channel();
+    drop(tx);
+    app.drc.job = Some((app.editor.edits(), rx));
+    w.settle(&mut app);
+    assert_eq!(app.work_left().to_route, None);
+    assert!(app.drc.job.is_none() && app.drc.failed.is_some());
+    capture(&w, "22-failed");
+    app.drc.background = false;
+    app.board.outline.clear();
+    app.invalidate_drc();
+    w.settle(&mut app);
+    assert!(w.find("Draw the board outline first").is_some());
+    capture(&w, "22-outline");
+}
+
+#[test]
 fn ui_walk_07_fit() {
     let (mut w, mut app) = opened(1280., 850.);
     for (_, c) in app.board.components.iter_mut() {
@@ -1132,6 +1192,26 @@ fn ui_walk_07_fit() {
     capture(&w, "07-highlight");
     press(&mut w, &mut app, "Clear highlight");
     assert!(app.view3d.highlighted.is_empty());
+}
+
+#[test]
+fn ui_walk_19_receipt() {
+    let project = super::example::scratch("receipt");
+    super::example::tool(&project, &["board", "outline", "30", "30"]);
+    let mut app = App::open(Some(project.clone()), false);
+    let dir = project.with_file_name("fabrication-".repeat(12));
+    app.fab_chosen = Some(dir.clone());
+    app.drc.on = false;
+    let mut w = Window::new(960., 600.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Fabrication files");
+    assert!(dir.is_dir(), "{}", app.status);
+    assert!(w.find("DRC warnings 0").is_some());
+    press(&mut w, &mut app, "Copy folder path");
+    capture(&w, "19-receipt");
+    press(&mut w, &mut app, "Close report");
+    assert!(app.review_panel.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

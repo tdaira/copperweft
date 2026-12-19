@@ -441,6 +441,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "ベタを塗り直す"),
     ("Filled {count} zones", "ベタ {count} 枚を塗った"),
     ("None", "無し"),
+    ("Start a schematic", "回路図を作る"),
+    ("Add a component", "部品を追加"),
+    ("Draw board outline", "基板外形を描く"),
     ("Build from the library", "ライブラリから起こす"),
     (
         "Generic footprints made from dimensions.",
@@ -897,6 +900,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "部品が重複しているかLCSC品番が不正です",
     ),
+    ("Copy folder path", "保存先をコピー"),
+    ("DRC warnings {count}", "DRC 警告 {count} 件"),
     ("Silkscreen omissions", "シルク印刷の省略あり"),
     ("Manufacturing", "製造条件"),
     ("Custom process", "カスタム工程"),

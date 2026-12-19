@@ -662,18 +662,23 @@ impl App {
 
     /// Check production readiness against the refilled copper.
     pub(crate) fn fab_refusal(&mut self) -> Option<FabRefusal> {
-        self.refusal_for(FabMode::Production)
+        self.check_fab(FabMode::Production).err()
     }
 
-    fn refusal_for(&mut self, mode: FabMode) -> Option<FabRefusal> {
+    /// Returns the warning count from the same inspection that authorises the export.
+    fn check_fab(&mut self, mode: FabMode) -> Result<usize, FabRefusal> {
         self.refill_zones();
         let (items, report) = self.drc_report();
         let violations = self.fab_stopping(&report, copperweft_drc::ratsnest(&items).len(), mode);
         let no_outline = self.board.outline.is_empty();
-        (no_outline || !violations.is_empty()).then_some(FabRefusal::Board {
-            no_outline,
-            violations,
-        })
+        if no_outline || !violations.is_empty() {
+            Err(FabRefusal::Board {
+                no_outline,
+                violations,
+            })
+        } else {
+            Ok(report.warnings().count())
+        }
     }
 
     /// Writes the fabrication files into `dir` and returns their names. **The one
@@ -684,10 +689,8 @@ impl App {
         &mut self,
         dir: &Path,
         mode: FabMode,
-    ) -> Result<copperweft_fab::export::ExportReport, FabRefusal> {
-        if let Some(refusal) = self.refusal_for(mode) {
-            return Err(refusal);
-        }
+    ) -> Result<(copperweft_fab::export::ExportReport, usize), FabRefusal> {
+        let warnings = self.check_fab(mode)?;
         if dir.exists() && !dir.is_dir() {
             return Err(FabRefusal::NotAFolder(dir.to_owned()));
         }
@@ -705,6 +708,7 @@ impl App {
             },
             dir,
         )
+        .map(|report| (report, warnings))
         .map_err(FabRefusal::Write)
     }
 
@@ -718,7 +722,7 @@ impl App {
         dir: &Path,
         mode: FabMode,
     ) -> Result<Value, Vec<String>> {
-        let files = self
+        let (files, _) = self
             .write_fab_files(dir, mode)
             .map_err(|refusal| refusal.lines())?;
         let check = self.board_check();

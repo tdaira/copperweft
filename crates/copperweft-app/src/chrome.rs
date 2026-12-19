@@ -269,6 +269,8 @@ impl App {
                     .on_hover_text(tr!(
                         "This is the schematic page. The board checks (DRC, unrouted) appear on the layout page"
                     ));
+                } else if self.drc.on && self.drc.failed.is_some() {
+                    ui.colored_label(theme::DANGER,tr!("DRC could not run to the end"));
                 } else if self.drc.on && self.drc.checked.is_none() && self.drc_running() {
                     // **No count is shown while there has not been a single result yet.** Showing 0
                     // would look like "no problems".
@@ -580,6 +582,29 @@ impl App {
         });
     }
 
+    fn show_start(&self) -> bool {
+        !(self.locked()
+            || self.editor.tool() != Tool::Select
+            || !self.board.outline.is_empty()
+            || !self.board.components.is_empty()
+            || !self.board.tracks.is_empty()
+            || !self.board.vias.is_empty()
+            || !self.board.zones.is_empty()
+            || !self.board.keepouts.is_empty())
+    }
+    fn layout_start(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(theme::primary(tr!("Start a schematic"))).clicked() {
+                self.go_to_page(crate::design::Page::Schematic);
+            }
+            if ui.button(tr!("Add a component")).clicked() {
+                self.tab = Tab::Parts;
+            }
+            if ui.button(tr!("Draw board outline")).clicked() {
+                self.editor.set_tool(Tool::Outline);
+            }
+        });
+    }
     pub(crate) fn layout_canvas(&mut self, ui: &mut egui::Ui) {
         // Reserve two lines independently of the tool and live route length.
         // Fit, picking and drawing all use the same reduced viewport.
@@ -653,7 +678,13 @@ impl App {
                     .layout(egui::Layout::left_to_right(egui::Align::Min)),
                 |ui| {
                     theme::floating()
-                        .show(ui, |ui| ui.horizontal(|ui| self.tool_options(ui)))
+                        .show(ui, |ui| {
+                            if self.show_start() {
+                                self.layout_start(ui)
+                            } else {
+                                ui.horizontal(|ui| self.tool_options(ui));
+                            }
+                        })
                         .response
                         .rect
                 },
