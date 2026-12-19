@@ -2049,7 +2049,10 @@ impl App {
                 }
                 if matches!(mode, board_tools::FabMode::Production) {
                     self.review_panel = Some(review_panel::Panel::Receipt(review_panel::Receipt {
-                        folder: dir.display().to_string(),
+                        folder: std::path::absolute(dir)
+                            .unwrap_or_else(|_| dir.to_owned())
+                            .display()
+                            .to_string(),
                         report,
                         warnings,
                     }));
