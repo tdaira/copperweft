@@ -288,7 +288,7 @@ Open **Layout → Rules → Mouser estimate**. Enter the board count and a
 **Check stock and prices**. This uses the system `curl` and sends only part
 numbers from your design to Mouser. Use **Mouser API settings** to save, replace or delete a
 shared key in macOS Keychain, Windows Credential Manager or Linux Secret
-Service (Linux builds need libdbus-1-dev). Leave the estimate key blank to use
+Service. Leave the estimate key blank to use
 the saved key. A temporary key overrides it for this dialog and works even if
 the OS store is unavailable. Credentials are never written to project files.
 Results stay in this dialog. Closing it stops further batches after any in-flight request.
