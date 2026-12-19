@@ -272,6 +272,8 @@ struct App {
     title_shown: String,
     /// The area the tool bar floating over the board occupied in the previous frame.
     options_rect: Option<egui::Rect>,
+    /// Session-only preference for the hint strip on the layout page.
+    layout_hints: bool,
     /// The name being typed while asking where to save.
     save_as: Option<String>,
     /// The path being typed in the "Open" field. `None` when the field is not shown.
@@ -980,6 +982,7 @@ impl App {
             pin_nets_at: None,
             title_shown: String::new(),
             options_rect: None,
+            layout_hints: true,
             save_as: None,
             open_as: None,
             fab_chosen: None,
@@ -3063,11 +3066,7 @@ impl eframe::App for App {
             } else if self.workflow.page.is_schematic() {
                 self.schematic_canvas(ui);
             } else {
-                self.canvas(ui);
-                if self.locked() {
-                    ui.disable();
-                }
-                self.overlays(ui);
+                self.layout_canvas(ui);
             }
             self.lock_banner(ui);
         });

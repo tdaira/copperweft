@@ -1038,6 +1038,50 @@ fn ui_walk_04_signals() {
 }
 
 #[test]
+fn ui_walk_23_lock_banner() {
+    let mut app = App::open(Some(super::example::with_board("hint-banner")), false);
+    let mut w = Window::new(1280., 800.);
+    w.settle(&mut app);
+    app.ai.command_override = Some(super::example::fake_ai("exec sleep 60"));
+    app.ai.instruction = "Tidy the schematic".into();
+    app.ai_start();
+    for (page, shot) in [
+        ("Schematic", "23-lock-sheet"),
+        ("Layout", "23-lock-layout"),
+        ("3D", "23-lock-3d"),
+    ] {
+        press(&mut w, &mut app, page);
+        assert!(app.locked());
+        capture(&w, shot);
+    }
+    app.ai_stop();
+    app.ai_wait();
+}
+
+#[test]
+fn ui_walk_23_hints() {
+    let (mut w, mut app) = opened(960., 600.);
+    let height = app.canvas_rect.height();
+    let hint = app.next_step();
+    assert!(w.find(&hint).unwrap().y > app.canvas_rect.bottom());
+    let rect = app.canvas_rect;
+    for key in [egui::Key::O, egui::Key::R, egui::Key::S] {
+        w.key(&mut app, key, egui::Modifiers::NONE);
+        w.settle(&mut app);
+        assert_eq!(app.canvas_rect, rect);
+    }
+    capture(&w, "23-hints");
+    press(&mut w, &mut app, "Show hints");
+    assert!(app.canvas_rect.height() > height);
+    assert!(w.find(&hint).is_none());
+    w.key(&mut app, egui::Key::F, egui::Modifiers::NONE);
+    w.settle(&mut app);
+    capture(&w, "23-hidden");
+    press(&mut w, &mut app, "Show hints");
+    assert_eq!(app.canvas_rect.height(), height);
+}
+
+#[test]
 fn ui_walk_05_rails() {
     let (mut w, mut app) = opened(1280., 850.);
     let mut rail = copperweft_model::Net::new("VCORE");

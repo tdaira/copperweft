@@ -306,6 +306,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Fit everything in view (F)", "Tout afficher (F)"),
     ("Zoom in", "Zoom avant"),
+    ("Show hints", "Afficher les conseils"),
     ("Zoom out", "Zoom arrière"),
     ("Keys and mouse", "Touches et souris"),
     (

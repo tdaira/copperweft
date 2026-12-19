@@ -464,6 +464,10 @@ impl App {
             {
                 self.show_3d();
             }
+            if !self.workflow.page.is_schematic() && !self.view3d.on {
+                ui.add_space(12.);
+                ui.checkbox(&mut self.layout_hints, tr!("Show hints"));
+            }
         });
     }
 
@@ -936,7 +940,13 @@ impl App {
         let size = galley.size() + egui::vec2(24.0, 12.0);
         let at = egui::pos2(
             self.canvas_rect.center().x - size.x / 2.0,
-            self.canvas_rect.max.y - size.y - 52.0,
+            self.canvas_rect.max.y
+                - size.y
+                - if self.workflow.page.is_schematic() || self.view3d.on {
+                    52.
+                } else {
+                    14.
+                },
         );
         let face = egui::Rect::from_min_size(at, size);
         painter.rect_filled(face, 6.0, theme::RAISED);

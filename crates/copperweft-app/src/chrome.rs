@@ -605,10 +605,52 @@ impl App {
             }
         });
     }
+    pub(crate) fn layout_canvas(&mut self, ui: &mut egui::Ui) {
+        // Reserve two lines independently of the tool and live route length.
+        // Fit, picking and drawing all use the same reduced viewport.
+        let mut board = ui.available_rect_before_wrap();
+        let hints = self.layout_hints && board.width() >= 200. && board.height() >= 160.;
+        if hints {
+            board.max.y -= 40.;
+        }
+        ui.scope_builder(egui::UiBuilder::new().max_rect(board), |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(board));
+            self.canvas(ui);
+            if self.locked() {
+                ui.disable();
+            }
+            self.overlays(ui);
+        });
+        if hints {
+            // Read the current tool state after processing this frame's input.
+            let strip =
+                egui::Rect::from_min_size(board.left_bottom(), egui::vec2(board.width(), 40.));
+            ui.painter().rect_filled(strip, 0., theme::RAISED);
+            ui.scope_builder(
+                egui::UiBuilder::new().max_rect(strip.shrink2(egui::vec2(8., 4.))),
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("layout-hints")
+                        .min_scrolled_height(0.)
+                        .max_height(32.)
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(self.next_step())
+                                        .size(12.)
+                                        .color(theme::TEXT),
+                                )
+                                .wrap(),
+                            );
+                        });
+                },
+            );
+        }
+    }
 
-    /// The bars floated over the board (the tool's settings and the next step). **Placed on the same surface, right after the canvas is drawn.**
+    /// Tool settings floated over the board. **Placed on the same surface, right after the canvas is drawn.**
     ///
-    /// Floating them on a separate layer (`egui::Area`) blocks input to the board
+    /// Floating the controls on a separate layer (`egui::Area`) blocks input to the board
     /// while their size is measured on the first frame (a right-drag then does not
     /// pan the view). Placed afterwards on the same surface as
     /// the canvas, only the widgets on the bar take input.
@@ -649,31 +691,6 @@ impl App {
             )
             .inner;
         self.options_rect = Some(bar);
-
-        // The next step. It is only read, so it is only painted (it takes no input).
-        let painter = ui.painter().with_clip_rect(canvas);
-        let galley = painter.layout(
-            self.next_step(),
-            egui::FontId::proportional(12.0),
-            theme::TEXT,
-            (canvas.width() - 60.0).max(120.0),
-        );
-        let size = galley.size() + egui::vec2(24.0, 14.0);
-        let pill = egui::Rect::from_min_size(
-            egui::pos2(
-                canvas.center().x - size.x / 2.0,
-                canvas.max.y - 14.0 - size.y,
-            ),
-            size,
-        );
-        painter.rect(
-            pill,
-            egui::CornerRadius::same(8),
-            theme::RAISED.gamma_multiply(0.94),
-            egui::Stroke::new(1.0, theme::BORDER),
-            egui::StrokeKind::Inside,
-        );
-        painter.galley(pill.min + egui::vec2(12.0, 7.0), galley, theme::TEXT);
     }
 
     /// The settings of the tool in hand.
