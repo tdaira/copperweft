@@ -959,7 +959,7 @@ impl App {
                     crate::density::Density::new(self),
                 )));
             }
-            if ui.button(tr!("Mouser estimate")).clicked() {
+            if ui.button(tr!("Mouser / DigiKey estimate")).clicked() {
                 self.review_panel = Some(crate::review_panel::Panel::Mouser(
                     crate::mouser::Estimate::new(self),
                 ));

@@ -818,7 +818,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "DNP (keine Stückliste, Bestückung oder Paste)",
     ),
     ("Manufacturer", "Hersteller"),
-    ("Mouser estimate", "Mouser-Kostenvoranschlag"),
     ("Boards", "Platinen"),
     ("Check stock and prices", "Bestand und Preise prüfen"),
     ("Stock", "Bestand"),
@@ -836,20 +835,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Bestand ab einem Stück. Preise inkl. vergriffener Teile, ohne Versand und Steuern.",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "Mouser-Suchschlüssel, Verbindung und Anfragelimit prüfen.",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "Nur eindeutige Treffer für Hersteller und Teilenummer zählen.",
     ),
     ("Short by {count}", "Es fehlen {count}"),
     ("Below order quantity", "Unter Bestellmenge"),
     ("Mouser API settings", "Mouser-API-Einstellungen"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "Nur Teilenummern werden gesendet. Leer lassen für den gespeicherten Schlüssel.",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "Schlüssel für alle Projekte im Anmeldespeicher des Systems speichern oder ersetzen.",
@@ -863,14 +854,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "API-Schlüssel gespeichert"),
     ("API key deleted", "API-Schlüssel gelöscht"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "Kein gespeicherter Schlüssel. Mouser-Suchschlüssel eingeben.",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "Anmeldespeicher nicht verfügbar. Temporären Schlüssel im Kostenvoranschlag eingeben.",
     ),
     ("Back to estimate", "Zurück zum Kostenvoranschlag"),
+    ("Mouser / DigiKey estimate", "Mouser / DigiKey Kosten"),
+    ("DigiKey API settings", "DigiKey-API-Einstellungen"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "Nur Teilenummern an ausgewählte Händler senden. Leer für gespeicherte Schlüssel.",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "Kein Schlüssel. API-Zugang eingeben.",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "API-Zugang, Netzwerk und Anfragelimit prüfen.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

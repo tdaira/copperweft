@@ -833,7 +833,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "DNP (sans nomenclature, pose ni pâte)",
     ),
     ("Manufacturer", "Fabricant"),
-    ("Mouser estimate", "Devis Mouser"),
     ("Boards", "Cartes"),
     ("Check stock and prices", "Vérifier le stock et les prix"),
     ("Stock", "Stock"),
@@ -851,20 +850,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Stock dès une unité. Prix avec articles épuisés, hors port et taxes.",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "Vérifiez la clé de recherche Mouser, le réseau et la limite.",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "Seules les correspondances uniques fabricant et référence sont comptées.",
     ),
     ("Short by {count}", "Manque {count}"),
     ("Below order quantity", "Stock inférieur à la commande"),
     ("Mouser API settings", "Réglages API Mouser"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "Seules les références sont envoyées. Laissez vide pour utiliser la clé enregistrée.",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "Enregistrez ou remplacez la clé pour tous les projets dans le trousseau du système.",
@@ -878,14 +869,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "Clé API enregistrée"),
     ("API key deleted", "Clé API supprimée"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "Aucune clé enregistrée. Saisissez la clé de recherche Mouser.",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "Trousseau indisponible. Entrez une clé temporaire dans le devis.",
     ),
     ("Back to estimate", "Retour au devis"),
+    ("Mouser / DigiKey estimate", "Devis Mouser / DigiKey"),
+    ("DigiKey API settings", "Réglages API DigiKey"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "Seules les références sont envoyées aux fournisseurs choisis. Laissez vide pour les clés enregistrées.",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "Aucune clé. Saisissez les identifiants API.",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "Vérifiez les identifiants, le réseau et la limite de requêtes.",
+    ),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

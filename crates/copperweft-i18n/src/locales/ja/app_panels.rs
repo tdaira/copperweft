@@ -764,7 +764,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "未実装（BOM・実装座標・ペースト対象外）",
     ),
     ("Manufacturer", "メーカー"),
-    ("Mouser estimate", "Mouser 見積もり"),
     ("Boards", "基板枚数"),
     ("Check stock and prices", "在庫と価格を確認"),
     ("Stock", "在庫"),
@@ -782,20 +781,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "在庫ありは1個以上。金額は在庫切れも含み、送料・税別です。",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "Mouser検索APIキー、通信、利用上限を確認してください。",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "メーカーと正式な型番が一意に一致した部品だけを集計します。",
     ),
     ("Short by {count}", "必要数に対し {count} 個不足"),
     ("Below order quantity", "発注数に不足"),
     ("Mouser API settings", "Mouser API設定"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "送信する設計情報は型番のみです。キーが空欄なら保存済みのキーを使用します。",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "すべてのプロジェクトで使うキーをOSの資格情報ストアに保存・更新します。",
@@ -809,14 +800,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "APIキーを保存しました"),
     ("API key deleted", "APIキーを削除しました"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "保存済みキーがありません。Mouser検索APIキーを入力してください。",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "資格情報ストアを使用できません。見積もり画面で一時キーを入力できます。",
     ),
     ("Back to estimate", "見積もりに戻る"),
+    ("Mouser / DigiKey estimate", "Mouser / DigiKey 見積もり"),
+    ("DigiKey API settings", "DigiKey API設定"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "選択した販売店に型番のみ送信します。空欄なら保存済みのキーを使用します。",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "キーが未保存です。認証情報を入力してください。",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "認証情報、通信、利用上限を確認してください。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),
