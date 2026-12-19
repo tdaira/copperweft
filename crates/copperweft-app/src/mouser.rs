@@ -342,6 +342,9 @@ impl Estimate {
         }
         if self.vault.settings {
             self.vault.show(ui);
+            if ui.button(tr!("Close report")).clicked() {
+                ui.close();
+            }
             return;
         }
         ui.horizontal_wrapped(|ui| {

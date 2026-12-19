@@ -1695,4 +1695,7 @@ fn ui_walk_48_settings() {
         assert!(w.find(notice).is_some());
     }
     press(&mut w, &mut app, "Back to estimate");
+    press(&mut w, &mut app, "Mouser API settings");
+    press(&mut w, &mut app, "Close report");
+    assert!(app.review_panel.is_none());
 }
