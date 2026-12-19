@@ -1732,3 +1732,41 @@ fn ui_walk_49_digikey() {
     capture(&w, "49-check");
     press(&mut w, &mut app, "Close report");
 }
+
+#[test]
+#[ignore = "full antenna simulation and screenshots"]
+fn ui_walk_51_fdtd() {
+    let mut app = App::open(Some(super::example::with_board("fdtd-gui")), false);
+    use copperweft_i18n::tr;
+    if std::env::var_os("FDTD_JA").is_some() {
+        copperweft_i18n::set_language(copperweft_i18n::Lang::Ja);
+    }
+    let mut w = Window::new(1340., 880.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "3D");
+    press(&mut w, &mut app, tr!("Antenna · FDTD"));
+    capture(&w, "51-start");
+    press(&mut w, &mut app, tr!("Pick feed"));
+    w.click(&mut app, egui::pos2(525., 425.));
+    press(&mut w, &mut app, tr!("Auto"));
+    press(&mut w, &mut app, tr!("Run FDTD"));
+    for _ in 0..300 {
+        if w.find(tr!("Electric field")).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        w.settle(&mut app);
+    }
+    capture(&w, "51-e");
+    press(&mut w, &mut app, tr!("Magnetic field"));
+    capture(&w, "51-h");
+    press(&mut w, &mut app, tr!("Play"));
+    for _ in 0..8 {
+        w.settle(&mut app);
+    }
+    capture(&w, "51-animate");
+    press(&mut w, &mut app, tr!("Pause"));
+    press(&mut w, &mut app, "4.80 mm");
+    capture(&w, "51-slice");
+    press(&mut w, &mut app, tr!("Edit simulation"));
+}

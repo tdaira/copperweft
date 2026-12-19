@@ -51,6 +51,7 @@ pub(crate) struct View3d {
     pub(crate) highlighted: Vec<String>,
     /// Whether the preview is shown in place of the layout's canvas.
     pub(crate) on: bool,
+    pub(crate) fdtd: crate::fdtd::Panel,
     /// `None` until the first picture: the camera is fitted to the model then.
     camera: Option<Camera>,
     /// Angles (yaw, pitch) to fit the whole board at, at the next frame, and
@@ -81,6 +82,7 @@ impl View3d {
         self.highlighted = refs;
     }
     pub(crate) fn forget(&mut self) {
+        self.fdtd = Default::default();
         self.highlighted.clear();
         self.picture = None;
         self.model = None;
@@ -335,6 +337,8 @@ impl App {
                 egui::Color32::WHITE,
             );
         }
+        view.fdtd
+            .paint(&painter, &response, camera, size, &self.board);
         self.overlays_3d(ui, rect);
     }
 

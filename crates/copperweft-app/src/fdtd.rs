@@ -1,0 +1,389 @@
+//! Transient, two-face antenna estimate. Coordinates are millimetres as in the
+//! solid renderer. The grid is anchored at the port, not at the world origin.
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "Bounded grid indices, field samples and screen coordinates, never CAD edits"
+)]
+mod panel;
+mod solver;
+use copperweft_geom::{Point, Polygon};
+use copperweft_model::{Board, CopperLayer, PadKind};
+use copperweft_units::{Nm, Unit};
+pub(crate) use panel::Panel;
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
+
+const C: f64 = 299.792458; // mm/ns
+const Z: f64 = 376.730313668; // free-space impedance
+const PML: usize = 7;
+const STOP: usize = usize::MAX;
+#[derive(Clone, Copy, PartialEq)]
+struct Config {
+    at: [f64; 2],
+    band: [f64; 2],
+    pitch: f64,
+    resistance: f64,
+    long: bool,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            at: [0.; 2],
+            band: [1., 4.],
+            pitch: 1.,
+            resistance: 50.,
+            long: false,
+        }
+    }
+}
+fn xy(p: Point) -> [f64; 2] {
+    [p.x.to_f64(Unit::Mm), p.y.to_f64(Unit::Mm)]
+}
+fn auto_port(board: &Board) -> Option<[f64; 2]> {
+    board
+        .tracks
+        .values()
+        .find(|t| {
+            t.provenance.is_made_with(crate::layout::ANTENNA_MARK)
+                && t.provenance
+                    .rationale
+                    .as_deref()
+                    .is_some_and(|s| s.starts_with("feed line"))
+        })
+        .and_then(|t| t.points.last().copied())
+        .map(xy)
+}
+#[derive(Debug, Clone, Copy)]
+enum Error {
+    Board,
+    Band,
+    Size,
+    Port,
+    Return,
+    Short,
+    Unstable,
+    Stopped,
+}
+#[derive(Clone, Copy)]
+struct Grid {
+    cfg: Config,
+    n: [usize; 3],
+    origin: [f64; 2],
+    port: usize,
+    base: usize,
+    depth: usize,
+    dz: f64,
+    er: f64,
+    dt: f64,
+    steps: usize,
+    tau: f64,
+}
+impl Grid {
+    fn new(board: &Board, cfg: Config) -> Result<Self, Error> {
+        let boundary = board.boundary().ok_or(Error::Board)?;
+        let bounds = boundary.aabb();
+        let lo = xy(bounds.min());
+        let hi = xy(bounds.max());
+        let [f0, f1] = cfg.band;
+        let h = cfg.pitch;
+        if !(0.1..=12.).contains(&f0)
+            || !(f0 + 0.01..=12.).contains(&f1)
+            || !(0.25..=4.).contains(&h)
+            || !(1.0..=1000.).contains(&cfg.resistance)
+        {
+            return Err(Error::Band);
+        }
+        let t = board.stackup.total_thickness().to_f64(Unit::Mm);
+        let mut sum = 0.;
+        let mut weight = 0.;
+        for layer in &board.stackup.dielectrics {
+            let w = layer.thickness.to_f64(Unit::Mm);
+            sum += layer.epsilon_r * w;
+            weight += w;
+        }
+        let er = sum / weight;
+        if !(1.0..=30.).contains(&er)
+            || !(0.05..=10.).contains(&t)
+            || board.stackup.copper_count() < 2
+        {
+            return Err(Error::Board);
+        }
+        let distance = (C / (f1 * 10.)).clamp(7., 18.);
+        let pad = PML + 2 + (distance / h).ceil() as usize;
+        let mut origin = [0.; 2];
+        let mut n = [0; 3];
+        let mut feed = [0; 2];
+        for i in 0..2 {
+            if !(lo[i]..=hi[i]).contains(&cfg.at[i]) {
+                return Err(Error::Port);
+            }
+            if hi[i] - lo[i] > 1024. * h {
+                return Err(Error::Size);
+            }
+            feed[i] = pad + ((cfg.at[i] - lo[i]) / h).ceil() as usize;
+            origin[i] = cfg.at[i] - feed[i] as f64 * h;
+            n[i] = feed[i] + ((hi[i] - cfg.at[i]) / h).ceil() as usize + pad + 1;
+        }
+        let depth = (t / h).round().max(1.) as usize;
+        let dz = t / depth as f64;
+        let base = PML + 2 + (distance / dz).ceil() as usize;
+        n[2] = 2 * base + depth + 1;
+        let dt = 0.96 / C / (2. / (h * h) + 1. / (dz * dz)).sqrt();
+        let center = (f0 + f1) / 2.;
+        let tau = 0.4 / (f1 - f0).max(center * 0.5);
+        let steps = ((4. * tau + (6. / center).max(4. * tau) * if cfg.long { 2. } else { 1. }) / dt)
+            .ceil() as usize;
+        let cells = n.iter().product::<usize>();
+        if cells > 1_600_000 || steps > 15000 || cells as u64 * steps as u64 > 3_000_000_000 {
+            return Err(Error::Size);
+        }
+        let port = feed[0] + n[0] * (feed[1] + n[1] * base);
+        Ok(Self {
+            cfg,
+            n,
+            origin,
+            port,
+            base,
+            depth,
+            dz,
+            er,
+            dt,
+            steps,
+            tau,
+        })
+    }
+    fn point(&self, x: usize, y: usize) -> Point {
+        let coord = |i: usize, k: usize| {
+            Nm::new(((self.origin[i] + k as f64 * self.cfg.pitch) * 1e6).round() as i64)
+        };
+        Point::new(coord(0, x), coord(1, y))
+    }
+    fn index(&self, p: Point) -> [usize; 2] {
+        let v = xy(p);
+        [0, 1].map(|i| {
+            ((v[i] - self.origin[i]) / self.cfg.pitch)
+                .round()
+                .clamp(0., (self.n[i] - 1) as f64) as usize
+        })
+    }
+    fn plane(&self) -> usize {
+        self.n[0] * self.n[1]
+    }
+    fn top(&self) -> f64 {
+        self.depth as f64 * self.dz
+    }
+    // Scan only the bounding box of each pad, zone or track. A zero inverse
+    // permittivity denotes a PEC edge, which never receives an E increment.
+    fn raster(&self, poly: &Polygon, mut mark: impl FnMut(usize)) {
+        let b = poly.aabb();
+        let [x0, y0] = self.index(b.min());
+        let [x1, y1] = self.index(b.max());
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                if poly
+                    .contains_point(self.point(x, y))
+                    .is_inside_or_boundary()
+                {
+                    mark(x + y * self.n[0]);
+                }
+            }
+        }
+    }
+    fn metal(&self, board: &Board, layer: CopperLayer) -> (bool, Vec<[bool; 2]>) {
+        let nx = self.n[0];
+        let mut mask = vec![[false; 2]; self.plane()];
+        // Test tangential Yee edges at their centres. Copper on adjacent
+        // nodes alone does not imply that the gap is filled.
+        let half = Nm::new((self.cfg.pitch * 500_000.).round() as i64);
+        let port = self.port % self.plane();
+        let at = self.point(port % nx, port / nx);
+        let mut contact = false;
+        for poly in copperweft_solid::copper_on(board, layer) {
+            contact |= poly.contains_point(at).is_inside_or_boundary();
+            let b = poly.aabb();
+            let [x0, y0] = self.index(b.min());
+            let [x1, y1] = self.index(b.max());
+            for y in y0.saturating_sub(1)..=y1 {
+                for x in x0.saturating_sub(1)..=x1 {
+                    let p = self.point(x, y);
+                    for (k, q) in [Point::new(p.x + half, p.y), Point::new(p.x, p.y + half)]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if poly.contains_point(q).is_inside_or_boundary() {
+                            mask[x + y * nx][k] = true;
+                        }
+                    }
+                }
+            }
+        }
+        // Preserve connectivity of sub-cell traces with a staircase of Yee edges.
+        for t in board.tracks.values().filter(|t| t.layer == layer) {
+            for pair in t.points.windows(2) {
+                let [mut x, mut y] = self.index(pair[0]);
+                let [u, v] = self.index(pair[1]);
+                let steps = x.abs_diff(u).max(y.abs_diff(v));
+                let (a, b) = (x, y);
+                for k in 1..=steps {
+                    let next = |a: usize, b: usize| (a * (steps - k) + b * k + steps / 2) / steps;
+                    let xx = next(a, u);
+                    let yy = next(b, v);
+                    if xx != x {
+                        mask[x.min(xx) + nx * y][0] = true;
+                        x = xx;
+                    }
+                    if yy != y {
+                        mask[x + nx * y.min(yy)][1] = true;
+                        y = yy;
+                    }
+                }
+            }
+        }
+        (contact, mask)
+    }
+    fn material(&self, board: &Board) -> Result<Vec<[f32; 3]>, Error> {
+        let top = board.stackup.top();
+        let bottom = board.stackup.bottom();
+        let slab = Polygon::with_holes(
+            board.boundary().ok_or(Error::Board)?.clone(),
+            board.outline.iter().skip(1).cloned(),
+        );
+        let area = self.plane();
+        let base = self.base * area;
+        let nx = self.n[0];
+        let p = self.port - base;
+        let mut inv = vec![[1.; 3]; area * self.n[2]];
+        let bulk = (1. / self.er) as f32;
+        let surface = (2. / (1. + self.er)) as f32;
+        self.raster(&slab, |i| {
+            for k in 0..=self.depth {
+                let xy = if k == 0 || k == self.depth {
+                    surface
+                } else {
+                    bulk
+                };
+                inv[i + base + k * area] = [xy, xy, if k == self.depth { 1. } else { bulk }];
+            }
+        });
+        if !slab
+            .contains_point(self.point(p % nx, p / nx))
+            .is_inside_or_boundary()
+        {
+            return Err(Error::Port);
+        }
+        for (layer, k, error) in [(top, self.depth, Error::Port), (bottom, 0, Error::Return)] {
+            let (contact, mask) = self.metal(board, layer);
+            if !contact || !(mask[p][0] || mask[p][1] || mask[p - 1][0] || mask[p - nx][1]) {
+                return Err(error);
+            }
+            for (i, edges) in mask.iter().enumerate() {
+                for a in 0..2 {
+                    if edges[a] {
+                        inv[i + base + k * area][a] = 0.;
+                    }
+                }
+            }
+        }
+        let mut barrel = |point| {
+            let [x, y] = self.index(point);
+            for k in 0..self.depth {
+                inv[x + nx * y + base + k * area][2] = 0.;
+            }
+        };
+        for v in board
+            .vias
+            .values()
+            .filter(|v| v.connects(top) && v.connects(bottom))
+        {
+            barrel(v.at);
+        }
+        for c in board.components.values() {
+            if let Some(fp) = board.footprint_of(c) {
+                for pad in &fp.pads {
+                    if matches!(pad.kind, PadKind::ThroughHole { .. }) {
+                        barrel(c.transform().apply(pad.at));
+                    }
+                }
+            }
+        }
+        if inv[self.port][2] == 0. {
+            return Err(Error::Short);
+        }
+        Ok(inv)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn example(name: &str) -> Board {
+        crate::App::open(Some(crate::tests::example::with_board(name)), false)
+            .board
+            .clone()
+    }
+    #[test]
+    fn fdtd_validation() {
+        let board = example("fdtd-validation");
+        let cfg = Config {
+            at: auto_port(&board).unwrap(),
+            ..Config::default()
+        };
+        let g = Grid::new(&board, cfg).unwrap();
+        assert!(g.dt * C * (2. / cfg.pitch.powi(2) + 1. / g.dz.powi(2)).sqrt() < 1.);
+        assert!(matches!(
+            Grid::new(
+                &board,
+                Config {
+                    band: [2., 1.],
+                    ..cfg
+                }
+            ),
+            Err(Error::Band)
+        ));
+        assert!(matches!(
+            Grid::new(&board, Config { pitch: 0.25, ..cfg }),
+            Err(Error::Size)
+        ));
+        assert!(matches!(
+            solver::run(&board, g, &AtomicUsize::new(STOP)),
+            Err(Error::Stopped)
+        ));
+        let mut bare = board;
+        bare.tracks = Default::default();
+        bare.zones = Default::default();
+        bare.components = Default::default();
+        bare.vias = Default::default();
+        assert!(matches!(g.material(&bare), Err(Error::Port)));
+    }
+    #[test]
+    #[ignore = "multi-resolution FDTD check, run with --profile ci"]
+    fn fdtd_sweep() {
+        let board = example("fdtd-sweep");
+        let at = auto_port(&board).unwrap();
+        for pitch in [1.5, 1., 0.65] {
+            let g = Grid::new(
+                &board,
+                Config {
+                    at,
+                    pitch,
+                    ..Config::default()
+                },
+            )
+            .unwrap();
+            let start = std::time::Instant::now();
+            let result = solver::run(&board, g, &AtomicUsize::new(0)).unwrap();
+            eprintln!(
+                "{pitch} mm in {:?}, peak {:?}, residual {:.4}",
+                start.elapsed(),
+                result.best(),
+                result.residual
+            );
+            assert!(result.best().is_some());
+            assert!(result.peaks.iter().all(|x| x.is_finite() && *x > 0.));
+            assert_eq!(result.curve.len(), 201);
+            assert!(result.frames.windows(2).all(|f| f[0].time < f[1].time));
+            assert!(result.frames.len() <= 144);
+        }
+    }
+}

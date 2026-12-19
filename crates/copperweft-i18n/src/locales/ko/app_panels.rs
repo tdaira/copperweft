@@ -836,6 +836,58 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Check API credentials, network and request limit.",
         "인증 정보, 네트워크 및 요청 한도를 확인하세요.",
     ),
+    ("Antenna · FDTD", "안테나 · FDTD"),
+    ("Edit simulation", "조건 변경"),
+    ("Pick feed", "급전점 선택"),
+    ("Grid pitch", "격자 간격"),
+    ("Double decay time", "감쇠 관측 시간 두 배"),
+    ("Run FDTD", "FDTD 실행"),
+    ("Match peak", "정합 피크"),
+    ("No clear peak in band.", "대역 내 뚜렷한 피크 없음"),
+    ("Electric field", "전기장"),
+    ("Magnetic field", "자기장"),
+    ("Play", "재생"),
+    ("Pause", "일시 정지"),
+    (
+        "Check outline and dielectric stackup.",
+        "외곽과 유전체 확인",
+    ),
+    (
+        "Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz.",
+        "0.1–12 GHz 오름차순, 폭 ≥ 0.01 GHz",
+    ),
+    (
+        "Budget exceeded. Increase grid pitch or shorten decay.",
+        "계산 한도 초과. 간격을 늘리거나 시간을 줄이세요.",
+    ),
+    (
+        "Select top copper inside the board.",
+        "기판 윗면 동박을 선택하세요.",
+    ),
+    (
+        "No bottom return here. Move the feed or refine the grid.",
+        "아래쪽 귀로 없음. 급전점을 옮기거나 격자를 세분화하세요.",
+    ),
+    (
+        "Via at feed. Move the feed or refine the grid.",
+        "급전점에 비아가 있습니다. 점을 옮기거나 격자를 세분화하세요.",
+    ),
+    (
+        "Simulation failed. Change the grid or band.",
+        "계산 실패. 격자 또는 대역을 변경하세요.",
+    ),
+    (
+        "Feed on top copper, return directly below on bottom copper.",
+        "윗면 동박에서 급전하고 바로 아래 뒷면 동박으로 귀환합니다.",
+    ),
+    (
+        "Residual or negative dB. Check longer runs and finer grids.",
+        "잔류파 또는 음수 dB. 시간을 늘리고 격자를 세분화해 확인하세요.",
+    ),
+    (
+        "Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids.",
+        "외층 구리, 관통 도체, 균일 유전체로 근사합니다. 내층 및 부품 제외. 좁은 간격은 사라질 수 있어 더 세밀한 격자와 비교하세요.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

@@ -134,6 +134,27 @@ impl Camera {
             [x, y]
         })
     }
+    /// Intersect the ray through a screen pixel with a horizontal model plane.
+    #[must_use]
+    pub fn on_plane(
+        &self,
+        [x, y]: [f64; 2],
+        width: usize,
+        height: usize,
+        z: f64,
+    ) -> Option<[f64; 2]> {
+        let l = Lens::new(self, width, height);
+        let dir = [0, 1, 2].map(|k| {
+            l.forward[k]
+                + (x - l.half[0]) / l.focal * l.right[k]
+                + (l.half[1] - y) / l.focal * l.up[k]
+        });
+        if dir[2].abs() < 1e-9 {
+            return None;
+        }
+        let t = (z - l.eye[2]) / dir[2];
+        (t > l.near).then(|| [0, 1].map(|i| l.eye[i] + dir[i] * t))
+    }
 }
 
 /// A picture: `width * height` pixels of red, green, blue, alpha, row by row

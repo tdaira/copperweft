@@ -872,6 +872,58 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Check API credentials, network and request limit.",
         "API-Zugang, Netzwerk und Anfragelimit prüfen.",
     ),
+    ("Antenna · FDTD", "Antenne · FDTD"),
+    ("Edit simulation", "Simulation ändern"),
+    ("Pick feed", "Speisepunkt wählen"),
+    ("Grid pitch", "Gitterabstand"),
+    ("Double decay time", "Abklingen doppelt so lange verfolgen"),
+    ("Run FDTD", "FDTD starten"),
+    ("Match peak", "Anpassungsmaximum"),
+    ("No clear peak in band.", "Kein klares Maximum im Band."),
+    ("Electric field", "E-Feld"),
+    ("Magnetic field", "H-Feld"),
+    ("Play", "Abspielen"),
+    ("Pause", "Pause"),
+    (
+        "Check outline and dielectric stackup.",
+        "Kontur und Dielektrika prüfen.",
+    ),
+    (
+        "Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz.",
+        "0,1–12 GHz aufsteigend, Breite ≥ 0,01 GHz.",
+    ),
+    (
+        "Budget exceeded. Increase grid pitch or shorten decay.",
+        "Limit erreicht. Gitter vergröbern oder Zeit verkürzen.",
+    ),
+    (
+        "Select top copper inside the board.",
+        "Kupfer auf der Oberseite wählen.",
+    ),
+    (
+        "No bottom return here. Move the feed or refine the grid.",
+        "Kein Rückleiter unten. Punkt verschieben oder Gitter verfeinern.",
+    ),
+    (
+        "Via at feed. Move the feed or refine the grid.",
+        "Via am Speisepunkt. Punkt verschieben oder Gitter verfeinern.",
+    ),
+    (
+        "Simulation failed. Change the grid or band.",
+        "Simulation fehlgeschlagen. Gitter oder Band ändern.",
+    ),
+    (
+        "Feed on top copper, return directly below on bottom copper.",
+        "Speisung oben, Rückleiter direkt darunter auf der Unterseite.",
+    ),
+    (
+        "Residual or negative dB. Check longer runs and finer grids.",
+        "Restwelle oder negative dB. Länger und feiner nachrechnen.",
+    ),
+    (
+        "Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids.",
+        "Näherung mit Außenkupfer, Durchkontaktierungen und homogenem Dielektrikum. Ohne Innenlagen und Bauteile. Enge Spalte können verschwinden. Feiner vergleichen.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),
