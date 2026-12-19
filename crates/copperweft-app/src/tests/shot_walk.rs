@@ -299,6 +299,19 @@ fn shot_walk() {
     assert_eq!(app.rules.fab.min_track_width, mmv("0.09"));
     assert_eq!(app.rules.fab.min_clearance, mmv("0.127"));
     assert_eq!(app.rules.fab.name, "Custom");
+    let panel = window.find("Fabrication limits (mm)").expect("the card");
+    let seek = |w: &mut Window, a: &mut App, label: &str, step: f32| {
+        for _ in 0..45 {
+            if (label == "Clearance" && w.find_beside(label, "0.15").is_some())
+                || (label != "Clearance" && w.find(label).is_some())
+            {
+                return;
+            }
+            scroll(w, a, panel, step, 1);
+        }
+        panic!("Could not scroll to {label}");
+    };
+    seek(&mut window, &mut app, "Back to the standard limits", -1.);
     window.save("57-fab-limits");
     // What is left is the design rule the track was drawn below (the default
     // 0.2 mm). It still blocks production, but preview is possible.
@@ -323,8 +336,7 @@ fn shot_walk() {
     let clearance_of = |app: &App, role| app.rules.role_dimensions(role).0;
     assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.2"));
     // (The card is below the fold of the panel)
-    let panel = window.find("Fabrication limits (mm)").expect("the card");
-    scroll(&mut window, &mut app, panel, -1.0, 6);
+    seek(&mut window, &mut app, "Power", -1.);
     assert!(
         window.click_text(&mut app, "Fine pitch (ICs below 0.5 mm pitch)"),
         "{:?}",
@@ -335,9 +347,9 @@ fn shot_walk() {
     assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.15"));
     retype_beside(&mut window, &mut app, "Power", "0.15", "0.18");
     assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.18"));
-    scroll(&mut window, &mut app, panel, 1.0, 6);
+    seek(&mut window, &mut app, "Clearance", 1.);
     retype_beside(&mut window, &mut app, "Clearance", "0.15", "0.12");
-    scroll(&mut window, &mut app, panel, -1.0, 14);
+    seek(&mut window, &mut app, "Power", -1.);
     assert_eq!(app.rules.clearance, mmv("0.12"));
     assert_eq!(clearance_of(&app, NetRole::Clock), mmv("0.12"));
     assert_eq!(clearance_of(&app, NetRole::Power), mmv("0.18"));

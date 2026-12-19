@@ -226,3 +226,29 @@ fn a_rule_can_be_switched_off_without_editing_the_design() {
         "violations do not decrease with Ignore"
     );
 }
+
+#[test]
+fn only_an_unassigned_track_ending_at_its_own_unassigned_drill_is_exempt() {
+    let mut rules = rules();
+    rules.fab.min_via_to_track = mmv("0.2");
+    let fails = |v: DrcItem, t: DrcItem| {
+        check(&DrcInput::new(&[v, t], &rules, 4))
+            .violations
+            .iter()
+            .any(|x| x.constraint == "via_to_track")
+    };
+    let mut via = via_at(1, "0", "0", mmv("0.6"), mmv("0.3"));
+    let mut track = track_at(2, "0", "0", "0.2");
+    assert!(fails(via.clone(), track.clone()));
+    via.net = None;
+    assert!(fails(via.clone(), track.clone()));
+    track.net = None;
+    assert!(!fails(via.clone(), track.clone()));
+    track.path.reverse();
+    assert!(!fails(via.clone(), track));
+    for (x, y) in [("-1", "0"), ("0", "0.01"), ("0", "0.4")] {
+        let mut other = track_at(2, x, y, "0.2");
+        other.net = None;
+        assert!(fails(via.clone(), other));
+    }
+}

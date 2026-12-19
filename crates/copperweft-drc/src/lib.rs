@@ -721,6 +721,11 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
                 && b.kind == ItemKind::Track
                 && limit > Nm::ZERO
                 && !a.same_net_as(b)
+                // A manual layer change before assigning a net terminates
+                // both tracks at the drill centre. Mere proximity or a
+                // crossing in the middle of a track is not a connection.
+                && !(a.net.is_none() && b.net.is_none()
+                    && (b.path.first() == Some(&hole_a.at) || b.path.last() == Some(&hole_a.at)))
                 && let Some(width) = b.width
                 && b.path.windows(2).any(|p| {
                     copperweft_geom::Segment::new(p[0], p[1])
