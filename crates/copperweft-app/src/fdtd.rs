@@ -243,31 +243,35 @@ impl Grid {
         checkpoint(progress)?;
         let nx = self.n[0];
         let mut mask = vec![[false; 2]; self.plane()];
-        // Test tangential Yee edges at their centres. Copper on adjacent
-        // nodes alone does not imply that the gap is filled.
+        // Two edges whose midpoints are in different conductors can share
+        // a node in the gap. Require both endpoints AND the midpoint in
+        // one polygon before marking an edge. Keep trace centrelines below.
         let half = Nm::new((self.cfg.pitch * 500_000.).round() as i64);
         let port = self.port % self.plane();
         let at = self.point(port % nx, port / nx);
         let mut contact = false;
         for poly in copperweft_solid::copper_on(board, layer) {
             contact |= poly.contains_point(at).is_inside_or_boundary();
-            let b = poly.aabb();
-            let [x0, y0] = self.index(b.min());
-            let [x1, y1] = self.index(b.max());
-            for y in y0.saturating_sub(1)..=y1 {
-                checkpoint(progress)?;
-                for x in x0.saturating_sub(1)..=x1 {
-                    let p = self.point(x, y);
-                    for (k, q) in [Point::new(p.x + half, p.y), Point::new(p.x, p.y + half)]
-                        .into_iter()
-                        .enumerate()
+            self.raster(&poly, progress, |i| {
+                let (x, y) = (i % nx, i / nx);
+                let p = self.point(x, y);
+                let edges = [
+                    (x + 1, y, Point::new(p.x + half, p.y)),
+                    (x, y + 1, Point::new(p.x, p.y + half)),
+                ];
+                for (edge, (u, v, mid)) in mask[i].iter_mut().zip(edges) {
+                    if !*edge
+                        && u < nx
+                        && v < self.n[1]
+                        && poly
+                            .contains_point(self.point(u, v))
+                            .is_inside_or_boundary()
+                        && poly.contains_point(mid).is_inside_or_boundary()
                     {
-                        if poly.contains_point(q).is_inside_or_boundary() {
-                            mask[x + y * nx][k] = true;
-                        }
+                        *edge = true;
                     }
                 }
-            }
+            })?;
         }
         // Preserve connectivity of sub-cell traces with a staircase of Yee edges.
         for t in board.tracks.values().filter(|t| t.layer == layer) {
@@ -375,6 +379,95 @@ mod tests {
             .board
             .clone()
     }
+    #[test]
+    fn fdtd_parallel_copper_keeps_the_clearance() {
+        use crate::tests::{mmv, pt};
+        use copperweft_geom::{Aabb, Contour};
+        use copperweft_model::Track;
+        let mut board = Board::default();
+        board.outline.push(Contour::from_aabb(Aabb::from_corners(
+            pt("-4", "-4"),
+            pt("4", "4"),
+        )));
+        let top = board.stackup.top();
+        // Edge of feed at 0.15 mm, edge of return at 0.35 mm. At
+        // 0.25 mm pitch their old midpoint masks met at 0.25 mm.
+        for (y, width) in [("0", "0.30"), ("0.85", "1.0")] {
+            board.add_track(Track::segment(pt("-3", y), pt("3", y), mmv(width), top));
+        }
+        for pitch in [0.25, 0.3, 0.4, 0.5] {
+            let g = Grid::new(
+                &board,
+                Config {
+                    pitch,
+                    band: [2.2, 2.7],
+                    extended: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let (_, m) = g.metal(&board, top, &AtomicUsize::new(0)).unwrap();
+            let feed = g.port % g.plane();
+            let [x, y] = g.index(pt("0", "0.85"));
+            let ground = x + y * g.n[0];
+            assert!(m[feed][0] && m[ground][0]);
+            assert!(
+                (feed..ground).step_by(g.n[0]).any(|i| !m[i][1]),
+                "gap closed at {pitch} mm"
+            );
+        }
+    }
+
+    #[test]
+    fn fdtd_ifa_returns_through_the_arm() {
+        let board = example("fdtd-ifa-path");
+        let at = auto_port(&board).unwrap();
+        for pitch in [1., 0.5, 0.3, 0.25] {
+            let g = Grid::new(
+                &board,
+                Config {
+                    at,
+                    pitch,
+                    extended: true,
+                    band: [2.2, 2.7],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let (_, m) = g
+                .metal(&board, board.stackup.top(), &AtomicUsize::new(0))
+                .unwrap();
+            let n = g.n[0];
+            let start = g.port % g.plane();
+            // The only legitimate path to a ground via passes through
+            // the radiating strip at x=-13 mm. Cut it out in the second pass.
+            let reaches_ground = |cut: bool| {
+                let mut seen = vec![false; m.len()];
+                let mut todo = vec![start];
+                seen[start] = true;
+                while let Some(i) = todo.pop() {
+                    if cut && g.origin[0] + (i % n) as f64 * pitch < -11. {
+                        continue;
+                    }
+                    for (axis, offset) in [1, n].into_iter().enumerate() {
+                        for j in [i - offset, i + offset] {
+                            if m[i.min(j)][axis] && !seen[j] {
+                                seen[j] = true;
+                                todo.push(j);
+                            }
+                        }
+                    }
+                }
+                board.vias.values().any(|v| {
+                    let [x, y] = g.index(v.at);
+                    seen[x + n * y]
+                })
+            };
+            assert!(reaches_ground(false), "open arm at {pitch} mm");
+            assert!(!reaches_ground(true), "spurious shortcut at {pitch} mm");
+        }
+    }
+
     #[test]
     fn fdtd_validation() {
         let board = example("fdtd-validation");
