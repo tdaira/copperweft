@@ -363,6 +363,40 @@ is no model, or the file is not on this machine, the body is approximate,
 sized from the pads; the note beside "Whole board" says which you are looking
 at.
 
+### Antenna · FDTD
+
+In **3D**, open **Antenna · FDTD**. Fill ground zones first. Use the generated
+antenna's feed or **Pick feed** on the top copper. Check that the bottom copper
+directly below is the intended return. Set the band in GHz and the reference
+impedance (50 Ω by default). Start at 1.5 mm and repeat at 1 mm and 0.65 mm.
+Custom pitches from 0.25 to 4 mm are available. The CPU worker limits the grid
+to 1.6 million cells, 15,000 steps and 3 billion cell updates. Cancel stops it.
+
+**Run FDTD** drives a vertical resistive port with a modulated Gaussian pulse.
+The 3D Yee grid uses a Courant factor of 0.96 and seven split-field absorbing
+cells per face. The last third of both waves has a half-cosine taper.
+Return Loss is −20 log₁₀ |S₁₁| in dB (display ceiling 120 dB). Hover over
+the graph for values. Its 201 frequencies sample a finite observation window.
+An amber dot marks the strongest interior matching peak. Green rings show
+possible resonances where the input reactance X changes sign between samples
+with positive return loss. Interpolation can miss narrow features or mark
+poles. Inspect X on hover and verify candidates over a narrower band. Check
+that the peak persists with **Double decay time** and a finer grid, especially
+if the reflected pulse has not decayed or the result goes negative.
+
+Select **Electric field** or **Magnetic field**, choose a height above
+the board and play or scrub the pulse. These transparent slices show
+instantaneous vectors and magnitude relative to each field's maximum over
+the stored slices and times. H trails E by half a time step. Up to 144 frames
+are stored on a reduced spatial grid, so fast oscillations can alias.
+
+This is an exploratory estimate. Outer copper (including filled zones) and
+plated through connections are ideal conductors. The substrate uses a
+thickness-weighted uniform permittivity. Inner copper, losses, component
+loading and enclosures are omitted. Small gaps and narrow traces can change
+connectivity on the grid. Check critical designs with a detailed model and
+measurements. Results stay in memory and do not change the board.
+
 ## The AI bar
 
 The bar under the canvas is there on every page.

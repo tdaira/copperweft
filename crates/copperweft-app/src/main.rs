@@ -51,6 +51,7 @@ mod compact;
 mod dense;
 mod density;
 mod design;
+mod fdtd;
 mod fetch;
 mod headless;
 mod icons;

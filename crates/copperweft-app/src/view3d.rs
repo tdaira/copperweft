@@ -51,6 +51,7 @@ pub(crate) struct View3d {
     pub(crate) highlighted: Vec<String>,
     /// Whether the preview is shown in place of the layout's canvas.
     pub(crate) on: bool,
+    pub(crate) fdtd: crate::fdtd::Panel,
     /// `None` until the first picture: the camera is fitted to the model then.
     camera: Option<Camera>,
     /// Angles (yaw, pitch) to fit the whole board at, at the next frame, and
@@ -74,16 +75,16 @@ struct Picture {
 }
 
 impl View3d {
-    /// The board was replaced by someone else: the count of edits no longer
-    /// says whether the model is of this board.
     pub(crate) fn highlight(&mut self, refs: Vec<String>) {
-        self.forget();
+        self.model = None;
+        self.picture = None;
         self.highlighted = refs;
     }
+    /// The board was replaced by someone else: the count of edits no longer
+    /// says whether the model is of this board.
     pub(crate) fn forget(&mut self) {
-        self.highlighted.clear();
-        self.picture = None;
-        self.model = None;
+        self.fdtd = Default::default();
+        self.highlight(Vec::new());
     }
 
     /// Shows the whole board again, from the angles it is being looked at from.
@@ -335,6 +336,8 @@ impl App {
                 egui::Color32::WHITE,
             );
         }
+        view.fdtd
+            .paint(&painter, &response, camera, size, &self.board);
         self.overlays_3d(ui, rect);
     }
 
@@ -355,7 +358,7 @@ impl App {
             |ui| {
                 theme::floating().show(ui, |ui| {
                     ui.horizontal(|ui| {
-if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clicked(){self.view3d.forget();ui.ctx().request_repaint();}
+if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clicked(){self.view3d.highlight(Vec::new());ui.ctx().request_repaint();}
                         ui.label(egui::RichText::new(tr!("3D")).strong());
                         crate::chrome::divider(ui);
                         if ui

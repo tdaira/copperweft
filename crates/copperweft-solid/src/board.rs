@@ -238,7 +238,7 @@ fn holes(board: &Board) -> Vec<Hole> {
 }
 
 /// The copper of one layer, as the copper Gerber of that layer has it.
-fn copper_on(board: &Board, layer: CopperLayer) -> Vec<Polygon> {
+pub fn copper_on(board: &Board, layer: CopperLayer) -> Vec<Polygon> {
     let mut copper = Vec::new();
     for zone in board.zones.values() {
         if zone.covers(layer)
