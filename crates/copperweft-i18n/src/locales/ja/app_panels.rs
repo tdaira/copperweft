@@ -749,8 +749,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Preview matched pair", "等長差動ペアをプレビュー"),
     ("Via drill to track", "ビア穴端と配線"),
     ("Microvia drill", "マイクロビア穴径"),
-    ("Microvia depth/drill ×1000", "マイクロビア 深さ/穴径 ×1000"),
-    ("Other depth/drill ×1000", "その他 深さ/穴径 ×1000"),
+    ("Microvia depth/drill", "マイクロビア 深さ/穴径"),
+    ("Other depth/drill", "その他 深さ/穴径"),
     (
         "Require current budgets for power nets",
         "電源ネットに電流指定を必須とする",

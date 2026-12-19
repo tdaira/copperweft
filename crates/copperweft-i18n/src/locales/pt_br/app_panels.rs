@@ -803,11 +803,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Preview matched pair", "Prévia do par ajustado"),
     ("Via drill to track", "Furo a trilha"),
     ("Microvia drill", "Furo de microvia"),
-    (
-        "Microvia depth/drill ×1000",
-        "Microvia profundidade/Ø ×1000",
-    ),
-    ("Other depth/drill ×1000", "Outras profundidade/Ø ×1000"),
+    ("Microvia depth/drill", "Microvia profundidade/Ø"),
+    ("Other depth/drill", "Outras profundidade/Ø"),
     (
         "Require current budgets for power nets",
         "Exigir corrente nas redes de alimentação",

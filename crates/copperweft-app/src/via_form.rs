@@ -91,6 +91,34 @@ impl Spans {
     }
 }
 
+// Both the stored nanometres and the depth/drill thousandths have three
+// more decimal places than their displayed units. Keep the integer model.
+fn scaled<'a>(field: egui::DragValue<'a>, suffix: &'static str) -> egui::DragValue<'a> {
+    field
+        .suffix(suffix)
+        .update_while_editing(false)
+        .custom_formatter(|n, _| {
+            format!("{:.3}", n / 1000.)
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_owned()
+        })
+        .custom_parser(move |text| {
+            let raw = text
+                .trim()
+                .strip_suffix(suffix.trim())
+                .unwrap_or(text)
+                .trim();
+            // A single comma and three trailing digits could denote grouping.
+            if let Some((_, tail)) = raw.split_once(',')
+                && (tail.len() == 3 || raw.contains('.'))
+            {
+                return None;
+            }
+            let n = (raw.replace(',', ".").parse::<f64>().ok()? * 1000.).round();
+            (n.is_finite() && n >= 0.).then_some(n)
+        })
+}
 pub(crate) fn process(ui: &mut egui::Ui, fab: &mut FabProfile) {
     theme::hint(
         ui,
@@ -100,30 +128,27 @@ pub(crate) fn process(ui: &mut egui::Ui, fab: &mut FabProfile) {
     egui::Grid::new("process").show(ui, |ui| {
         ui.label(tr!("Microvia drill"));
         if ui
-            .add(
+            .add(scaled(
                 egui::DragValue::new(&mut drill)
                     .range(0..=100_000_000)
-                    .speed(1000)
-                    .suffix(" nm"),
-            )
+                    .speed(1000),
+                " µm",
+            ))
             .changed()
         {
             fab.microvia_drill = (drill > 0).then_some(Nm::new(drill));
         }
         ui.end_row();
         for (label, limit) in [
-            (
-                tr!("Microvia depth/drill ×1000"),
-                &mut fab.microvia_aspect_milli,
-            ),
-            (
-                tr!("Other depth/drill ×1000"),
-                &mut fab.partial_aspect_milli,
-            ),
+            (tr!("Microvia depth/drill"), &mut fab.microvia_aspect_milli),
+            (tr!("Other depth/drill"), &mut fab.partial_aspect_milli),
         ] {
             ui.label(label);
             let mut n = limit.unwrap_or_default();
-            if ui.add(egui::DragValue::new(&mut n)).changed() {
+            if ui
+                .add(scaled(egui::DragValue::new(&mut n).speed(10), ":1"))
+                .changed()
+            {
                 *limit = (n > 0).then_some(n);
             }
             ui.end_row();
