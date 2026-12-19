@@ -304,6 +304,7 @@ mod tests {
         let plane = 3 * n;
         let port = plane + n + n / 2;
         let g = Grid {
+            reduced_padding: false,
             n: [n, 3, 3],
             cfg: super::super::Config {
                 resistance: Z / 2.,
@@ -366,6 +367,7 @@ mod tests {
     #[test]
     fn fdtd_cavity_resonance() {
         let g = Grid {
+            reduced_padding: false,
             n: [23, 23, 3],
             cfg: Default::default(),
             dz: 1.,

@@ -78,6 +78,7 @@ enum Error {
 #[derive(Clone, Copy)]
 struct Grid {
     cfg: Config,
+    reduced_padding: bool,
     n: [usize; 3],
     origin: [f64; 2],
     port: usize,
@@ -91,6 +92,19 @@ struct Grid {
 }
 impl Grid {
     fn new(board: &Board, cfg: Config) -> Result<Self, Error> {
+        let [lo, hi] = cfg.band;
+        let minimum = (0.1 * C / hi).clamp(7., 18.);
+        let preferred = minimum.max((0.08 * C / lo).min(18.));
+        match Self::with_padding(board, cfg, preferred) {
+            Err(Error::Size) if preferred > minimum => {
+                let mut grid = Self::with_padding(board, cfg, minimum)?;
+                grid.reduced_padding = true;
+                Ok(grid)
+            }
+            result => result,
+        }
+    }
+    fn with_padding(board: &Board, cfg: Config, distance: f64) -> Result<Self, Error> {
         let boundary = board.boundary().ok_or(Error::Board)?;
         let bounds = boundary.aabb();
         let lo = xy(bounds.min());
@@ -119,9 +133,6 @@ impl Grid {
         {
             return Err(Error::Board);
         }
-        // Keep the narrow-band padding and provide at least 8% of the
-        // longest wavelength on broad sweeps, up to the air-space budget.
-        let distance = (0.1 * C / f1).max(0.08 * C / f0).clamp(7., 18.);
         let pad = PML + 2 + (distance / h).ceil() as usize;
         let mut origin = [0.; 2];
         let mut n = [0; 3];
@@ -166,6 +177,7 @@ impl Grid {
         let port = feed[0] + n[0] * (feed[1] + n[1] * base);
         Ok(Self {
             cfg,
+            reduced_padding: false,
             n,
             origin,
             port,
@@ -399,6 +411,17 @@ mod tests {
             ..cfg
         };
         assert!(Grid::new(&board, fine).is_ok());
+        let fallback = Grid::new(
+            &board,
+            Config {
+                pitch: 0.25,
+                extended: true,
+                ..cfg
+            },
+        )
+        .unwrap();
+        assert!(fallback.reduced_padding);
+        assert!(!Grid::new(&board, fine).unwrap().reduced_padding);
         let narrow = Config { pitch: 0.5, ..fine };
         assert_eq!(
             Grid::new(

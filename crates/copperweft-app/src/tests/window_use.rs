@@ -1758,6 +1758,25 @@ fn ui_walk_51_fdtd() {
     w.settle(&mut app);
     press(&mut w, &mut app, "3D");
     press(&mut w, &mut app, tr!("Antenna · FDTD"));
+    press(
+        &mut w,
+        &mut app,
+        tr!("Large grids (up to 400 MB, several minutes)"),
+    );
+    press(&mut w, &mut app, "0.25 mm");
+    assert!(
+        w.find(tr!(
+            "Air gap reduced to fit budget. Check low frequencies separately."
+        ))
+        .is_some()
+    );
+    capture(&w, "53-limit");
+    press(&mut w, &mut app, "1 mm");
+    press(
+        &mut w,
+        &mut app,
+        tr!("Large grids (up to 400 MB, several minutes)"),
+    );
     capture(&w, "51-start");
     press(&mut w, &mut app, tr!("Pick feed"));
     w.click(&mut app, egui::pos2(525., 425.));

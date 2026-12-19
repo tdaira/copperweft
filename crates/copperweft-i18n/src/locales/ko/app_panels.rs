@@ -893,6 +893,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Large grids (up to 400 MB, several minutes)",
         "대규모 격자 (최대 400 MB, 수 분 이상)",
     ),
+    (
+        "Air gap reduced to fit budget. Check low frequencies separately.",
+        "계산 한도에 맞춰 공기층을 줄였습니다. 저주파는 따로 확인하세요.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

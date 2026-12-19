@@ -932,6 +932,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Large grids (up to 400 MB, several minutes)",
         "Malhas grandes (até 400 MB, vários minutos)",
     ),
+    (
+        "Air gap reduced to fit budget. Check low frequencies separately.",
+        "Margem de ar reduzida pelo limite de cálculo. Verifique baixas frequências separadamente.",
+    ),
     ("BOM stock quotes", "Estoque da lista"),
     ("Supplier", "Fornecedor"),
     ("Available quantity", "Quantidade disponível"),

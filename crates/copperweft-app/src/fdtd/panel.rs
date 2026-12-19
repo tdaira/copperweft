@@ -266,6 +266,12 @@ impl Analysis {
         }
         let grid = Grid::new(b, *c);
         if let Ok(g) = grid {
+            if g.reduced_padding {
+                ui.colored_label(
+                    theme::WARN,
+                    tr!("Air gap reduced to fit budget. Check low frequencies separately."),
+                );
+            }
             let [x, y, z] = g.n;
             ui.small(format!(
                 "{x} × {y} × {z}   ·   {} Δt   ·   εᵣ {:.2}   ·   T = {:.2} ns",
@@ -277,6 +283,8 @@ impl Analysis {
                 .add_enabled(!self.picking, egui::Button::new(tr!("Run FDTD")))
                 .clicked()
             {
+                // Use the same live board used to size and validate this grid.
+                self.board = Arc::new(b.clone());
                 let board = self.board.clone();
                 let (tx, rx) = mpsc::channel();
                 let progress = Arc::new(AtomicUsize::new(0));
