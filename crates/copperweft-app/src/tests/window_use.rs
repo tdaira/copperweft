@@ -800,6 +800,9 @@ fn ui_walk_21_tabs() {
     let (mut w, mut app) = opened(960., 600.);
     let rules = w.find("Rules").unwrap();
     let checks = w.find("Checks").unwrap();
+    w.key(&mut app, egui::Key::Num4, egui::Modifiers::NONE);
+    w.settle(&mut app);
+    assert!(w.find("L4").is_some());
     capture(&w, "21-tabs");
     for name in [
         "Auto",
@@ -814,8 +817,9 @@ fn ui_walk_21_tabs() {
         if name == "Auto" {
             capture(&w, "21-auto");
         }
-        assert_eq!(w.find("Rules"), Some(rules));
-        assert_eq!(w.find("Checks"), Some(checks));
+        // egui expands the highlighted label by a couple of pixels.
+        assert!(w.find("Rules").unwrap().distance(rules) < 3.);
+        assert!(w.find("Checks").unwrap().distance(checks) < 3.);
         assert_eq!(app.tab.label(), name);
     }
 }

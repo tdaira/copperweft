@@ -200,34 +200,36 @@ impl App {
             self.tab = Tab::Design;
         }
         let size = 12.5;
-        let tabs: Vec<(Tab, String)> = Tab::ALL
-            .into_iter()
-            .filter(|tab| !hidden(*tab))
-            .map(|tab| {
-                let mut label = tab.label().to_string();
-                // **If the checks have something worth looking at, it shows without opening the tab.**
-                if tab == Tab::Checks && !sheet && self.drc.on && !self.drc.marks.is_empty() {
-                    label = format!("{label} {}", self.drc.marks.len());
-                }
-                if tab == Tab::Auto && self.proposal.is_some() {
-                    label.push_str(" •");
-                }
-                (tab, label)
-            })
-            .collect();
-        // Stable groups: selecting a tab never changes the order. Allow extra
-        // wrapping for long translations instead of expanding the inspector.
-        for group in tabs.chunks(4) {
+        // Keep Nets and Checks together on both pages. Filled selections
+        // remain clear on either row, even when long translations wrap.
+        for group in [
+            &[Tab::Design, Tab::Overview, Tab::Parts][..],
+            &[Tab::Nets, Tab::Checks, Tab::Rules, Tab::Auto][..],
+        ] {
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = egui::vec2(0., 2.);
-                for (tab, label) in group {
-                    if theme::tab(ui, self.tab == *tab, label, size).clicked() {
-                        self.tab = *tab;
+                ui.spacing_mut().item_spacing = egui::vec2(2., 2.);
+                for &tab in group {
+                    if hidden(tab) {
+                        continue;
+                    }
+                    let mut label = tab.label().to_string();
+                    // **If the checks have something worth looking at, it shows without opening the tab.**
+                    if tab == Tab::Checks && !sheet && self.drc.on && !self.drc.marks.is_empty() {
+                        label = format!("{label} {}", self.drc.marks.len());
+                    }
+                    if tab == Tab::Auto && self.proposal.is_some() {
+                        label.push_str(" •");
+                    }
+
+                    if ui
+                        .selectable_label(self.tab == tab, egui::RichText::new(label).size(size))
+                        .clicked()
+                    {
+                        self.tab = tab;
                     }
                 }
             });
         }
-        // The boundary between the row of tabs and the contents. The underlined tabs sit on this line
         theme::divider(ui);
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
@@ -287,6 +289,18 @@ impl App {
             let width = ui.available_width();
             let (rect, response) =
                 ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+            // Reveal a newly selected layer without fighting manual scrolling.
+            if active {
+                let id = ui.id().with("last-active");
+                let changed = ui.data_mut(|data| {
+                    let previous = data.get_temp::<u8>(id);
+                    data.insert_temp(id, layer.0);
+                    previous != Some(layer.0)
+                });
+                if changed {
+                    ui.scroll_to_rect_animation(rect, None, egui::style::ScrollAnimation::none());
+                }
+            }
             // The digit keys reach the first nine layers
             let response = response.on_hover_text(if layer.0 < 9 {
                 tr!(
