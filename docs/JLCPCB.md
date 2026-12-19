@@ -55,3 +55,13 @@ This is a conservative placement heuristic. Check DRC after placement.
 AI requests include the active process, stack and routing defaults and ask
 for clarification before changing the process. The prompt is guidance,
 not a permission boundary.
+
+## My presets
+
+Save the staged stack, process limits and automatic via spans to a new name
+in `~/.copperweft/manufacturing/`. A saved preset remains on this computer
+even if you cancel the dialog. Open My presets in another project and load
+one into the dialog to review it before Apply. Duplicate names are refused.
+Approval records and approved aspect ratios are never imported. JLCPCB
+presets restore the base process ratios. Automation choices remain local to
+the destination project.
