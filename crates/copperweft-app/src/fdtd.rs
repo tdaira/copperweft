@@ -12,8 +12,13 @@ use copperweft_geom::{Point, Polygon};
 use copperweft_model::{Board, CopperLayer, PadKind};
 use copperweft_units::{Nm, Unit};
 pub(crate) use panel::Panel;
-#[cfg(test)]
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicUsize, Ordering};
+fn checkpoint(progress: &AtomicUsize) -> Result<(), Error> {
+    if progress.load(Ordering::Relaxed) == STOP {
+        return Err(Error::Stopped);
+    }
+    Ok(())
+}
 
 const C: f64 = 299.792458; // mm/ns
 const Z: f64 = 376.730313668; // free-space impedance
@@ -114,7 +119,9 @@ impl Grid {
         {
             return Err(Error::Board);
         }
-        let distance = (C / (f1 * 10.)).clamp(7., 18.);
+        // Keep the narrow-band padding and provide at least 8% of the
+        // longest wavelength on broad sweeps, up to the air-space budget.
+        let distance = (0.1 * C / f1).max(0.08 * C / f0).clamp(7., 18.);
         let pad = PML + 2 + (distance / h).ceil() as usize;
         let mut origin = [0.; 2];
         let mut n = [0; 3];
@@ -193,11 +200,17 @@ impl Grid {
     }
     // Scan only the bounding box of each pad, zone or track. A zero inverse
     // permittivity denotes a PEC edge, which never receives an E increment.
-    fn raster(&self, poly: &Polygon, mut mark: impl FnMut(usize)) {
+    fn raster(
+        &self,
+        poly: &Polygon,
+        progress: &AtomicUsize,
+        mut mark: impl FnMut(usize),
+    ) -> Result<(), Error> {
         let b = poly.aabb();
         let [x0, y0] = self.index(b.min());
         let [x1, y1] = self.index(b.max());
         for y in y0..=y1 {
+            checkpoint(progress)?;
             for x in x0..=x1 {
                 if poly
                     .contains_point(self.point(x, y))
@@ -207,8 +220,15 @@ impl Grid {
                 }
             }
         }
+        Ok(())
     }
-    fn metal(&self, board: &Board, layer: CopperLayer) -> (bool, Vec<[bool; 2]>) {
+    fn metal(
+        &self,
+        board: &Board,
+        layer: CopperLayer,
+        progress: &AtomicUsize,
+    ) -> Result<(bool, Vec<[bool; 2]>), Error> {
+        checkpoint(progress)?;
         let nx = self.n[0];
         let mut mask = vec![[false; 2]; self.plane()];
         // Test tangential Yee edges at their centres. Copper on adjacent
@@ -223,6 +243,7 @@ impl Grid {
             let [x0, y0] = self.index(b.min());
             let [x1, y1] = self.index(b.max());
             for y in y0.saturating_sub(1)..=y1 {
+                checkpoint(progress)?;
                 for x in x0.saturating_sub(1)..=x1 {
                     let p = self.point(x, y);
                     for (k, q) in [Point::new(p.x + half, p.y), Point::new(p.x, p.y + half)]
@@ -239,6 +260,7 @@ impl Grid {
         // Preserve connectivity of sub-cell traces with a staircase of Yee edges.
         for t in board.tracks.values().filter(|t| t.layer == layer) {
             for pair in t.points.windows(2) {
+                checkpoint(progress)?;
                 let [mut x, mut y] = self.index(pair[0]);
                 let [u, v] = self.index(pair[1]);
                 let steps = x.abs_diff(u).max(y.abs_diff(v));
@@ -258,9 +280,10 @@ impl Grid {
                 }
             }
         }
-        (contact, mask)
+        Ok((contact, mask))
     }
-    fn material(&self, board: &Board) -> Result<Vec<[f32; 3]>, Error> {
+    fn material(&self, board: &Board, progress: &AtomicUsize) -> Result<Vec<[f32; 3]>, Error> {
+        checkpoint(progress)?;
         let top = board.stackup.top();
         let bottom = board.stackup.bottom();
         let slab = Polygon::with_holes(
@@ -274,7 +297,7 @@ impl Grid {
         let mut inv = vec![[1.; 3]; area * self.n[2]];
         let bulk = (1. / self.er) as f32;
         let surface = (2. / (1. + self.er)) as f32;
-        self.raster(&slab, |i| {
+        self.raster(&slab, progress, |i| {
             for k in 0..=self.depth {
                 let xy = if k == 0 || k == self.depth {
                     surface
@@ -283,7 +306,7 @@ impl Grid {
                 };
                 inv[i + base + k * area] = [xy, xy, if k == self.depth { 1. } else { bulk }];
             }
-        });
+        })?;
         if !slab
             .contains_point(self.point(p % nx, p / nx))
             .is_inside_or_boundary()
@@ -291,7 +314,7 @@ impl Grid {
             return Err(Error::Port);
         }
         for (layer, k, error) in [(top, self.depth, Error::Port), (bottom, 0, Error::Return)] {
-            let (contact, mask) = self.metal(board, layer);
+            let (contact, mask) = self.metal(board, layer, progress)?;
             if !contact || !(mask[p][0] || mask[p][1] || mask[p - 1][0] || mask[p - nx][1]) {
                 return Err(error);
             }
@@ -317,6 +340,7 @@ impl Grid {
             barrel(v.at);
         }
         for c in board.components.values() {
+            checkpoint(progress)?;
             if let Some(fp) = board.footprint_of(c) {
                 for pad in &fp.pads {
                     if matches!(pad.kind, PadKind::ThroughHole { .. }) {
@@ -347,6 +371,7 @@ mod tests {
             ..Config::default()
         };
         let g = Grid::new(&board, cfg).unwrap();
+        assert!(g.origin[0] + PML as f64 * cfg.pitch < -15. - 17.);
         assert!(g.dt * C * (2. / cfg.pitch.powi(2) + 1. / g.dz.powi(2)).sqrt() < 1.);
         assert!(matches!(
             Grid::new(
@@ -412,7 +437,10 @@ mod tests {
         bare.zones = Default::default();
         bare.components = Default::default();
         bare.vias = Default::default();
-        assert!(matches!(g.material(&bare), Err(Error::Port)));
+        assert!(matches!(
+            g.material(&bare, &AtomicUsize::new(0)),
+            Err(Error::Port)
+        ));
     }
     #[test]
     #[ignore = "multi-resolution FDTD check, run with --profile ci"]

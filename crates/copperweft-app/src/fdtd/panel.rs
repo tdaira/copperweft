@@ -20,6 +20,7 @@ pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
     stamp: (u64, u64),
+    board: Arc<Board>,
     cfg: Config,
     picking: bool,
     job: Option<Job>,
@@ -45,9 +46,18 @@ impl Drop for Job {
     }
 }
 impl Panel {
+    pub(crate) fn sync_board(&mut self, b: &Board, stamp: (u64, u64)) {
+        if let Some(s) = &mut self.0 {
+            if *s.board == *b {
+                s.stamp = stamp;
+            } else {
+                self.0 = None;
+            }
+        }
+    }
     pub(crate) fn side(&mut self, ui: &mut Ui, b: &Board, stamp: (u64, u64)) -> bool {
         if self.0.as_ref().is_some_and(|s| s.stamp != stamp) {
-            self.0 = None;
+            self.sync_board(b, stamp);
         }
         if self.0.is_none() {
             if !ui.button(tr!("Antenna · FDTD")).clicked() {
@@ -58,6 +68,7 @@ impl Panel {
                 .unwrap_or_default();
             self.0 = Some(Box::new(Analysis {
                 stamp,
+                board: Arc::new(b.clone()),
                 cfg: Config {
                     at,
                     ..Default::default()
@@ -266,7 +277,7 @@ impl Analysis {
                 .add_enabled(!self.picking, egui::Button::new(tr!("Run FDTD")))
                 .clicked()
             {
-                let board = b.clone();
+                let board = self.board.clone();
                 let (tx, rx) = mpsc::channel();
                 let progress = Arc::new(AtomicUsize::new(0));
                 let task = progress.clone();

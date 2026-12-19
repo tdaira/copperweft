@@ -1763,7 +1763,7 @@ fn ui_walk_51_fdtd() {
     w.click(&mut app, egui::pos2(525., 425.));
     press(&mut w, &mut app, tr!("Auto"));
     press(&mut w, &mut app, tr!("Run FDTD"));
-    for _ in 0..300 {
+    for _ in 0..1200 {
         if w.find(tr!("Electric field")).is_some() {
             break;
         }
@@ -1774,6 +1774,11 @@ fn ui_walk_51_fdtd() {
     w.settle(&mut app);
     press(&mut w, &mut app, tr!("Clear highlight"));
     assert!(w.find(tr!("Electric field")).is_some());
+    app.extra_edits += 1;
+    w.settle(&mut app);
+    assert!(app.reload());
+    w.settle(&mut app);
+    assert!(w.find(tr!("Electric field")).is_some());
     capture(&w, "51-e");
     press(&mut w, &mut app, tr!("Magnetic field"));
     capture(&w, "51-h");
@@ -1783,7 +1788,7 @@ fn ui_walk_51_fdtd() {
     }
     capture(&w, "51-animate");
     press(&mut w, &mut app, tr!("Pause"));
-    press(&mut w, &mut app, "4.80 mm");
+    press(&mut w, &mut app, "9.60 mm");
     capture(&w, "51-slice");
     press(&mut w, &mut app, tr!("Edit simulation"));
 }
