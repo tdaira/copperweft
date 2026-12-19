@@ -203,10 +203,7 @@ fn batch(
 }
 
 fn search(key: &str, mpns: &[String]) -> Option<Page> {
-    if key.is_empty()
-        || key.len() > 128
-        || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    {
+    if !crate::mouser_key::valid(key) {
         return None;
     }
     let body = json!({"SearchByPartRequest":{"mouserPartNumber":mpns.join("|"),"partSearchOptions":"Exact"}});
@@ -252,6 +249,7 @@ pub(crate) struct Estimate {
     lines: Vec<Line>,
     boards: u32,
     key: String,
+    vault: crate::mouser_key::Vault,
     parts: Vec<Value>,
     pending: Option<mpsc::Receiver<Reply>>,
     failed: bool,
@@ -264,6 +262,7 @@ impl Estimate {
             lines: bom(app),
             boards: 1,
             key: String::new(),
+            vault: Default::default(),
             parts: vec![],
             pending: None,
             failed: false,
@@ -271,12 +270,21 @@ impl Estimate {
             done: 0,
         }
     }
-    fn start(&mut self, mpns: Vec<String>) {
+    fn numbers(&self) -> Vec<String> {
+        self.lines
+            .iter()
+            .filter(|l| l.valid)
+            .map(|l| l.mpn.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+    fn start(&mut self, mpns: Vec<String>, key: String) {
         self.parts.clear();
         self.failed = false;
         self.done = 0;
         self.batches = mpns.len().div_ceil(10);
-        let key = self.key.trim().to_owned();
+
         let (tx, rx) = mpsc::channel();
         self.pending = Some(rx);
         std::thread::spawn(move || {
@@ -328,22 +336,36 @@ impl Estimate {
             *self = Self::new(app);
         }
         self.poll(ui);
-        ui.heading(tr!("Mouser estimate"));
+        if let Some(key) = self.vault.poll(ui, &mut self.key) {
+            let mpns = self.numbers();
+            self.start(mpns, key);
+        }
+        if self.vault.settings {
+            self.vault.show(ui);
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.heading(tr!("Mouser estimate"));
+            if ui
+                .add_enabled(
+                    self.pending.is_none() && !self.vault.busy(),
+                    egui::Button::new(tr!("Mouser API settings")),
+                )
+                .clicked()
+            {
+                self.vault.open();
+            }
+        });
+        self.vault.status(ui);
         theme::hint(
             ui,
-            tr!("Only part numbers are sent to Mouser. The key is not saved."),
+            tr!("Only part numbers are sent. Leave the key blank to use the saved key."),
         );
-        let mpns = self
-            .lines
-            .iter()
-            .filter(|l| l.valid)
-            .map(|l| l.mpn.clone())
-            .collect::<BTreeSet<_>>();
         ui.horizontal_wrapped(|ui| {
             ui.label(tr!("Boards"));
             ui.add(egui::DragValue::new(&mut self.boards).range(1..=1_000_000));
             ui.add_enabled(
-                self.pending.is_none(),
+                self.pending.is_none() && !self.vault.busy(),
                 egui::TextEdit::singleline(&mut self.key)
                     .password(true)
                     .hint_text("Mouser Search API key")
@@ -354,12 +376,17 @@ impl Estimate {
                 ui.label(format!("{} / {}", self.done, self.batches));
             } else if ui
                 .add_enabled(
-                    !mpns.is_empty() && !self.key.trim().is_empty(),
+                    self.lines.iter().any(|l| l.valid) && !self.vault.busy(),
                     theme::primary(tr!("Check stock and prices")),
                 )
                 .clicked()
             {
-                self.start(mpns.into_iter().collect());
+                self.vault.clear_notice();
+                if self.key.trim().is_empty() {
+                    self.vault.load();
+                } else {
+                    self.start(self.numbers(), self.key.trim().to_owned());
+                }
             }
         });
         if self.failed {

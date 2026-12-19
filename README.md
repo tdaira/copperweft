@@ -286,8 +286,12 @@ folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production s
 Open **Layout → Rules → Mouser estimate**. Enter the board count and a
 [Mouser Search API key](https://www.mouser.com/api-search/), then choose
 **Check stock and prices**. This uses the system `curl` and sends only part
-numbers from your design to Mouser. The key and results stay in memory for
-this dialog. Closing it stops further batches after any in-flight request.
+numbers from your design to Mouser. Use **Mouser API settings** to save, replace or delete a
+shared key in macOS Keychain, Windows Credential Manager or Linux Secret
+Service (Linux builds need libdbus-1-dev). Leave the estimate key blank to use
+the saved key. A temporary key overrides it for this dialog and works even if
+the OS store is unavailable. Credentials are never written to project files.
+Results stay in this dialog. Closing it stops further batches after any in-flight request.
 
 Each populated part contributes to the required quantity. The estimate skips
 DNP parts, rounds orders up to the minimum and order multiple, and selects

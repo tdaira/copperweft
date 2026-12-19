@@ -33,8 +33,15 @@ copperweft-library = { version = "0.3.0", path = "../copperweft-library" }
 serde = { version = "1", features = ["derive"] }
 rfd = "0.17.2"
 sys-locale = "0.3.2"
+keyring = "3.6.3"
 # Unpacking `.zip` (`fetch`). Already in the tree: the picture formats use it.
 flate2 = "1.1"
 
 [lints]
 workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
