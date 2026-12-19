@@ -885,10 +885,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("High density", "고밀도"),
     ("Apply limits", "한계 적용"),
     (
-        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
-        "제조 설정 교체 및 비아 승인 초기화. 배선 치수 및 구리 유지.",
-    ),
-    (
         "Unsupported layer count or copper thickness",
         "지원되지 않는 층 수 또는 동박 두께",
     ),
@@ -903,6 +899,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "중복 부품 또는 잘못된 LCSC 코드",
     ),
     ("Silkscreen omissions", "실크 인쇄 생략 항목"),
+    ("Manufacturing", "제조 조건"),
+    ("Custom process", "사용자 공정"),
+    (
+        "Approval resets on changes. Existing tracks are not rerouted.",
+        "변경 시 승인이 초기화됩니다. 기존 배선은 유지됩니다.",
+    ),
+    ("Blind", "블라인드"),
+    ("Buried", "매립"),
+    ("Automatic via spans", "자동 배선 비아 층"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

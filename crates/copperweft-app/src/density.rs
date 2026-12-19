@@ -1,25 +1,21 @@
+use crate::layout::StackSpec;
 use crate::{App, theme};
 use copperweft_i18n::tr;
+use copperweft_model::Stackup;
+use copperweft_rules::FabProfile;
 use copperweft_rules::JlcDensity;
+use copperweft_units::Nm;
 use eframe::egui;
-pub(crate) struct Density(pub(crate) JlcDensity);
+pub(crate) struct Density {
+    stack: Stackup,
+    fab: FabProfile,
+    tab: usize,
+    error: String,
+}
 impl App {
     pub(crate) fn reset_stack_approval(&mut self) {
-        let fab = &mut self.rules.fab;
-        fab.clear_via_approval();
-        if let Some(d) = fab.jlc_density {
-            if d.supports(&self.board.stackup) {
-                let base = d.profile();
-                fab.microvia_aspect_milli = base.microvia_aspect_milli;
-                fab.partial_aspect_milli = base.partial_aspect_milli;
-            } else {
-                fab.jlc_density = None;
-                fab.name = crate::Rules::CUSTOM_FAB.into();
-                fab.auto_via_spans.clear();
-                fab.microvia_drill = None;
-            }
-            self.rules.name_fab();
-        }
+        reset_for_stack(&mut self.rules.fab, &self.board.stackup);
+        self.rules.name_fab();
     }
     pub(crate) fn apply_density(&mut self, d: JlcDensity) -> Result<(), Vec<String>> {
         if !d.supports(&self.board.stackup) {
@@ -27,25 +23,43 @@ impl App {
                 tr!("Unsupported layer count or copper thickness").to_owned(),
             ]);
         }
-        let profile = d.profile();
+        self.install_profile(d.profile());
+        Ok(())
+    }
+    fn install_profile(&mut self, profile: FabProfile) {
         if profile != self.rules.fab {
             self.rules.fab = profile;
+            self.rules.name_fab();
             self.sync_rule_fields();
             self.refill_zones();
             self.invalidate_drc();
             self.proposal = None;
             self.extra_edits += 1;
         }
-        Ok(())
     }
 }
 impl Density {
-    pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
-        ui.heading(tr!("JLCPCB limits"));
-        ui.label(format!(
-            "FR-4 · ≤ 1 oz · {} L",
-            app.board.stackup.copper_count()
-        ));
+    pub(crate) fn new(app: &App) -> Self {
+        Self {
+            stack: app.board.stackup.clone(),
+            fab: app.rules.fab.clone(),
+            tab: 0,
+            error: String::new(),
+        }
+    }
+    fn apply(&mut self, app: &mut App) -> Result<(), Vec<String>> {
+        let mut fab = self.fab.clone();
+        if self.stack != app.board.stackup {
+            reset_for_stack(&mut fab, &self.stack);
+        } else if fab != app.rules.fab {
+            fab.approved_via_spans.clear();
+        }
+        app.apply_stack(self.stack.clone()).map_err(|e| e.lines())?;
+        app.install_profile(fab);
+        Ok(())
+    }
+    fn limits(&mut self, ui: &mut egui::Ui) {
+        ui.label(tr!("JLCPCB limits"));
         ui.horizontal_wrapped(|ui| {
             for (d, name) in JlcDensity::ALL.into_iter().zip([
                 tr!("Conservative"),
@@ -53,63 +67,202 @@ impl Density {
                 tr!("High density"),
                 "HDI",
             ]) {
-                ui.selectable_value(&mut self.0, d, name);
+                if ui
+                    .selectable_label(self.fab.jlc_density == Some(d), name)
+                    .clicked()
+                {
+                    self.fab = d.profile();
+                }
+            }
+            if ui
+                .selectable_label(self.fab.jlc_density.is_none(), tr!("Custom process"))
+                .clicked()
+            {
+                self.fab.jlc_density = None;
+                self.fab.name = crate::Rules::CUSTOM_FAB.into();
             }
         });
-        let mut f = self.0.profile();
+        ui.separator();
         egui::Grid::new("dimensions").striped(true).show(ui, |ui| {
-            for (label, v) in [
-                (tr!("Minimum track width"), f.min_track_width),
-                (tr!("Minimum clearance"), f.min_clearance),
-                (tr!("Minimum drill"), f.min_drill),
-                (tr!("Minimum annular ring"), f.min_annular_ring),
-                (tr!("Hole-to-hole spacing"), f.min_hole_to_hole),
-                (tr!("Via drill to track"), f.min_via_to_track),
-                (tr!("Edge clearance"), f.min_edge_clearance),
-                (tr!("ENIG for round pads ≤"), f.enig_up_to),
-            ] {
+            for (label, value) in crate::inspector::limit_names()
+                .into_iter()
+                .zip(crate::Rules::fab_limits(&mut self.fab))
+            {
                 ui.label(label);
-                ui.label(v.to_string());
-                ui.end_row();
-            }
-            if let Some(drill) = f.microvia_drill {
-                ui.label(tr!("Microvia drill"));
-                ui.label(format!("{drill} · ≤ 1:1"));
+                let mut mm = value.to_f64(copperweft_units::Unit::Mm);
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut mm)
+                            .range(0.0..=100.0)
+                            .max_decimals(6)
+                            .speed(0.001)
+                            .suffix(" mm"),
+                    )
+                    .changed()
+                    && let Ok(n) = Nm::parse(&format!("{mm:.6}"), copperweft_units::Unit::Mm)
+                {
+                    *value = n;
+                }
                 ui.end_row();
             }
         });
-        ui.add_enabled(
-            false,
-            egui::Checkbox::new(
-                &mut f.filled_capped_vias,
-                tr!("Filled and copper-capped vias (via-in-pad)"),
-            ),
+        ui.checkbox(
+            &mut self.fab.filled_capped_vias,
+            tr!("Filled and copper-capped vias (via-in-pad)"),
         );
-        ui.colored_label(theme::WARN,tr!("Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged."));
-        let ok = self.0.supports(&app.board.stackup);
+    }
+    fn stack_fields(&mut self, ui: &mut egui::Ui) {
+        let mut n = self.stack.copper_count();
+        ui.horizontal(|ui| {
+            ui.label(tr!("Layers"));
+            if ui
+                .add(egui::DragValue::new(&mut n).range(1..=Stackup::MAX_LAYERS))
+                .changed()
+            {
+                self.stack = App::resized_stack(&self.stack, n);
+                self.fab.auto_via_spans.clear();
+                self.fab.approved_via_spans.clear();
+            }
+        });
+        let mut draft = StackSpec::from(&self.stack);
+        crate::dense::stack_fields(ui, &mut draft);
+        if draft != StackSpec::from(&self.stack)
+            && let Ok(stack) = App::stack_from(self.stack.clone(), draft)
+        {
+            self.stack = stack;
+        }
+    }
+    fn vias(&mut self, ui: &mut egui::Ui) {
+        let n = self.stack.copper_count();
+        crate::via_form::process(ui, &mut self.fab);
+        ui.strong(tr!("Router"));
+        for a in 1..n {
+            ui.horizontal_wrapped(|ui| {
+                for b in a + 1..=n {
+                    if a == 1 && b == n {
+                        continue;
+                    }
+                    let kind = if a == 1 || b == n {
+                        tr!("Blind")
+                    } else {
+                        tr!("Buried")
+                    };
+                    crate::via_form::toggle(
+                        ui,
+                        &mut self.fab.auto_via_spans,
+                        [a, b],
+                        format!("{kind} L{a}–L{b}"),
+                    );
+                }
+            });
+        }
+    }
+    pub(crate) fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        ui.heading(tr!("Manufacturing"));
+        ui.horizontal_wrapped(|ui| {
+            for (i, label) in [
+                tr!("Fabrication limits (mm)"),
+                tr!("Layer stack"),
+                tr!("Automatic via spans"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                ui.selectable_value(&mut self.tab, i, label);
+            }
+        });
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .id_salt(self.tab)
+            .max_height(ui.ctx().content_rect().height() * 0.50)
+            .show(ui, |ui| match self.tab {
+                0 => self.limits(ui),
+                1 => self.stack_fields(ui),
+                _ => self.vias(ui),
+            });
+        ui.separator();
+        ui.strong(format!(
+            "{} · {} L · {} · {:?}",
+            self.fab.name,
+            self.stack.copper_count(),
+            self.stack.total_thickness(),
+            self.stack.finish
+        ));
+        ui.colored_label(
+            theme::WARN,
+            tr!("Approval resets on changes. Existing tracks are not rerouted."),
+        );
+        let ok = self.fab.jlc_density.is_none_or(|d| d.supports(&self.stack));
         if !ok {
             ui.colored_label(
                 theme::DANGER,
                 tr!("Unsupported layer count or copper thickness"),
             );
         }
+        if !self.error.is_empty() {
+            ui.colored_label(theme::DANGER, &self.error);
+        }
         ui.horizontal(|ui| {
-            if (ui
+            if ui
                 .add_enabled(ok, theme::primary(tr!("Apply limits")))
                 .clicked()
-                && app.apply_density(self.0).is_ok())
-                || ui.button(tr!("Cancel")).clicked()
             {
+                match self.apply(app) {
+                    Ok(()) => ui.close_kind(egui::UiKind::Modal),
+                    Err(e) => self.error = e.join(", "),
+                }
+            }
+            if ui.button(tr!("Cancel")).clicked() {
                 ui.close_kind(egui::UiKind::Modal);
             }
-            ui.hyperlink_to(
-                "JLCPCB ↗",
-                if self.0 == JlcDensity::Hdi {
-                    "https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq"
-                } else {
-                    "https://jlcpcb.com/capabilities/pcb-capabilities"
-                },
-            );
+            if let Some(d) = self.fab.jlc_density {
+                ui.hyperlink_to(
+                    "JLCPCB ↗",
+                    if d == JlcDensity::Hdi {
+                        "https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq"
+                    } else {
+                        "https://jlcpcb.com/capabilities/pcb-capabilities"
+                    },
+                );
+            }
         });
     }
+}
+
+fn reset_for_stack(fab: &mut FabProfile, stack: &Stackup) {
+    fab.clear_via_approval();
+    if let Some(d) = fab.jlc_density {
+        if d.supports(stack) {
+            let base = d.profile();
+            fab.microvia_aspect_milli = base.microvia_aspect_milli;
+            fab.partial_aspect_milli = base.partial_aspect_milli;
+        } else {
+            fab.jlc_density = None;
+            fab.name = crate::Rules::CUSTOM_FAB.into();
+            fab.auto_via_spans.clear();
+            fab.microvia_drill = None;
+        }
+    }
+}
+
+#[test]
+fn applying_new_stack_drops_old_process_approvals() {
+    let mut app = App::open(None, true);
+    app.rules.fab.jlc_density = None;
+    app.rules.fab.microvia_aspect_milli = Some(1200);
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    let mut draft = Density::new(&app);
+    draft.stack.dielectrics[0].thickness = Nm::new(90000);
+    draft.apply(&mut app).unwrap();
+    assert_eq!(app.rules.fab.microvia_aspect_milli, None);
+    assert!(app.rules.fab.approved_via_spans.is_empty());
+    app.apply_density(JlcDensity::Hdi).unwrap();
+    let mut draft = Density::new(&app);
+    draft.fab.partial_aspect_milli = Some(99999);
+    draft.stack.dielectrics[0].thickness = Nm::new(80000);
+    draft.apply(&mut app).unwrap();
+    assert_eq!(
+        app.rules.fab.partial_aspect_milli,
+        JlcDensity::Hdi.profile().partial_aspect_milli
+    );
 }

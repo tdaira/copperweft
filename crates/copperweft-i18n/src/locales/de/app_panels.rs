@@ -927,10 +927,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("High density", "Hohe Dichte"),
     ("Apply limits", "Grenzen anwenden"),
     (
-        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
-        "Ersetzt Fertigungsvorgaben und löscht Via-Freigaben. Leitermaße und Kupfer bleiben erhalten.",
-    ),
-    (
         "Unsupported layer count or copper thickness",
         "Lagenzahl oder Kupferdicke nicht unterstützt",
     ),
@@ -945,6 +941,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Doppeltes Teil oder ungültiger LCSC-Code",
     ),
     ("Silkscreen omissions", "Fehlende Siebdruckelemente"),
+    ("Manufacturing", "Fertigung"),
+    ("Custom process", "Eigener Prozess"),
+    (
+        "Approval resets on changes. Existing tracks are not rerouted.",
+        "Änderungen löschen Freigaben. Leiterbahnen werden nicht neu verlegt.",
+    ),
+    ("Blind", "Sackloch"),
+    ("Buried", "Vergraben"),
+    ("Automatic via spans", "Automatische Via-Lagen"),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

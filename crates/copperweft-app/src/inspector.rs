@@ -1020,15 +1020,10 @@ impl App {
     fn rules_tab(&mut self, ui: &mut egui::Ui) {
         let before = self.rules.clone();
         ui.horizontal_wrapped(|ui| {
-            if ui.button(tr!("JLCPCB limits")).clicked() {
-                self.review_panel = Some(crate::review_panel::Panel::Density(
-                    crate::density::Density(
-                        self.rules
-                            .fab
-                            .jlc_density
-                            .unwrap_or(copperweft_rules::JlcDensity::Conservative),
-                    ),
-                ));
+            if ui.button(tr!("Manufacturing")).clicked() {
+                self.review_panel = Some(crate::review_panel::Panel::Density(Box::new(
+                    crate::density::Density::new(self),
+                )));
             }
             if self.board.stackup.copper_count() >= 3 && ui.button(tr!("Via spans")).clicked() {
                 self.review_panel = Some(crate::review_panel::Panel::Spans(
@@ -1296,17 +1291,7 @@ impl App {
         theme::card_noted(ui, tr!("Fabrication limits (mm)"), &name, |ui| {
             let mut fab = self.rules.fab.clone();
             let mut text = self.fab_text.clone();
-            let names = [
-                tr!("Minimum track width"),
-                tr!("Minimum clearance"),
-                tr!("Minimum drill"),
-                tr!("Minimum annular ring"),
-                tr!("Edge clearance"),
-                tr!("Hole-to-hole spacing"),
-                tr!("Via drill to track"),
-                tr!("ENIG for round pads ≤"),
-                tr!("Via drill to mask opening"),
-            ];
+            let names = limit_names();
             for ((name, text), limit) in names
                 .into_iter()
                 .zip(&mut text)
@@ -1755,4 +1740,18 @@ impl App {
             self.status = tr!("Discarded the proposal").into();
         }
     }
+}
+
+pub(crate) fn limit_names() -> [&'static str; 9] {
+    [
+        tr!("Minimum track width"),
+        tr!("Minimum clearance"),
+        tr!("Minimum drill"),
+        tr!("Minimum annular ring"),
+        tr!("Edge clearance"),
+        tr!("Hole-to-hole spacing"),
+        tr!("Via drill to track"),
+        tr!("ENIG for round pads ≤"),
+        tr!("Via drill to mask opening"),
+    ]
 }

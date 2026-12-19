@@ -945,10 +945,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("High density", "Haute densité"),
     ("Apply limits", "Appliquer les limites"),
     (
-        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
-        "Remplace les limites et efface les validations de vias. Dimensions et cuivre inchangés.",
-    ),
-    (
         "Unsupported layer count or copper thickness",
         "Couches ou épaisseur non prises en charge",
     ),
@@ -963,6 +959,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Doublon ou code LCSC non valide",
     ),
     ("Silkscreen omissions", "Éléments de sérigraphie omis"),
+    ("Manufacturing", "Fabrication"),
+    ("Custom process", "Procédé personnalisé"),
+    (
+        "Approval resets on changes. Existing tracks are not rerouted.",
+        "Les modifications annulent les validations. Les pistes ne sont pas redessinées.",
+    ),
+    ("Blind", "Borgne"),
+    ("Buried", "Enterré"),
+    ("Automatic via spans", "Couches de vias automatiques"),
     ("Via drill to mask opening", "Trou à ouverture du vernis"),
     (
         "Filled and copper-capped vias (via-in-pad)",
