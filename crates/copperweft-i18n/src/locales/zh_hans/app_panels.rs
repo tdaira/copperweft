@@ -838,6 +838,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "仅估算外层铜、贯通导体及均匀介质，不含内层和器件。窄缝可能消失，请用细网格比较。",
     ),
     ("Return Loss", "回波损耗"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "大型网格（最多约 400 MB，需数分钟以上）",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

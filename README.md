@@ -369,8 +369,15 @@ In **3D**, open **Antenna · FDTD**. Fill ground zones first. Use the generated
 antenna's feed or **Pick feed** on the top copper. Check that the bottom copper
 directly below is the intended return. Set the band in GHz and the reference
 impedance (50 Ω by default). Start at 1.5 mm and repeat at 1 mm and 0.65 mm.
-Custom pitches from 0.25 to 4 mm are available. The CPU worker limits the grid
-to 1.6 million cells, 15,000 steps and 3 billion cell updates. Cancel stops it.
+Custom pitches from 0.25 to 4 mm are available. The BLE preset sweeps
+2.2–2.7 GHz and the graph shades the range of [LE channel centres](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core_v6.3/out/en/low-energy-controller/radio-physical-layer-specification.html)
+from 2.402 to 2.480 GHz when visible. The CPU worker normally limits the grid
+to 1.6 million cells, 15,000 steps and 3 billion cell updates. Opt into **Large grids** for up
+to 6 million cells, 30,000 steps and 80 billion updates. In that mode
+**T** scales the entire observation window after the decay setting. Compare
+×1, ×2 and ×4 for stability. A longer window also increases the interval
+between saved field frames.
+Large runs can take many minutes. Cancel stops the calculation.
 
 **Run FDTD** drives a vertical resistive port with a modulated Gaussian pulse.
 The 3D Yee grid uses a Courant factor of 0.96 and seven split-field absorbing

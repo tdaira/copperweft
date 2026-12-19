@@ -26,6 +26,8 @@ struct Config {
     pitch: f64,
     resistance: f64,
     long: bool,
+    extended: bool,
+    duration: usize,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -35,6 +37,8 @@ impl Default for Config {
             pitch: 1.,
             resistance: 50.,
             long: false,
+            extended: false,
+            duration: 1,
         }
     }
 }
@@ -135,8 +139,21 @@ impl Grid {
         let tau = 0.4 / (f1 - f0).max(center * 0.5);
         let steps = ((4. * tau + (6. / center).max(4. * tau) * if cfg.long { 2. } else { 1. }) / dt)
             .ceil() as usize;
+        let steps = if cfg.extended {
+            steps * cfg.duration.clamp(1, 4)
+        } else {
+            steps
+        };
         let cells = n.iter().product::<usize>();
-        if cells > 1_600_000 || steps > 15000 || cells as u64 * steps as u64 > 3_000_000_000 {
+        let (max_cells, max_work) = if cfg.extended {
+            (6_000_000, 80_000_000_000_u64)
+        } else {
+            (1_600_000, 3_000_000_000)
+        };
+        if cells > max_cells
+            || steps > if cfg.extended { 30_000 } else { 15_000 }
+            || cells as u64 * steps as u64 > max_work
+        {
             return Err(Error::Size);
         }
         let port = feed[0] + n[0] * (feed[1] + n[1] * base);
@@ -348,6 +365,47 @@ mod tests {
         assert!(matches!(
             solver::run(&board, g, &AtomicUsize::new(STOP)),
             Err(Error::Stopped)
+        ));
+        let fine = Config {
+            pitch: 0.25,
+            band: [2.2, 2.7],
+            long: true,
+            extended: true,
+            ..cfg
+        };
+        assert!(Grid::new(&board, fine).is_ok());
+        let narrow = Config { pitch: 0.5, ..fine };
+        assert_eq!(
+            Grid::new(
+                &board,
+                Config {
+                    duration: 4,
+                    ..narrow
+                }
+            )
+            .unwrap()
+            .steps,
+            4 * Grid::new(&board, narrow).unwrap().steps
+        );
+        assert!(matches!(
+            Grid::new(
+                &board,
+                Config {
+                    duration: 2,
+                    ..fine
+                }
+            ),
+            Err(Error::Size)
+        ));
+        assert!(matches!(
+            Grid::new(
+                &board,
+                Config {
+                    band: [0.2, 0.4],
+                    ..fine
+                }
+            ),
+            Err(Error::Size)
         ));
         let mut bare = board;
         bare.tracks = Default::default();

@@ -925,6 +925,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Estimación con cobre exterior, vías pasantes y dieléctrico uniforme. Sin capas internas ni componentes. Pueden cerrarse huecos. Compare mallas más finas.",
     ),
     ("Return Loss", "Pérdida de retorno"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "Mallas grandes (hasta 400 MB, varios minutos)",
+    ),
     ("BOM stock quotes", "Existencias de la lista"),
     ("Supplier", "Proveedor"),
     ("Available quantity", "Cantidad disponible"),

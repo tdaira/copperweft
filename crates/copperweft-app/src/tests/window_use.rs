@@ -1787,3 +1787,46 @@ fn ui_walk_51_fdtd() {
     capture(&w, "51-slice");
     press(&mut w, &mut app, tr!("Edit simulation"));
 }
+
+#[test]
+#[ignore = "high resolution controls and BLE sweep"]
+fn ui_walk_52_ble() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("fdtd-ble")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1340., 880.);
+    w.settle(&mut app);
+    for key in [
+        "3D",
+        tr!("Antenna · FDTD"),
+        "BLE   ·   2.2–2.7 GHz",
+        tr!("Double decay time"),
+        tr!("Large grids (up to 400 MB, several minutes)"),
+        "0.25 mm",
+    ] {
+        press(&mut w, &mut app, key);
+    }
+    capture(&w, "52-large");
+    press(&mut w, &mut app, tr!("Run FDTD"));
+    press(&mut w, &mut app, tr!("Cancel"));
+    for _ in 0..150 {
+        if w.find("0.5 mm").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        w.settle(&mut app);
+    }
+    press(&mut w, &mut app, "0.5 mm");
+    press(&mut w, &mut app, "×2");
+    capture(&w, "52-time");
+    press(&mut w, &mut app, tr!("Run FDTD"));
+    for _ in 0..8000 {
+        if w.find(tr!("Electric field")).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        w.settle(&mut app);
+    }
+    assert!(w.find(tr!("Electric field")).is_some());
+    capture(&w, "52-ble");
+}

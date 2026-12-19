@@ -925,6 +925,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Näherung mit Außenkupfer, Durchkontaktierungen und homogenem Dielektrikum. Ohne Innenlagen und Bauteile. Enge Spalte können verschwinden. Feiner vergleichen.",
     ),
     ("Return Loss", "Rückflussdämpfung"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "Große Gitter (bis 400 MB, mehrere Minuten)",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

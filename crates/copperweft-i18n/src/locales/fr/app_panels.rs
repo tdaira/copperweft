@@ -940,6 +940,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Estimation avec cuivre extérieur, vias traversants et diélectrique uniforme. Sans couches internes ni composants. Les petits écarts peuvent disparaître. Affinez pour comparer.",
     ),
     ("Return Loss", "Affaiblissement de réflexion"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "Grands maillages (jusqu’à 400 Mo, plusieurs minutes)",
+    ),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),
