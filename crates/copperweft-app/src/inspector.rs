@@ -61,46 +61,6 @@ impl Tab {
     }
 }
 
-/// The gap left between the row of tabs and the "…".
-const MORE_GAP: f32 = 14.0;
-
-/// The indices of the tabs that fit in the width (in their order). **The selected tab is always included.**
-///
-/// Tabs are packed from the front, and if they do not all fit, room for the "…"
-/// is left. If the selected tab falls off, it is swapped with the last tab that
-/// fits (when the selected one is not visible, you cannot tell where you are).
-pub(crate) fn tabs_that_fit(
-    widths: &[f32],
-    selected: Option<usize>,
-    available: f32,
-    more: f32,
-) -> Vec<usize> {
-    if widths.iter().sum::<f32>() <= available {
-        return (0..widths.len()).collect();
-    }
-    let room = available - more;
-    let mut shown = Vec::new();
-    let mut used = 0.0;
-    for (index, width) in widths.iter().enumerate() {
-        if used + width > room {
-            break;
-        }
-        used += width;
-        shown.push(index);
-    }
-    if let Some(selected) = selected
-        && !shown.contains(&selected)
-    {
-        // Drop tabs from the back until the selected tab fits
-        while used + widths[selected] > room {
-            let Some(last) = shown.pop() else { break };
-            used -= widths[last];
-        }
-        shown.push(selected);
-    }
-    shown
-}
-
 /// What a layer is called. With only a number, you would have to count every time which is the front and which the back.
 fn layer_role(layer: CopperLayer, stackup: &copperweft_model::Stackup) -> &'static str {
     match stackup.side_of(layer) {
@@ -239,81 +199,37 @@ impl App {
         if hidden(self.tab) {
             self.tab = Tab::Design;
         }
-        // **Fit on one row. What does not fit is put away under "…".** When all are laid out,
-        // a count such as "Checks 966" makes the row wider than the panel and pushes the whole
-        // panel wider (found by using the real thing). When wrapped, the underlined tabs become
-        // two rows and the boundary is lost.
         let size = 12.5;
-        let tabs: Vec<(Tab, String)> = Tab::ALL
-            .into_iter()
-            .filter(|tab| !hidden(*tab))
-            .map(|tab| {
-                let mut label = tab.label().to_string();
-                // **If the checks have something worth looking at, it shows without opening the tab.**
-                if tab == Tab::Checks && !sheet && self.drc.on && !self.drc.marks.is_empty() {
-                    label = format!("{label} {}", self.drc.marks.len());
+        // Keep Nets and Checks together on both pages. Filled selections
+        // remain clear on either row, even when long translations wrap.
+        for group in [
+            &[Tab::Design, Tab::Overview, Tab::Parts][..],
+            &[Tab::Nets, Tab::Checks, Tab::Rules, Tab::Auto][..],
+        ] {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(2., 2.);
+                for &tab in group {
+                    if hidden(tab) {
+                        continue;
+                    }
+                    let mut label = tab.label().to_string();
+                    // **If the checks have something worth looking at, it shows without opening the tab.**
+                    if tab == Tab::Checks && !sheet && self.drc.on && !self.drc.marks.is_empty() {
+                        label = format!("{label} {}", self.drc.marks.len());
+                    }
+                    if tab == Tab::Auto && self.proposal.is_some() {
+                        label.push_str(" •");
+                    }
+
+                    if ui
+                        .selectable_label(self.tab == tab, egui::RichText::new(label).size(size))
+                        .clicked()
+                    {
+                        self.tab = tab;
+                    }
                 }
-                if tab == Tab::Auto && self.proposal.is_some() {
-                    label.push_str(" •");
-                }
-                (tab, label)
-            })
-            .collect();
-        let widths: Vec<f32> = tabs
-            .iter()
-            .map(|(_, label)| theme::tab_width(ui, label, size))
-            .collect();
-        // The "…" sits at the right end, away from the row of tabs. That gap also counts toward whether things fit
-        let more = theme::tab_width(ui, "… •", size) + MORE_GAP;
-        let shown = tabs_that_fit(
-            &widths,
-            tabs.iter().position(|(tab, _)| *tab == self.tab),
-            ui.available_width(),
-            more,
-        );
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(0.0, 2.0);
-            for index in &shown {
-                let (tab, label) = &tabs[*index];
-                if theme::tab(ui, self.tab == *tab, label, size).clicked() {
-                    self.tab = *tab;
-                }
-            }
-            if shown.len() < tabs.len() {
-                let mut picked = None;
-                // **If a hidden tab has news (a violation count, a proposal), the "…" gets a mark.**
-                // Putting a tab away must not also hide that there is something to look at
-                let news = tabs
-                    .iter()
-                    .enumerate()
-                    .any(|(index, (tab, label))| !shown.contains(&index) && label != tab.label());
-                let face = if news {
-                    egui::RichText::new("… •").size(size).color(theme::WARN)
-                } else {
-                    egui::RichText::new("…").size(size).color(theme::TEXT_DIM)
-                };
-                // **It is set apart at the right end, with a frame, so it does not look like more tabs.** Placed right
-                // beside the tabs at the same text size, it looks like a tab named "…" (someone actually said so)
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    egui::containers::menu::MenuButton::from_button(
-                        egui::Button::new(face).min_size(egui::vec2(26.0, 0.0)),
-                    )
-                    .ui(ui, |ui| {
-                        for (index, (tab, label)) in tabs.iter().enumerate() {
-                            if !shown.contains(&index) && ui.button(label.as_str()).clicked() {
-                                picked = Some(*tab);
-                            }
-                        }
-                    })
-                    .0
-                    .on_hover_text(tr!("Tabs that do not fit"));
-                });
-                if let Some(tab) = picked {
-                    self.tab = tab;
-                }
-            }
-        });
-        // The boundary between the row of tabs and the contents. The underlined tabs sit on this line
+            });
+        }
         theme::divider(ui);
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
@@ -355,7 +271,13 @@ impl App {
                 count = self.board.stackup.copper_count(),
                 thickness = self.board.stackup.total_thickness()
             ),
-            |ui| self.layer_rows(ui),
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("layer-rows")
+                    .min_scrolled_height(48.)
+                    .max_height((ui.ctx().content_rect().height() * 0.34 - 145.).max(54.))
+                    .show(ui, |ui| self.layer_rows(ui));
+            },
         );
     }
 
@@ -367,6 +289,18 @@ impl App {
             let width = ui.available_width();
             let (rect, response) =
                 ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+            // Reveal a newly selected layer without fighting manual scrolling.
+            if active {
+                let id = ui.id().with("last-active");
+                let changed = ui.data_mut(|data| {
+                    let previous = data.get_temp::<u8>(id);
+                    data.insert_temp(id, layer.0);
+                    previous != Some(layer.0)
+                });
+                if changed {
+                    ui.scroll_to_rect_animation(rect, None, egui::style::ScrollAnimation::none());
+                }
+            }
             // The digit keys reach the first nine layers
             let response = response.on_hover_text(if layer.0 < 9 {
                 tr!(

@@ -283,12 +283,7 @@ fn shots() {
 
     let mut press = |window: &mut Window, app: &mut App, text: &str| {
         if !window.click_text(app, text) {
-            // A tab that does not fit on the row is put away under "…".
-            let opened = window.click_text(app, "…");
-            window.settle(app);
-            if !(opened && window.click_text(app, text)) {
-                missing.push(text.to_string());
-            }
+            missing.push(text.to_string());
         }
         window.settle(app);
     };

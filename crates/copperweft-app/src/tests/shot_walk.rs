@@ -17,13 +17,8 @@ fn at(app: &App, x: &str, y: &str) -> egui::Pos2 {
     app.screen_of(pt(x, y))
 }
 
-/// Opens a tab of the right panel, wherever it is ("…" holds what does not fit).
 fn tab(window: &mut Window, app: &mut App, name: &str) {
-    if !window.click_text(app, name) {
-        assert!(window.click_text(app, "…"), "no tab {name}");
-        window.settle(app);
-        assert!(window.click_text(app, name), "no tab {name}");
-    }
+    assert!(window.click_text(app, name), "no tab {name}");
     window.settle(app);
 }
 
@@ -238,6 +233,19 @@ fn shot_walk() {
     let mut app = demo(&mut window);
     assert!(!app.is_modified());
     tab(&mut window, &mut app, "Rules");
+    let panel = window.find("Fabrication limits (mm)").expect("the card");
+    let seek = |w: &mut Window, a: &mut App, label: &str, step: f32| {
+        for _ in 0..45 {
+            if (label == "Clearance" && w.find_beside(label, "0.15").is_some())
+                || (label != "Clearance" && w.find(label).is_some())
+            {
+                return;
+            }
+            scroll(w, a, panel, step, 1);
+        }
+        panic!("Could not scroll to {label}");
+    };
+    seek(&mut window, &mut app, "Minimum clearance", -1.);
     retype_beside(&mut window, &mut app, "Minimum clearance", "0.127", "0.1");
     assert_eq!(app.rules.fab.min_clearance, mmv("0.1"));
     assert!(
@@ -288,6 +296,7 @@ fn shot_walk() {
     };
     assert_eq!(rules_broken(&app), ["fab_track_width"]);
     tab(&mut window, &mut app, "Rules");
+    seek(&mut window, &mut app, "Minimum track width", -1.);
     // (The minimum clearance beside it shows the same 0.127)
     retype_beside(
         &mut window,
@@ -299,18 +308,6 @@ fn shot_walk() {
     assert_eq!(app.rules.fab.min_track_width, mmv("0.09"));
     assert_eq!(app.rules.fab.min_clearance, mmv("0.127"));
     assert_eq!(app.rules.fab.name, "Custom");
-    let panel = window.find("Fabrication limits (mm)").expect("the card");
-    let seek = |w: &mut Window, a: &mut App, label: &str, step: f32| {
-        for _ in 0..45 {
-            if (label == "Clearance" && w.find_beside(label, "0.15").is_some())
-                || (label != "Clearance" && w.find(label).is_some())
-            {
-                return;
-            }
-            scroll(w, a, panel, step, 1);
-        }
-        panic!("Could not scroll to {label}");
-    };
     seek(&mut window, &mut app, "Back to the standard limits", -1.);
     window.save("57-fab-limits");
     // What is left is the design rule the track was drawn below (the default

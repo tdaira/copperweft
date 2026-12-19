@@ -337,16 +337,6 @@ pub(crate) fn chip(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Respo
 // | Choice (one of several) | Inside one connected border, only the selected one has a surface |
 // | Button (runs something) | A box with a border and a surface (egui's default). The one to press most is [`primary`] |
 
-/// The width a [`tab`] takes. Used to decide, before laying them out, whether they fit the width.
-pub(crate) fn tab_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        egui::FontId::proportional(size),
-        Color32::PLACEHOLDER,
-    );
-    galley.size().x + size * 0.48 * 2.0
-}
-
 /// A tab: text and an underline only. **The selected one has white text and a coloured underline.**
 pub(crate) fn tab(ui: &mut egui::Ui, selected: bool, text: &str, size: f32) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(

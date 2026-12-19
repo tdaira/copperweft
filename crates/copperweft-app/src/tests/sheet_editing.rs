@@ -421,11 +421,6 @@ fn the_sheet_shows_only_what_works_on_the_sheet() {
     }
     assert!(texts.join(" ").contains("Tool: Select"), "{texts:?}");
 
-    // The Checks tab has only ERC. The tabs that do not fit on the row are
-    // inside "…"; the board's tabs are not in there either
-    assert!(window.click_text(&mut app, "…"), "{texts:?}");
-    window.settle(&mut app);
-    let texts = window.texts();
     for gone in ["Rules", "Auto"] {
         assert!(
             !texts.iter().any(|text| text.starts_with(gone)),
@@ -461,10 +456,6 @@ fn the_sheet_shows_only_what_works_on_the_sheet() {
 
     // Going to the layout brings the board's tabs back
     window.key(&mut app, egui::Key::X, egui::Modifiers::NONE);
-    window.settle(&mut app);
-    let texts = window.texts();
-    // "Rules" and "Auto" are inside the "…" if they do not fit
-    assert!(window.click_text(&mut app, "…"), "{texts:?}");
     window.settle(&mut app);
     let texts = window.texts();
     assert!(
