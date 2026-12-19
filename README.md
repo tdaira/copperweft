@@ -283,6 +283,24 @@ folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production s
 
 ### Stock and cost estimate
 
+Ask the in-app assistant to “Check Mouser stock for ten boards and list
+shortages” or run these read-only commands with your saved credentials.
+
+```sh
+copperweft-app do project.cwft board stock mouser 10
+copperweft-app do project.cwft board stock digikey
+copperweft-app do project.cwft board stock both part "Texas Instruments" TPS63021DSJR 10
+```
+
+The optional count (1–1,000,000, default 1) means boards for the BOM or
+total units for a single candidate. Only selected distributors receive part
+numbers. The command requires network access and uses saved keys, independent
+of temporary GUI entries. Results enter the AI context when invoked by an
+assistant. Each supplier has a status, lines and currency subtotals. Check
+for partial results even on success. Unknown stock is null. If all attempted
+lookups fail, the command exits with an error. Nothing is written to the BOM
+or approval records.
+
 Open **Layout → Rules → Mouser / DigiKey estimate**. Enter the board count and a
 [Mouser Search API key](https://www.mouser.com/api-search/), then choose
 **Check stock and prices**. This uses the system `curl` and sends only part

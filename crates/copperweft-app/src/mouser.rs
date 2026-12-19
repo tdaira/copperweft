@@ -1,5 +1,6 @@
 //! Read-only, session-local BOM estimate. Never changes procurement sign-off.
 mod digikey;
+mod stock;
 use crate::mouser_key::{Input, Supplier, Vault};
 use crate::{App, procurement::placeholder, theme};
 use copperweft_i18n::tr;
@@ -12,6 +13,7 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
+pub(crate) use stock::stock;
 
 #[derive(PartialEq)]
 struct Line {
@@ -20,6 +22,13 @@ struct Line {
     variant: String,
     refs: Vec<String>,
     valid: bool,
+}
+fn identifiable(maker: &str, mpn: &str) -> bool {
+    !placeholder(maker)
+        && !placeholder(mpn)
+        && (3..=40).contains(&mpn.len())
+        && !mpn.contains('|')
+        && !mpn.chars().any(char::is_control)
 }
 fn bom(app: &App) -> Vec<Line> {
     let mut lines = Vec::new();
@@ -34,12 +43,7 @@ fn bom(app: &App) -> Vec<Line> {
                 .or_default()
                 .push(c.reference.clone());
         }
-        let valid = !placeholder(&maker)
-            && !placeholder(&mpn)
-            && (3..=40).contains(&mpn.len())
-            && !mpn.contains('|')
-            && !mpn.chars().any(char::is_control)
-            && variants.len() == 1;
+        let valid = identifiable(&maker, &mpn) && variants.len() == 1;
         for ((value, package), refs) in variants {
             lines.push(Line {
                 maker: maker.clone(),
@@ -320,27 +324,36 @@ impl Quote {
             }
         });
     }
+    fn receive(&mut self, reply: Reply) {
+        match reply {
+            Reply::Started => {}
+            Reply::Finished(Some(parts)) => {
+                self.parts.extend(parts);
+                self.done += 1;
+            }
+            Reply::Finished(None) => self.failed = true,
+        }
+    }
     fn poll(&mut self, ui: &egui::Ui) {
-        if let Some(rx) = &self.pending {
-            loop {
-                match rx.try_recv() {
-                    Ok(Reply::Started) => {}
-                    Ok(Reply::Finished(Some(parts))) => {
-                        self.parts.extend(parts);
-                        self.done += 1;
-                    }
-                    Ok(Reply::Finished(None)) => self.failed = true,
-                    Err(mpsc::TryRecvError::Empty) => {
-                        ui.ctx().request_repaint_after(Duration::from_millis(200));
-                        break;
-                    }
-                    Err(mpsc::TryRecvError::Disconnected) => {
-                        self.failed |= self.done != self.batches;
-                        self.pending = None;
-                        break;
-                    }
+        while let Some(rx) = &self.pending {
+            match rx.try_recv() {
+                Ok(reply) => self.receive(reply),
+                Err(mpsc::TryRecvError::Empty) => {
+                    ui.ctx().request_repaint_after(Duration::from_millis(200));
+                    break;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.failed |= self.done != self.batches;
+                    self.pending = None;
                 }
             }
+        }
+    }
+    fn part(&self, line: &Line, needed: u64) -> Option<&Value> {
+        let p = matched(line, &self.parts)?;
+        match self.supplier {
+            Supplier::Mouser => Some(p),
+            Supplier::DigiKey => digikey::offer(p, needed),
         }
     }
 }
@@ -458,10 +471,7 @@ impl Estimate {
                 .iter()
                 .map(|line| {
                     let needed = line.refs.len() as u64 * u64::from(self.boards);
-                    let part = matched(line, &q.parts).and_then(|p| match q.supplier {
-                        Supplier::Mouser => Some(p),
-                        Supplier::DigiKey => digikey::offer(p, needed),
-                    });
+                    let part = q.part(line, needed);
                     let sku = part.map_or("", |p| text(&p["SKU"]));
                     let stock = part.and_then(|p| quantity(&p["AvailabilityInStock"]));
                     let price = part.and_then(|p| cost(p, needed));
