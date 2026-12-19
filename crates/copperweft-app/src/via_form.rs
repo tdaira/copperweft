@@ -96,6 +96,7 @@ impl Spans {
 fn scaled<'a>(field: egui::DragValue<'a>, suffix: &'static str) -> egui::DragValue<'a> {
     field
         .suffix(suffix)
+        .update_while_editing(false)
         .custom_formatter(|n, _| {
             format!("{:.3}", n / 1000.)
                 .trim_end_matches('0')
@@ -107,9 +108,14 @@ fn scaled<'a>(field: egui::DragValue<'a>, suffix: &'static str) -> egui::DragVal
                 .trim()
                 .strip_suffix(suffix.trim())
                 .unwrap_or(text)
-                .trim()
-                .replace(',', ".");
-            let n = (raw.parse::<f64>().ok()? * 1000.).round();
+                .trim();
+            // A single comma and three trailing digits could denote grouping.
+            if let Some((_, tail)) = raw.split_once(',')
+                && (tail.len() == 3 || raw.contains('.'))
+            {
+                return None;
+            }
+            let n = (raw.replace(',', ".").parse::<f64>().ok()? * 1000.).round();
             (n.is_finite() && n >= 0.).then_some(n)
         })
 }

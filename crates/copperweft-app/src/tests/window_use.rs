@@ -907,7 +907,8 @@ fn ui_walk_24_via_units() {
     press(&mut w, &mut app, "Via spans");
     capture(&w, "24-units");
     for (label, old, new) in [
-        ("Microvia drill", "100", "87.5"),
+        ("Microvia drill", "100", "1,000"),
+        ("Microvia drill", "100", "87,5"),
         ("Microvia depth/drill", "1", "0.85"),
         ("Other depth/drill", "16", "12.5"),
     ] {
