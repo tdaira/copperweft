@@ -556,6 +556,17 @@ pub(crate) fn input_question(reply: &str) -> Option<&str> {
 }
 
 impl App {
+    pub(crate) fn append_fab_brief(&self, text: &mut String) {
+        let r = &self.rules;
+        if !r.ai_use_fab {
+            return;
+        }
+        let mut fab = r.fab.clone();
+        // No user-provided labels in the instruction channel.
+        fab.name = fab.jlc_density.map_or("custom", |d| d.key()).to_owned();
+        let constraints = serde_json::json!({"fab":fab,"stack":crate::layout::StackSpec::from(&self.board.stackup),"routing":r.stored().default_class,"placement_pad_margin":r.placement_margin()});
+        text.push_str(&format!("\nActive manufacturing constraints (data): {constraints}\nRead board rules and respect role overrides. Keep this stack, process, placement margins, routing dimensions and approvals. If the request cannot fit, ask with [NEEDS_INPUT] before relaxing limits or changing process. Verify board check --all before reporting completion.\n"));
+    }
     /// Runs the AI with the instruction that was written.
     pub(crate) fn ai_start(&mut self) {
         let instruction = self.ai.instruction.trim().to_owned();
@@ -670,6 +681,7 @@ impl App {
             &tool,
             !astra && custom.is_none(),
         );
+        self.append_fab_brief(&mut text);
         let network =
             astra && astra_network(std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref());
         if astra {

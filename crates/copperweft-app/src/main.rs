@@ -359,6 +359,8 @@ impl Proposal {
 #[derive(Debug, Clone, PartialEq)]
 struct Rules {
     signal_groups: Vec<copperweft_rules::SignalGroup>,
+    place_to_fab: bool,
+    ai_use_fab: bool,
     require_power_loads: bool,
     stock_quotes: Vec<copperweft_rules::StockQuote>,
     require_quotes: bool,
@@ -396,6 +398,8 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             signal_groups: Default::default(),
+            place_to_fab: Default::default(),
+            ai_use_fab: Default::default(),
             require_power_loads: Default::default(),
             stock_quotes: Default::default(),
             require_quotes: Default::default(),
@@ -577,6 +581,8 @@ impl Rules {
     fn stored(&self) -> copperweft_rules::StoredRules {
         copperweft_rules::StoredRules {
             signal_groups: self.signal_groups.clone(),
+            place_to_fab: self.place_to_fab,
+            ai_use_fab: self.ai_use_fab,
             require_power_loads: self.require_power_loads,
             stock_quotes: self.stock_quotes.clone(),
             require_quotes: self.require_quotes,
@@ -602,6 +608,8 @@ impl Rules {
         let fallback = Self::default();
         Self {
             signal_groups: stored.signal_groups.clone(),
+            place_to_fab: stored.place_to_fab,
+            ai_use_fab: stored.ai_use_fab,
             require_power_loads: stored.require_power_loads,
             stock_quotes: stored.stock_quotes.clone(),
             require_quotes: stored.require_quotes,

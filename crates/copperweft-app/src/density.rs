@@ -9,6 +9,9 @@ use eframe::egui;
 pub(crate) struct Density {
     stack: Stackup,
     fab: FabProfile,
+    route: bool,
+    place: bool,
+    ai: bool,
     tab: usize,
     error: String,
 }
@@ -23,12 +26,14 @@ impl App {
                 tr!("Unsupported layer count or copper thickness").to_owned(),
             ]);
         }
-        self.install_profile(d.profile());
+        let mut rules = self.rules.clone();
+        rules.fab = d.profile();
+        self.install_rules(rules);
         Ok(())
     }
-    fn install_profile(&mut self, profile: FabProfile) {
-        if profile != self.rules.fab {
-            self.rules.fab = profile;
+    fn install_rules(&mut self, rules: crate::Rules) {
+        if rules != self.rules {
+            self.rules = rules;
             self.rules.name_fab();
             self.sync_rule_fields();
             self.refill_zones();
@@ -43,6 +48,9 @@ impl Density {
         Self {
             stack: app.board.stackup.clone(),
             fab: app.rules.fab.clone(),
+            route: false,
+            place: app.rules.place_to_fab,
+            ai: app.rules.ai_use_fab,
             tab: 0,
             error: String::new(),
         }
@@ -54,8 +62,15 @@ impl Density {
         } else if fab != app.rules.fab {
             fab.approved_via_spans.clear();
         }
+        let mut rules = app.rules.clone();
+        rules.fab = fab;
+        rules.place_to_fab = self.place;
+        rules.ai_use_fab = self.ai;
+        if self.route {
+            rules.route_to_fab()?;
+        }
         app.apply_stack(self.stack.clone()).map_err(|e| e.lines())?;
-        app.install_profile(fab);
+        app.install_rules(rules);
         Ok(())
     }
     fn limits(&mut self, ui: &mut egui::Ui) {
@@ -132,6 +147,37 @@ impl Density {
             self.stack = stack;
         }
     }
+    fn automation(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.route, tr!("Set routing defaults on apply"));
+        let f = &self.fab;
+        egui::Grid::new("route_dimensions").show(ui, |ui| {
+            for (label, n) in [
+                (tr!("Track width"), f.min_track_width),
+                (tr!("Clearance"), f.min_clearance),
+                (tr!("Drill diameter"), f.min_drill),
+                (tr!("Via diameter"), f.min_drill + f.min_annular_ring * 2),
+            ] {
+                ui.label(label);
+                ui.label(n.to_string());
+                ui.end_row();
+            }
+        });
+        theme::hint(ui, tr!("Larger manual role overrides are preserved."));
+        ui.separator();
+        ui.checkbox(
+            &mut self.place,
+            tr!("Respect pad margins in automatic placement"),
+        );
+        ui.label(format!(
+            "{} · {}",
+            tr!("Edge clearance"),
+            placement_margin(f)
+        ));
+        ui.checkbox(
+            &mut self.ai,
+            tr!("Include manufacturing rules in AI requests"),
+        );
+    }
     fn vias(&mut self, ui: &mut egui::Ui) {
         let n = self.stack.copper_count();
         crate::via_form::process(ui, &mut self.fab);
@@ -163,6 +209,7 @@ impl Density {
             for (i, label) in [
                 tr!("Fabrication limits (mm)"),
                 tr!("Layer stack"),
+                tr!("Automation"),
                 tr!("Automatic via spans"),
             ]
             .into_iter()
@@ -178,6 +225,7 @@ impl Density {
             .show(ui, |ui| match self.tab {
                 0 => self.limits(ui),
                 1 => self.stack_fields(ui),
+                2 => self.automation(ui),
                 _ => self.vias(ui),
             });
         ui.separator();
@@ -229,6 +277,53 @@ impl Density {
     }
 }
 
+fn placement_margin(f: &FabProfile) -> Nm {
+    f.min_edge_clearance.max((f.min_clearance + Nm::new(1)) / 2)
+}
+impl crate::Rules {
+    pub(crate) fn placement_margin(&self) -> Option<Nm> {
+        self.place_to_fab.then(|| placement_margin(&self.fab))
+    }
+    fn route_to_fab(&mut self) -> Result<(), Vec<String>> {
+        let f = &self.fab;
+        if [
+            f.min_track_width,
+            f.min_clearance,
+            f.min_drill,
+            f.min_annular_ring,
+        ]
+        .iter()
+        .any(|v| *v <= Nm::ZERO)
+        {
+            return Err(vec![
+                tr!("Routing requires positive minima for width, clearance, drill and ring.")
+                    .into(),
+            ]);
+        }
+        self.track_width = f.min_track_width;
+        self.set_clearance(f.min_clearance);
+        let f = &self.fab;
+        self.via_drill = f.min_drill;
+        self.via_diameter = self.via_drill + f.min_annular_ring * 2;
+        for p in &mut self.roles.profiles {
+            for (value, min) in [
+                (&mut p.track_width, self.track_width),
+                (&mut p.clearance, self.clearance),
+                (&mut p.via_drill, self.via_drill),
+            ] {
+                if let Some(n) = value {
+                    *n = (*n).max(min);
+                }
+            }
+            let min = p.via_drill.unwrap_or(self.via_drill) + f.min_annular_ring * 2;
+            if p.via_diameter.is_some() || min > self.via_diameter {
+                p.via_diameter = Some(p.via_diameter.unwrap_or(self.via_diameter).max(min));
+            }
+        }
+        Ok(())
+    }
+}
+
 fn reset_for_stack(fab: &mut FabProfile, stack: &Stackup) {
     fab.clear_via_approval();
     if let Some(d) = fab.jlc_density {
@@ -264,5 +359,35 @@ fn applying_new_stack_drops_old_process_approvals() {
     assert_eq!(
         app.rules.fab.partial_aspect_milli,
         JlcDensity::Hdi.profile().partial_aspect_milli
+    );
+}
+
+#[test]
+fn routing_follows_fine_pitch_caps_but_keeps_manual_margins() {
+    let mut rules = crate::Rules::default();
+    rules.set_clearance(Nm::new(150_000));
+    rules.set_fine_pitch(true);
+    rules.fab = JlcDensity::Dense.profile();
+    let target = rules.fab.min_clearance;
+    let old = rules.roles.clone();
+    let expected = crate::layout::fine_pitch_policy(target);
+    let idx = old
+        .profiles
+        .iter()
+        .position(|p| {
+            p.clearance == Some(rules.clearance)
+                && expected.profile(p.role).unwrap().clearance == Some(target)
+        })
+        .unwrap();
+    let mut custom = rules.clone();
+    custom.roles.profiles[idx].clearance = Some(Nm::new(300_000));
+    rules.route_to_fab().unwrap();
+    custom.route_to_fab().unwrap();
+    assert_eq!(rules.roles.profiles[idx].clearance, Some(target));
+    assert_eq!(custom.roles.profiles[idx].clearance, Some(Nm::new(300_000)));
+    rules.set_clearance(Nm::new(150_000));
+    assert_eq!(
+        rules.roles.profiles[idx].clearance,
+        old.profiles[idx].clearance
     );
 }

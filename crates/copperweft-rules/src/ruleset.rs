@@ -502,6 +502,10 @@ pub struct StoredRules {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signal_groups: Vec<SignalGroup>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub place_to_fab: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ai_use_fab: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub require_power_loads: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stock_quotes: Vec<StockQuote>,
@@ -547,6 +551,8 @@ impl Default for StoredRules {
     fn default() -> Self {
         Self {
             signal_groups: Default::default(),
+            place_to_fab: Default::default(),
+            ai_use_fab: Default::default(),
             require_power_loads: Default::default(),
             stock_quotes: Default::default(),
             require_quotes: Default::default(),

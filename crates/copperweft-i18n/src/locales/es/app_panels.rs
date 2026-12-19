@@ -950,6 +950,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Blind", "Ciega"),
     ("Buried", "Enterrada"),
     ("Automatic via spans", "Capas de vías automáticas"),
+    ("Automation", "Automatización"),
+    (
+        "Set routing defaults on apply",
+        "Actualizar valores de enrutado al aplicar",
+    ),
+    (
+        "Respect pad margins in automatic placement",
+        "Respetar márgenes de pads al colocar",
+    ),
+    (
+        "Include manufacturing rules in AI requests",
+        "Incluir reglas de fabricación en solicitudes a la IA",
+    ),
+    (
+        "Larger manual role overrides are preserved.",
+        "Se mantienen las dimensiones mayores por función.",
+    ),
+    (
+        "Routing requires positive minima for width, clearance, drill and ring.",
+        "Ancho, separación, taladro y anillo deben ser positivos.",
+    ),
     ("Via drill to mask opening", "Taladro a apertura de máscara"),
     (
         "Filled and copper-capped vias (via-in-pad)",

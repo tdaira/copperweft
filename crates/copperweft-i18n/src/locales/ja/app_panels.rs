@@ -902,6 +902,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Blind", "ブラインド"),
     ("Buried", "ベリード"),
     ("Automatic via spans", "自動配線のビア層"),
+    ("Automation", "自動化"),
+    (
+        "Set routing defaults on apply",
+        "適用時に配線の既定寸法を更新",
+    ),
+    (
+        "Respect pad margins in automatic placement",
+        "自動配置にパッド周囲の余白を反映",
+    ),
+    (
+        "Include manufacturing rules in AI requests",
+        "AIへの指示に製造条件を含める",
+    ),
+    (
+        "Larger manual role overrides are preserved.",
+        "役割ごとに手動で広げた寸法は維持します。",
+    ),
+    (
+        "Routing requires positive minima for width, clearance, drill and ring.",
+        "配線幅・間隔・穴径・ランド幅の下限を正の値にしてください。",
+    ),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

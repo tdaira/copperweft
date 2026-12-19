@@ -1377,3 +1377,33 @@ fn ui_walk_14_manufacturing() {
     assert_eq!(app.rules.fab.auto_via_spans, vec![[1, 2]]);
     assert!(app.rules.fab.approved_via_spans.is_empty());
 }
+
+#[test]
+fn ui_walk_15_automation() {
+    let (mut w, mut app) = opened(1280., 850.);
+    let mut text = String::new();
+    app.append_fab_brief(&mut text);
+    assert!(text.is_empty());
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Manufacturing");
+    press(&mut w, &mut app, "High density");
+    press(&mut w, &mut app, "Automation");
+    for name in [
+        "Set routing defaults on apply",
+        "Respect pad margins in automatic placement",
+        "Include manufacturing rules in AI requests",
+    ] {
+        press(&mut w, &mut app, name);
+    }
+    capture(&w, "15-auto");
+    press(&mut w, &mut app, "Apply limits");
+    let r = &app.rules;
+    assert_eq!(r.track_width, r.fab.min_track_width);
+    assert_eq!(r.clearance, r.fab.min_clearance);
+    assert_eq!(r.via_diameter, r.via_drill + r.fab.min_annular_ring * 2);
+    assert_eq!(r.placement_margin(), Some(r.fab.min_edge_clearance));
+    let restored = crate::Rules::from_stored(&r.stored());
+    assert!(restored.place_to_fab && restored.ai_use_fab);
+    app.append_fab_brief(&mut text);
+    assert!(text.contains("dense") && text.contains("[NEEDS_INPUT]"));
+}

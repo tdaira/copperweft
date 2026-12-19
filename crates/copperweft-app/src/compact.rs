@@ -84,9 +84,15 @@ impl App {
         let area = Aabb::from_corners(min, Point::new(min.x + width, min.y + height));
         self.board.outline = vec![Contour::from_aabb(area)];
         if !movable.is_empty() {
-            let placed =
-                crate::autoplace::place_trials(&self.board, &movable, area, 32, Default::default())
-                    .ok_or_else(|| vec!["No movable parts".to_owned()])?;
+            let placed = crate::autoplace::place_trials(
+                &self.board,
+                &movable,
+                area,
+                32,
+                Default::default(),
+                self.rules.placement_margin(),
+            )
+            .ok_or_else(|| vec!["No movable parts".to_owned()])?;
             let nets: BTreeSet<_> = self
                 .board
                 .netlist

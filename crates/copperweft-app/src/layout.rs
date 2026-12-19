@@ -32,7 +32,7 @@ use crate::App;
 use crate::antenna::{self, AntennaSpec};
 
 /// Finished layer thicknesses from top to bottom for the current layer count.
-#[derive(Clone, PartialEq, Debug, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct StackSpec {
     pub(crate) copper: Vec<Nm>,
@@ -160,6 +160,10 @@ impl LayerRefusal {
 pub(crate) struct RulesSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) signal_groups: Option<Vec<copperweft_rules::SignalGroup>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) place_to_fab: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ai_use_fab: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) require_power_loads: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -701,6 +705,12 @@ impl App {
         if let Some(value) = &spec.signal_groups {
             self.rules.signal_groups.clone_from(value);
         }
+        if let Some(value) = &spec.place_to_fab {
+            self.rules.place_to_fab.clone_from(value);
+        }
+        if let Some(value) = &spec.ai_use_fab {
+            self.rules.ai_use_fab.clone_from(value);
+        }
         if let Some(value) = &spec.require_power_loads {
             self.rules.require_power_loads.clone_from(value);
         }
@@ -779,6 +789,8 @@ impl App {
             // **The state in force**, not what the file said
             "fine_pitch": self.rules.fine_pitch,
             "signal_groups":self.rules.signal_groups,
+            "place_to_fab":self.rules.place_to_fab,
+            "ai_use_fab":self.rules.ai_use_fab,
             "require_power_loads":self.rules.require_power_loads,
             "stock_quotes":self.rules.stock_quotes,
             "require_quotes":self.rules.require_quotes,
