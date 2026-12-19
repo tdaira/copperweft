@@ -1028,6 +1028,32 @@ fn ui_walk_06_tables() {
 }
 
 #[test]
+fn ui_walk_22_work_left() {
+    let mut app = App::open(Some(super::example::with_board("remaining")), false);
+    app.go_to_page(crate::design::Page::Layout);
+    let mut w = Window::new(1280., 800.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Auto");
+    capture(&w, "22-work");
+    assert!(!app.drc.rats.is_empty());
+    let (mut w, mut app) = opened(1280., 800.);
+    press(&mut w, &mut app, "Auto");
+    assert_eq!(app.work_left().to_route, Some(0));
+    assert_eq!(app.work_left().to_place, 0);
+    capture(&w, "22-done");
+    let previous = app.status.clone();
+    for label in ["Place the rest", "Route the rest"] {
+        press(&mut w, &mut app, label);
+        assert!(app.proposal.is_none());
+        assert_eq!(previous, app.status);
+    }
+    app.drc.on = false;
+    w.settle(&mut app);
+    assert_eq!(app.work_left().to_route, None);
+    capture(&w, "22-off");
+}
+
+#[test]
 fn ui_walk_07_fit() {
     let (mut w, mut app) = opened(1280., 850.);
     for (_, c) in app.board.components.iter_mut() {

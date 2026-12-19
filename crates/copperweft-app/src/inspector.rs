@@ -1624,6 +1624,11 @@ impl App {
     }
 
     fn auto_tab(&mut self, ui: &mut egui::Ui) {
+        let work = self.work_left();
+        // A stale zero must not disable an operation after a recent change.
+        let connections = work
+            .to_route
+            .filter(|_| self.drc.checked == Some(self.editor.edits()) && !self.drc_running());
         // **Placement comes before routing**, on the screen as in the work.
         theme::card(ui, tr!("Auto-placement"), |ui| {
             theme::hint(
@@ -1632,9 +1637,22 @@ impl App {
                     "Places the components that are not placed yet, as a proposal. Components already on the board are not moved."
                 ),
             );
-            if ui.add(theme::primary(tr!("Place the rest"))).clicked() {
-                self.propose_placement();
-            }
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(work.to_place > 0, theme::primary(tr!("Place the rest")))
+                    .clicked()
+                {
+                    self.propose_placement();
+                }
+                ui.colored_label(
+                    if work.to_place == 0 {
+                        theme::OK
+                    } else {
+                        theme::WARN
+                    },
+                    tr!("Unplaced {count}", count = work.to_place),
+                );
+            });
         });
         theme::card(ui, tr!("Autorouting"), |ui| {
             theme::hint(
@@ -1643,9 +1661,32 @@ impl App {
                     "The machine routes the remaining nets. The result comes as a proposal, so look at it before accepting. Copper a person drew is not touched."
                 ),
             );
-            if ui.add(theme::primary(tr!("Route the rest"))).clicked() {
-                self.propose();
-            }
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(
+                        connections != Some(0),
+                        theme::primary(tr!("Route the rest")),
+                    )
+                    .clicked()
+                {
+                    self.propose();
+                }
+                match connections {
+                    Some(n) => {
+                        ui.colored_label(
+                            if n == 0 { theme::OK } else { theme::WARN },
+                            tr!("Unrouted {count}", count = n),
+                        );
+                    }
+                    None => {
+                        ui.label(if self.drc.on {
+                            tr!("DRC checking…")
+                        } else {
+                            tr!("DRC off")
+                        });
+                    }
+                }
+            });
         });
         self.fanout_panel(ui);
         self.signal_panel(ui);
