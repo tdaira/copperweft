@@ -209,7 +209,14 @@ impl App {
         let before = best.cost.0;
         let dropped = self.drop_machine_routing_on(&region.nets);
         let placement = (!allowed.is_empty())
-            .then(|| propose_placement(&self.board, &allowed, region.area))
+            .then(|| {
+                propose_placement(
+                    &self.board,
+                    &allowed,
+                    region.area,
+                    self.rules.placement_margin(),
+                )
+            })
             .flatten()
             .filter(|p| p.troubled == 0 && !p.set.is_empty());
         let base = self.board.clone();

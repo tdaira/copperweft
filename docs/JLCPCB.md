@@ -40,3 +40,18 @@ committing changes. Cancel discards the draft. Changing the process clears
 supplier approvals. Record approvals separately under Rules → Via spans.
 Custom process keeps the editable dimensions and disables JLCPCB-specific
 checks and output. Verify the values against the intended manufacturer.
+
+## Automation
+
+All three options start off. Setting routing defaults copies the four displayed
+dimensions once on Apply. Larger role overrides remain, including the ring
+needed around larger drills. Check current and impedance before using minima.
+Existing copper and manually specified exception rules remain unchanged.
+
+Automatic placement and AI options persist with the project. The placer
+reserves the larger of edge clearance and half the minimum gap around pad
+bounds, including opposite-face lands, in addition to existing courtyards.
+This is a conservative placement heuristic. Check DRC after placement.
+AI requests include the active process, stack and routing defaults and ask
+for clarification before changing the process. The prompt is guidance,
+not a permission boundary.

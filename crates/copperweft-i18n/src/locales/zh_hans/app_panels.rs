@@ -860,6 +860,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Blind", "盲孔"),
     ("Buried", "埋孔"),
     ("Automatic via spans", "自动布线过孔层"),
+    ("Automation", "自动化"),
+    ("Set routing defaults on apply", "应用时更新布线默认值"),
+    (
+        "Respect pad margins in automatic placement",
+        "自动布局时保留焊盘间距",
+    ),
+    (
+        "Include manufacturing rules in AI requests",
+        "在 AI 请求中包含制造条件",
+    ),
+    (
+        "Larger role dimensions are preserved.",
+        "保留按角色设置的较大尺寸。",
+    ),
+    (
+        "Routing requires positive minima for width, clearance, drill and ring.",
+        "线宽、间距、孔径和环宽下限必须为正值。",
+    ),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

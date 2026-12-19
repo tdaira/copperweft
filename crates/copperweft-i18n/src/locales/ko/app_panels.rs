@@ -908,6 +908,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Blind", "블라인드"),
     ("Buried", "매립"),
     ("Automatic via spans", "자동 배선 비아 층"),
+    ("Automation", "자동화"),
+    ("Set routing defaults on apply", "적용 시 배선 기본값 설정"),
+    (
+        "Respect pad margins in automatic placement",
+        "자동 배치 시 패드 여백 적용",
+    ),
+    (
+        "Include manufacturing rules in AI requests",
+        "AI 요청에 제조 규칙 포함",
+    ),
+    (
+        "Larger role dimensions are preserved.",
+        "역할별 큰 치수를 유지합니다.",
+    ),
+    (
+        "Routing requires positive minima for width, clearance, drill and ring.",
+        "폭, 간격, 드릴, 링 값은 양수여야 합니다.",
+    ),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

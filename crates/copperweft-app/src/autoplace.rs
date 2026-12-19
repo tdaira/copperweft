@@ -170,8 +170,9 @@ pub(crate) fn propose_placement(
     board: &Board,
     movable: &BTreeSet<ComponentId>,
     area: Aabb,
+    margin: Option<Nm>,
 ) -> Option<Placed> {
-    place_trials(board, movable, area, 1, PlaceOptions::default())
+    place_trials(board, movable, area, 1, PlaceOptions::default(), margin)
 }
 
 pub(crate) fn place_trials(
@@ -180,6 +181,7 @@ pub(crate) fn place_trials(
     area: Aabb,
     starts: u8,
     options: PlaceOptions,
+    margin: Option<Nm>,
 ) -> Option<Placed> {
     let nets = board.netlist.pin_index();
     let mut parts = Vec::new();
@@ -207,10 +209,15 @@ pub(crate) fn place_trials(
                 pins.push(Pin::new(handed(at, component.side), *net));
             }
         }
-        let body = match component.courtyard_in_board(footprint) {
+        let mut body = match component.courtyard_in_board(footprint) {
             Some(courtyard) => courtyard.aabb(),
             None => component.bounds_in_board(footprint).inflated(BODY_MARGIN),
         };
+        if let Some(gap) = margin {
+            for pad in &footprint.pads {
+                body = body.union(pad.bounds_in_board(transform).inflated(gap));
+            }
+        }
         let (low, high) = (
             handed(offset(body.min()), component.side),
             handed(offset(body.max()), component.side),
@@ -234,7 +241,9 @@ pub(crate) fn place_trials(
             .iter()
             .filter(|pad| pad.kind.drill().is_some() || pad.side == Side::Bottom)
             .map(|pad| {
-                let bounds = pad.bounds_in_board(transform);
+                let bounds = pad
+                    .bounds_in_board(transform)
+                    .inflated(margin.unwrap_or_default());
                 let (low, high) = (
                     handed(offset(bounds.min()), component.side),
                     handed(offset(bounds.max()), component.side),
@@ -385,8 +394,8 @@ impl App {
             return None;
         };
         let movable = self.unplaced_parts();
-        let placed =
-            propose_placement(&self.board, &movable, area).filter(|placed| !placed.set.is_empty());
+        let placed = propose_placement(&self.board, &movable, area, self.rules.placement_margin())
+            .filter(|placed| !placed.set.is_empty());
         let Some(placed) = placed else {
             self.status = tr!("Nothing to place").to_owned();
             return None;
@@ -413,7 +422,14 @@ impl App {
             anneal_steps: steps,
             ..PlaceOptions::default()
         };
-        let Some(placed) = place_trials(&self.board, &movable, area, 32, options) else {
+        let Some(placed) = place_trials(
+            &self.board,
+            &movable,
+            area,
+            32,
+            options,
+            self.rules.placement_margin(),
+        ) else {
             return Ok(json!({"placed":0, "still_unplaced":self.parts_to_place()}));
         };
         self.proposal = Some(Proposal::new(&self.board, placed.set.clone(), 0));
@@ -560,7 +576,7 @@ mod tests {
             .iter()
             .map(|name| id_of(&board, name))
             .collect();
-        let placed = propose_placement(&board, &movable, outline()).expect("a proposal");
+        let placed = propose_placement(&board, &movable, outline(), None).expect("a proposal");
         assert_eq!(placed.troubled, 0);
         copperweft_edit::apply(&mut board, &placed.set).expect("applied");
         let edge = ell();
@@ -606,7 +622,7 @@ mod tests {
             .iter()
             .map(|name| id_of(&board, name))
             .collect();
-        let placed = propose_placement(&board, &movable, outline()).expect("a proposal");
+        let placed = propose_placement(&board, &movable, outline(), None).expect("a proposal");
         assert_eq!(placed.troubled, 0, "no room was found over the holder");
         copperweft_edit::apply(&mut board, &placed.set).expect("applied");
         let area = outline();
@@ -629,13 +645,37 @@ mod tests {
     /// ★ The waiting components come onto the board without overlapping, and
     /// the component already there does not move.
     #[test]
+    fn placement_reserves_process_margin_around_the_pads() {
+        let mut board = waiting_parts();
+        let movable = ["R1", "R2", "R3"]
+            .into_iter()
+            .map(|r| id_of(&board, r))
+            .collect();
+        let gap = mmv("0.65");
+        let placed = propose_placement(&board, &movable, outline(), Some(gap)).unwrap();
+        assert_eq!(placed.troubled, 0);
+        copperweft_edit::apply(&mut board, &placed.set).unwrap();
+        let mut taken = vec![pad_box(&board, "U1").inflated(gap)];
+        for r in ["R1", "R2", "R3"] {
+            let pads = pad_box(&board, r).inflated(gap);
+            assert!(outline().contains_aabb(pads));
+            assert!(
+                taken
+                    .iter()
+                    .all(|b| !b.intersects(pads.inflated(Nm::new(-1))))
+            );
+            taken.push(pads);
+        }
+    }
+
+    #[test]
     fn waiting_parts_are_brought_onto_the_board() {
         let mut board = waiting_parts();
         let movable: BTreeSet<ComponentId> = ["R1", "R2", "R3"]
             .iter()
             .map(|name| id_of(&board, name))
             .collect();
-        let placed = propose_placement(&board, &movable, outline()).expect("a proposal");
+        let placed = propose_placement(&board, &movable, outline(), None).expect("a proposal");
         assert_eq!(placed.troubled, 0);
         let set = placed.set;
         assert_eq!(set.len(), 3);
@@ -667,7 +707,7 @@ mod tests {
     fn only_what_was_asked_for_moves() {
         let board = waiting_parts();
         let movable: BTreeSet<ComponentId> = [id_of(&board, "R2")].into_iter().collect();
-        let set = propose_placement(&board, &movable, outline())
+        let set = propose_placement(&board, &movable, outline(), None)
             .expect("a proposal")
             .set;
         let moved: Vec<ComponentId> = set
@@ -696,7 +736,7 @@ mod tests {
             .iter()
             .map(|name| id_of(&board, name))
             .collect();
-        let set = propose_placement(&board, &movable, outline())
+        let set = propose_placement(&board, &movable, outline(), None)
             .expect("a proposal")
             .set;
         assert!(
@@ -705,7 +745,9 @@ mod tests {
                 .any(|change| matches!(change, Change::MoveComponent { id, .. } if *id == locked)),
             "{set:?}"
         );
-        assert!(propose_placement(&board, &[locked].into_iter().collect(), outline()).is_none());
+        assert!(
+            propose_placement(&board, &[locked].into_iter().collect(), outline(), None).is_none()
+        );
     }
 
     /// ★ Whatever turn the placer answers with, on either side of the board,
