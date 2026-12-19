@@ -13,7 +13,24 @@ struct Preset {
 }
 
 fn valid_name(name: &str) -> bool {
-    !name.is_empty()
+    // Reject device stems even with an extension, so names are portable.
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let port = stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"));
+    !matches!(stem.as_str(), "CON" | "AUX" | "PRN" | "NUL")
+        && !port.is_some_and(|n| {
+            matches!(
+                n,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+        && !name.is_empty()
         && name.len() <= 160
         && !name.starts_with('.')
         && !name.ends_with('.')
@@ -29,7 +46,7 @@ impl Preset {
         let n = u8::try_from(s.copper.len()).map_err(|_| invalid())?;
         let good = |v: Nm| v > Nm::ZERO && v <= Nm::new(100_000_000);
         if !(1..=Stackup::MAX_LAYERS).contains(&n)
-            || s.dielectrics.len() + 1 != s.copper.len()
+            || s.dielectrics.len() != usize::from(n.saturating_sub(1).max(1))
             || s.copper.iter().any(|c| !good(c.thickness))
             || s.dielectrics
                 .iter()
@@ -166,4 +183,26 @@ impl Density {
             });
         }
     }
+}
+
+#[test]
+fn single_layer_stack_keeps_its_substrate() {
+    let mut preset = Preset {
+        stack: Stackup::standard(1),
+        fab: FabProfile::default(),
+    }
+    .checked()
+    .unwrap();
+    preset.stack.dielectrics.clear();
+    assert!(preset.checked().is_err());
+}
+#[test]
+fn portable_names() {
+    for name in [
+        "con", "pRn", "NUL.test", "aux .fab", "LPT1", "COM9.x", "com²", "../bad",
+    ] {
+        assert!(!valid_name(name));
+    }
+    assert!(valid_name("片面 1L"));
+    assert!(valid_name("COM10"));
 }
