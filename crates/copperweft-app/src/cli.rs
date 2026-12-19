@@ -29,7 +29,7 @@ use crate::design::Page;
 const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / compact / autoplace / spread / \
      antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
      jlcpcb / ties / lock / unlock / connect / route / unroute / population / mechanical / signal / impedance / fanout / via / track / remove / copper / \
-     tidy / check [--all] / png / png3d";
+     tidy / stock <mouser|digikey|both> [boards | part <manufacturer> <mpn> [quantity]] / check [--all] / png / png3d";
 
 /// The result of a command. `Err` is the list of reasons it could not be done.
 type Outcome = Result<Value, Vec<String>>;
@@ -567,6 +567,7 @@ fn show_tab(app: &mut App, name: &str) -> Result<(), Vec<String>> {
 fn board(project: &Path, words: &[&str]) -> Outcome {
     let mut app = open(project)?;
     let result = match words {
+        ["stock", args @ ..] => return crate::mouser::stock(&app, args),
         ["compact", w, h, refs @ ..] => app.compact(length(w)?, length(h)?, refs)?,
         ["outline", width, height] => app.set_outline(length(width)?, length(height)?)?,
         ["outline", path] => {

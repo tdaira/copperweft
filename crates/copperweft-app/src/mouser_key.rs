@@ -180,6 +180,19 @@ impl Vault {
     pub(crate) fn load(&mut self) {
         self.run(Action::Load);
     }
+    /// CLI callers have no UI event loop. Never print OS diagnostics or secrets.
+    pub(crate) fn saved_key(&mut self) -> Result<String, &'static str> {
+        self.load();
+        let Some(rx) = self.pending.take() else {
+            return Err("store_unavailable");
+        };
+        match rx.recv_timeout(std::time::Duration::from_secs(90)) {
+            Ok(Outcome::Key(key)) => Ok(key),
+            Ok(Outcome::Missing) => Err("missing_credentials"),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err("store_timeout"),
+            _ => Err("store_unavailable"),
+        }
+    }
     pub(crate) fn open(&mut self) {
         self.settings = true;
         self.clear_notice();

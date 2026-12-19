@@ -308,6 +308,7 @@ pub(crate) fn brief(
          (`status`, `board placement`, `circuit show`) and run it once more\n\n\
          ## Tools\n\n\
          - Design: `{tool} do {project} --library {library} <command…>`\n\
+         - Live inventory: only when requested, use `board stock mouser`, `board stock digikey` or `board stock both` per the guide. Never ask for keys or put them in the prompt.\n\
          - Library: `{tool} lib --library {library} <command…>`\n\
          - Guide: `{tool} guide` {guide}\n\n\
          {limits}\
@@ -686,7 +687,7 @@ impl App {
             astra && astra_network(std::env::var_os("COPPERWEFT_ASTRA_NETWORK").as_deref());
         if astra {
             if !network {
-                text.push_str("\nShell network access is disabled. Skip fetch and URL imports. Use local files or available search tools. Report missing datasheets and ask for them before relying on unverified pinouts.\n");
+                text.push_str("\nShell network access is disabled. Skip board stock, fetch and URL imports. Use local files or available search tools. Report missing datasheets and ask for them before relying on unverified pinouts.\n");
             }
             text.push_str(
                 "\nUse the Copperweft CLI for every design change. Execute the requested design. \
