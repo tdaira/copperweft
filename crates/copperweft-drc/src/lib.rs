@@ -723,6 +723,12 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
                 && !a.same_net_as(b)
                 && let Some(width) = b.width
                 && b.path.windows(2).any(|p| {
+                    // An explicit vertex at an unassigned drill joins its
+                    // incident segments. Check all other segments, including
+                    // any that turn back towards this same via.
+                    if a.net.is_none() && b.net.is_none() && p.contains(&hole_a.at) {
+                        return false;
+                    }
                     copperweft_geom::Segment::new(p[0], p[1])
                         .distance_cmp(hole_a.at, limit + (hole_a.diameter + width) / 2)
                         .is_lt()
