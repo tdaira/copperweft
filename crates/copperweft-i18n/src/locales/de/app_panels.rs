@@ -971,6 +971,22 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Routing requires positive minima for width, clearance, drill and ring.",
         "Breite, Abstand, Bohrung und Restring müssen positiv sein.",
     ),
+    ("My presets", "Meine Vorlagen"),
+    ("Preset name", "Vorlagenname"),
+    ("Save preset", "Vorlage speichern"),
+    ("Load into dialog", "In Dialog laden"),
+    (
+        "Save stack, limits and router spans locally. Approvals and automation choices stay with each project.",
+        "Lokal werden Aufbau, Grenzen und Via-Lagen gespeichert. Freigaben und Automatisierung bleiben projektbezogen.",
+    ),
+    (
+        "Use a new name without path separators.",
+        "Neuen Namen ohne Pfadtrenner eingeben.",
+    ),
+    (
+        "Invalid manufacturing preset",
+        "Ungültige Fertigungsvorlage",
+    ),
     ("Via drill to mask opening", "Bohrung bis Maskenöffnung"),
     (
         "Filled and copper-capped vias (via-in-pad)",

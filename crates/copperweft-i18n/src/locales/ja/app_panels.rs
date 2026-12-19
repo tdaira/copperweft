@@ -923,6 +923,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Routing requires positive minima for width, clearance, drill and ring.",
         "配線幅・間隔・穴径・ランド幅の下限を正の値にしてください。",
     ),
+    ("My presets", "マイプリセット"),
+    ("Preset name", "プリセット名"),
+    ("Save preset", "プリセットを保存"),
+    ("Load into dialog", "編集画面に読込"),
+    (
+        "Save stack, limits and router spans locally. Approvals and automation choices stay with each project.",
+        "積層・製造限界・自動配線のビア層をこの端末に保存します。製造承認と自動化の選択は引き継ぎません。",
+    ),
+    (
+        "Use a new name without path separators.",
+        "パス区切りを含まない新しい名前を入力してください。",
+    ),
+    ("Invalid manufacturing preset", "製造プリセットが無効です"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

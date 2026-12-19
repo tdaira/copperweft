@@ -878,6 +878,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Routing requires positive minima for width, clearance, drill and ring.",
         "线宽、间距、孔径和环宽下限必须为正值。",
     ),
+    ("My presets", "我的预设"),
+    ("Preset name", "预设名称"),
+    ("Save preset", "保存预设"),
+    ("Load into dialog", "载入对话框"),
+    (
+        "Save stack, limits and router spans locally. Approvals and automation choices stay with each project.",
+        "本地保存叠层、制造限制和布线过孔层。审批与自动化选择不随预设保存。",
+    ),
+    (
+        "Use a new name without path separators.",
+        "请输入不含路径分隔符的新名称。",
+    ),
+    ("Invalid manufacturing preset", "制造预设无效"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -926,6 +926,19 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Routing requires positive minima for width, clearance, drill and ring.",
         "폭, 간격, 드릴, 링 값은 양수여야 합니다.",
     ),
+    ("My presets", "내 프리셋"),
+    ("Preset name", "프리셋 이름"),
+    ("Save preset", "프리셋 저장"),
+    ("Load into dialog", "대화상자에 불러오기"),
+    (
+        "Save stack, limits and router spans locally. Approvals and automation choices stay with each project.",
+        "적층, 한계 및 비아 층을 로컬에 저장합니다. 승인과 자동화 선택은 프로젝트에 유지됩니다.",
+    ),
+    (
+        "Use a new name without path separators.",
+        "경로 구분자가 없는 새 이름을 입력하세요.",
+    ),
+    ("Invalid manufacturing preset", "잘못된 제조 프리셋"),
     ("Via drill to mask opening", "비아 홀과 마스크 개구 간격"),
     (
         "Filled and copper-capped vias (via-in-pad)",

@@ -1407,3 +1407,49 @@ fn ui_walk_15_automation() {
     app.append_fab_brief(&mut text);
     assert!(text.contains("dense") && text.contains("[NEEDS_INPUT]"));
 }
+
+#[test]
+fn ui_walk_16_presets() {
+    let dir = std::env::temp_dir().join(format!(
+        "cw-presets-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let open = |w: &mut Window, app: &mut App| {
+        press(w, app, "Rules");
+        press(w, app, "Manufacturing");
+        let Some(crate::review_panel::Panel::Density(form)) = app.review_panel.as_mut() else {
+            panic!()
+        };
+        form.library = crate::density::presets::Library::new(Some(dir.clone()));
+    };
+    let (mut w, mut app) = opened(1280., 850.);
+    app.apply_density(copperweft_rules::JlcDensity::Dense)
+        .unwrap();
+    app.rules.fab.approved_via_spans.push([1, 2]);
+    open(&mut w, &mut app);
+    press(&mut w, &mut app, "My presets");
+    enter_field(&mut w, &mut app, "Preset name", "Lab 4L");
+    press(&mut w, &mut app, "Save preset");
+    capture(&w, "16-save");
+    let file = dir.join("Lab 4L.json");
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(!saved.contains("approved_via_spans"));
+    enter_field(&mut w, &mut app, "Preset name", "Lab 4L");
+    press(&mut w, &mut app, "Save preset");
+    assert!(w.find("Use a new name without path separators.").is_some());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), saved);
+    press(&mut w, &mut app, "Cancel");
+    let (mut w, mut app) = opened(1280., 850.);
+    open(&mut w, &mut app);
+    press(&mut w, &mut app, "My presets");
+    press(&mut w, &mut app, "Load into dialog");
+    capture(&w, "16-load");
+    assert!(app.rules.fab.jlc_density.is_none());
+    press(&mut w, &mut app, "Apply limits");
+    assert_eq!(app.rules.fab, copperweft_rules::JlcDensity::Dense.profile());
+    std::fs::remove_dir_all(dir).unwrap();
+}

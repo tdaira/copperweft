@@ -1,3 +1,4 @@
+pub(crate) mod presets;
 use crate::layout::StackSpec;
 use crate::{App, theme};
 use copperweft_i18n::tr;
@@ -12,6 +13,7 @@ pub(crate) struct Density {
     route: bool,
     place: bool,
     ai: bool,
+    pub(crate) library: presets::Library,
     tab: usize,
     error: String,
 }
@@ -51,6 +53,7 @@ impl Density {
             route: false,
             place: app.rules.place_to_fab,
             ai: app.rules.ai_use_fab,
+            library: presets::Library::local(),
             tab: 0,
             error: String::new(),
         }
@@ -211,6 +214,7 @@ impl Density {
                 tr!("Layer stack"),
                 tr!("Automation"),
                 tr!("Automatic via spans"),
+                tr!("My presets"),
             ]
             .into_iter()
             .enumerate()
@@ -226,7 +230,8 @@ impl Density {
                 0 => self.limits(ui),
                 1 => self.stack_fields(ui),
                 2 => self.automation(ui),
-                _ => self.vias(ui),
+                3 => self.vias(ui),
+                _ => self.presets(ui),
             });
         ui.separator();
         ui.strong(format!(
