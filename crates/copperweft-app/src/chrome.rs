@@ -269,6 +269,8 @@ impl App {
                     .on_hover_text(tr!(
                         "This is the schematic page. The board checks (DRC, unrouted) appear on the layout page"
                     ));
+                } else if self.drc.on && self.drc.failed.is_some() {
+                    ui.colored_label(theme::DANGER,tr!("DRC could not run to the end"));
                 } else if self.drc.on && self.drc.checked.is_none() && self.drc_running() {
                     // **No count is shown while there has not been a single result yet.** Showing 0
                     // would look like "no problems".

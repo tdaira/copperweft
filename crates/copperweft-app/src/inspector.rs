@@ -1466,6 +1466,10 @@ impl App {
                 );
                 return;
             }
+            if self.drc.failed.is_some() {
+                ui.colored_label(theme::DANGER, tr!("DRC could not run to the end"));
+                return;
+            }
             ui.horizontal(|ui| {
                 let errors = self.drc.marks.len();
                 theme::chip(
@@ -1647,6 +1651,10 @@ impl App {
                     "Places the components that are not placed yet, as a proposal. Components already on the board are not moved."
                 ),
             );
+            if self.board_box().is_none() {
+                ui.colored_label(theme::WARN, tr!("Draw the board outline first"));
+                return;
+            }
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(work.to_place > 0, theme::primary(tr!("Place the rest")))
@@ -1689,7 +1697,9 @@ impl App {
                         );
                     }
                     None => {
-                        ui.label(if self.drc.on {
+                        ui.label(if self.drc.failed.is_some() {
+                            tr!("DRC could not run to the end")
+                        } else if self.drc.on {
                             tr!("DRC checking…")
                         } else {
                             tr!("DRC off")

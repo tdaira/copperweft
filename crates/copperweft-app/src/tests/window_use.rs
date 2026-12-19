@@ -1076,6 +1076,21 @@ fn ui_walk_22_work_left() {
     w.settle(&mut app);
     assert_eq!(app.work_left().to_route, None);
     capture(&w, "22-off");
+    app.drc.on = true;
+    app.drc.background = true;
+    let (tx, rx) = std::sync::mpsc::channel();
+    drop(tx);
+    app.drc.job = Some((app.editor.edits(), rx));
+    w.settle(&mut app);
+    assert_eq!(app.work_left().to_route, None);
+    assert!(app.drc.job.is_none() && app.drc.failed.is_some());
+    capture(&w, "22-failed");
+    app.drc.background = false;
+    app.board.outline.clear();
+    app.invalidate_drc();
+    w.settle(&mut app);
+    assert!(w.find("Draw the board outline first").is_some());
+    capture(&w, "22-outline");
 }
 
 #[test]
