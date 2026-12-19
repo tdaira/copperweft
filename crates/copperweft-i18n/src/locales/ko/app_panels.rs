@@ -782,7 +782,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "DNP (BOM, 실장 및 페이스트 제외)",
     ),
     ("Manufacturer", "제조사"),
-    ("Mouser estimate", "Mouser 견적"),
     ("Boards", "기판 수"),
     ("Check stock and prices", "재고 및 가격 확인"),
     ("Stock", "재고"),
@@ -800,20 +799,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "1개 이상이면 재고 있음. 품절 포함, 배송비 및 세금 제외.",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "Mouser 검색 API 키, 네트워크 및 요청 한도를 확인하세요.",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "제조사와 부품 번호가 하나로 일치해야 합니다.",
     ),
     ("Short by {count}", "{count}개 부족"),
     ("Below order quantity", "주문 수량 부족"),
     ("Mouser API settings", "Mouser API 설정"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "부품 번호만 전송합니다. 비워 두면 저장된 키를 사용합니다.",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "모든 프로젝트에서 사용할 키를 OS 자격 증명 저장소에 저장하거나 교체합니다.",
@@ -827,14 +818,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "API 키 저장됨"),
     ("API key deleted", "API 키 삭제됨"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "저장된 키가 없습니다. Mouser 검색 API 키를 입력하세요.",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "저장소를 사용할 수 없습니다. 견적에 임시 키를 입력하세요.",
     ),
     ("Back to estimate", "견적으로 돌아가기"),
+    ("Mouser / DigiKey estimate", "Mouser / DigiKey 견적"),
+    ("DigiKey API settings", "DigiKey API 설정"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "선택한 공급처에 부품 번호만 보냅니다. 비워 두면 저장된 키를 사용합니다.",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "저장된 키 없음. 인증 정보를 입력하세요.",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "인증 정보, 네트워크 및 요청 한도를 확인하세요.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

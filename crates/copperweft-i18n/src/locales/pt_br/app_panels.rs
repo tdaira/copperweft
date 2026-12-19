@@ -821,7 +821,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "DNP (sem lista, montagem ou pasta)",
     ),
     ("Manufacturer", "Fabricante"),
-    ("Mouser estimate", "Orçamento Mouser"),
     ("Boards", "Placas"),
     ("Check stock and prices", "Consultar estoque e preços"),
     ("Stock", "Estoque"),
@@ -839,20 +838,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Disponível a partir de uma unidade. Inclui esgotados, sem frete e impostos.",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "Verifique a chave de pesquisa Mouser, a rede e o limite.",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "Somente correspondências únicas de fabricante e código.",
     ),
     ("Short by {count}", "Faltam {count}"),
     ("Below order quantity", "Abaixo do pedido"),
     ("Mouser API settings", "Configurações da API Mouser"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "Só enviamos códigos das peças. Deixe em branco para usar a chave salva.",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "Salve ou substitua a chave de todos os projetos no cofre do sistema.",
@@ -866,14 +857,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "Chave API salva"),
     ("API key deleted", "Chave API excluída"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "Nenhuma chave salva. Insira a chave de pesquisa Mouser.",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "Cofre indisponível. Digite uma chave temporária no orçamento.",
     ),
     ("Back to estimate", "Voltar ao orçamento"),
+    ("Mouser / DigiKey estimate", "Orçamento Mouser / DigiKey"),
+    ("DigiKey API settings", "Configurações da API DigiKey"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "Só enviamos códigos aos fornecedores escolhidos. Em branco usa chaves salvas.",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "Sem chave. Insira as credenciais da API.",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "Confira credenciais, rede e limite de solicitações.",
+    ),
     ("BOM stock quotes", "Estoque da lista"),
     ("Supplier", "Fornecedor"),
     ("Available quantity", "Quantidade disponível"),

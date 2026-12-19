@@ -1,4 +1,6 @@
 //! Read-only, session-local BOM estimate. Never changes procurement sign-off.
+mod digikey;
+use crate::mouser_key::{Input, Supplier, Vault};
 use crate::{App, procurement::placeholder, theme};
 use copperweft_i18n::tr;
 use eframe::egui;
@@ -207,7 +209,18 @@ fn search(key: &str, mpns: &[String]) -> Option<Page> {
         return None;
     }
     let body = json!({"SearchByPartRequest":{"mouserPartNumber":mpns.join("|"),"partSearchOptions":"Exact"}});
-    // Keep the API key out of process listings, files and error messages.
+    let config = format!("url = \"https://api.mouser.com/api/v1/search/partnumber?apiKey={key}\"");
+    response(&curl(
+        &config,
+        &[
+            "--header",
+            "Content-Type: application/json",
+            "--data-raw",
+            &body.to_string(),
+        ],
+    )?)
+}
+fn curl(config: &str, args: &[&str]) -> Option<Vec<u8>> {
     let mut child = Command::new("curl")
         .args([
             "-q",
@@ -217,30 +230,23 @@ fn search(key: &str, mpns: &[String]) -> Option<Page> {
             "20",
             "--max-filesize",
             "4194304",
-            "--header",
-            "Content-Type: application/json",
-            "--data-raw",
-            &body.to_string(),
+            "--globoff",
             "--config",
             "-",
         ])
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
-    let sent = writeln!(
-        child.stdin.take()?,
-        "url = \"https://api.mouser.com/api/v1/search/partnumber?apiKey={key}\""
-    )
-    .is_ok();
-    let output = child.wait_with_output().ok()?;
-    if !sent || !output.status.success() {
-        return None;
-    }
-    response(&output.stdout)
+    let sent = writeln!(child.stdin.take()?, "{config}").is_ok();
+    let out = child.wait_with_output().ok()?;
+    (sent && out.status.success()).then_some(out.stdout)
 }
-
+fn request(config: &str) -> Option<Vec<u8>> {
+    curl(config, &[])
+}
 enum Reply {
     Started,
     Finished(Option<Vec<Value>>),
@@ -248,45 +254,54 @@ enum Reply {
 pub(crate) struct Estimate {
     lines: Vec<Line>,
     boards: u32,
-    key: String,
-    vault: crate::mouser_key::Vault,
+    quotes: Box<[Quote; 2]>,
+}
+#[derive(Default)]
+struct Quote {
+    supplier: Supplier,
+    enabled: bool,
+    key: Input,
+    vault: Vault,
     parts: Vec<Value>,
     pending: Option<mpsc::Receiver<Reply>>,
     failed: bool,
     batches: usize,
     done: usize,
 }
-impl Estimate {
-    pub(crate) fn new(app: &App) -> Self {
+impl Quote {
+    fn new(supplier: Supplier) -> Self {
         Self {
-            lines: bom(app),
-            boards: 1,
-            key: String::new(),
-            vault: Default::default(),
-            parts: vec![],
-            pending: None,
-            failed: false,
-            batches: 0,
-            done: 0,
+            supplier,
+            enabled: supplier == Supplier::Mouser,
+            vault: Vault::new(supplier),
+            ..Default::default()
         }
     }
-    fn numbers(&self) -> Vec<String> {
-        self.lines
-            .iter()
-            .filter(|l| l.valid)
-            .map(|l| l.mpn.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect()
+    fn busy(&self) -> bool {
+        self.pending.is_some() || self.vault.busy()
     }
-    fn start(&mut self, mpns: Vec<String>, key: String) {
+    fn check(&mut self, mpns: Vec<String>) {
         self.parts.clear();
         self.failed = false;
         self.done = 0;
-        self.batches = mpns.len().div_ceil(10);
-
+        self.vault.clear_notice();
+        if self.key.empty() {
+            self.vault.load();
+        } else if let Some(key) = self.key.value(self.supplier) {
+            self.start(mpns, key);
+        } else {
+            self.failed = true;
+        }
+    }
+    fn start(&mut self, mpns: Vec<String>, key: String) {
         let (tx, rx) = mpsc::channel();
         self.pending = Some(rx);
+        if self.supplier == Supplier::DigiKey {
+            self.batches = mpns.len();
+            std::thread::spawn(move || digikey::run(key, mpns, tx));
+            return;
+        }
+        self.batches = mpns.len().div_ceil(10);
         std::thread::spawn(move || {
             static NEXT: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
             for chunk in mpns.chunks(10) {
@@ -331,72 +346,101 @@ impl Estimate {
             }
         }
     }
+}
+impl Estimate {
+    pub(crate) fn new(app: &App) -> Self {
+        Self {
+            lines: bom(app),
+            boards: 1,
+            quotes: Box::new([Quote::new(Supplier::Mouser), Quote::new(Supplier::DigiKey)]),
+        }
+    }
+    fn numbers(&self) -> Vec<String> {
+        self.lines
+            .iter()
+            .filter(|l| l.valid)
+            .map(|l| l.mpn.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
     pub(crate) fn show(&mut self, app: &App, ui: &mut egui::Ui) {
         if self.lines != bom(app) {
             *self = Self::new(app);
         }
-        self.poll(ui);
-        if let Some(key) = self.vault.poll(ui, &mut self.key) {
-            let mpns = self.numbers();
-            self.start(mpns, key);
-        }
-        if self.vault.settings {
-            self.vault.show(ui);
-            if ui.button(tr!("Close report")).clicked() {
-                ui.close();
+        let mpns = self.numbers();
+        for q in self.quotes.iter_mut() {
+            q.poll(ui);
+            if let Some(key) = q.vault.poll(ui, &mut q.key) {
+                q.start(mpns.clone(), key);
             }
-            return;
-        }
-        ui.horizontal_wrapped(|ui| {
-            ui.heading(tr!("Mouser estimate"));
-            if ui
-                .add_enabled(
-                    self.pending.is_none() && !self.vault.busy(),
-                    egui::Button::new(tr!("Mouser API settings")),
-                )
-                .clicked()
-            {
-                self.vault.open();
+            if q.vault.settings {
+                q.vault.show(ui);
+                if ui.button(tr!("Close report")).clicked() {
+                    ui.close();
+                }
+                return;
             }
-        });
-        self.vault.status(ui);
-        theme::hint(
-            ui,
-            tr!("Only part numbers are sent. Leave the key blank to use the saved key."),
-        );
+        }
+        let busy = self.quotes.iter().any(Quote::busy);
         ui.horizontal_wrapped(|ui| {
+            ui.heading(tr!("Mouser / DigiKey estimate"));
             ui.label(tr!("Boards"));
             ui.add(egui::DragValue::new(&mut self.boards).range(1..=1_000_000));
-            ui.add_enabled(
-                self.pending.is_none() && !self.vault.busy(),
-                egui::TextEdit::singleline(&mut self.key)
-                    .password(true)
-                    .hint_text("Mouser Search API key")
-                    .desired_width(165.),
-            );
-            if self.pending.is_some() {
-                ui.spinner();
-                ui.label(format!("{} / {}", self.done, self.batches));
-            } else if ui
+            if ui
                 .add_enabled(
-                    self.lines.iter().any(|l| l.valid) && !self.vault.busy(),
+                    !busy && !mpns.is_empty() && self.quotes.iter().any(|q| q.enabled),
                     theme::primary(tr!("Check stock and prices")),
                 )
                 .clicked()
             {
-                self.vault.clear_notice();
-                if self.key.trim().is_empty() {
-                    self.vault.load();
-                } else {
-                    self.start(self.numbers(), self.key.trim().to_owned());
+                for q in self.quotes.iter_mut() {
+                    if q.enabled {
+                        q.check(mpns.clone());
+                    }
                 }
             }
         });
-        if self.failed {
-            ui.colored_label(
-                theme::WARN,
-                tr!("Check the Mouser Search API key, network and request limit."),
-            );
+        theme::hint(
+            ui,
+            tr!("Only part numbers are sent to selected suppliers. Blank fields use saved keys."),
+        );
+        for q in self.quotes.iter_mut() {
+            ui.push_id(q.supplier.name(), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_enabled_ui(!busy, |ui| {
+                        if ui.checkbox(&mut q.enabled, q.supplier.name()).changed() {
+                            q.parts.clear();
+                            q.failed = false;
+                            q.vault.clear_notice();
+                        }
+                        if ui.button(q.supplier.settings()).clicked() {
+                            q.vault.open();
+                        }
+                        ui.add_enabled_ui(q.enabled, |ui| {
+                            if q.key.field(ui, q.supplier, false) {
+                                q.parts.clear();
+                                q.failed = false;
+                                q.vault.clear_notice();
+                            }
+                        });
+                    });
+                    if q.pending.is_some() {
+                        ui.spinner();
+                        ui.label(format!("{} / {}", q.done, q.batches));
+                    }
+                });
+                if q.enabled {
+                    q.vault.status(ui);
+                    if q.failed {
+                        ui.colored_label(
+                            theme::WARN,
+                            tr!("Check API credentials, network and request limit."),
+                        );
+                    }
+                }
+            });
         }
         theme::hint(
             ui,
@@ -408,49 +452,59 @@ impl Estimate {
                 "Stock indicates any availability. Prices include out-of-stock items and exclude shipping and tax."
             ),
         );
-        let mut totals = BTreeMap::<&str, u128>::new();
-        let mut missing = 0;
-        let rows = self
-            .lines
-            .iter()
-            .map(|line| {
-                let needed = line.refs.len() as u64 * u64::from(self.boards);
-                let part = matched(line, &self.parts);
-                let stock = part.and_then(|p| quantity(&p["AvailabilityInStock"]));
-                let price = part.and_then(|p| cost(p, needed));
-                if let Some(c) = &price {
-                    *totals.entry(c.currency).or_default() += c.total();
-                } else {
-                    missing += 1;
+        let mut rows = Vec::new();
+        for (index, q) in self.quotes.iter().enumerate().filter(|(_, q)| q.enabled) {
+            let mut totals = BTreeMap::<&str, u128>::new();
+            let mut missing = 0;
+            let supplier_rows = self
+                .lines
+                .iter()
+                .map(|line| {
+                    let needed = line.refs.len() as u64 * u64::from(self.boards);
+                    let part = matched(line, &q.parts).and_then(|p| match q.supplier {
+                        Supplier::Mouser => Some(p),
+                        Supplier::DigiKey => digikey::offer(p, needed),
+                    });
+                    let sku = part.map_or("", |p| text(&p["SKU"]));
+                    let stock = part.and_then(|p| quantity(&p["AvailabilityInStock"]));
+                    let price = part.and_then(|p| cost(p, needed));
+                    if let Some(c) = &price {
+                        *totals.entry(c.currency).or_default() += c.total();
+                    } else {
+                        missing += 1;
+                    }
+                    (
+                        (index, q.supplier, sku, line),
+                        needed,
+                        stock,
+                        part.and_then(|p| order_count(p, needed)),
+                        price,
+                    )
+                })
+                .collect::<Vec<_>>();
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(q.supplier.name());
+                if missing > 0 || totals.is_empty() {
+                    ui.colored_label(
+                        theme::WARN,
+                        format!("{} {missing} / {}", tr!("Unpriced"), supplier_rows.len()),
+                    );
                 }
-                (
-                    line,
-                    needed,
-                    stock,
-                    part.and_then(|p| order_count(p, needed)),
-                    price,
-                )
-            })
-            .collect::<Vec<_>>();
-        ui.horizontal_wrapped(|ui| {
-            if missing > 0 || totals.is_empty() {
-                ui.colored_label(
-                    theme::WARN,
-                    format!("{} {missing} / {}", tr!("Unpriced"), rows.len()),
-                );
-            }
-            let label = if missing == 0 && totals.len() == 1 {
-                tr!("Parts total")
-            } else {
-                tr!("Subtotal")
-            };
-            for (currency, sum) in totals {
-                ui.strong(format!("{label}  {currency} {}", display(sum)));
-            }
-        });
+                let label = if missing == 0 && totals.len() == 1 {
+                    tr!("Parts total")
+                } else {
+                    tr!("Subtotal")
+                };
+                for (currency, sum) in totals {
+                    ui.strong(format!("{label}  {currency} {}", display(sum)));
+                }
+            });
+            rows.extend(supplier_rows);
+        }
+        rows.sort_by_key(|((index, _, _, l), ..)| (&l.maker, &l.mpn, &l.variant, *index));
         ui.separator();
         egui::ScrollArea::both()
-            .max_height((ui.ctx().content_rect().height() - 335.).clamp(95., 460.))
+            .max_height((ui.ctx().content_rect().height() - 415.).clamp(95., 460.))
             .show(ui, |ui| {
                 egui::Grid::new("mouser-lines")
                     .striped(true)
@@ -466,7 +520,7 @@ impl Estimate {
                             ui.strong(title);
                         }
                         ui.end_row();
-                        for (line, needed, stock, order, price) in rows {
+                        for ((_, supplier, sku, line), needed, stock, order, price) in rows {
                             ui.vertical(|ui| {
                                 ui.set_width(156.);
                                 ui.label(if line.mpn.is_empty() {
@@ -483,6 +537,7 @@ impl Estimate {
                             });
                             ui.vertical(|ui| {
                                 ui.set_width(137.);
+                                ui.strong(supplier.name()).on_hover_text(sku);
                                 if let Some(n) = stock {
                                     let n = u64::from(n);
                                     let label = if n == 0 {
@@ -537,15 +592,19 @@ pub(crate) fn sample() -> Value {
 }
 #[cfg(test)]
 impl Estimate {
+    pub(crate) fn compare_fixture(&mut self) {
+        self.quotes[1].enabled = true;
+        self.quotes[1].parts.push(digikey::sample());
+    }
     pub(crate) fn simulate(&mut self) {
-        if self.parts.is_empty() {
-            self.parts.push(sample());
+        if self.quotes[0].parts.is_empty() {
+            self.quotes[0].parts.push(sample());
             self.boards = 6;
         } else {
             let mut part = sample();
             part["AvailabilityInStock"] = json!("0");
             part["ManufacturerPartNumber"] = json!("XYZ456");
-            self.parts.push(part);
+            self.quotes[0].parts.push(part);
         }
     }
 }

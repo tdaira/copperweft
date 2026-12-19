@@ -734,7 +734,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "不装配（无 BOM、贴装或锡膏）",
     ),
     ("Manufacturer", "制造商"),
-    ("Mouser estimate", "Mouser 估价"),
     ("Boards", "板数"),
     ("Check stock and prices", "查询库存与价格"),
     ("Stock", "库存"),
@@ -752,20 +751,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "有货表示至少一件。金额含缺货件，不含运费及税费。",
     ),
     (
-        "Check the Mouser Search API key, network and request limit.",
-        "请检查 Mouser 搜索密钥、网络与请求限制。",
-    ),
-    (
         "Enter the manufacturer and exact part number to match a unique item.",
         "仅统计制造商和料号唯一匹配的元件。",
     ),
     ("Short by {count}", "缺少 {count} 件"),
     ("Below order quantity", "低于订购量"),
     ("Mouser API settings", "Mouser API 设置"),
-    (
-        "Only part numbers are sent. Leave the key blank to use the saved key.",
-        "仅发送料号。留空以使用已保存的密钥。",
-    ),
     (
         "Save or replace the key in your OS credential store for all projects.",
         "在系统凭据库中保存或更新所有项目共用的密钥。",
@@ -779,14 +770,24 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("API key saved", "API 密钥已保存"),
     ("API key deleted", "API 密钥已删除"),
     (
-        "No saved key. Enter a Mouser Search API key.",
-        "无已保存密钥。请输入 Mouser 搜索 API 密钥。",
-    ),
-    (
         "Credential store unavailable. Enter a temporary key in the estimate.",
         "凭据库不可用。请在估价界面输入临时密钥。",
     ),
     ("Back to estimate", "返回估价"),
+    ("Mouser / DigiKey estimate", "Mouser / DigiKey 估价"),
+    ("DigiKey API settings", "DigiKey API 设置"),
+    (
+        "Only part numbers are sent to selected suppliers. Blank fields use saved keys.",
+        "仅向所选供应商发送料号。留空以使用已保存的密钥。",
+    ),
+    (
+        "No saved key. Enter API credentials.",
+        "未保存密钥。请输入 API 凭据。",
+    ),
+    (
+        "Check API credentials, network and request limit.",
+        "请检查凭据、网络和请求上限。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

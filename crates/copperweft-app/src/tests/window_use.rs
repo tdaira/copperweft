@@ -1639,7 +1639,7 @@ fn ui_walk_47_mouser() {
         });
     }
     press(&mut w, &mut app, "Rules");
-    press(&mut w, &mut app, "Mouser estimate");
+    press(&mut w, &mut app, "Mouser / DigiKey estimate");
     capture(&w, "47-start");
     let Some(crate::review_panel::Panel::Mouser(form)) = &mut app.review_panel else {
         panic!()
@@ -1663,6 +1663,14 @@ fn ui_walk_47_mouser() {
     w.settle(&mut app);
     capture(&w, "47-total");
     assert!(w.find("Out of stock  0").is_some());
+    let Some(crate::review_panel::Panel::Mouser(form)) = &mut app.review_panel else {
+        panic!()
+    };
+    form.compare_fixture();
+    w.settle(&mut app);
+    capture(&w, "49-both");
+    assert!(w.find("Subtotal  JPY 39").is_some());
+
     assert!(w.find("Parts total  USD 25").is_some());
     press(&mut w, &mut app, "Close report");
 }
@@ -1670,7 +1678,7 @@ fn ui_walk_47_mouser() {
 fn ui_walk_48_settings() {
     let (mut w, mut app) = opened(960., 600.);
     press(&mut w, &mut app, "Rules");
-    press(&mut w, &mut app, "Mouser estimate");
+    press(&mut w, &mut app, "Mouser / DigiKey estimate");
     press(&mut w, &mut app, "Mouser API settings");
     enter_field(&mut w, &mut app, "Mouser Search API key", "test-token");
     capture(&w, "48-settings");
@@ -1698,4 +1706,29 @@ fn ui_walk_48_settings() {
     press(&mut w, &mut app, "Mouser API settings");
     press(&mut w, &mut app, "Close report");
     assert!(app.review_panel.is_none());
+}
+
+#[test]
+fn ui_walk_49_digikey() {
+    let (mut w, mut app) = opened(960., 600.);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Mouser / DigiKey estimate");
+    press(&mut w, &mut app, "DigiKey API settings");
+    enter_field(&mut w, &mut app, "Client ID", "test-client");
+    enter_field(&mut w, &mut app, "Client Secret", "example-secret");
+    enter_field(&mut w, &mut app, "Account ID", "123456");
+    capture(&w, "49-settings");
+    press(&mut w, &mut app, "Save API key");
+    for _ in 0..50 {
+        if w.find("API key saved").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        w.settle(&mut app);
+    }
+    assert!(w.find("API key saved").is_some());
+    press(&mut w, &mut app, "Back to estimate");
+    press(&mut w, &mut app, "DigiKey");
+    capture(&w, "49-check");
+    press(&mut w, &mut app, "Close report");
 }

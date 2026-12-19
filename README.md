@@ -283,10 +283,19 @@ folders contain PREVIEW-DO-NOT-MANUFACTURE.txt and cannot replace a production s
 
 ### Stock and cost estimate
 
-Open **Layout → Rules → Mouser estimate**. Enter the board count and a
+Open **Layout → Rules → Mouser / DigiKey estimate**. Enter the board count and a
 [Mouser Search API key](https://www.mouser.com/api-search/), then choose
 **Check stock and prices**. This uses the system `curl` and sends only part
-numbers from your design to Mouser. Use **Mouser API settings** to save, replace or delete a
+numbers from your design to the selected distributors. Enable DigiKey to check
+both suppliers concurrently, or disable Mouser to use DigiKey alone. Enter a
+[DigiKey Client ID and Client Secret](https://developer.digikey.com/tutorials-and-resources/oauth-20-2-legged-flow)
+and the [Account ID](https://developer.digikey.com/products/product-information-v4/productsearch/productpricing) for Product Information v4 in the dialog or save them in **DigiKey API settings**.
+The DigiKey lookup requests JP/JPY standard prices, uses the returned currency,
+and compares direct, non-fee package offers for exact manufacturer and part
+matches in the first ten search results. It uses the minimum order as the
+package increment and prefers sufficient stock, then lower line cost. Hover
+over the supplier in the stock column for the selected SKU. Totals are
+separate per distributor and currency. Use **Mouser API settings** to save, replace or delete a
 shared key in macOS Keychain, Windows Credential Manager or Linux Secret
 Service. Leave the estimate key blank to use
 the saved key. A temporary key overrides it for this dialog and works even if
