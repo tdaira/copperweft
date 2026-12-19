@@ -878,9 +878,11 @@ fn ui_walk_20_start() {
     press(&mut w, &mut app, "Layout");
     press(&mut w, &mut app, "Add a component");
     assert!(w.find("Build from the library").is_some());
+    let rect = app.canvas_rect;
     press(&mut w, &mut app, "Draw board outline");
     assert_eq!(app.editor.tool(), copperweft_view::Tool::Outline);
     assert!(w.find("Draw board outline").is_none());
+    assert_eq!(rect, app.canvas_rect);
     capture(&w, "20-outline");
 }
 
