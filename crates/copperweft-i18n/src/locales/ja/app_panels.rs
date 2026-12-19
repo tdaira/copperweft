@@ -871,6 +871,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "概算です。外層銅箔と貫通導体、均一な誘電体で計算し、内層銅箔と部品は省略します。狭い隙間が潰れるため、格子を細かくして比較してください。",
     ),
     ("Return Loss", "リターンロス"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "大規模計算（最大約400 MB、数分以上）",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

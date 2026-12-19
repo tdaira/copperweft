@@ -889,6 +889,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "외층 구리, 관통 도체, 균일 유전체로 근사합니다. 내층 및 부품 제외. 좁은 간격은 사라질 수 있어 더 세밀한 격자와 비교하세요.",
     ),
     ("Return Loss", "반사 손실"),
+    (
+        "Large grids (up to 400 MB, several minutes)",
+        "대규모 격자 (최대 400 MB, 수 분 이상)",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

@@ -210,6 +210,9 @@ impl Analysis {
                 }
             });
         }
+        if ui.button("BLE   ·   2.2–2.7 GHz").clicked() {
+            c.band = [2.2, 2.7];
+        }
         ui.add(
             egui::DragValue::new(&mut c.resistance)
                 .prefix("Z₀ ")
@@ -230,6 +233,23 @@ impl Analysis {
             );
         });
         ui.checkbox(&mut c.long, tr!("Double decay time"));
+        ui.checkbox(
+            &mut c.extended,
+            tr!("Large grids (up to 400 MB, several minutes)"),
+        );
+        if c.extended {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("T");
+                for n in [1, 2, 4] {
+                    ui.selectable_value(&mut c.duration, n, format!("×{n}"));
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                for pitch in [0.5, 0.4, 0.3, 0.25] {
+                    ui.selectable_value(&mut c.pitch, pitch, format!("{pitch} mm"));
+                }
+            });
+        }
         if old != *c {
             self.error = None;
         }
@@ -237,8 +257,10 @@ impl Analysis {
         if let Ok(g) = grid {
             let [x, y, z] = g.n;
             ui.small(format!(
-                "{x} × {y} × {z}   ·   {} Δt   ·   εᵣ {:.2}",
-                g.steps, g.er
+                "{x} × {y} × {z}   ·   {} Δt   ·   εᵣ {:.2}   ·   T = {:.2} ns",
+                g.steps,
+                g.er,
+                g.steps as f64 * g.dt
             ));
             if ui
                 .add_enabled(!self.picking, egui::Button::new(tr!("Run FDTD")))
@@ -282,6 +304,24 @@ fn graph(ui: &mut Ui, data: &ResultSet) {
     let area = egui::Rect::from_min_max(r.rect.min + vec2(30., 12.), r.rect.max - vec2(18., 24.));
     p.rect_filled(r.rect, 5., theme::BASE);
     let [lo, hi] = data.grid.cfg.band;
+    if lo <= 2.402 && hi >= 2.480 {
+        let a = area.left() + area.width() * ((2.402 - lo) / (hi - lo)) as f32;
+        let b = area.left() + area.width() * ((2.480 - lo) / (hi - lo)) as f32;
+        p.rect_filled(
+            egui::Rect::from_min_max(pos2(a, area.top()), pos2(b, area.bottom())),
+            0.,
+            theme::ACCENT_SOFT,
+        );
+        if b - a > 22. {
+            p.text(
+                pos2((a + b) / 2., area.top() + 2.),
+                egui::Align2::CENTER_TOP,
+                "BLE",
+                egui::FontId::monospace(10.),
+                theme::TEXT,
+            );
+        }
+    }
     let min = data.curve.iter().map(|q| q.point[1]).fold(0., f64::min);
     let low = (min / 5.).floor() * 5.;
     let high = (data.curve.iter().map(|q| q.point[1]).fold(15., f64::max) / 5.).ceil() * 5.;
