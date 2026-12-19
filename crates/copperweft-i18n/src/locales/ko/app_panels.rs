@@ -452,6 +452,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "영역 다시 채우기"),
     ("Filled {count} zones", "영역 {count}개를 채웠습니다"),
     ("None", "없음"),
+    ("Start a schematic", "회로도 만들기"),
+    ("Add a component", "부품 추가"),
+    ("Draw board outline", "기판 외곽 그리기"),
     ("Build from the library", "라이브러리에서 생성"),
     (
         "Generic footprints made from dimensions.",

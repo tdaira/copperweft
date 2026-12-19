@@ -3038,6 +3038,7 @@ impl eframe::App for App {
             } else if self.workflow.page.is_schematic() {
                 self.schematic_canvas(ui);
             } else {
+                self.layout_start(ui);
                 self.canvas(ui);
                 if self.locked() {
                     ui.disable();

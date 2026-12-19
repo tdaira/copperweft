@@ -470,6 +470,9 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Refill zones", "Zonen neu füllen"),
     ("Filled {count} zones", "Gefüllte Zonen: {count}"),
     ("None", "Keine"),
+    ("Start a schematic", "Schaltplan erstellen"),
+    ("Add a component", "Bauteil hinzufügen"),
+    ("Draw board outline", "Platinenumriss zeichnen"),
     ("Build from the library", "Aus der Bibliothek erzeugen"),
     (
         "Generic footprints made from dimensions.",

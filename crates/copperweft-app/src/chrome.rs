@@ -575,6 +575,31 @@ impl App {
         });
     }
 
+    pub(crate) fn layout_start(&mut self, ui: &mut egui::Ui) {
+        if self.locked()
+            || self.editor.tool() != Tool::Select
+            || !self.board.outline.is_empty()
+            || !self.board.components.is_empty()
+            || !self.board.tracks.is_empty()
+            || !self.board.vias.is_empty()
+            || !self.board.zones.is_empty()
+            || !self.board.keepouts.is_empty()
+        {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(theme::primary(tr!("Start a schematic"))).clicked() {
+                self.go_to_page(crate::design::Page::Schematic);
+            }
+            if ui.button(tr!("Add a component")).clicked() {
+                self.tab = Tab::Parts;
+            }
+            if ui.button(tr!("Draw board outline")).clicked() {
+                self.editor.set_tool(Tool::Outline);
+            }
+        });
+    }
+
     /// The bars floated over the board (the tool's settings and the next step). **Placed on the same surface, right after the canvas is drawn.**
     ///
     /// Floating them on a separate layer (`egui::Area`) blocks input to the board
