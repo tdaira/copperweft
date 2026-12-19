@@ -15,31 +15,40 @@ use std::{
 struct Line {
     maker: String,
     mpn: String,
+    variant: String,
     refs: Vec<String>,
     valid: bool,
 }
 fn bom(app: &App) -> Vec<Line> {
-    app.populated_bom()
-        .into_iter()
-        .map(|((maker, mpn), parts)| {
-            let variants = parts
-                .iter()
-                .map(|c| (c.value.trim(), app.board.footprint_of(c).map(|f| &f.name)))
-                .collect::<BTreeSet<_>>();
-            let valid = !placeholder(&maker)
-                && !placeholder(&mpn)
-                && (3..=40).contains(&mpn.len())
-                && !mpn.contains('|')
-                && !mpn.chars().any(char::is_control)
-                && variants.len() == 1;
-            Line {
-                maker,
-                mpn,
-                refs: parts.iter().map(|c| c.reference.clone()).collect(),
+    let mut lines = Vec::new();
+    for ((maker, mpn), parts) in app.populated_bom() {
+        // Generic catalogue labels often span several values or packages.
+        // Preserve those requirements separately without guessing a SKU.
+        let mut variants = BTreeMap::<_, Vec<_>>::new();
+        for c in parts {
+            let package = app.board.footprint_of(c).map_or("", |fp| fp.name.as_str());
+            variants
+                .entry((c.value.trim(), package))
+                .or_default()
+                .push(c.reference.clone());
+        }
+        let valid = !placeholder(&maker)
+            && !placeholder(&mpn)
+            && (3..=40).contains(&mpn.len())
+            && !mpn.contains('|')
+            && !mpn.chars().any(char::is_control)
+            && variants.len() == 1;
+        for ((value, package), refs) in variants {
+            lines.push(Line {
+                maker: maker.clone(),
+                mpn: mpn.clone(),
+                variant: format!("{value}  {package}"),
+                refs,
                 valid,
-            }
-        })
-        .collect()
+            });
+        }
+    }
+    lines
 }
 
 fn text(v: &Value) -> &str {
@@ -55,12 +64,39 @@ fn quantity(v: &Value) -> Option<u32> {
 // Fixed-point millionths of one currency unit. Refuse ambiguous separators.
 fn money(v: &Value) -> Option<u64> {
     let raw = v["RawPrice"].as_number().map(ToString::to_string);
-    let s = raw.as_deref().unwrap_or_else(|| {
-        text(&v["Price"])
-            .trim_start_matches(['$', '¥', '€', '£', '￥'])
-            .trim()
-    });
-    let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
+    let printed = text(&v["Price"])
+        .trim_matches(['$', '¥', '€', '£', '￥'])
+        .trim();
+    let s = raw.as_deref().unwrap_or(printed);
+    let (whole, frac) = match (s.rfind('.'), s.rfind(',')) {
+        (Some(dot), Some(comma)) => {
+            let last = dot.max(comma);
+            (&s[..last], &s[last + 1..])
+        }
+        (Some(dot), None) => (&s[..dot], &s[dot + 1..]),
+        (None, Some(comma)) => {
+            let (head, tail) = (&s[..comma], &s[comma + 1..]);
+            if tail.len() == 3 && head != "0" {
+                match text(&v["Currency"]) {
+                    "JPY" | "USD" | "GBP" => (s, ""),
+                    "EUR" if text(&v["Price"]).ends_with('€') => (head, tail),
+                    _ => return None,
+                }
+            } else {
+                (head, tail)
+            }
+        }
+        (None, None) => (s, ""),
+    };
+    let mut groups = whole.split([',', '.', ' ', '\u{a0}', '\u{202f}']);
+    let first = groups.next()?;
+    let mut whole = first.to_owned();
+    for group in groups {
+        if first.len() > 3 || first.is_empty() || group.len() != 3 {
+            return None;
+        }
+        whole.push_str(group);
+    }
     if whole.is_empty()
         || frac.len() > 6
         || !whole
@@ -129,7 +165,12 @@ fn matched<'a>(line: &Line, parts: &'a [Value]) -> Option<&'a Value> {
     hits.next().is_none().then_some(part)
 }
 
-fn response(data: &[u8]) -> Option<Vec<Value>> {
+enum Page {
+    Complete(Vec<Value>),
+    Truncated,
+}
+
+fn response(data: &[u8]) -> Option<Page> {
     let mut root: Value = serde_json::from_slice(data).ok()?;
     if !root["Errors"].is_null() && !root["Errors"].as_array()?.is_empty() {
         return None;
@@ -138,12 +179,30 @@ fn response(data: &[u8]) -> Option<Vec<Value>> {
     let parts = results["Parts"].as_array_mut()?;
     let parts = std::mem::take(parts);
     if quantity(&results["NumberOfResult"])? as usize != parts.len() || parts.len() >= 50 {
-        return None;
+        return Some(Page::Truncated);
     }
-    Some(parts)
+    Some(Page::Complete(parts))
 }
 
-fn search(key: &str, mpns: &[String]) -> Option<Vec<Value>> {
+// A partial response can hide a second match. Split only that batch, down
+// to a single unverified part if necessary. Never total a partial match.
+fn batch(
+    mpns: &[String],
+    request: &mut impl FnMut(&[String]) -> Option<Page>,
+) -> Option<Vec<Value>> {
+    match request(mpns)? {
+        Page::Complete(parts) => Some(parts),
+        Page::Truncated if mpns.len() <= 1 => Some(vec![]),
+        Page::Truncated => {
+            let (left, right) = mpns.split_at(mpns.len() / 2);
+            let mut parts = batch(left, request)?;
+            parts.extend(batch(right, request)?);
+            Some(parts)
+        }
+    }
+}
+
+fn search(key: &str, mpns: &[String]) -> Option<Page> {
     if key.is_empty()
         || key.len() > 128
         || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
@@ -223,17 +282,17 @@ impl Estimate {
         std::thread::spawn(move || {
             static NEXT: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
             for chunk in mpns.chunks(10) {
-                // One request per two seconds across successive dialogs.
-                let Ok(mut next) = NEXT.lock() else { return };
-                if let Some(at) = *next {
-                    std::thread::sleep(at.saturating_duration_since(Instant::now()));
-                }
-                if tx.send(Reply::Started).is_err() {
-                    return;
-                }
-                *next = Some(Instant::now() + Duration::from_millis(2050));
-                drop(next);
-                let result = search(&key, chunk);
+                let result = batch(chunk, &mut |numbers| {
+                    // One request per two seconds across successive dialogs.
+                    let mut next = NEXT.lock().ok()?;
+                    if let Some(at) = *next {
+                        std::thread::sleep(at.saturating_duration_since(Instant::now()));
+                    }
+                    tx.send(Reply::Started).ok()?;
+                    *next = Some(Instant::now() + Duration::from_millis(2050));
+                    drop(next);
+                    search(&key, numbers)
+                });
                 let failed = result.is_none();
                 if tx.send(Reply::Finished(result)).is_err() || failed {
                     return;
@@ -379,16 +438,21 @@ impl Estimate {
                         ui.end_row();
                         for (line, needed, stock, order, price) in rows {
                             ui.vertical(|ui| {
+                                ui.set_width(156.);
                                 ui.label(if line.mpn.is_empty() {
                                     "—"
                                 } else {
                                     &line.mpn
                                 });
                                 ui.small(&line.maker);
+                                if !line.valid {
+                                    ui.small(&line.variant);
+                                }
                                 ui.add(egui::Label::new(line.refs.join(", ")).truncate())
                                     .on_hover_text(line.refs.join(", "));
                             });
                             ui.vertical(|ui| {
+                                ui.set_width(137.);
                                 if let Some(n) = stock {
                                     let n = u64::from(n);
                                     let label = if n == 0 {
@@ -444,13 +508,38 @@ pub(crate) fn sample() -> Value {
 #[cfg(test)]
 impl Estimate {
     pub(crate) fn simulate(&mut self) {
-        self.parts.push(sample());
-        self.boards = 6;
+        if self.parts.is_empty() {
+            self.parts.push(sample());
+            self.boards = 6;
+        } else {
+            let mut part = sample();
+            part["AvailabilityInStock"] = json!("0");
+            part["ManufacturerPartNumber"] = json!("XYZ456");
+            self.parts.push(part);
+        }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mouser_unresolved_variants_remain_separate() {
+        let mut app = App::open(None, true);
+        for (i, c) in app.board.components.values_mut().enumerate() {
+            c.dnp = i > 2;
+            c.value = if i == 0 { "10k" } else { "1k" }.into();
+            c.sourcing = Some(copperweft_model::Sourcing {
+                manufacturer: Some("generic".into()),
+                mpn: Some("R0402".into()),
+                ..Default::default()
+            });
+        }
+        let rows = bom(&app);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| !row.valid));
+        assert_eq!(rows.iter().map(|r| r.refs.len()).sum::<usize>(), 3);
+    }
+
     #[test]
     fn mouser_tiers_and_quantities() {
         let p = sample();
@@ -459,18 +548,43 @@ mod tests {
         assert_eq!(display(cost(&p, 11).unwrap().total()), "18.75");
         assert_eq!(money(&json!({"Price":"¥0.0001"})), Some(100));
         assert_eq!(money(&json!({"Price":"1,000"})), None);
+        assert_eq!(
+            money(&json!({"Price":"0,183 €","Currency":"EUR"})),
+            Some(183000)
+        );
+        assert_eq!(money(&json!({"Price":"$1,234.56"})), Some(1234560000));
+        assert_eq!(money(&json!({"Price":"1.234,56 €"})), Some(1234560000));
+        assert_eq!(
+            money(&json!({"Price":"¥1,234","Currency":"JPY"})),
+            Some(1234000000)
+        );
         assert_eq!(money(&json!({"Price":"unknown"})), None);
+    }
+    #[test]
+    fn mouser_truncated_batch_retries_before_counting() {
+        let result = batch(&["XYZ456".into(), "ABC123".into()], &mut |ids| {
+            if ids.len() == 1 && ids[0] == "ABC123" {
+                Some(Page::Complete(vec![sample()]))
+            } else {
+                response(br#"{"SearchResults":{"NumberOfResult":51,"Parts":[]}}"#)
+            }
+        })
+        .unwrap();
+        assert_eq!(result, vec![sample()]);
     }
     #[test]
     fn mouser_ambiguous_and_failed_searches() {
         let l = Line {
             maker: "MAKER".into(),
             mpn: "ABC123".into(),
+            variant: String::new(),
             refs: vec![],
             valid: true,
         };
         let reply = json!({"Errors":[],"SearchResults":{"NumberOfResult":1,"Parts":[sample()]}});
-        let mut parts = response(reply.to_string().as_bytes()).unwrap();
+        let Page::Complete(mut parts) = response(reply.to_string().as_bytes()).unwrap() else {
+            panic!()
+        };
         assert!(matched(&l, &parts).is_some());
         parts.push(sample());
         assert!(matched(&l, &parts).is_none());

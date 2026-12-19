@@ -163,7 +163,10 @@ impl App {
         if !response.should_close()
             || (!response.response.should_close()
                 && (matches!(&panel,Panel::Tables(t) if t.dirty(self))
-                    || matches!(&panel, Panel::Volumes(_) | Panel::Lcsc(_))))
+                    || matches!(
+                        &panel,
+                        Panel::Volumes(_) | Panel::Lcsc(_) | Panel::Mouser(_)
+                    )))
         {
             self.review_panel = Some(panel);
         }

@@ -1652,5 +1652,17 @@ fn ui_walk_47_mouser() {
     assert!(w.find("6 / 10").is_some());
     assert!(w.find("Unverified").is_some());
     assert!(w.find("Subtotal  USD 12.5").is_some());
+    let Some(crate::review_panel::Panel::Mouser(form)) = &mut app.review_panel else {
+        panic!()
+    };
+    form.simulate();
+    w.settle(&mut app);
+    w.click(&mut app, egui::pos2(12., 12.));
+    w.settle(&mut app);
+    w.key(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
+    w.settle(&mut app);
+    capture(&w, "47-total");
+    assert!(w.find("Out of stock  0").is_some());
+    assert!(w.find("Parts total  USD 25").is_some());
     press(&mut w, &mut app, "Close report");
 }
