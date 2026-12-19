@@ -737,10 +737,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Mouser estimate", "Mouser 估价"),
     ("Boards", "板数"),
     ("Check stock and prices", "查询库存与价格"),
-    (
-        "Only part numbers are sent to Mouser. The key is not saved.",
-        "仅向 Mouser 发送料号，不保存密钥。",
-    ),
     ("Stock", "库存"),
     ("In stock", "有货"),
     ("Out of stock", "无货"),
@@ -765,6 +761,32 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Short by {count}", "缺少 {count} 件"),
     ("Below order quantity", "低于订购量"),
+    ("Mouser API settings", "Mouser API 设置"),
+    (
+        "Only part numbers are sent. Leave the key blank to use the saved key.",
+        "仅发送料号。留空以使用已保存的密钥。",
+    ),
+    (
+        "Save or replace the key in your OS credential store for all projects.",
+        "在系统凭据库中保存或更新所有项目共用的密钥。",
+    ),
+    ("Save API key", "保存 API 密钥"),
+    ("Delete saved key", "删除已保存的密钥"),
+    (
+        "Delete the key for all projects?",
+        "删除所有项目共用的密钥？",
+    ),
+    ("API key saved", "API 密钥已保存"),
+    ("API key deleted", "API 密钥已删除"),
+    (
+        "No saved key. Enter a Mouser Search API key.",
+        "无已保存密钥。请输入 Mouser 搜索 API 密钥。",
+    ),
+    (
+        "Credential store unavailable. Enter a temporary key in the estimate.",
+        "凭据库不可用。请在估价界面输入临时密钥。",
+    ),
+    ("Back to estimate", "返回估价"),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

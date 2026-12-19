@@ -1666,3 +1666,36 @@ fn ui_walk_47_mouser() {
     assert!(w.find("Parts total  USD 25").is_some());
     press(&mut w, &mut app, "Close report");
 }
+#[test]
+fn ui_walk_48_settings() {
+    let (mut w, mut app) = opened(960., 600.);
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Mouser estimate");
+    press(&mut w, &mut app, "Mouser API settings");
+    enter_field(&mut w, &mut app, "Mouser Search API key", "test-token");
+    capture(&w, "48-settings");
+    for (action, notice) in [
+        ("Save API key", "API key saved"),
+        ("Delete", "API key deleted"),
+    ] {
+        if action == "Delete" {
+            press(&mut w, &mut app, "Delete saved key");
+            press(&mut w, &mut app, "Cancel");
+            press(&mut w, &mut app, "Delete saved key");
+            capture(&w, "48-confirm");
+        }
+        press(&mut w, &mut app, action);
+        for _ in 0..50 {
+            if w.find(notice).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            w.settle(&mut app);
+        }
+        assert!(w.find(notice).is_some());
+    }
+    press(&mut w, &mut app, "Back to estimate");
+    press(&mut w, &mut app, "Mouser API settings");
+    press(&mut w, &mut app, "Close report");
+    assert!(app.review_panel.is_none());
+}

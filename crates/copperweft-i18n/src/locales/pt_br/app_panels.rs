@@ -824,10 +824,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Mouser estimate", "Orçamento Mouser"),
     ("Boards", "Placas"),
     ("Check stock and prices", "Consultar estoque e preços"),
-    (
-        "Only part numbers are sent to Mouser. The key is not saved.",
-        "Só enviamos os códigos das peças à Mouser. A chave não é salva.",
-    ),
     ("Stock", "Estoque"),
     ("In stock", "Disponível"),
     ("Out of stock", "Esgotado"),
@@ -852,6 +848,32 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Short by {count}", "Faltam {count}"),
     ("Below order quantity", "Abaixo do pedido"),
+    ("Mouser API settings", "Configurações da API Mouser"),
+    (
+        "Only part numbers are sent. Leave the key blank to use the saved key.",
+        "Só enviamos códigos das peças. Deixe em branco para usar a chave salva.",
+    ),
+    (
+        "Save or replace the key in your OS credential store for all projects.",
+        "Salve ou substitua a chave de todos os projetos no cofre do sistema.",
+    ),
+    ("Save API key", "Salvar chave API"),
+    ("Delete saved key", "Excluir chave salva"),
+    (
+        "Delete the key for all projects?",
+        "Excluir chave de todos os projetos?",
+    ),
+    ("API key saved", "Chave API salva"),
+    ("API key deleted", "Chave API excluída"),
+    (
+        "No saved key. Enter a Mouser Search API key.",
+        "Nenhuma chave salva. Insira a chave de pesquisa Mouser.",
+    ),
+    (
+        "Credential store unavailable. Enter a temporary key in the estimate.",
+        "Cofre indisponível. Digite uma chave temporária no orçamento.",
+    ),
+    ("Back to estimate", "Voltar ao orçamento"),
     ("BOM stock quotes", "Estoque da lista"),
     ("Supplier", "Fornecedor"),
     ("Available quantity", "Quantidade disponível"),

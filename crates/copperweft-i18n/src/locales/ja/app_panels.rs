@@ -767,10 +767,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Mouser estimate", "Mouser 見積もり"),
     ("Boards", "基板枚数"),
     ("Check stock and prices", "在庫と価格を確認"),
-    (
-        "Only part numbers are sent to Mouser. The key is not saved.",
-        "Mouserに送信する設計情報は型番のみです。キーは保存しません。",
-    ),
     ("Stock", "在庫"),
     ("In stock", "あり"),
     ("Out of stock", "なし"),
@@ -795,6 +791,32 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Short by {count}", "必要数に対し {count} 個不足"),
     ("Below order quantity", "発注数に不足"),
+    ("Mouser API settings", "Mouser API設定"),
+    (
+        "Only part numbers are sent. Leave the key blank to use the saved key.",
+        "送信する設計情報は型番のみです。キーが空欄なら保存済みのキーを使用します。",
+    ),
+    (
+        "Save or replace the key in your OS credential store for all projects.",
+        "すべてのプロジェクトで使うキーをOSの資格情報ストアに保存・更新します。",
+    ),
+    ("Save API key", "APIキーを保存"),
+    ("Delete saved key", "保存済みキーを削除"),
+    (
+        "Delete the key for all projects?",
+        "全プロジェクト共通のキーを削除しますか？",
+    ),
+    ("API key saved", "APIキーを保存しました"),
+    ("API key deleted", "APIキーを削除しました"),
+    (
+        "No saved key. Enter a Mouser Search API key.",
+        "保存済みキーがありません。Mouser検索APIキーを入力してください。",
+    ),
+    (
+        "Credential store unavailable. Enter a temporary key in the estimate.",
+        "資格情報ストアを使用できません。見積もり画面で一時キーを入力できます。",
+    ),
+    ("Back to estimate", "見積もりに戻る"),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

@@ -836,10 +836,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Mouser estimate", "Devis Mouser"),
     ("Boards", "Cartes"),
     ("Check stock and prices", "Vérifier le stock et les prix"),
-    (
-        "Only part numbers are sent to Mouser. The key is not saved.",
-        "Seules les références sont envoyées à Mouser. La clé n’est pas enregistrée.",
-    ),
     ("Stock", "Stock"),
     ("In stock", "En stock"),
     ("Out of stock", "Épuisé"),
@@ -864,6 +860,32 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Short by {count}", "Manque {count}"),
     ("Below order quantity", "Stock inférieur à la commande"),
+    ("Mouser API settings", "Réglages API Mouser"),
+    (
+        "Only part numbers are sent. Leave the key blank to use the saved key.",
+        "Seules les références sont envoyées. Laissez vide pour utiliser la clé enregistrée.",
+    ),
+    (
+        "Save or replace the key in your OS credential store for all projects.",
+        "Enregistrez ou remplacez la clé pour tous les projets dans le trousseau du système.",
+    ),
+    ("Save API key", "Enregistrer la clé API"),
+    ("Delete saved key", "Supprimer la clé enregistrée"),
+    (
+        "Delete the key for all projects?",
+        "Supprimer la clé de tous les projets ?",
+    ),
+    ("API key saved", "Clé API enregistrée"),
+    ("API key deleted", "Clé API supprimée"),
+    (
+        "No saved key. Enter a Mouser Search API key.",
+        "Aucune clé enregistrée. Saisissez la clé de recherche Mouser.",
+    ),
+    (
+        "Credential store unavailable. Enter a temporary key in the estimate.",
+        "Trousseau indisponible. Entrez une clé temporaire dans le devis.",
+    ),
+    ("Back to estimate", "Retour au devis"),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

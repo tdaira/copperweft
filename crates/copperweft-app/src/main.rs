@@ -64,6 +64,7 @@ mod library;
 mod local_route;
 mod mechanical;
 mod mouser;
+mod mouser_key;
 mod pad_form;
 mod paint;
 mod pin_form;

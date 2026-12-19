@@ -785,10 +785,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Mouser estimate", "Mouser 견적"),
     ("Boards", "기판 수"),
     ("Check stock and prices", "재고 및 가격 확인"),
-    (
-        "Only part numbers are sent to Mouser. The key is not saved.",
-        "Mouser에는 부품 번호만 전송하며 키는 저장하지 않습니다.",
-    ),
     ("Stock", "재고"),
     ("In stock", "있음"),
     ("Out of stock", "없음"),
@@ -813,6 +809,32 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Short by {count}", "{count}개 부족"),
     ("Below order quantity", "주문 수량 부족"),
+    ("Mouser API settings", "Mouser API 설정"),
+    (
+        "Only part numbers are sent. Leave the key blank to use the saved key.",
+        "부품 번호만 전송합니다. 비워 두면 저장된 키를 사용합니다.",
+    ),
+    (
+        "Save or replace the key in your OS credential store for all projects.",
+        "모든 프로젝트에서 사용할 키를 OS 자격 증명 저장소에 저장하거나 교체합니다.",
+    ),
+    ("Save API key", "API 키 저장"),
+    ("Delete saved key", "저장된 키 삭제"),
+    (
+        "Delete the key for all projects?",
+        "모든 프로젝트의 키를 삭제할까요?",
+    ),
+    ("API key saved", "API 키 저장됨"),
+    ("API key deleted", "API 키 삭제됨"),
+    (
+        "No saved key. Enter a Mouser Search API key.",
+        "저장된 키가 없습니다. Mouser 검색 API 키를 입력하세요.",
+    ),
+    (
+        "Credential store unavailable. Enter a temporary key in the estimate.",
+        "저장소를 사용할 수 없습니다. 견적에 임시 키를 입력하세요.",
+    ),
+    ("Back to estimate", "견적으로 돌아가기"),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),
