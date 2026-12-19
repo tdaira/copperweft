@@ -940,7 +940,7 @@ impl App {
         let size = galley.size() + egui::vec2(24.0, 12.0);
         let at = egui::pos2(
             self.canvas_rect.center().x - size.x / 2.0,
-            self.canvas_rect.max.y - size.y - 52.0,
+            self.canvas_rect.max.y - size.y - 14.0,
         );
         let face = egui::Rect::from_min_size(at, size);
         painter.rect_filled(face, 6.0, theme::RAISED);

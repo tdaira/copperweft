@@ -580,6 +580,49 @@ impl App {
         });
     }
 
+    pub(crate) fn layout_canvas(&mut self, ui: &mut egui::Ui) {
+        // Reserve two lines independently of the tool and live route length.
+        // Fit, picking and drawing all use the same reduced viewport.
+        let mut board = ui.available_rect_before_wrap();
+        let hints = self.layout_hints && board.width() >= 200. && board.height() >= 160.;
+        if hints {
+            board.max.y -= 40.;
+        }
+        ui.scope_builder(egui::UiBuilder::new().max_rect(board), |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(board));
+            self.canvas(ui);
+            if self.locked() {
+                ui.disable();
+            }
+            self.overlays(ui);
+        });
+        if hints {
+            // Read the current tool state after processing this frame's input.
+            let strip =
+                egui::Rect::from_min_size(board.left_bottom(), egui::vec2(board.width(), 40.));
+            ui.painter().rect_filled(strip, 0., theme::RAISED);
+            ui.scope_builder(
+                egui::UiBuilder::new().max_rect(strip.shrink2(egui::vec2(8., 4.))),
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("layout-hints")
+                        .min_scrolled_height(0.)
+                        .max_height(32.)
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(self.next_step())
+                                        .size(12.)
+                                        .color(theme::TEXT),
+                                )
+                                .wrap(),
+                            );
+                        });
+                },
+            );
+        }
+    }
+
     /// Tool settings floated over the board. **Placed on the same surface, right after the canvas is drawn.**
     ///
     /// Floating the controls on a separate layer (`egui::Area`) blocks input to the board

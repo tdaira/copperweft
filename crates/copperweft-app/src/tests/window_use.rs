@@ -1030,6 +1030,12 @@ fn ui_walk_23_hints() {
     let height = app.canvas_rect.height();
     let hint = app.next_step();
     assert!(w.find(&hint).unwrap().y > app.canvas_rect.bottom());
+    let rect = app.canvas_rect;
+    for key in [egui::Key::O, egui::Key::R, egui::Key::S] {
+        w.key(&mut app, key, egui::Modifiers::NONE);
+        w.settle(&mut app);
+        assert_eq!(app.canvas_rect, rect);
+    }
     capture(&w, "23-hints");
     press(&mut w, &mut app, "Show hints");
     assert!(app.canvas_rect.height() > height);
