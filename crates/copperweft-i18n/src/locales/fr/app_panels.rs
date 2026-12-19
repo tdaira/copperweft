@@ -939,6 +939,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids.",
         "Estimation avec cuivre extérieur, vias traversants et diélectrique uniforme. Sans couches internes ni composants. Les petits écarts peuvent disparaître. Affinez pour comparer.",
     ),
+    ("Return Loss", "Affaiblissement de réflexion"),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

@@ -888,6 +888,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids.",
         "외층 구리, 관통 도체, 균일 유전체로 근사합니다. 내층 및 부품 제외. 좁은 간격은 사라질 수 있어 더 세밀한 격자와 비교하세요.",
     ),
+    ("Return Loss", "반사 손실"),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

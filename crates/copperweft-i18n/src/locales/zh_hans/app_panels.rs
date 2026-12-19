@@ -837,6 +837,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids.",
         "仅估算外层铜、贯通导体及均匀介质，不含内层和器件。窄缝可能消失，请用细网格比较。",
     ),
+    ("Return Loss", "回波损耗"),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

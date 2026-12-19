@@ -277,7 +277,7 @@ impl Analysis {
 
 const CYAN: Color32 = Color32::from_rgb(78, 216, 249);
 fn graph(ui: &mut Ui, data: &ResultSet) {
-    ui.strong("Return Loss   /   dB     ·     GHz");
+    ui.strong(format!("{}   /   dB     ·     GHz", tr!("Return Loss")));
     let (r, p) = ui.allocate_painter(vec2(ui.available_width(), 158.), egui::Sense::hover());
     let area = egui::Rect::from_min_max(r.rect.min + vec2(30., 12.), r.rect.max - vec2(18., 24.));
     p.rect_filled(r.rect, 5., theme::BASE);

@@ -75,17 +75,16 @@ struct Picture {
 }
 
 impl View3d {
-    /// The board was replaced by someone else: the count of edits no longer
-    /// says whether the model is of this board.
     pub(crate) fn highlight(&mut self, refs: Vec<String>) {
-        self.forget();
+        self.model = None;
+        self.picture = None;
         self.highlighted = refs;
     }
+    /// The board was replaced by someone else: the count of edits no longer
+    /// says whether the model is of this board.
     pub(crate) fn forget(&mut self) {
         self.fdtd = Default::default();
-        self.highlighted.clear();
-        self.picture = None;
-        self.model = None;
+        self.highlight(Vec::new());
     }
 
     /// Shows the whole board again, from the angles it is being looked at from.
@@ -359,7 +358,7 @@ impl App {
             |ui| {
                 theme::floating().show(ui, |ui| {
                     ui.horizontal(|ui| {
-if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clicked(){self.view3d.forget();ui.ctx().request_repaint();}
+if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clicked(){self.view3d.highlight(Vec::new());ui.ctx().request_repaint();}
                         ui.label(egui::RichText::new(tr!("3D")).strong());
                         crate::chrome::divider(ui);
                         if ui
