@@ -1044,6 +1044,27 @@ fn ui_walk_04_signals() {
 }
 
 #[test]
+fn ui_walk_23_lock_banner() {
+    let mut app = App::open(Some(super::example::with_board("hint-banner")), false);
+    let mut w = Window::new(1280., 800.);
+    w.settle(&mut app);
+    app.ai.command_override = Some(super::example::fake_ai("exec sleep 60"));
+    app.ai.instruction = "Tidy the schematic".into();
+    app.ai_start();
+    for (page, shot) in [
+        ("Schematic", "23-lock-sheet"),
+        ("Layout", "23-lock-layout"),
+        ("3D", "23-lock-3d"),
+    ] {
+        press(&mut w, &mut app, page);
+        assert!(app.locked());
+        capture(&w, shot);
+    }
+    app.ai_stop();
+    app.ai_wait();
+}
+
+#[test]
 fn ui_walk_23_hints() {
     let (mut w, mut app) = opened(960., 600.);
     let height = app.canvas_rect.height();
