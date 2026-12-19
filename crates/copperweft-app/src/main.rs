@@ -2031,7 +2031,7 @@ impl App {
     }
     fn export_status(&mut self, dir: &Path, mode: board_tools::FabMode) -> (bool, String) {
         match self.write_fab_files(dir, mode) {
-            Ok(report) => {
+            Ok((report, warnings)) => {
                 let mut status = tr!(
                     "Wrote {count} files to {dir}",
                     dir = dir.display(),
@@ -2043,9 +2043,16 @@ impl App {
                         tr!("Silkscreen omissions")
                     );
                 }
-                if let Some(warning) = report.cleanup_warning {
+                if let Some(warning) = &report.cleanup_warning {
                     status.push(' ');
-                    status.push_str(&warning);
+                    status.push_str(warning);
+                }
+                if matches!(mode, board_tools::FabMode::Production) {
+                    self.review_panel = Some(review_panel::Panel::Receipt(review_panel::Receipt {
+                        folder: dir.display().to_string(),
+                        report,
+                        warnings,
+                    }));
                 }
                 (true, status)
             }

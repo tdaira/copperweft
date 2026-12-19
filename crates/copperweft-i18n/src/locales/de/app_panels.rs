@@ -940,6 +940,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Duplicate part or invalid LCSC code",
         "Doppeltes Teil oder ungültiger LCSC-Code",
     ),
+    ("Copy folder path", "Ordnerpfad kopieren"),
+    ("DRC warnings {count}", "DRC-Warnungen {count}"),
     ("Silkscreen omissions", "Fehlende Siebdruckelemente"),
     ("Manufacturing", "Fertigung"),
     ("Custom process", "Eigener Prozess"),
