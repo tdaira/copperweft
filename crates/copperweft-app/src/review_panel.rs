@@ -23,22 +23,57 @@ pub(crate) enum Panel {
 pub(crate) type Finding = (String, Option<Point>, Option<CopperLayer>);
 #[derive(Default)]
 pub(crate) struct Report {
+    warnings: usize,
+    warnings_only: bool,
+    filter: String,
     summary: Vec<String>,
     rows: Vec<Finding>,
 }
 impl Report {
-    fn show(&self, app: &mut App, ui: &mut egui::Ui) {
-        ui.heading(tr!("Production checks"));
-        if self.summary.is_empty() {
-            ui.colored_label(theme::OK, tr!("No production blockers"));
-        } else {
-            ui.colored_label(theme::DANGER, self.summary.join("  ·  "));
+    fn add_warnings<'a>(
+        &mut self,
+        warnings: impl IntoIterator<Item = &'a copperweft_drc::Violation>,
+    ) {
+        for v in warnings {
+            let layer = v
+                .layer
+                .map_or_else(String::new, |l| format!("L{} · ", l.0 + 1));
+            self.rows.push((
+                format!("⚠ {} · {layer}{}", v.constraint, v.message),
+                Some(v.location),
+                v.layer,
+            ));
+            self.warnings += 1;
         }
+    }
+    fn show(&mut self, app: &mut App, ui: &mut egui::Ui) {
+        if self.warnings_only {
+            ui.heading("DRC");
+        } else {
+            ui.heading(tr!("Production checks"));
+            if self.summary.is_empty() {
+                ui.colored_label(theme::OK, tr!("No production blockers"));
+            } else {
+                ui.colored_label(theme::DANGER, self.summary.join("  ·  "));
+            }
+        }
+        if self.warnings > 0 {
+            ui.colored_label(theme::WARN, tr!("Warnings {count}", count = self.warnings));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.filter)
+                    .hint_text(tr!("Filter by rule, layer or item"))
+                    .desired_width(330.),
+            );
+        }
+        let query = self.filter.trim().to_lowercase();
         ui.separator();
         egui::ScrollArea::vertical()
             .max_height(ui.ctx().content_rect().height() * 0.48)
             .show(ui, |ui| {
                 for (i, (line, at, layer)) in self.rows.iter().enumerate() {
+                    if !query.is_empty() && !line.to_lowercase().contains(&query) {
+                        continue;
+                    }
                     ui.push_id(i, |ui| {
                         ui.horizontal_top(|ui| {
                             if let Some(at) = at
@@ -60,6 +95,14 @@ impl Report {
 }
 
 impl App {
+    pub(crate) fn show_warnings(&mut self) {
+        let mut report = Report {
+            warnings_only: true,
+            ..Default::default()
+        };
+        report.add_warnings(&self.drc.warnings);
+        self.review_panel = Some(Panel::Report(report));
+    }
     pub(crate) fn locate_check(&mut self, at: Point, layer: Option<CopperLayer>) {
         self.view3d.on = false;
         if let Some(layer) = layer
@@ -172,6 +215,7 @@ impl App {
             *counts.entry(rule).or_default() += 1;
             out.rows.push(row);
         }
+        out.add_warnings(drc.warnings());
         out.summary = counts
             .into_iter()
             .map(|(rule, n)| format!("{} × {n}", rule.replace('_', " ")))

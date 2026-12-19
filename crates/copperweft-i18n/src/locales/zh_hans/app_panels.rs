@@ -552,6 +552,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Not run yet.", "尚未运行。"),
     ("Errors {count}", "错误 {count}"),
+    ("Filter by rule, layer or item", "按规则、层或对象筛选"),
     ("Warnings {count}", "警告 {count}"),
     ("Notes {count}", "提示 {count}"),
     (

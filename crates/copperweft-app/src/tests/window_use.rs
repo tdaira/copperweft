@@ -836,6 +836,31 @@ fn capture(window: &Window, name: &str) {
     }
 }
 #[test]
+fn ui_walk_18_warnings() {
+    let (mut w, mut app) = opened(1280., 800.);
+    let at = crate::tests::pt("1", "2");
+    app.drc.warnings.push(copperweft_drc::Violation {
+        constraint: "clearance",
+        source: "demo".into(),
+        message: "U1 near R1".into(),
+        severity: copperweft_rules::Severity::Warning,
+        location: at,
+        layer: Some(copperweft_model::CopperLayer(1)),
+        items: vec![],
+    });
+    w.settle(&mut app);
+    press(&mut w, &mut app, "Warnings 1");
+    enter_field(&mut w, &mut app, "Filter by rule, layer or item", "l2");
+    capture(&w, "18-warnings");
+    press(&mut w, &mut app, "Locate");
+    assert_eq!(app.focus_mark, Some(at));
+    assert_eq!(app.editor.active_layer().0, 1);
+    app.drc.on = false;
+    w.settle(&mut app);
+    assert!(app.drc.warnings.is_empty());
+}
+
+#[test]
 fn ui_walk_01_preflight() {
     let (mut w, mut app) = opened(1280., 800.);
     let t = copperweft_model::Track::segment(
