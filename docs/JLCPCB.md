@@ -1,6 +1,6 @@
 # JLCPCB fabrication presets
 
-Use Rules → JLCPCB limits or `board jlcpcb conservative|standard|dense|hdi`. These engineering choices assume FR-4, routed edges, even layer counts and copper up to 35 µm. The preset sets manufacturing floors, leaves routing classes and copper alone and clears all automatic and approved partial spans. Check the actual stack and use Via spans to enable routing and separately record supplier approval. Save a copy before replacing custom limits.
+Use Rules → Manufacturing → JLCPCB limits or `board jlcpcb conservative|standard|dense|hdi`. These engineering choices assume FR-4, routed edges, even layer counts and copper up to 35 µm. The preset sets manufacturing floors, leaves routing classes and copper alone and clears all automatic and approved partial spans. Check the actual stack and use Via spans to enable routing and separately record supplier approval. Save a copy before replacing custom limits.
 
 | Key | Layers | Line / space (mm) | Mechanical via drill (mm) | Ring (mm) | Drill spacing (mm) |
 |---|---|---|---|---|---|
@@ -30,3 +30,13 @@ Conservative bounding boxes reserve 0.20 mm at edges and cutouts and 0.15 mm
 around mask openings and labels. These margins are layout choices. Review
 any skipped references or outline segments in JLCPCB-legend.txt against the
 assembly drawing, especially polarity marks, before ordering.
+
+## Manufacturing dialog
+
+Stage limits, layer count, individual copper and dielectric thicknesses, finish
+and router spans together. Total thickness is the sum of the layers. Changing
+the layer count clears draft router spans. Apply checks for layers in use before
+committing changes. Cancel discards the draft. Changing the process clears
+supplier approvals. Record approvals separately under Rules → Via spans.
+Custom process keeps the editable dimensions and disables JLCPCB-specific
+checks and output. Verify the values against the intended manufacturer.

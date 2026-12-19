@@ -1205,7 +1205,7 @@ fn ui_walk_10_density() {
         ("Standard density", JlcDensity::Standard),
         ("Conservative", JlcDensity::Conservative),
     ] {
-        press(&mut w, &mut app, "JLCPCB limits");
+        press(&mut w, &mut app, "Manufacturing");
         press(&mut w, &mut app, label);
         capture(&w, &format!("10-{}", d.key()));
         press(&mut w, &mut app, "Apply limits");
@@ -1222,7 +1222,7 @@ fn ui_walk_10_density() {
     assert_eq!(app.rules.fab, JlcDensity::Hdi.profile());
     app.set_layer_count_told(2);
     w.settle(&mut app);
-    press(&mut w, &mut app, "JLCPCB limits");
+    press(&mut w, &mut app, "Manufacturing");
     press(&mut w, &mut app, "HDI");
     assert!(app.rules.fab.jlc_density.is_none());
     capture(&w, "10-disabled");
@@ -1351,4 +1351,29 @@ fn ui_walk_13_warning() {
     capture(&w, "13-warning");
     assert!(dir.join("JLCPCB-legend.txt").is_file());
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn ui_walk_14_manufacturing() {
+    let (mut w, mut app) = opened(1280., 850.);
+    let initial = app.rules.fab.clone();
+    press(&mut w, &mut app, "Rules");
+    press(&mut w, &mut app, "Manufacturing");
+    press(&mut w, &mut app, "High density");
+    capture(&w, "14-limits");
+    press(&mut w, &mut app, "Layer stack");
+    capture(&w, "14-stack");
+    press(&mut w, &mut app, "Automatic via spans");
+    press(&mut w, &mut app, "Blind L1–L2");
+    press(&mut w, &mut app, "Buried L2–L3");
+    capture(&w, "14-vias");
+    press(&mut w, &mut app, "Cancel");
+    assert_eq!(app.rules.fab, initial);
+    press(&mut w, &mut app, "Manufacturing");
+    press(&mut w, &mut app, "High density");
+    press(&mut w, &mut app, "Automatic via spans");
+    press(&mut w, &mut app, "Blind L1–L2");
+    press(&mut w, &mut app, "Apply limits");
+    assert_eq!(app.rules.fab.auto_via_spans, vec![[1, 2]]);
+    assert!(app.rules.fab.approved_via_spans.is_empty());
 }

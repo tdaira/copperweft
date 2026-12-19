@@ -485,7 +485,13 @@ impl App {
     }
 
     pub(crate) fn set_stack_spec(&mut self, spec: StackSpec) -> Result<Value, Vec<String>> {
-        let mut stack = self.board.stackup.clone();
+        let stack = Self::stack_from(self.board.stackup.clone(), spec)?;
+        self.apply_stack(stack).map_err(|why| why.lines())
+    }
+    pub(crate) fn stack_from(
+        mut stack: copperweft_model::Stackup,
+        spec: StackSpec,
+    ) -> Result<copperweft_model::Stackup, Vec<String>> {
         if spec.copper.len() != stack.copper.len()
             || spec.dielectrics.len() != stack.dielectrics.len()
         {
@@ -514,7 +520,7 @@ impl App {
             }
         }
         stack.finish = spec.finish;
-        self.apply_stack(stack).map_err(|why| why.lines())
+        Ok(stack)
     }
 
     /// Changes the number of copper layers, as one step that can be undone.
@@ -533,7 +539,18 @@ impl App {
         if layers == self.board.stackup.copper_count() {
             return Ok(json!({ "layers": layers, "changed": false }));
         }
-        let old = &self.board.stackup;
+        let next = Self::resized_stack(&self.board.stackup, layers);
+        let mut reply = self.apply_stack(next)?;
+        reply["stackup_review"] = json!(
+            "Check board layers before impedance or load calculations. New layers use standard values."
+        );
+        Ok(reply)
+    }
+
+    pub(crate) fn resized_stack(
+        old: &copperweft_model::Stackup,
+        layers: u8,
+    ) -> copperweft_model::Stackup {
         let mut next = copperweft_model::Stackup::standard(layers);
         next.finish = old.finish;
         for layer in old.copper_layers() {
@@ -553,14 +570,12 @@ impl App {
             next.dielectrics[last..]
                 .clone_from_slice(&old.dielectrics[old.dielectrics.len() - bottom..]);
         }
-        let mut reply = self.apply_stack(next)?;
-        reply["stackup_review"] = json!(
-            "Check board layers before impedance or load calculations. New layers use standard values."
-        );
-        Ok(reply)
+        next
     }
-
-    fn apply_stack(&mut self, stackup: copperweft_model::Stackup) -> Result<Value, LayerRefusal> {
+    pub(crate) fn apply_stack(
+        &mut self,
+        stackup: copperweft_model::Stackup,
+    ) -> Result<Value, LayerRefusal> {
         let sum = stackup
             .copper
             .iter()

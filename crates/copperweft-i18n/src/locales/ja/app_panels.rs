@@ -879,10 +879,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("High density", "高密度"),
     ("Apply limits", "製造条件を適用"),
     (
-        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
-        "製造条件を置換しビア承認を解除します。配線寸法と既存の銅箔は変更しません。",
-    ),
-    (
         "Unsupported layer count or copper thickness",
         "層数または銅厚が対象外です",
     ),
@@ -897,6 +893,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "部品が重複しているかLCSC品番が不正です",
     ),
     ("Silkscreen omissions", "シルク印刷の省略あり"),
+    ("Manufacturing", "製造条件"),
+    ("Custom process", "カスタム工程"),
+    (
+        "Approval resets on changes. Existing tracks are not rerouted.",
+        "条件変更時は製造承認を解除します。既存配線の引き直しは行いません。",
+    ),
+    ("Blind", "ブラインド"),
+    ("Buried", "ベリード"),
+    ("Automatic via spans", "自動配線のビア層"),
     ("Via drill to mask opening", "ビア穴とマスク開口の間隔"),
     (
         "Filled and copper-capped vias (via-in-pad)",

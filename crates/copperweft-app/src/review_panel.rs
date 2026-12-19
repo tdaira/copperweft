@@ -14,7 +14,7 @@ pub(crate) enum Panel {
     Fit(crate::mechanical::Fit),
     Preview(crate::review_panel::Preview),
     Volumes(crate::mechanical::Volumes),
-    Density(crate::density::Density),
+    Density(Box<crate::density::Density>),
     Lcsc(crate::lcsc::Parts),
     Report(Report),
     Running(std::sync::mpsc::Receiver<Report>),

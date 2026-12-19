@@ -837,10 +837,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("High density", "高密度"),
     ("Apply limits", "应用限制"),
     (
-        "Replaces fab settings and resets via approvals. Routing dimensions and existing copper stay unchanged.",
-        "替换制造设置并清除过孔批准。保留布线尺寸和现有铜箔。",
-    ),
-    (
         "Unsupported layer count or copper thickness",
         "层数或铜厚不受支持",
     ),
@@ -855,6 +851,15 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "零件重复或 LCSC 编号无效",
     ),
     ("Silkscreen omissions", "丝印省略项"),
+    ("Manufacturing", "制造条件"),
+    ("Custom process", "自定义工艺"),
+    (
+        "Approval resets on changes. Existing tracks are not rerouted.",
+        "更改会重置审批。现有走线不会重新布线。",
+    ),
+    ("Blind", "盲孔"),
+    ("Buried", "埋孔"),
+    ("Automatic via spans", "自动布线过孔层"),
     ("Via drill to mask opening", "过孔孔壁到阻焊开窗"),
     (
         "Filled and copper-capped vias (via-in-pad)",

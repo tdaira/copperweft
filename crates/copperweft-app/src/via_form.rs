@@ -5,7 +5,7 @@ use copperweft_units::Nm;
 use eframe::egui;
 
 pub(crate) struct Spans(pub(crate) FabProfile);
-fn toggle(ui: &mut egui::Ui, list: &mut Vec<[u8; 2]>, pair: [u8; 2], label: String) {
+pub(crate) fn toggle(ui: &mut egui::Ui, list: &mut Vec<[u8; 2]>, pair: [u8; 2], label: String) {
     let mut enabled = list.contains(&pair);
     if ui.checkbox(&mut enabled, label).changed() {
         if enabled {
@@ -20,44 +20,7 @@ impl Spans {
         ui.heading(tr!("Via spans"));
         let count = app.board.stackup.copper_count();
         let fab = &mut self.0;
-        theme::hint(
-            ui,
-            tr!("Zero clears a limit. Confirm the stack with the fabricator."),
-        );
-        let mut drill = fab.microvia_drill.unwrap_or_default().as_nm();
-        egui::Grid::new("process").show(ui, |ui| {
-            ui.label(tr!("Microvia drill"));
-            if ui
-                .add(
-                    egui::DragValue::new(&mut drill)
-                        .range(0..=100_000_000)
-                        .speed(1000)
-                        .suffix(" nm"),
-                )
-                .changed()
-            {
-                fab.microvia_drill = (drill > 0).then_some(Nm::new(drill));
-            }
-            ui.end_row();
-            for (label, limit) in [
-                (
-                    tr!("Microvia depth/drill ×1000"),
-                    &mut fab.microvia_aspect_milli,
-                ),
-                (
-                    tr!("Other depth/drill ×1000"),
-                    &mut fab.partial_aspect_milli,
-                ),
-            ] {
-                ui.label(label);
-                let mut n = limit.unwrap_or_default();
-                if ui.add(egui::DragValue::new(&mut n)).changed() {
-                    *limit = (n > 0).then_some(n);
-                }
-                ui.end_row();
-            }
-        });
-        ui.separator();
+        process(ui, fab);
         let mut locate = None;
         egui::ScrollArea::vertical()
             .max_height(ui.ctx().content_rect().height() * 0.37)
@@ -126,4 +89,45 @@ impl Spans {
             }
         });
     }
+}
+
+pub(crate) fn process(ui: &mut egui::Ui, fab: &mut FabProfile) {
+    theme::hint(
+        ui,
+        tr!("Zero clears a limit. Confirm the stack with the fabricator."),
+    );
+    let mut drill = fab.microvia_drill.unwrap_or_default().as_nm();
+    egui::Grid::new("process").show(ui, |ui| {
+        ui.label(tr!("Microvia drill"));
+        if ui
+            .add(
+                egui::DragValue::new(&mut drill)
+                    .range(0..=100_000_000)
+                    .speed(1000)
+                    .suffix(" nm"),
+            )
+            .changed()
+        {
+            fab.microvia_drill = (drill > 0).then_some(Nm::new(drill));
+        }
+        ui.end_row();
+        for (label, limit) in [
+            (
+                tr!("Microvia depth/drill ×1000"),
+                &mut fab.microvia_aspect_milli,
+            ),
+            (
+                tr!("Other depth/drill ×1000"),
+                &mut fab.partial_aspect_milli,
+            ),
+        ] {
+            ui.label(label);
+            let mut n = limit.unwrap_or_default();
+            if ui.add(egui::DragValue::new(&mut n)).changed() {
+                *limit = (n > 0).then_some(n);
+            }
+            ui.end_row();
+        }
+    });
+    ui.separator();
 }

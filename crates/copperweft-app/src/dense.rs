@@ -48,7 +48,6 @@ fn thickness(ui: &mut egui::Ui, value: &mut Nm) {
 impl App {
     pub(crate) fn stackup_panel(&mut self, ui: &mut egui::Ui) {
         ui.collapsing(tr!("Layer stack"), |ui| {
-            use SurfaceFinish::{Enig, Hasl, ImmersionSilver, ImmersionTin, LeadFreeHasl, Osp};
             let current = StackSpec::from(&self.board.stackup);
             let (base, draft) = self
                 .board_tools
@@ -58,52 +57,7 @@ impl App {
                 *base = current.clone();
                 *draft = current;
             }
-            egui::Grid::new("stack_thickness")
-                .striped(true)
-                .show(ui, |ui| {
-                    ui.label("");
-                    ui.label(tr!("Copper"));
-                    ui.label(tr!("Dielectric"));
-                    ui.label("εr");
-                    ui.end_row();
-                    for (i, layer) in draft.copper.iter_mut().enumerate() {
-                        ui.label(format!("L{}", i + 1));
-                        thickness(ui, layer);
-                        if let Some(gap) = draft.dielectrics.get_mut(i) {
-                            thickness(ui, gap);
-                            if let Some(er) = draft.epsilon_r.as_mut().and_then(|v| v.get_mut(i)) {
-                                ui.add(egui::DragValue::new(er).speed(0.01).range(1.0..=100.));
-                            }
-                        }
-                        ui.end_row();
-                    }
-                });
-            let choices = [
-                (Hasl, "HASL"),
-                (LeadFreeHasl, "Pb-free HASL"),
-                (Enig, "ENIG"),
-                (Osp, "OSP"),
-                (ImmersionSilver, "Immersion Ag"),
-                (ImmersionTin, "Immersion Sn"),
-            ];
-            let selected = choices
-                .iter()
-                .find(|(f, _)| *f == draft.finish)
-                .map_or("", |(_, label)| *label);
-            egui::ComboBox::from_id_salt("finish")
-                .selected_text(selected)
-                .show_ui(ui, |ui| {
-                    for (finish, label) in choices {
-                        ui.selectable_value(&mut draft.finish, finish, label);
-                    }
-                });
-            let total: f64 = draft
-                .copper
-                .iter()
-                .chain(&draft.dielectrics)
-                .map(|t| t.to_f64(Unit::Mm))
-                .sum();
-            ui.label(format!("{total:.4} mm"));
+            stack_fields(ui, draft);
             ui.horizontal(|ui| {
                 if ui.button(tr!("Reset stack")).clicked() {
                     draft.clone_from(base);
@@ -327,4 +281,54 @@ impl App {
             };
         });
     }
+}
+
+pub(crate) fn stack_fields(ui: &mut egui::Ui, draft: &mut StackSpec) {
+    use SurfaceFinish::{Enig, Hasl, ImmersionSilver, ImmersionTin, LeadFreeHasl, Osp};
+    egui::Grid::new("stack_thickness")
+        .striped(true)
+        .show(ui, |ui| {
+            ui.label("");
+            ui.label(tr!("Copper"));
+            ui.label(tr!("Dielectric"));
+            ui.label("εr");
+            ui.end_row();
+            for (i, layer) in draft.copper.iter_mut().enumerate() {
+                ui.label(format!("L{}", i + 1));
+                thickness(ui, layer);
+                if let Some(gap) = draft.dielectrics.get_mut(i) {
+                    thickness(ui, gap);
+                    if let Some(er) = draft.epsilon_r.as_mut().and_then(|v| v.get_mut(i)) {
+                        ui.add(egui::DragValue::new(er).speed(0.01).range(1.0..=100.));
+                    }
+                }
+                ui.end_row();
+            }
+        });
+    let choices = [
+        (Hasl, "HASL"),
+        (LeadFreeHasl, "Pb-free HASL"),
+        (Enig, "ENIG"),
+        (Osp, "OSP"),
+        (ImmersionSilver, "Immersion Ag"),
+        (ImmersionTin, "Immersion Sn"),
+    ];
+    let selected = choices
+        .iter()
+        .find(|(f, _)| *f == draft.finish)
+        .map_or("", |(_, label)| *label);
+    egui::ComboBox::from_id_salt("finish")
+        .selected_text(selected)
+        .show_ui(ui, |ui| {
+            for (finish, label) in choices {
+                ui.selectable_value(&mut draft.finish, finish, label);
+            }
+        });
+    let total: f64 = draft
+        .copper
+        .iter()
+        .chain(&draft.dielectrics)
+        .map(|t| t.to_f64(Unit::Mm))
+        .sum();
+    ui.label(format!("{total:.4} mm"));
 }
