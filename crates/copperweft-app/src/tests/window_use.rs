@@ -2068,6 +2068,17 @@ fn ui_rf_radiation() {
     ] {
         press(&mut w, &mut app, key);
     }
+    for (key, value) in [("2.70", "2.4"), ("2.40", "2.7")] {
+        press(&mut w, &mut app, key);
+        w.type_text(&mut app, value);
+        w.key(&mut app, egui::Key::Enter, egui::Modifiers::NONE);
+        w.settle(&mut app);
+        assert!(w.find("2.300").is_some());
+    }
+    press(&mut w, &mut app, "2.300");
+    w.type_text(&mut app, "2.45");
+    w.key(&mut app, egui::Key::Enter, egui::Modifiers::NONE);
+    w.settle(&mut app);
     press(&mut w, &mut app, "0.000");
     w.type_text(&mut app, "0.02");
     w.key(&mut app, egui::Key::Enter, egui::Modifiers::NONE);

@@ -316,6 +316,10 @@ impl Analysis {
             c.loss_tangent = 0.;
         }
         if let Some(f) = &mut c.radiation_ghz {
+            let [lo, hi] = c.band;
+            if old.band != c.band && lo < hi && !(lo..=hi).contains(f) {
+                *f = (lo + hi) * 0.5;
+            }
             ui.horizontal_wrapped(|ui| {
                 ui.add(
                     egui::DragValue::new(f)

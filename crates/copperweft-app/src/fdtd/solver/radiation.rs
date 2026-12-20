@@ -50,7 +50,7 @@ pub(crate) struct Report {
     pub relative_db: Vec<Vec<f64>>,
 }
 impl Monitor {
-    pub(super) fn new(g: &Grid, inv: &[[f32; 3]], freq: f64) -> Self {
+    pub(super) fn new(g: &Grid, inv: &[[f32; 3]], columns: &[usize], freq: f64) -> Self {
         let stride = [1, g.n[0], g.plane()];
         // Keep the integration surface in air, inside the uniform buffer.
         let low = [g.pad - 2, g.pad - 2, g.base - 2];
@@ -83,21 +83,21 @@ impl Monitor {
                 }
             }
         }
-        if g.cfg.loss_tangent > 0. {
-            for (index, cell) in inv.iter().enumerate() {
-                let weight = cell.map(|x| {
-                    if x <= 0. || x >= 1. {
-                        0.
-                    } else if index / g.plane() == g.base || index / g.plane() == g.base + g.depth {
-                        0.5
-                    } else {
-                        1.
+        // A material can have unit real permittivity and nonzero loss.
+        // Use the substrate raster, including cutouts, to distinguish it from air.
+        for &base in columns {
+            for layer in 0..=g.depth {
+                let index = base + layer * g.plane();
+                let xy = if layer == 0 || layer == g.depth {
+                    0.5
+                } else {
+                    1.
+                };
+                let mut weight = [xy, xy, if layer == g.depth { 0. } else { 1. }];
+                for (w, x) in weight.iter_mut().zip(inv[index]) {
+                    if x == 0. {
+                        *w = 0.;
                     }
-                });
-                let mut weight = weight;
-                // Normal Yee edges are wholly in one material.
-                if weight[2] > 0. {
-                    weight[2] = 1.;
                 }
                 if weight.iter().any(|w| *w > 0.) {
                     slab.push(Dielectric {
@@ -311,6 +311,34 @@ mod tests {
         assert!(m.intensity([0., 0., -1.], 1.) < 1e-20);
         assert!((forward / m.intensity([1., 0., 0.], 1.) - 4.).abs() < 1e-10);
     }
+    #[test]
+    fn unit_permittivity_does_not_erase_dielectric_loss() {
+        let b = crate::App::open(Some(crate::tests::example::with_board("rf-unit")), false).board;
+        let mut g = Grid::new(
+            &b,
+            Config {
+                at: crate::fdtd::auto_port(&b).unwrap(),
+                radiation_ghz: Some(2.4),
+                loss_tangent: 0.02,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        g.er = 1.;
+        let mat = g.material(&b, &AtomicUsize::new(0)).unwrap();
+        let m = Monitor::new(&g, &mat.inv, &mat.columns, 2.4);
+        assert!(
+            m.slab
+                .iter()
+                .any(|c| c.index == g.port && c.weight[2] == 1.)
+        );
+        assert!(
+            m.slab
+                .iter()
+                .all(|c| c.index < g.plane() * (g.base + g.depth) || c.weight[2] == 0.)
+        );
+    }
+
     #[test]
     #[ignore = "closed-surface energy balance on a PCB"]
     fn rf_energy() {

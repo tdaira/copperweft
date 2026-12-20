@@ -229,12 +229,12 @@ pub(super) fn simulate(
     progress: &AtomicUsize,
     record: bool,
 ) -> Result<ResultSet, Error> {
-    let inv = g.material(board, progress)?;
+    let super::Material { inv, columns } = g.material(board, progress)?;
     super::checkpoint(progress)?;
     let mut monitor = g
         .cfg
         .radiation_ghz
-        .map(|f| radiation::Monitor::new(&g, &inv, f));
+        .map(|f| radiation::Monitor::new(&g, &inv, &columns, f));
     let mut e = vec![Field::default(); inv.len()];
     super::checkpoint(progress)?;
     let mut h = e.clone();

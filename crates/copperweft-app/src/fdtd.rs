@@ -124,6 +124,12 @@ fn span(cfg: Config, pitch: f64, cells: usize, free: usize) -> f64 {
     let ramp = cells.min(free).min(12);
     (1..=ramp).map(step).sum::<f64>() + (cells - ramp) as f64 * step(ramp)
 }
+#[derive(Debug)]
+struct Material {
+    inv: Vec<[f32; 3]>,
+    columns: Vec<usize>,
+}
+
 impl Grid {
     fn coord(&self, axis: usize, i: usize) -> f64 {
         let (pad, h, o) = if axis == 2 {
@@ -579,7 +585,7 @@ impl Grid {
             }
         }
     }
-    fn material(&self, board: &Board, progress: &AtomicUsize) -> Result<Vec<[f32; 3]>, Error> {
+    fn material(&self, board: &Board, progress: &AtomicUsize) -> Result<Material, Error> {
         checkpoint(progress)?;
         let top = board.stackup.top();
         let bottom = board.stackup.bottom();
@@ -594,7 +600,11 @@ impl Grid {
         let mut inv = vec![[1.; 3]; area * self.n[2]];
         let bulk = (1. / self.er) as f32;
         let surface = (2. / (1. + self.er)) as f32;
+        let mut columns = Vec::new();
         self.raster(&slab, progress, |i| {
+            if self.cfg.loss_tangent > 0. {
+                columns.push(i + base);
+            }
             for k in 0..=self.depth {
                 let xy = if k == 0 || k == self.depth {
                     surface
@@ -643,7 +653,7 @@ impl Grid {
         if inv[self.port][2] == 0. {
             return Err(Error::Short);
         }
-        Ok(inv)
+        Ok(Material { inv, columns })
     }
 }
 #[cfg(test)]
@@ -710,7 +720,7 @@ mod tests {
             long.material(&board, &AtomicUsize::new(0)),
             Err(Error::Unresolved)
         ));
-        let inv = g.material(&board, &AtomicUsize::new(0)).unwrap();
+        let inv = g.material(&board, &AtomicUsize::new(0)).unwrap().inv;
         let i = g.port + g.depth * g.plane();
         assert_eq!(inv[i - 1][0], 0., "the tiny feed should use its free side");
         assert_ne!(inv[i][0], 0., "the feed must not join the nearby fill");
