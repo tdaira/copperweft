@@ -67,9 +67,17 @@ pub(crate) fn existing(app: &App) -> Option<AntennaSpec> {
             .nets()
             .find(|n| n.role == copperweft_model::NetRole::Ground)
     });
+    let branch = antenna::part(b, "secondary arm");
     Some(AntennaSpec {
+        branch_length: branch
+            .and_then(|t| Some(t.points.first()?.distance(*t.points.last()?)))
+            .unwrap_or(mm(7)),
         pattern: if short.is_some() {
             Pattern::InvertedF
+        } else if branch.is_some() {
+            Pattern::BranchedMonopole
+        } else if rad.points.len() == 6 {
+            Pattern::Meander
         } else if rad.points.len() > 2 {
             Pattern::FoldedMonopole
         } else {
@@ -121,6 +129,7 @@ impl Designer {
     fn new(app: &App) -> Self {
         let spec = existing(app).unwrap_or_else(|| AntennaSpec {
             pattern: Pattern::InvertedF,
+            branch_length: mm(7),
             edge: Edge::Left,
             strip: mm(7),
             height: mm(5),
@@ -150,6 +159,8 @@ impl Designer {
                 (Pattern::InvertedF, tr!("Inverted F")),
                 (Pattern::InvertedL, tr!("Inverted L")),
                 (Pattern::FoldedMonopole, tr!("Folded monopole")),
+                (Pattern::BranchedMonopole, tr!("Branched monopole")),
+                (Pattern::Meander, tr!("Meander")),
             ] {
                 if ui.selectable_label(s.pattern == pattern, label).clicked() {
                     let dir = if s.toward_positive { 1 } else { -1 };
@@ -249,6 +260,9 @@ fn dimensions(ui: &mut Ui, s: &mut AntennaSpec, tuning: bool) {
                 ui.end_row();
             };
             field(tr!("Element length"), &mut s.length, 0.1..=1000.);
+            if s.pattern == Pattern::BranchedMonopole {
+                field(tr!("Branch length"), &mut s.branch_length, 0.1..=1000.);
+            }
             if tuning {
                 return;
             }
@@ -284,7 +298,13 @@ fn preview(ui: &mut Ui, app: &App, s: &AntennaSpec) {
     let (r, p) = ui.allocate_painter(egui::vec2(ui.available_width(), 118.), egui::Sense::hover());
     let rect = r.rect.shrink(8.);
     p.rect_filled(r.rect, 5., theme::BASE);
-    let paths = [&plan.element, &plan.feed_arm, &plan.short, &plan.feed_line];
+    let paths = [
+        &plan.element,
+        &plan.feed_arm,
+        &plan.short,
+        &plan.feed_line,
+        &plan.branch,
+    ];
     let area = copperweft_geom::Aabb::from_points(paths.iter().flat_map(|v| v.iter().copied()));
     let scale = (rect.width() / area.width().to_f64(Unit::Mm) as f32)
         .min(rect.height() / area.height().to_f64(Unit::Mm) as f32);
@@ -622,6 +642,29 @@ mod tests {
         s.pattern = Pattern::InvertedL;
         app.build_antenna(&s, false).unwrap();
         assert!(app.rules.net_ties.contains(&global));
+    }
+    #[test]
+    fn antenna_new_patterns_round_trip() {
+        let mut app = App::open(
+            Some(crate::tests::example::with_board("antenna-arms")),
+            false,
+        );
+        let mut s = existing(&app).unwrap();
+        s.short_at += s.feed_gap;
+        s.length -= s.feed_gap;
+        for kind in [Pattern::Meander, Pattern::BranchedMonopole] {
+            s.pattern = kind;
+            s.branch_length = mm(8);
+            app.apply_antenna(&s).unwrap();
+            let read = existing(&app).unwrap();
+            assert_eq!(read.pattern, kind);
+            assert_eq!(read.length, s.length);
+            if kind == Pattern::BranchedMonopole {
+                assert_eq!(read.branch_length, s.branch_length);
+            }
+        }
+        s.branch_length = mm(30);
+        assert!(app.apply_antenna(&s).is_err());
     }
     #[test]
     fn antenna_ground_clearance_applies_to_the_fold_and_short() {

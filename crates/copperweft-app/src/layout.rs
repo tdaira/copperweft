@@ -1784,8 +1784,8 @@ impl App {
         let previous = antenna::generated_tie(&self.board);
         let shorted = !plan.short.is_empty();
         let clearance = self.antenna_clearance(&feed_name, &spec.ground_net);
-        if spec.pattern == antenna::Pattern::FoldedMonopole
-            && spec.height - spec.height / 2 - spec.width / 2 < clearance
+        if (plan.element.len() > 2 || !plan.branch.is_empty())
+            && plan.lowest - spec.width / 2 < clearance
         {
             return Err(vec!["folded tip is too close to the ground edge".into()]);
         }
@@ -1817,6 +1817,7 @@ impl App {
         };
         for (points, width, net, part) in [
             (&plan.element, spec.width, feed_net, "radiating element"),
+            (&plan.branch, spec.width, feed_net, "secondary arm"),
             (&plan.feed_arm, spec.width, feed_net, "feed arm"),
             (&plan.feed_line, spec.feed_width, feed_net, "feed line"),
             (&plan.short, spec.width, ground, "short"),
@@ -1922,6 +1923,7 @@ impl App {
         Ok(json!({
             "feed_net": feed_name,
             "ground_net": spec.ground_net,
+            "branch_length":(!plan.branch.is_empty()).then(||length(&plan.branch).to_string()),
             "element_length": length(&plan.element).to_string(),
             "feed_line_length": length(&plan.feed_line).to_string(),
             "ground_vias": plan.vias.len(),

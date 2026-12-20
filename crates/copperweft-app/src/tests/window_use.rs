@@ -1871,6 +1871,8 @@ fn ui_walk_55_shapes() {
     for (label, shot, points) in [
         (tr!("Inverted L"), "55-l", 2),
         (tr!("Folded monopole"), "55-fold", 4),
+        (tr!("Branched monopole"), "58-branch", 2),
+        (tr!("Meander"), "58-meander", 6),
     ] {
         press(&mut w, &mut app, tr!("Antenna design"));
         capture(&w, "55-start");

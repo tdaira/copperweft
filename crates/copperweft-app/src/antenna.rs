@@ -77,6 +77,8 @@ pub(crate) enum Pattern {
     InvertedF,
     InvertedL,
     FoldedMonopole,
+    BranchedMonopole,
+    Meander,
 }
 
 /// Lengths are written like `"19mm"`. For monopoles short_at locates the feed.
@@ -85,6 +87,8 @@ pub(crate) enum Pattern {
 pub(crate) struct AntennaSpec {
     #[serde(default)]
     pub(crate) pattern: Pattern,
+    #[serde(default = "default_branch")]
+    pub(crate) branch_length: Nm,
     /// The edge to place it on.
     pub(crate) edge: Edge,
     /// Distance from the board edge to the GND edge (the width of the strip with no copper).
@@ -118,6 +122,9 @@ pub(crate) struct AntennaSpec {
     pub(crate) source: String,
 }
 
+fn default_branch() -> Nm {
+    Nm::new(7_000_000)
+}
 const fn yes() -> bool {
     true
 }
@@ -133,6 +140,8 @@ fn gnd() -> String {
 pub(crate) struct Plan {
     /// The radiating element (feed-side net).
     pub(crate) element: Vec<Point>,
+    pub(crate) branch: Vec<Point>,
+    pub(crate) lowest: Nm,
     /// The feed arm (feed-side net). From the element to just short of the GND edge.
     pub(crate) feed_arm: Vec<Point>,
     /// The feed line (feed-side net, thin). From the end of the arm to the pin.
@@ -245,20 +254,39 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     }
     // Fold the open third of the horizontal run back towards the feed.
     // Keep the specified centreline length, including the transverse leg.
-    let fold = spec.pattern == Pattern::FoldedMonopole;
-    let offset = if fold { spec.height / 2 } else { Nm::ZERO };
-    let back = if fold {
-        (spec.length - offset) / 3
-    } else {
-        Nm::ZERO
+    let branched = spec.pattern == Pattern::BranchedMonopole;
+    let turns = match spec.pattern {
+        Pattern::Meander => 2,
+        Pattern::FoldedMonopole => 1,
+        _ => 0,
     };
-    let run = spec.length - offset - back;
-    if fold
-        && (offset < spec.width + TIP_MARGIN
-            || back < spec.width + TIP_MARGIN
-            || run - back < spec.width + TIP_MARGIN)
-    {
+    let offset = spec.height / (turns + 1);
+    let lowest = if branched {
+        spec.height / 2
+    } else {
+        spec.height - offset * turns
+    };
+    let available = spec.length - offset * turns;
+    let back = if turns == 0 {
+        Nm::ZERO
+    } else {
+        available / (turns + 2)
+    };
+    let run = available - back * turns;
+    let gap = spec.width + TIP_MARGIN;
+    if turns > 0 && (offset < gap || back < gap || run - back < gap) {
         problems.push("fold needs more height or length for separated legs".to_owned());
+    }
+    if branched
+        && (lowest < gap
+            || lowest <= FEED_STOP
+            || spec.branch_length < gap
+            || spec.branch_length > run)
+    {
+        problems.push(
+            "branch must fit below the main arm, above the feed line and within the main length"
+                .into(),
+        );
     }
     let tip_u = spec.short_at + run * direction;
     let reach = half + TIP_MARGIN;
@@ -287,10 +315,22 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
         to_board(spec.short_at, spec.height),
         to_board(tip_u, spec.height),
     ];
-    if fold {
+    if turns > 0 {
         element.push(to_board(tip_u, spec.height - offset));
         element.push(to_board(tip_u - back * direction, spec.height - offset));
     }
+    if turns == 2 {
+        element.push(to_board(tip_u - back * direction, lowest));
+        element.push(to_board(tip_u, lowest));
+    }
+    let branch = if branched {
+        vec![
+            to_board(spec.short_at, lowest),
+            to_board(spec.short_at + spec.branch_length * direction, lowest),
+        ]
+    } else {
+        vec![]
+    };
     let feed_u = if shorted {
         spec.short_at + spec.feed_gap * direction
     } else {
@@ -301,11 +341,11 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     let feed_line = octilinear(feed_end, feed_pad);
 
     // Same-net shortcuts bypass clearance DRC and shorten the resonant path.
-    if fold {
+    if turns > 0 || branched {
         use copperweft_geom::Segment;
         let gap = (spec.width + spec.feed_width) / 2 + TIP_MARGIN;
         if feed_line.windows(2).any(|f| {
-            element[1..].windows(2).any(|e| {
+            element[1..].windows(2).chain(branch.windows(2)).any(|e| {
                 Segment::new(f[0], f[1])
                     .distance_cmp_segment(Segment::new(e[0], e[1]), gap)
                     .is_lt()
@@ -349,6 +389,8 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     };
     Ok(Plan {
         element,
+        branch,
+        lowest,
         feed_arm,
         feed_line,
         short,
@@ -414,6 +456,7 @@ mod tests {
     fn spec() -> AntennaSpec {
         AntennaSpec {
             pattern: Pattern::InvertedF,
+            branch_length: default_branch(),
             edge: Edge::Left,
             strip: mm("7"),
             short_at: mm("-6.4"),
@@ -524,7 +567,12 @@ mod tests {
     #[test]
     fn monopoles_start_at_feed_and_keep_path_length() {
         for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
-            for pattern in [Pattern::InvertedL, Pattern::FoldedMonopole] {
+            for pattern in [
+                Pattern::InvertedL,
+                Pattern::FoldedMonopole,
+                Pattern::Meander,
+                Pattern::BranchedMonopole,
+            ] {
                 for toward_positive in [false, true] {
                     let mut s = spec();
                     s.edge = edge;
@@ -535,6 +583,12 @@ mod tests {
                     assert!(a.vias.is_empty() && a.short.is_empty());
                     assert_eq!(a.element[0], a.feed_arm[0]);
                     assert_eq!(path_length(&a.element), s.length);
+                    if pattern == Pattern::BranchedMonopole {
+                        assert_eq!(path_length(&a.branch), s.branch_length);
+                    }
+                    if pattern == Pattern::Meander {
+                        assert_eq!(a.element.len(), 6);
+                    }
                     assert!(a.element.iter().all(|p| a.strip.contains(*p)));
                 }
             }
