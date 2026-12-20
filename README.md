@@ -405,8 +405,18 @@ are stored on a reduced spatial grid, so fast oscillations can alias.
 This is an exploratory estimate. Outer copper (including filled zones) and
 plated through connections are ideal conductors. The substrate uses a
 thickness-weighted uniform permittivity. Inner copper, losses, component
-loading and enclosures are omitted. Small gaps and narrow traces can change
-connectivity on the grid. Check critical designs with a detailed model and
+loading and enclosures are omitted. Copper is merged by face. The solver samples
+both ends and the midpoint of each grid edge, and separately follows trace
+centrelines. An isolated land too small for a full edge can use one free
+adjacent edge. This approximation changes its effective size. For the
+feed and return the land must fit within one pitch on both axes and
+that edge must also have its midpoint on the land. Other isolated lands
+can span up to two pitches on each axis. Longer unresolved shapes may
+be omitted. A disconnected trace at a feed stops the run rather than
+being replaced by a synthetic port edge.
+Choose a finer pitch if no such edge fits. Use a pitch smaller than the
+narrowest thermal spoke or neck to avoid losing its connection. Small gaps,
+narrow necks and diagonal traces can still change connectivity on the grid. Check critical designs with a detailed model and
 measurements. Results stay in memory and do not change the board.
 
 ## The AI bar

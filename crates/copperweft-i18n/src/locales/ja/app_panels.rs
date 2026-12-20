@@ -879,6 +879,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Air gap reduced to fit budget. Check low frequencies separately.",
         "計算上限に合わせて空気層を縮小しました。低周波側は別の帯域で確認してください。",
     ),
+    (
+        "Narrow copper and thermal spokes may disconnect. Use a finer grid.",
+        "細い銅箔やサーマルの接続が途切れる場合があります。細かい格子でも確認してください。",
+    ),
+    (
+        "Cannot resolve the feed or return. Reduce grid pitch or move the feed.",
+        "給電点またはリターンの接続を格子で表現できません。格子間隔を狭めるか給電点を移動してください。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),
