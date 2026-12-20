@@ -277,19 +277,20 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     if turns > 0 && (offset < gap || back < gap || run - back < gap) {
         problems.push("fold needs more height or length for separated legs".to_owned());
     }
-    if branched
-        && (lowest < gap
-            || lowest <= FEED_STOP
-            || spec.branch_length < gap
-            || spec.branch_length > run)
-    {
+    if branched && (lowest < gap || lowest <= FEED_STOP || spec.branch_length < gap || run < gap) {
         problems.push(
-            "branch must fit below the main arm, above the feed line and within the main length"
+            "branch must fit below the main arm, above the feed line and both arms need sufficient length"
                 .into(),
         );
     }
     let tip_u = spec.short_at + run * direction;
     let reach = half + TIP_MARGIN;
+    if branched {
+        let end = spec.short_at + spec.branch_length * direction;
+        if end + reach > along_max || end - reach < along_min {
+            problems.push("secondary arm extends beyond the board".into());
+        }
+    }
     if tip_u + reach > along_max || tip_u - reach < along_min {
         let room = if spec.toward_positive {
             along_max - spec.short_at
@@ -344,8 +345,14 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     if turns > 0 || branched {
         use copperweft_geom::Segment;
         let gap = (spec.width + spec.feed_width) / 2 + TIP_MARGIN;
+        // The two tracks join through the feed arm. Check the free segment
+        // beyond this junction even if it exceeds the main arm's length.
+        let mut free = branch.clone();
+        if branched {
+            free[0] = to_board(feed_u + gap.min(spec.branch_length) * direction, lowest);
+        }
         if feed_line.windows(2).any(|f| {
-            element[1..].windows(2).chain(branch.windows(2)).any(|e| {
+            element[1..].windows(2).chain(free.windows(2)).any(|e| {
                 Segment::new(f[0], f[1])
                     .distance_cmp_segment(Segment::new(e[0], e[1]), gap)
                     .is_lt()
@@ -549,6 +556,16 @@ mod tests {
         s.width = mm("0.3");
         s.feed_width = mm("1");
         assert!(plan(&s, board(), Point::new(mm("-3"), s.short_at)).is_ok());
+    }
+    #[test]
+    fn secondary_arm_can_be_longer_without_a_root_short() {
+        let mut s = spec();
+        s.pattern = Pattern::BranchedMonopole;
+        s.width = mm("1");
+        s.height = mm("3");
+        s.length = mm("6");
+        assert!(plan(&s, board(), Point::new(mm("-3"), s.short_at)).is_ok());
+        assert!(plan(&s, board(), Point::new(mm("-7"), mm("6"))).is_err());
     }
     #[test]
     fn folded_tip_cannot_short_to_the_feed_line() {
