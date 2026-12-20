@@ -1892,3 +1892,41 @@ fn ui_walk_55_shapes() {
         w.settle(&mut app);
     }
 }
+
+#[test]
+#[ignore = "FDTD length sweep and screenshots"]
+fn ui_walk_56_tune() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("antenna-tune")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1450., 1330.);
+    w.settle(&mut app);
+    let before = app.editor.edits();
+    for key in [
+        "3D",
+        tr!("Antenna design"),
+        tr!("Large grids (up to 400 MB, several minutes)"),
+        "×4",
+        tr!("Compare 5 lengths"),
+        tr!("Cancel"),
+        tr!("Compare 5 lengths"),
+    ] {
+        press(&mut w, &mut app, key);
+    }
+    capture(&w, "56-progress");
+    for _ in 0..3000 {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        w.settle(&mut app);
+        if w.find(tr!("Compare 5 lengths")).is_some() {
+            break;
+        }
+    }
+    capture(&w, "56-results");
+    assert_eq!(before, app.editor.edits());
+    press(&mut w, &mut app, tr!("Use suggested length"));
+    capture(&w, "56-selected");
+    assert_eq!(before, app.editor.edits());
+    press(&mut w, &mut app, tr!("Apply antenna"));
+    assert!(app.editor.edits() > before);
+    capture(&w, "56-applied");
+}

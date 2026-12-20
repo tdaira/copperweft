@@ -16,13 +16,14 @@ use eframe::egui::{self, Ui};
 pub(crate) struct Designer {
     spec: AntennaSpec,
     error: Option<String>,
+    tuner: crate::fdtd::tune::Tuner,
 }
 
 fn mm(v: i64) -> Nm {
     Nm::new(v * 1_000_000)
 }
 
-fn existing(app: &App) -> Option<AntennaSpec> {
+pub(crate) fn existing(app: &App) -> Option<AntennaSpec> {
     let b = &app.board;
     let bounds = app.board_box()?;
     let strip = b
@@ -129,7 +130,11 @@ impl Designer {
             source: "Copperweft antenna editor".into(),
             feed_to: String::new(),
         });
-        Self { spec, error: None }
+        Self {
+            spec,
+            error: None,
+            tuner: Default::default(),
+        }
     }
     fn form(&mut self, app: &mut App, ui: &mut Ui) -> bool {
         let mut close = false;
@@ -182,6 +187,7 @@ impl Designer {
         });
         dimensions(ui, s);
         preview(ui, app, s);
+        let busy = self.tuner.show(ui, app, s, *s != old);
         if *s != old {
             self.error = None;
         }
@@ -196,7 +202,10 @@ impl Designer {
         }
         ui.small(tr!("Replaces the generated antenna, updates its ground tie and refills zones. Other routes stay in place."));
         if ui
-            .add_enabled(!app.locked(), egui::Button::new(tr!("Apply antenna")))
+            .add_enabled(
+                !busy && !app.locked(),
+                egui::Button::new(tr!("Apply antenna")),
+            )
             .clicked()
         {
             match app.apply_antenna(s) {
