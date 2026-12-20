@@ -2129,4 +2129,9 @@ fn ui_rf_radiation() {
         press(&mut w, &mut app, key);
         capture(&w, &format!("61-{key}"));
     }
+    press(&mut w, &mut app, tr!("Overlay pattern on board"));
+    press(&mut w, &mut app, tr!("Edit simulation"));
+    assert!(w.find(tr!("Pattern origin")).is_none());
+    press(&mut w, &mut app, tr!("Pick feed"));
+    capture(&w, "66-edit");
 }

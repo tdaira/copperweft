@@ -216,7 +216,7 @@ impl Panel {
         if let Some(result) = &s.result {
             if s.overlay
                 && let Some(report) = &result.radiation
-                && let Some(frame) = overlay_frame(board, result.grid.cfg.at)
+                && let Some(frame) = overlay_frame(&s.board, result.grid.cfg.at)
             {
                 let eye = cam.eye();
                 let towards_eye = [0, 1, 2].map(|i| (eye[i] - cam.target[i]) / cam.distance);
@@ -254,8 +254,10 @@ impl Panel {
                     p.circle_stroke(centre, 6., (2., CYAN));
                     p.circle_filled(centre, 2., CYAN);
                 }
-                // In pattern mode mark only its origin, not the simulation port.
-                return;
+                // Keep the port marker for an edit, but avoid two competing markers on a result.
+                if !s.picking && s.cfg.at == result.grid.cfg.at {
+                    return;
+                }
             } else {
                 s.player.overlay(p, result, &project);
             }
@@ -313,7 +315,7 @@ impl Analysis {
             }
             if self.overlay && data.radiation.is_some() {
                 self.player.playing = false;
-                let [x, y] = pattern_origin(b, c.at);
+                let [x, y] = pattern_origin(&self.board, c.at);
                 ui.colored_label(
                     CYAN,
                     format!("{} · X {x:.2}  Y {y:.2} mm", tr!("Pattern origin")),
@@ -941,7 +943,10 @@ pub(super) struct OverlayFrame {
 fn pattern_origin(board: &Board, port: [f64; 2]) -> [f64; 2] {
     if let Some(line) = crate::antenna::part(board, "feed line")
         && let [start, .., end] = line.points.as_slice()
-        && super::xy(*end) == port
+        && super::xy(*end)
+            .into_iter()
+            .zip(port)
+            .all(|(a, b)| (a - b).abs() < 0.5e-6)
     {
         return super::xy(*start);
     }
@@ -967,6 +972,11 @@ fn pattern_follows_the_feed_without_moving_the_port() {
     let port = auto_port(&board).unwrap();
     let frame = overlay_frame(&board, port).unwrap();
     assert_eq!(port, [-3.9, -4.]);
+    assert_eq!(
+        pattern_origin(&board, [-3.9000000000000004, -4.]),
+        [-8.75, -4.]
+    );
+    assert_eq!(pattern_origin(&board, [-3.900001, -4.]), [-3.900001, -4.]);
     assert_eq!(frame.centre_mm, [-8.75, -4., 1.6]);
     assert_eq!(
         overlay_frame(&board, [2., 3.]).unwrap().centre_mm,
