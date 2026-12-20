@@ -1780,7 +1780,7 @@ impl App {
             .unwrap_or_default();
 
         // Before changing the feed or removing the short, retire only the
-        // exception at the generated short (or its legacy global form).
+        // exception at the generated short. Global ties have no provenance.
         let previous = antenna::generated_tie(&self.board);
         let shorted = !plan.short.is_empty();
         if shorted
@@ -1790,14 +1790,11 @@ impl App {
                 "feed_gap is too narrow for the RF/GND clearance".into(),
             ]);
         }
-        if let Some(old) = previous {
-            let ties = &mut self.rules.net_ties;
-            if let Some(i) = ties.iter().position(|t| *t == old) {
-                ties.remove(i);
-            } else if ties.iter().filter(|t| t.joins(&old.a, &old.b)).count() == 1 {
-                // A lone unscoped pair was the format used by the original generator.
-                ties.retain(|t| t.place.is_some() || !t.joins(&old.a, &old.b));
-            }
+        let retained_global = self.antenna_global_tie();
+        if let Some(old) = previous
+            && let Some(i) = self.rules.net_ties.iter().position(|t| *t == old)
+        {
+            self.rules.net_ties.remove(i);
         }
         self.remove_antenna();
         let mark = |part: &str| {
@@ -1921,6 +1918,7 @@ impl App {
                 "max": [plan.strip.max().x.to_string(), plan.strip.max().y.to_string()],
             },
             "pattern": spec.pattern,
+            "retained_global_tie":retained_global,
             "net_tie": shorted.then_some([&feed_name, &spec.ground_net]),
             "dropped_tracks": dropped,
             "not_verified": "only the shape was built. The resonant frequency and the matching are not calculated (measure on real hardware and tune with the matching network)",

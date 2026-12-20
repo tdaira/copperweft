@@ -960,6 +960,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Replaces the generated antenna, updates its ground tie and refills zones. Other routes stay in place.",
         "Ersetzt die erzeugte Antenne, aktualisiert Masseanschluss und Zonen. Andere Leiterbahnen bleiben.",
     ),
+    (
+        "Global net tie will remain. Check the rules.",
+        "Globale Netzverbindung bleibt. Regeln prüfen.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

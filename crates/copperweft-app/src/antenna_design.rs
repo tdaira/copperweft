@@ -185,6 +185,15 @@ impl Designer {
         if *s != old {
             self.error = None;
         }
+        if let Some([a, b]) = app.antenna_global_tie() {
+            ui.colored_label(
+                theme::WARN,
+                format!(
+                    "{} · {a} ↔ {b}",
+                    tr!("Global net tie will remain. Check the rules.")
+                ),
+            );
+        }
         ui.small(tr!("Replaces the generated antenna, updates its ground tie and refills zones. Other routes stay in place."));
         if ui
             .add_enabled(!app.locked(), egui::Button::new(tr!("Apply antenna")))
@@ -292,6 +301,14 @@ pub(crate) struct TieStep {
 }
 
 impl App {
+    pub(crate) fn antenna_global_tie(&self) -> Option<[String; 2]> {
+        let old = antenna::generated_tie(&self.board)?;
+        self.rules
+            .net_ties
+            .iter()
+            .any(|t| t.place.is_none() && t.joins(&old.a, &old.b))
+            .then_some([old.a, old.b])
+    }
     pub(crate) fn antenna_panel(&mut self, ui: &mut Ui) -> bool {
         if self.view3d.designer.is_none() {
             if !ui.button(tr!("Antenna design")).clicked() {
@@ -476,7 +493,7 @@ pub(crate) fn trial(
             v.constraint == err.constraint
                 && v.layer == err.layer
                 && v.source == err.source
-                && (v.location == err.location || !err.items.is_empty())
+                && v.location.distance(err.location) <= Nm::new(1_000)
                 && v.items.len() == err.items.len()
                 && v.items
                     .iter()
@@ -512,6 +529,8 @@ mod tests {
                 .join(" ")
                 .contains("clearance")
         );
+        app.rules.net_ties.retain(|t| t.place.is_none());
+        assert!(app.antenna_global_tie().is_some());
         s.pattern = Pattern::InvertedL;
         app.build_antenna(&s, false).unwrap();
         assert!(app.rules.net_ties.contains(&global));

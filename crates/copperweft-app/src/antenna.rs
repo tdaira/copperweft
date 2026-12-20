@@ -300,6 +300,20 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     let feed_arm = vec![to_board(feed_u, spec.height), feed_end];
     let feed_line = octilinear(feed_end, feed_pad);
 
+    // Same-net shortcuts bypass clearance DRC and shorten the resonant path.
+    if fold {
+        use copperweft_geom::Segment;
+        let gap = (spec.width + spec.feed_width) / 2 + TIP_MARGIN;
+        if feed_line.windows(2).any(|f| {
+            element.windows(2).any(|e| {
+                Segment::new(f[0], f[1])
+                    .distance_cmp_segment(Segment::new(e[0], e[1]), gap)
+                    .is_lt()
+            })
+        }) {
+            return Err(vec!["feed line is too close to the folded element".into()]);
+        }
+    }
     let count = if shorted { spec.ground_vias.max(1) } else { 0 };
     let vias: Vec<Point> = (0..count)
         .map(|index| {
@@ -476,6 +490,20 @@ mod tests {
     }
 
     /// Whichever edge it is placed on, the element stays inside the board.
+    #[test]
+    fn folded_tip_cannot_short_to_the_feed_line() {
+        let mut s = spec();
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = mm("2");
+        s.width = mm("0.5");
+        assert!(
+            plan(&s, board(), Point::new(mm("-7"), mm("10")))
+                .err()
+                .unwrap()
+                .join(" ")
+                .contains("feed line")
+        );
+    }
     #[test]
     fn monopoles_start_at_feed_and_keep_path_length() {
         for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {

@@ -873,6 +873,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Replaces the generated antenna, updates its ground tie and refills zones. Other routes stay in place.",
         "替换生成的天线，更新接地连接并重新铺铜。保留其他走线。",
     ),
+    (
+        "Global net tie will remain. Check the rules.",
+        "保留全板网络连接许可。请检查规则。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
