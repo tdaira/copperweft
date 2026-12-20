@@ -948,6 +948,25 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "全帯域の最低RLが最大の候補を優先。* は精度注意",
     ),
     ("Coarsen outer air grid", "外側の空気層を粗くする"),
+    ("Radiation pattern", "放射パターン"),
+    ("Radiation efficiency", "放射効率"),
+    ("Total efficiency", "総合効率"),
+    (
+        "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses.",
+        "銅は完全導体です。指定周波数の基材の損失正接 tan δ を入力してください。0 は無損失です。",
+    ),
+    (
+        "Select a frequency inside the band and tan δ from 0 to 0.2.",
+        "帯域内の周波数と0～0.2の tan δ を指定してください。",
+    ),
+    (
+        "Insufficient accepted power for a pattern.",
+        "受入電力が不足し、放射パターンを計算できません。",
+    ),
+    (
+        "Provisional. Check decay, grid and power balance.",
+        "参考値です。減衰時間・格子・電力収支を確認してください。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

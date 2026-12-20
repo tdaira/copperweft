@@ -1,5 +1,6 @@
 //! 3-D Yee leapfrog with split-field absorbing layers. H is stored as Z0 H.
 //! Lengths in mm, time in ns, electric fields in V/mm.
+pub(super) mod radiation;
 use super::{C, Error, Grid, PML, STOP, Z};
 use copperweft_model::Board;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -101,6 +102,7 @@ pub(super) fn crossings(curve: &[Bin]) -> impl Iterator<Item = [f64; 2]> + '_ {
     })
 }
 pub(super) struct ResultSet {
+    pub radiation: Option<radiation::Report>,
     pub grid: Grid,
     pub curve: Vec<Bin>,
     pub frames: Vec<Frame>,
@@ -229,6 +231,10 @@ pub(super) fn simulate(
 ) -> Result<ResultSet, Error> {
     let inv = g.material(board, progress)?;
     super::checkpoint(progress)?;
+    let mut monitor = g
+        .cfg
+        .radiation_ghz
+        .map(|f| radiation::Monitor::new(&g, &inv, f));
     let mut e = vec![Field::default(); inv.len()];
     super::checkpoint(progress)?;
     let mut h = e.clone();
@@ -238,6 +244,7 @@ pub(super) fn simulate(
     let [lo, hi] = g.cfg.band;
     let stride = g.n[0].max(g.n[1]).div_ceil(68);
     let mut result = ResultSet {
+        radiation: None,
         grid: g,
         curve: vec![],
         frames: vec![],
@@ -247,6 +254,14 @@ pub(super) fn simulate(
         residual: 0.,
     };
     let every = sample_interval(g.steps);
+    let tail = g.steps / 3;
+    let window = |i: usize| {
+        if i < g.steps - tail {
+            1.
+        } else {
+            0.5 + 0.5 * (std::f64::consts::PI * (i - (g.steps - tail)) as f64 / tail as f64).cos()
+        }
+    };
     for step in 0..g.steps {
         if progress.load(Ordering::Relaxed) == STOP {
             return Err(Error::Stopped);
@@ -258,9 +273,15 @@ pub(super) fn simulate(
         let old = voltage(&g, &e);
         curl::<true>(&mut h, &e, &inv, &ah, &g);
         curl::<false>(&mut e, &h, &inv, &ae, &g);
+        if let Some(m) = &monitor {
+            m.damp(&g, &mut e);
+        }
         let measured = excite(&g, &mut e, old, vs);
         if !measured.is_finite() || measured.abs() > 100. {
             return Err(Error::Unstable);
+        }
+        if let Some(m) = &mut monitor {
+            m.record(&g, &e, &h, t, window(step));
         }
         waves.push([vs, 2. * measured - vs]);
         if step % every == 0 {
@@ -278,12 +299,16 @@ pub(super) fn simulate(
         .map(|w| w[1].abs())
         .fold(0., f64::max);
     // Reduce spectral leakage from truncating an unfinished ring-down.
-    let tail = g.steps / 3;
-    for (i, v) in waves[g.steps - tail..].iter_mut().enumerate() {
-        let w = 0.5 + 0.5 * (std::f64::consts::PI * i as f64 / tail as f64).cos();
-        *v = v.map(|x| x * w);
+    for (i, v) in waves.iter_mut().enumerate().skip(g.steps - tail) {
+        *v = v.map(|x| x * window(i));
     }
     result.curve = spectrum(g.cfg.resistance, &waves, g.dt, g.cfg.band)?;
+    if let Some(m) = monitor
+        && let Some(mut report) = m.finish(&g, &waves, progress)?
+    {
+        report.provisional |= result.provisional();
+        result.radiation = Some(report);
+    }
     Ok(result)
 }
 #[cfg(test)]

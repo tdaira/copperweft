@@ -1002,6 +1002,25 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Máximo del mínimo RL. * Incierto",
     ),
     ("Coarsen outer air grid", "Malla exterior más gruesa"),
+    ("Radiation pattern", "Patrón de radiación"),
+    ("Radiation efficiency", "Eficiencia de radiación"),
+    ("Total efficiency", "Eficiencia total"),
+    (
+        "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses.",
+        "Cobre ideal. Introduzca tan δ del sustrato a esta frecuencia. 0 sin pérdidas.",
+    ),
+    (
+        "Select a frequency inside the band and tan δ from 0 to 0.2.",
+        "Frecuencia dentro de la banda y tan δ entre 0 y 0,2.",
+    ),
+    (
+        "Insufficient accepted power for a pattern.",
+        "Potencia aceptada insuficiente.",
+    ),
+    (
+        "Provisional. Check decay, grid and power balance.",
+        "Provisional. Revise decaimiento, malla y balance.",
+    ),
     ("BOM stock quotes", "Existencias de la lista"),
     ("Supplier", "Proveedor"),
     ("Available quantity", "Cantidad disponible"),

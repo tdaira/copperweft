@@ -367,11 +367,13 @@ at.
 
 In **3D → Antenna design**, select an edge, feed pin (e.g. `L4.2`), ground net and dimensions in mm. The root coordinate is Y on the left/right edges and X on the top/bottom edges. Switching away from the inverted F moves the root to the feed and subtracts the feed gap from the path length. The folded option folds the tip back toward the feed. **Apply antenna** replaces the generated antenna, updates its ground tie and planes and preserves other routes. Undo restores the previous geometry and tie. Check connectivity and tuning again after editing.
 
-The `board antenna` JSON accepts `pattern` values `inverted_f` (default), `inverted_l` or `folded_monopole`. For monopoles `short_at` sets the feed coordinate and `length` follows the radiating path. Only the inverted F uses `feed_gap` and `ground_vias`. As before, CLI regeneration clears machine routes.
+The `board antenna` JSON accepts `pattern` values `inverted_f` (default), `inverted_l`, `folded_monopole`, `branched_monopole` or `meander`. For monopoles `short_at` sets the feed coordinate and `length` follows the radiating path. Only the inverted F uses `feed_gap` and `ground_vias`. As before, CLI regeneration clears machine routes.
 
 **3D → Length tuning · FDTD** compares the current path and ±1 and ±2 steps on independent board copies. Set the target frequency (0.125–10 GHz), length step and grid pitch. The sweep uses 50 Ω over ±20% around the target and double decay time. Large grids enable longer runs (T ×2 or ×4). Reducing the grid pitch can separate candidates that look identical on a coarse grid.
 
 The table shows the nearest reactance zero crossing with positive return loss and RL at the target. Hover over an invalid row for the reason. A star marks incomplete decay or negative RL elsewhere in the sweep. The suggestion prioritizes unflagged crossings, then frequency error, then RL. No crossing means no suggestion. **Use suggested length** changes the preview. Check the result at finer resolution and with longer decay before relying on it. **Apply antenna** commits the design.
+
+Select **Multiple bands** to compare two to four bands. The suggested length maximizes the lowest sampled return loss across all bands, preferring unflagged candidates. With a branched monopole, select **Tune branch length** to vary the second arm. Check matching across every band.
 
 ### Antenna · FDTD
 
@@ -414,9 +416,13 @@ instantaneous vectors and magnitude relative to each field's maximum over
 the stored slices and times. H trails E by half a time step. Up to 144 frames
 are stored on a reduced spatial grid, so fast oscillations can alias.
 
+**Coarsen outer air grid** progressively increases cell size away from the board in both analysis and tuning. Compare against a uniform run when checking convergence.
+
+Enable **Radiation pattern** and choose a frequency inside the sweep. Enter the substrate loss tangent at that frequency. Zero models a lossless board and gives 100% radiation efficiency. Total efficiency includes mismatch. Drag the 3D pattern to rotate or select an XY, XZ or YZ cut. The scale is relative to the peak. See the [antenna guide](docs/ai/antenna.md) for assumptions and commands.
+
 This is an exploratory estimate. Outer copper (including filled zones) and
 plated through connections are ideal conductors. The substrate uses a
-thickness-weighted uniform permittivity. Inner copper, losses, component
+thickness-weighted uniform permittivity. Inner copper, conductor losses, component
 loading and enclosures are omitted. Copper is merged by face. The solver samples
 both ends and the midpoint of each grid edge, and separately follows trace
 centrelines. An isolated land too small for a full edge can use one free

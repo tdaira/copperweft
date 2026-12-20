@@ -2047,3 +2047,47 @@ fn ui_rf_grid() {
     press(&mut w, &mut app, tr!("Magnetic field"));
     capture(&w, "60-map");
 }
+
+#[test]
+#[ignore = "radiation and cuts"]
+fn ui_rf_radiation() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("rf-radiation")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1450., 1510.);
+    w.settle(&mut app);
+    for key in [
+        "3D",
+        tr!("Antenna · FDTD"),
+        "BLE   ·   2.2–2.7 GHz",
+        tr!("Coarsen outer air grid"),
+        tr!("Double decay time"),
+        tr!("Large grids (up to 400 MB, several minutes)"),
+        "×4",
+        tr!("Radiation pattern"),
+    ] {
+        press(&mut w, &mut app, key);
+    }
+    press(&mut w, &mut app, "0.000");
+    w.type_text(&mut app, "0.02");
+    w.key(&mut app, egui::Key::Enter, egui::Modifiers::NONE);
+    w.settle(&mut app);
+    capture(&w, "61-settings");
+    press(&mut w, &mut app, tr!("Run FDTD"));
+    for _ in 0..1200 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        w.settle(&mut app);
+        if w.find("XY").is_some() {
+            break;
+        }
+    }
+    capture(&w, "61-pattern");
+    let pt = w.find("XY").unwrap() + egui::vec2(20., 105.);
+    w.drag(&mut app, pt, pt + egui::vec2(68., 23.));
+    w.settle(&mut app);
+    capture(&w, "61-rotate");
+    for key in ["XY", "XZ", "YZ"] {
+        press(&mut w, &mut app, key);
+        capture(&w, &format!("61-{key}"));
+    }
+}

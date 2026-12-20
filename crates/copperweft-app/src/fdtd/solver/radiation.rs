@@ -1,0 +1,350 @@
+//! Frequency-domain surface equivalence in homogeneous air. Units throughout
+//! are mm, ns, V/mm and Z0 H. Ratios cancel common DFT and peak/RMS factors.
+use super::{AtomicUsize, C, Error, Field, Grid, Z};
+use std::f64::consts::{PI, TAU};
+type V = [f64; 3];
+fn dot(a: V, b: V) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn cross(a: V, b: V) -> V {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn phase(a: f64) -> [f64; 2] {
+    let (s, c) = a.sin_cos();
+    [c, s]
+}
+struct Face {
+    origin: usize,
+    normal: usize,
+    sign: f64,
+    pos: V,
+    area: f64,
+    // Real / imaginary parts of tangential E and Z0 H at face centre.
+    field: [[f64; 4]; 2],
+}
+struct Dielectric {
+    index: usize,
+    weight: [f32; 3],
+    sum: [[f32; 3]; 2],
+}
+pub(super) struct Monitor {
+    faces: Vec<Face>,
+    slab: Vec<Dielectric>,
+    freq: f64,
+    tangent: f64,
+}
+#[derive(serde::Serialize)]
+pub(crate) struct Report {
+    pub ghz: f64,
+    pub loss_tangent: f64,
+    pub radiation_efficiency: f64,
+    pub total_efficiency: f64,
+    pub directivity_dbi: f64,
+    pub power_balance_error: f64,
+    pub flux_error: f64,
+    pub provisional: bool,
+    pub relative_db: Vec<Vec<f64>>,
+}
+impl Monitor {
+    pub(super) fn new(g: &Grid, inv: &[[f32; 3]], freq: f64) -> Self {
+        let stride = [1, g.n[0], g.plane()];
+        // Keep the integration surface in air, inside the uniform buffer.
+        let low = [g.pad - 2, g.pad - 2, g.base - 2];
+        let hi = [0, 1, 2].map(|i| g.n[i] - 1 - low[i]);
+        let mut faces = Vec::new();
+        let mut slab = Vec::new();
+        let size = [g.cfg.pitch, g.cfg.pitch, g.dz];
+        for n in 0..3 {
+            let a = (n + 1) % 3;
+            let b = (n + 2) % 3;
+            for (plane, sign) in [(low[n], -1.), (hi[n], 1.)] {
+                for u in low[a]..hi[a] {
+                    for v in low[b]..hi[b] {
+                        let mut ijk = [0; 3];
+                        ijk[n] = plane;
+                        ijk[a] = u;
+                        ijk[b] = v;
+                        let pos = [0, 1, 2]
+                            .map(|i| g.coord(i, ijk[i]) + if i == n { 0. } else { size[i] * 0.5 });
+                        let origin = (0..3).map(|i| stride[i] * ijk[i]).sum();
+                        faces.push(Face {
+                            origin,
+                            normal: n,
+                            sign,
+                            pos,
+                            area: size[a] * size[b],
+                            field: [[0.; 4]; 2],
+                        });
+                    }
+                }
+            }
+        }
+        if g.cfg.loss_tangent > 0. {
+            for (index, cell) in inv.iter().enumerate() {
+                let weight = cell.map(|x| {
+                    if x <= 0. || x >= 1. {
+                        0.
+                    } else if index / g.plane() == g.base || index / g.plane() == g.base + g.depth {
+                        0.5
+                    } else {
+                        1.
+                    }
+                });
+                let mut weight = weight;
+                // Normal Yee edges are wholly in one material.
+                if weight[2] > 0. {
+                    weight[2] = 1.;
+                }
+                if weight.iter().any(|w| *w > 0.) {
+                    slab.push(Dielectric {
+                        index,
+                        weight,
+                        sum: [[0.; 3]; 2],
+                    });
+                }
+            }
+        }
+        Self {
+            faces,
+            slab,
+            freq,
+            tangent: g.cfg.loss_tangent,
+        }
+    }
+    pub(super) fn damp(&self, g: &Grid, e: &mut [Field]) {
+        // Conductivity equivalent to the selected tan δ at the analysis
+        // frequency. Only dielectric edges are damped (no split PML here).
+        let rate = TAU * self.freq * self.tangent * g.dt;
+        let bulk = (-rate).exp() as f32;
+        let surface = (-rate * g.er / (1. + g.er)).exp() as f32;
+        for cell in &self.slab {
+            for (v, w) in e[cell.index].v.iter_mut().zip(cell.weight) {
+                if w > 0. {
+                    *v *= if w == 1. { bulk } else { surface };
+                }
+            }
+        }
+    }
+    pub(super) fn record(&mut self, g: &Grid, e: &[Field], h: &[Field], t: f64, window: f64) {
+        let omega = -TAU * self.freq;
+        let ep = phase(omega * (t + g.dt * 0.5)).map(|v| v * window);
+        let hp = phase(omega * t).map(|v| v * window);
+        let strides = [1, g.n[0], g.plane()];
+        for f in &mut self.faces {
+            let i = f.origin;
+            let n = f.normal;
+            let a = (n + 1) % 3;
+            let b = (n + 2) % 3;
+            let tangential =
+                |d: usize, other: usize| f64::from(e[i].v[d] + e[i + strides[other]].v[d]) * 0.5;
+            let magnetic = |d: usize| {
+                let j = i + strides[d];
+                let k = strides[n];
+                f64::from(h[i].v[d] + h[j].v[d] + h[i - k].v[d] + h[j - k].v[d]) * 0.25
+            };
+            let values = [tangential(a, b), tangential(b, a), magnetic(a), magnetic(b)];
+            for (k, part) in f.field.iter_mut().enumerate() {
+                for (j, x) in part.iter_mut().enumerate() {
+                    *x += values[j] * if j < 2 { ep[k] } else { hp[k] };
+                }
+            }
+        }
+        for c in &mut self.slab {
+            for (part, p) in c.sum.iter_mut().zip(ep) {
+                for (x, v) in part.iter_mut().zip(e[c.index].v) {
+                    *x += p as f32 * v;
+                }
+            }
+        }
+    }
+    fn intensity(&self, d: V, k: f64) -> f64 {
+        // Z J_s = n × Z H, M_s = -n × E. Integrate equivalent currents
+        // with exp(+j k d·r) for the exp(-jωt) Fourier transform.
+        let mut j = [[0.; 3]; 2];
+        let mut m = [[0.; 3]; 2];
+        for f in &self.faces {
+            let [c, s] = phase(k * dot(d, f.pos)).map(|v| v * f.sign * f.area);
+            let a = (f.normal + 1) % 3;
+            let b = (f.normal + 2) % 3;
+            for (i, (re, im)) in [(c, -s), (s, c)].into_iter().enumerate() {
+                let v = |q: usize| re * f.field[0][q] + im * f.field[1][q];
+                j[i][a] -= v(3);
+                j[i][b] += v(2);
+                m[i][a] += v(1);
+                m[i][b] -= v(0);
+            }
+        }
+        let mut sum = 0.;
+        for i in 0..2 {
+            let x = cross(d, cross(d, j[i]));
+            let y = cross(d, m[i]);
+            let v = [0, 1, 2].map(|q| x[q] + y[q]);
+            sum += dot(v, v);
+        }
+        sum * (k / (4. * PI)).powi(2) / Z
+    }
+    pub(super) fn finish(
+        &self,
+        g: &Grid,
+        waves: &[[f64; 2]],
+        progress: &AtomicUsize,
+    ) -> Result<Option<Report>, Error> {
+        let mut power = [0.; 2];
+        for (q, p) in power.iter_mut().enumerate() {
+            let mut sum = [0.; 2];
+            for (i, w) in waves.iter().enumerate() {
+                for (s, v) in sum
+                    .iter_mut()
+                    .zip(phase(-TAU * self.freq * i as f64 * g.dt))
+                {
+                    *s += w[q] * v;
+                }
+            }
+            *p = sum[0].hypot(sum[1]).powi(2) / (4. * g.cfg.resistance);
+        }
+        let accepted = power[0] - power[1];
+        if power[0] < 1e-16 || accepted < 1e-5 * power[0] {
+            return Ok(None);
+        }
+        let k = TAU * self.freq / C;
+        let flux = self
+            .faces
+            .iter()
+            .map(|f| {
+                f.sign
+                    * f.area
+                    * f.field
+                        .iter()
+                        .map(|v| v[0] * v[3] - v[1] * v[2])
+                        .sum::<f64>()
+            })
+            .sum::<f64>()
+            / Z;
+        let loss = self
+            .slab
+            .iter()
+            .map(|c| {
+                c.sum
+                    .iter()
+                    .map(|v| {
+                        (0..3)
+                            .map(|i| f64::from(c.weight[i]) * f64::from(v[i]).powi(2))
+                            .sum::<f64>()
+                    })
+                    .sum::<f64>()
+            })
+            .sum::<f64>()
+            * g.er
+            * k
+            * self.tangent
+            * g.cfg.pitch.powi(2)
+            * g.dz
+            / Z;
+        let mut pattern = Vec::new();
+        let mut peak = 0f64;
+        let mut radiated = 0.;
+        let angle = PI / 18.;
+        for i in 0..=18 {
+            let theta = f64::from(i) * angle;
+            let (st, ct) = theta.sin_cos();
+            let weight =
+                ((theta - angle * 0.5).max(0.).cos() - (theta + angle * 0.5).min(PI).cos()) * angle;
+            let mut row = Vec::new();
+            for j in 0..36 {
+                super::super::checkpoint(progress)?;
+                let (sp, cp) = (f64::from(j) * angle).sin_cos();
+                let intensity = self.intensity([cp * st, sp * st, ct], k);
+                radiated += intensity * weight;
+                peak = peak.max(intensity);
+                row.push(intensity);
+            }
+            pattern.push(row);
+        }
+        if !radiated.is_finite() || radiated <= 0. || !loss.is_finite() {
+            return Ok(None);
+        }
+        for v in pattern.iter_mut().flatten() {
+            *v = 10. * (*v / peak).max(1e-12).log10();
+        }
+        let radiation_efficiency = radiated / (radiated + loss);
+        let power_balance_error = ((radiated + loss) / accepted - 1.).abs();
+        let flux_error = (flux / radiated - 1.).abs();
+        Ok(Some(Report {
+            ghz: self.freq,
+            loss_tangent: self.tangent,
+            radiation_efficiency,
+            total_efficiency: radiation_efficiency * accepted / power[0],
+            directivity_dbi: 10. * (4. * PI * peak / radiated).log10(),
+            power_balance_error,
+            flux_error,
+            provisional: power_balance_error > 0.1 || flux_error > 0.1,
+            relative_db: pattern,
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fdtd::Config;
+    #[test]
+    fn matched_surface_currents_cancel_backwards() {
+        let m = Monitor {
+            freq: 1.,
+            tangent: 0.,
+            slab: vec![],
+            faces: vec![Face {
+                origin: 0,
+                normal: 2,
+                sign: 1.,
+                pos: [0.; 3],
+                area: 1.,
+                field: [[1., 0., 0., 1.], [0.; 4]],
+            }],
+        };
+        let forward = m.intensity([0., 0., 1.], 1.);
+        assert!(forward > 0.);
+        assert!(m.intensity([0., 0., -1.], 1.) < 1e-20);
+        assert!((forward / m.intensity([1., 0., 0.], 1.) - 4.).abs() < 1e-10);
+    }
+    #[test]
+    #[ignore = "closed-surface energy balance on a PCB"]
+    fn rf_energy() {
+        let b = crate::App::open(Some(crate::tests::example::with_board("rf-energy")), false).board;
+        for loss_tangent in [0., 0.02] {
+            let g = Grid::new(
+                &b,
+                Config {
+                    at: crate::fdtd::auto_port(&b).unwrap(),
+                    graded: true,
+                    band: [2.2, 2.7],
+                    radiation_ghz: Some(2.4),
+                    loss_tangent,
+                    long: true,
+                    extended: true,
+                    duration: 4,
+                    ..Config::default()
+                },
+            )
+            .unwrap();
+            let result = super::super::simulate(&b, g, &AtomicUsize::new(0), false).unwrap();
+            let r = result.radiation.unwrap();
+            eprintln!(
+                "tan {loss_tangent} eta {:.4} total {:.4} D {:.3} balance {:.4} flux {:.4} provisional {}",
+                r.radiation_efficiency,
+                r.total_efficiency,
+                r.directivity_dbi,
+                r.power_balance_error,
+                r.flux_error,
+                r.provisional
+            );
+            assert!(r.power_balance_error < 0.10 && r.flux_error < 0.10);
+            assert!((0.0..=r.radiation_efficiency).contains(&r.total_efficiency));
+            assert_eq!(loss_tangent == 0., r.radiation_efficiency == 1.);
+        }
+    }
+}

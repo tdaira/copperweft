@@ -7,6 +7,8 @@ use std::sync::atomic::AtomicUsize;
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Request {
+    radiation_ghz: Option<f64>,
+    loss_tangent: f64,
     feed_mm: Option<[f64; 2]>,
     band_ghz: Option<[f64; 2]>,
     pitch_mm: Option<f64>,
@@ -42,6 +44,8 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
         resistance: r.ohms.unwrap_or(defaults.resistance),
         extended: r.extended,
         graded: r.graded,
+        radiation_ghz: r.radiation_ghz,
+        loss_tangent: r.loss_tangent,
         long: r.double_decay,
         duration: r.duration.unwrap_or(1),
     };
@@ -80,6 +84,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     );
     out["crossings_ghz_db"] = json!(solver::crossings(&data.curve).collect::<Vec<_>>());
     out["peak_ghz_db"] = json!(data.best());
+    out["radiation"] = json!(data.radiation);
     out["residual"] = json!(data.residual);
     out["provisional"] = json!(data.provisional());
     out["heights_mm"] = json!(data.heights.map(|i| grid.height(i)));

@@ -60,3 +60,11 @@ In `board antenna tune`, set `"bands_ghz":[[2.4,2.484],[5.15,5.85]]` to replace 
 ## Graded grid
 
 Set `"graded":true` for either solver to stretch the air grid outside the PCB. The PCB, two adjacent cells and time step retain full resolution. Beyond that, spacing increases by up to 15% per cell, capped at 2.5 times the starting pitch and limited by the highest frequency. Absorbing layers keep constant spacing. Check the effective gap and compare against a uniform run before relying on small differences.
+
+## Radiation
+
+Add `"radiation_ghz":2.4,"loss_tangent":0.02` to a `board fdtd` request for a single frequency within the sweep. Repeat for other frequencies. Enter a material value between 0 and 0.2. The solver approximates substrate loss with a conductivity matched at the selected frequency, which affects the whole pulse and RL curve. Copper remains ideal. Zero (default) means 100% radiation efficiency by construction.
+
+Inspect `radiation` (null when disabled or power is insufficient). `radiation_efficiency` is far-field power divided by far-field power plus substrate loss. `total_efficiency` also accounts for reflected port power. Both are fractions. `directivity_dbi` uses peak intensity and integrated power. `relative_db[theta][phi]` is a 19 × 36 table normalized to the peak (floor −120 dB). In 10° steps theta goes from +Z to −Z, phi from +X toward +Y (0–350°). The GUI plots the top 30 dB.
+
+The solver integrates equivalent currents on a closed air surface. Check `radiation.provisional`, `power_balance_error` (radiation plus substrate loss compared with accepted power) and `flux_error` (surface flux compared with integrated radiation). Errors above 0.1 flag the estimate. Check convergence with a finer grid, larger air gap and longer duration. These checks do not validate the physical model.

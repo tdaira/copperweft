@@ -33,6 +33,8 @@ struct Config {
     pitch: f64,
     air_mm: Option<f64>,
     graded: bool,
+    radiation_ghz: Option<f64>,
+    loss_tangent: f64,
     resistance: f64,
     long: bool,
     extended: bool,
@@ -46,6 +48,8 @@ impl Default for Config {
             pitch: 1.,
             air_mm: None,
             graded: false,
+            radiation_ghz: None,
+            loss_tangent: 0.,
             resistance: 50.,
             long: false,
             extended: false,
@@ -73,6 +77,7 @@ fn auto_port(board: &Board) -> Option<[f64; 2]> {
 #[derive(Debug, Clone, Copy)]
 enum Error {
     Air,
+    Radiation,
     Board,
     Band,
     Size,
@@ -174,6 +179,12 @@ impl Grid {
         let hi = xy(bounds.max());
         let [f0, f1] = cfg.band;
         let h = cfg.pitch;
+        if cfg.radiation_ghz.is_some_and(|f| !(f0..=f1).contains(&f))
+            || !(0.0..=0.2).contains(&cfg.loss_tangent)
+            || (cfg.radiation_ghz.is_none() && cfg.loss_tangent != 0.)
+        {
+            return Err(Error::Radiation);
+        }
         if !(0.1..=12.).contains(&f0)
             || !(f0 + 0.01..=12.).contains(&f1)
             || !(0.25..=4.).contains(&h)
@@ -246,6 +257,22 @@ impl Grid {
         } else {
             (1_600_000, 3_000_000_000)
         };
+        if cfg.radiation_ghz.is_some() {
+            let [a, b, c] = [n[0] - 2 * pad + 3, n[1] - 2 * pad + 3, depth + 4];
+            let faces = 2 * (a * b + b * c + c * a);
+            // Bound the additional DFT memory and the angular integration.
+            let slab = if cfg.loss_tangent > 0. {
+                (a + 1) * (b + 1) * (depth + 1)
+            } else {
+                0
+            };
+            if faces > 160_000
+                || slab > 500_000
+                || cells * 60 + faces * 256 + slab * 96 > 375_000_000
+            {
+                return Err(Error::Size);
+            }
+        }
         if cells > max_cells
             || steps > if cfg.extended { 30_000 } else { 15_000 }
             || cells as u64 * steps as u64 > max_work
