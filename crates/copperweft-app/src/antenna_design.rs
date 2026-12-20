@@ -549,6 +549,35 @@ mod tests {
         assert!(app.rules.net_ties.contains(&global));
     }
     #[test]
+    fn antenna_ground_clearance_applies_to_the_fold_and_short() {
+        let mut app = App::open(
+            Some(crate::tests::example::with_board("antenna-clearance")),
+            false,
+        );
+        let mut s = existing(&app).unwrap();
+        app.rules.clearance = Nm::new(600_000);
+        app.rules.roles.separations.clear();
+        for p in &mut app.rules.roles.profiles {
+            p.clearance = Some(app.rules.clearance);
+        }
+        s.width = Nm::new(200_000);
+        app.build_antenna(&s, false).unwrap();
+        let tie = antenna::generated_tie(&app.board).unwrap();
+        assert!(tie.place.as_ref().unwrap().radius >= Nm::new(800_000));
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = Nm::new(1_200_000);
+        assert!(
+            app.build_antenna(&s, false)
+                .unwrap_err()
+                .join(" ")
+                .contains("ground edge")
+        );
+        app.rules.clearance = Nm::new(200_000);
+        s.height = mm(5);
+        app.build_antenna(&s, false).unwrap();
+        assert!(!app.rules.net_ties.contains(&tie));
+    }
+    #[test]
     fn antenna_length_edit_recognizes_existing_via_errors() {
         let mut app = App::open(
             Some(crate::tests::example::with_board("antenna-via")),

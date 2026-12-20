@@ -305,7 +305,7 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
         use copperweft_geom::Segment;
         let gap = (spec.width + spec.feed_width) / 2 + TIP_MARGIN;
         if feed_line.windows(2).any(|f| {
-            element.windows(2).any(|e| {
+            element[1..].windows(2).any(|e| {
                 Segment::new(f[0], f[1])
                     .distance_cmp_segment(Segment::new(e[0], e[1]), gap)
                     .is_lt()
@@ -383,7 +383,15 @@ pub(crate) fn generated_tie(board: &copperweft_model::Board) -> Option<copperwef
         copperweft_rules::NetTie::new(feed, ground).at(copperweft_rules::TiePlace {
             x: root.x,
             y: root.y,
-            radius: element.width + TIP_MARGIN,
+            // The clearance may have changed since the antenna was drawn.
+            radius: short
+                .provenance
+                .rationale
+                .as_deref()
+                .and_then(|r| r.strip_prefix("short (radius_nm="))
+                .and_then(|r| r.split_once(','))
+                .and_then(|(n, _)| n.parse::<i64>().ok())
+                .map_or(element.width + TIP_MARGIN, Nm::new),
         }),
     )
 }
@@ -490,6 +498,15 @@ mod tests {
     }
 
     /// Whichever edge it is placed on, the element stays inside the board.
+    #[test]
+    fn wide_feed_leaving_the_strip_can_meet_the_root() {
+        let mut s = spec();
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = mm("1.4");
+        s.width = mm("0.3");
+        s.feed_width = mm("1");
+        assert!(plan(&s, board(), Point::new(mm("-3"), s.short_at)).is_ok());
+    }
     #[test]
     fn folded_tip_cannot_short_to_the_feed_line() {
         let mut s = spec();

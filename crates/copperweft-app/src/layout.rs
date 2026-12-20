@@ -1783,9 +1783,13 @@ impl App {
         // exception at the generated short. Global ties have no provenance.
         let previous = antenna::generated_tie(&self.board);
         let shorted = !plan.short.is_empty();
-        if shorted
-            && spec.feed_gap < spec.width + self.antenna_clearance(&feed_name, &spec.ground_net)
+        let clearance = self.antenna_clearance(&feed_name, &spec.ground_net);
+        if spec.pattern == antenna::Pattern::FoldedMonopole
+            && spec.height - spec.height / 2 - spec.width / 2 < clearance
         {
+            return Err(vec!["folded tip is too close to the ground edge".into()]);
+        }
+        if shorted && spec.feed_gap < spec.width + clearance {
             return Err(vec![
                 "feed_gap is too narrow for the RF/GND clearance".into(),
             ]);
@@ -1798,9 +1802,17 @@ impl App {
         }
         self.remove_antenna();
         let mark = |part: &str| {
+            let rationale = if part == "short" {
+                // Clip only the RF/GND junction. Keep at least the required
+                // spacing between the two perpendicular arms outside the disk.
+                let radius = spec.width + clearance.max(Nm::new(300_000));
+                format!("short (radius_nm={}, {})", radius.as_nm(), spec.source)
+            } else {
+                format!("{part} ({})", spec.source)
+            };
             Provenance::generated(Author::Agent)
                 .made_with(ANTENNA_MARK)
-                .with_rationale(format!("{part} ({})", spec.source))
+                .with_rationale(rationale)
                 .locked()
         };
         for (points, width, net, part) in [
