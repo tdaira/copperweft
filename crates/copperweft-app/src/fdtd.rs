@@ -261,16 +261,26 @@ impl Grid {
         // an edge even when neither alone covers both its ends.
         let copper = copperweft_solid::copper_on(board, layer);
         let mut islands = Vec::new();
-        let mut occupied = vec![false; self.plane()];
+        // Count competing claims so a rounded land cannot borrow an
+        // otherwise edge-free node from another island or a barrel.
+        let mut occupied = vec![0u8; self.plane()];
         for poly in copperweft_geom::union_all(&copper) {
             checkpoint(progress)?;
             let feed = poly.contains_point(at).is_inside_or_boundary();
             contact |= feed;
+            let bounds = poly.aabb();
+            let mut nearest = None;
+            let center = bounds.center();
             let mut represented = false;
             self.raster(&poly, progress, |i| {
-                occupied[i] = true;
+                occupied[i] = occupied[i].saturating_add(1);
                 let (x, y) = (i % nx, i / nx);
                 let p = self.point(x, y);
+                if !represented
+                    && nearest.is_none_or(|other| center.distance_sq(p) < center.distance_sq(other))
+                {
+                    nearest = Some(p);
+                }
                 let edges = [
                     (x + 1, y, Point::new(p.x + half, p.y)),
                     (x, y + 1, Point::new(p.x, p.y + half)),
@@ -292,22 +302,47 @@ impl Grid {
             // A missing edge at the end of a larger conductor must
             // never be disguised as an isolated one-cell port.
             if !represented {
-                let bounds = poly.aabb();
-                let half_span = bounds.width().max(bounds.height()) / 2;
-                if half_span.to_f64(Unit::Mm) > self.cfg.pitch {
+                // A trace staircase already supplies this island's edges.
+                if board.tracks.values().filter(|t| t.layer == layer).any(|t| {
+                    t.points.windows(2).any(|w| {
+                        bounds.contains(w[0])
+                            && self.index(w[0]) != self.index(w[1])
+                            && poly.contains_point(w[0]).is_inside_or_boundary()
+                    })
+                }) {
                     continue;
                 }
-                let mut center = bounds.center();
-                if !poly.contains_point(center).is_inside_or_boundary() {
-                    // Concave and annular lands can have an empty centre.
-                    let Some(&vertex) = poly.outer().points().first() else {
-                        continue;
-                    };
-                    center = vertex;
+                let anchor = if feed {
+                    at
+                } else if poly.contains_point(center).is_inside_or_boundary() {
+                    center
+                } else if let Some(point) = nearest {
+                    point
+                } else if let Some(&point) = poly
+                    .outer()
+                    .points()
+                    .iter()
+                    .min_by_key(|&&v| center.distance_sq(v))
+                {
+                    point
+                } else {
+                    continue;
+                };
+                let [x, y] = self.index(anchor);
+                let node = x + nx * y;
+                if !poly
+                    .contains_point(self.point(x, y))
+                    .is_inside_or_boundary()
+                {
+                    occupied[node] = occupied[node].saturating_add(1);
                 }
-                let [x, y] = self.index(center);
-                let node = if feed { port } else { x + nx * y };
                 if !feed && node == port {
+                    continue;
+                }
+                // Never simulate just a stub for a long unresolved feed.
+                if feed
+                    && (bounds.width().max(bounds.height()) / 2).to_f64(Unit::Mm) > self.cfg.pitch
+                {
                     continue;
                 }
                 islands.push(Land {
@@ -351,7 +386,7 @@ impl Grid {
         if !islands.is_empty() {
             Self::through_pads(board, progress, |point| {
                 let [x, y] = self.index(point);
-                occupied[x + nx * y] = true;
+                occupied[x + nx * y] = 2;
             })?;
             self.small_lands(board, layer, &mut mask, occupied, islands);
         }
@@ -382,28 +417,25 @@ impl Grid {
         board: &Board,
         layer: CopperLayer,
         mask: &mut [[bool; 2]],
-        mut occupied: Vec<bool>,
+        mut occupied: Vec<u8>,
         mut islands: Vec<Land>,
     ) {
         // An isolated sub-cell land may have no full Yee edge. Give
         // it one edge along its long axis if a free neighbour exists.
         // Never attach an edge to a different conductor or to a barrel.
         let nx = self.n[0];
-        for land in &islands {
-            occupied[land.node] = true;
-        }
         for v in board.vias.values().filter(|v| v.connects(layer)) {
             let [x, y] = self.index(v.at);
-            occupied[x + nx * y] = true;
+            occupied[x + nx * y] = 2;
         }
         for (i, m) in mask.iter().enumerate() {
             if m[0] && i % nx + 1 < nx {
-                occupied[i] = true;
-                occupied[i + 1] = true;
+                occupied[i] = 2;
+                occupied[i + 1] = 2;
             }
             if m[1] && i + nx < mask.len() {
-                occupied[i] = true;
-                occupied[i + nx] = true;
+                occupied[i] = 2;
+                occupied[i + nx] = 2;
             }
         }
         islands.sort_by_key(|land| land.feed.is_none());
@@ -413,11 +445,7 @@ impl Grid {
             feed,
         } in islands
         {
-            if i % nx == 0
-                || i % nx + 1 == nx
-                || i < nx
-                || i + nx >= mask.len()
-                || self.incident(mask, i)
+            if i % nx == 0 || i % nx + 1 == nx || i < nx || i + nx >= mask.len() || occupied[i] != 1
             {
                 continue;
             }
@@ -428,9 +456,9 @@ impl Grid {
             };
             'land: for (step, k) in dirs {
                 for (side, j) in [i + step, i - step].into_iter().enumerate() {
-                    if !occupied[j] && feed.is_none_or(|valid| valid[2 * k + side]) {
+                    if occupied[j] == 0 && feed.is_none_or(|valid| valid[2 * k + side]) {
                         mask[i.min(j)][k] = true;
-                        occupied[j] = true;
+                        occupied[j] = 2;
                         break 'land;
                     }
                 }
