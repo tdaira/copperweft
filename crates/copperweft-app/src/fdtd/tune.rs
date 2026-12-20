@@ -24,6 +24,7 @@ struct Setup {
     #[serde(rename = "step_mm")]
     step: f64,
     extended: bool,
+    graded: bool,
     duration: usize,
 }
 impl Default for Setup {
@@ -36,6 +37,7 @@ impl Default for Setup {
             pitch: 1.,
             step: 1.,
             extended: false,
+            graded: false,
             duration: 1,
         }
     }
@@ -137,6 +139,7 @@ fn one_band(
         pitch: setup.pitch,
         long: true,
         extended: setup.extended,
+        graded: setup.graded,
         duration: setup.duration,
         ..Config::default()
     };
@@ -382,6 +385,7 @@ impl Tuner {
                 ui.end_row();
             }
         });
+        ui.checkbox(&mut self.setup.graded, tr!("Coarsen outer air grid"));
         panel::air_setting(ui, &mut self.setup.air_mm);
         app.view3d.air_mm = self.setup.air_mm;
         ui.checkbox(

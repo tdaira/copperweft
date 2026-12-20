@@ -56,3 +56,7 @@ Use `pattern: "branched_monopole"` for a parallel open arm attached halfway up t
 ## Multiband sweep
 
 In `board antenna tune`, set `"bands_ghz":[[2.4,2.484],[5.15,5.85]]` to replace the single target with two to four ordered, non-overlapping bands at least 10 MHz wide. Each candidate runs 201 samples per band independently. The highest worst-case sampled RL wins, with unflagged estimates preferred. Inspect each band and the provisional flags before applying. There is no threshold guarantee. Set `"tune_branch":true` to vary the secondary arm of a branched monopole instead of the main arm. Row length denotes the swept dimension.
+
+## Graded grid
+
+Set `"graded":true` for either solver to stretch the air grid outside the PCB. The PCB, two adjacent cells and time step retain full resolution. Beyond that, spacing increases by up to 15% per cell, capped at 2.5 times the starting pitch and limited by the highest frequency. Absorbing layers keep constant spacing. Check the effective gap and compare against a uniform run before relying on small differences.

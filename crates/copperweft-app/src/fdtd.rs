@@ -32,6 +32,7 @@ struct Config {
     band: [f64; 2],
     pitch: f64,
     air_mm: Option<f64>,
+    graded: bool,
     resistance: f64,
     long: bool,
     extended: bool,
@@ -44,6 +45,7 @@ impl Default for Config {
             band: [1., 4.],
             pitch: 1.,
             air_mm: None,
+            graded: false,
             resistance: 50.,
             long: false,
             extended: false,
@@ -85,6 +87,7 @@ enum Error {
 struct Grid {
     cfg: Config,
     reduced_padding: bool,
+    pad: usize,
     air_min_mm: [f64; 3],
     n: [usize; 3],
     origin: [f64; 2],
@@ -104,7 +107,47 @@ struct Land {
     feed: Option<[bool; 4]>,
 }
 
+// Distance from the first grid line on/outside the bounding box. Leave
+// two extra cells at full resolution before grading by at most 15% per
+// step. Extend at constant spacing through the absorbing layer.
+fn span(cfg: Config, pitch: f64, cells: usize, free: usize) -> f64 {
+    if !cfg.graded || cells <= 2 {
+        return cells as f64 * pitch;
+    }
+    let limit = (C / (16. * cfg.band[1] * pitch)).clamp(1., 2.5);
+    let step = |j: usize| pitch * (1. + 0.15 * j.saturating_sub(2) as f64).min(limit);
+    let ramp = cells.min(free).min(12);
+    (1..=ramp).map(step).sum::<f64>() + (cells - ramp) as f64 * step(ramp)
+}
 impl Grid {
+    fn coord(&self, axis: usize, i: usize) -> f64 {
+        let (pad, h, o) = if axis == 2 {
+            (self.base, self.dz, -(self.base as f64) * self.dz)
+        } else {
+            (self.pad, self.cfg.pitch, self.origin[axis])
+        };
+        let centre = i.clamp(pad, self.n[axis] - 1 - pad);
+        let x = o + centre as f64 * h;
+        if i == centre {
+            return x;
+        }
+        let dx = span(self.cfg, h, i.abs_diff(centre), pad - PML);
+        if i < centre { x - dx } else { x + dx }
+    }
+    fn height(&self, offset: usize) -> f64 {
+        self.coord(2, self.base + self.depth + offset) - self.top()
+    }
+    fn spacing(&self, a: usize, i: usize, forward: bool) -> f64 {
+        let last = self.n[a] - 1;
+        let l = if forward {
+            i.min(last - 1)
+        } else {
+            i.saturating_sub(1)
+        };
+        let r = (i + 1).min(last);
+        (self.coord(a, r) - self.coord(a, l)) / (r - l) as f64
+    }
+
     fn new(board: &Board, cfg: Config) -> Result<Self, Error> {
         if let Some(mm) = cfg.air_mm {
             if !(1.0..=100.).contains(&mm) {
@@ -157,11 +200,16 @@ impl Grid {
         // Four free cells keep the three recording planes distinct.
         let padding = |pitch: f64| {
             let cells = (distance / pitch).ceil() as usize;
-            PML + if cfg.air_mm.is_some() {
+            let mut free = if cfg.air_mm.is_some() {
                 cells.max(4)
             } else {
                 cells + 2
+            };
+            let want = free as f64 * pitch;
+            while cfg.graded && free > 4 && span(cfg, pitch, free - 1, free - 1) >= want {
+                free -= 1;
             }
+            PML + free
         };
         let pad = padding(h);
         let mut origin = [0.; 2];
@@ -208,12 +256,14 @@ impl Grid {
         Ok(Self {
             cfg,
             reduced_padding: false,
+            pad,
             air_min_mm: std::array::from_fn(|i| {
                 if i == 2 {
-                    (base - PML) as f64 * dz
+                    span(cfg, dz, base - PML, base - PML)
                 } else {
-                    (lo[i] - origin[i] - PML as f64 * h)
-                        .min(origin[i] + (n[i] - 1 - PML) as f64 * h - hi[i])
+                    span(cfg, h, pad - PML, pad - PML) - (pad - PML) as f64 * h
+                        + (lo[i] - origin[i] - PML as f64 * h)
+                            .min(origin[i] + (n[i] - 1 - PML) as f64 * h - hi[i])
                 }
             }),
             n,
@@ -229,9 +279,7 @@ impl Grid {
         })
     }
     fn point(&self, x: usize, y: usize) -> Point {
-        let coord = |i: usize, k: usize| {
-            Nm::new(((self.origin[i] + k as f64 * self.cfg.pitch) * 1e6).round() as i64)
-        };
+        let coord = |i: usize, k: usize| Nm::new((self.coord(i, k) * 1e6).round() as i64);
         Point::new(coord(0, x), coord(1, y))
     }
     fn index(&self, p: Point) -> [usize; 2] {
@@ -854,5 +902,77 @@ mod tests {
             assert!(result.frames.windows(2).all(|f| f[0].time < f[1].time));
             assert!(result.frames.len() <= 144);
         }
+    }
+}
+
+#[cfg(test)]
+mod graded_tests {
+    use super::*;
+    #[test]
+    fn monotonic_dual_intervals_and_outward_rounding() {
+        let b = crate::App::open(Some(crate::tests::example::with_board("stretch")), false).board;
+        let cfg = Config {
+            at: auto_port(&b).unwrap(),
+            air_mm: Some(15.),
+            ..Default::default()
+        };
+        let regular = Grid::new(&b, cfg).unwrap();
+        let g = Grid::new(
+            &b,
+            Config {
+                graded: true,
+                ..cfg
+            },
+        )
+        .unwrap();
+        assert_eq!(regular.dt, g.dt);
+        assert!(g.n.iter().product::<usize>() < regular.n.iter().product());
+        for a in 0..3 {
+            assert!(g.air_min_mm[a] >= 15. - 1e-7);
+            for i in 1..g.n[a] - 1 {
+                let step = g.spacing(a, i, true);
+                assert!(step > 0.);
+                assert!(
+                    (g.spacing(a, i, false) - (step + g.spacing(a, i - 1, true)) * 0.5).abs()
+                        < 1e-9
+                );
+            }
+        }
+        assert_eq!(
+            xy(g.point(g.port % g.n[0], g.port / g.n[0] % g.n[1])),
+            cfg.at
+        );
+    }
+    #[test]
+    #[ignore = "compare uniform and graded domains"]
+    fn rf_speed() {
+        let b = crate::App::open(Some(crate::tests::example::with_board("rf-speed")), false).board;
+        let mut peaks = vec![];
+        for graded in [false, true] {
+            let g = Grid::new(
+                &b,
+                Config {
+                    at: auto_port(&b).unwrap(),
+                    band: [2.2, 2.7],
+                    air_mm: Some(20.),
+                    graded,
+                    long: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let start = std::time::Instant::now();
+            let data = solver::simulate(&b, g, &AtomicUsize::new(0), false).unwrap();
+            eprintln!(
+                "graded={graded} n={:?} elapsed={:?} peak={:?} residual={}",
+                g.n,
+                start.elapsed(),
+                data.best(),
+                data.residual
+            );
+            peaks.push(data.best().unwrap());
+        }
+        assert!((peaks[0][0] - peaks[1][0]).abs() < 0.04);
+        assert!((peaks[0][1] - peaks[1][1]).abs() < 2.);
     }
 }

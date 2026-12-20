@@ -14,6 +14,7 @@ struct Request {
     ohms: Option<f64>,
     double_decay: bool,
     extended: bool,
+    graded: bool,
     duration: Option<usize>,
     probe_mm: Option<[f64; 2]>,
     // A frame can be inspected as a spatial map on one of the three planes.
@@ -40,6 +41,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
         air_mm: r.air_mm,
         resistance: r.ohms.unwrap_or(defaults.resistance),
         extended: r.extended,
+        graded: r.graded,
         long: r.double_decay,
         duration: r.duration.unwrap_or(1),
     };
@@ -54,15 +56,12 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
         return Err(vec![format!("frame must be below {frame_count}")]);
     }
     if let Some(p) = r.probe_mm
-        && (0..2).any(|i| {
-            !(grid.origin[i] + PML as f64 * cfg.pitch
-                ..=grid.origin[i] + (grid.n[i] - 1 - PML) as f64 * cfg.pitch)
-                .contains(&p[i])
-        })
+        && (0..2)
+            .any(|i| !(grid.coord(i, PML)..=grid.coord(i, grid.n[i] - 1 - PML)).contains(&p[i]))
     {
         return Err(vec!["probe_mm outside free grid".into()]);
     }
-    let mut out = json!({"feed_mm":cfg.at,"grid":grid.n,"steps":grid.steps,"step_ns":grid.dt,"pitch_mm":cfg.pitch,"dz_mm":grid.dz,"air_min_mm":grid.air_min_mm,"reduced_padding":grid.reduced_padding,"pml_cells":PML,"frames":frame_count,"ohms":cfg.resistance,"band_ghz":cfg.band});
+    let mut out = json!({"feed_mm":cfg.at,"grid":grid.n,"graded":cfg.graded,"steps":grid.steps,"step_ns":grid.dt,"pitch_mm":cfg.pitch,"dz_mm":grid.dz,"air_min_mm":grid.air_min_mm,"reduced_padding":grid.reduced_padding,"pml_cells":PML,"frames":frame_count,"ohms":cfg.resistance,"band_ghz":cfg.band});
     if preview {
         return Ok(out);
     }
@@ -83,7 +82,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     out["peak_ghz_db"] = json!(data.best());
     out["residual"] = json!(data.residual);
     out["provisional"] = json!(data.provisional());
-    out["heights_mm"] = json!(data.heights.map(|i| i as f64 * grid.dz));
+    out["heights_mm"] = json!(data.heights.map(|i| grid.height(i)));
     if !data.frames.is_empty() {
         let points: Vec<_> = data
             .locations()

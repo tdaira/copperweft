@@ -914,6 +914,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Maximize worst RL across bands. * Uncertain",
         "最大化各频段的最低 RL。* 不确定",
     ),
+    ("Coarsen outer air grid", "加粗外部空气网格"),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

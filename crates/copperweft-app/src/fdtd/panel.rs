@@ -277,6 +277,7 @@ impl Analysis {
                     .suffix(" mm"),
             );
         });
+        ui.checkbox(&mut c.graded, tr!("Coarsen outer air grid"));
         air_setting(ui, &mut c.air_mm);
         ui.checkbox(&mut c.long, tr!("Double decay time"));
         ui.checkbox(
@@ -459,11 +460,7 @@ impl Player {
         ui.horizontal_wrapped(|ui| {
             ui.label("Δz");
             for (i, h) in d.heights.iter().enumerate() {
-                ui.selectable_value(
-                    &mut self.plane,
-                    i,
-                    format!("{:.2} mm", *h as f64 * d.grid.dz),
-                );
+                ui.selectable_value(&mut self.plane, i, format!("{:.2} mm", d.grid.height(*h)));
             }
         });
         let now = ui.input(|i| i.time);
@@ -526,14 +523,10 @@ impl Player {
         let mut mesh = egui::Mesh::default();
         let mut valid = vec![false; count];
         let mut arrows = vec![];
-        let z = g.top() + d.heights[self.plane] as f64 * g.dz;
+        let z = g.top() + g.height(d.heights[self.plane]);
         let pitch = g.cfg.pitch;
         for (i, (x, y)) in d.locations().enumerate() {
-            let q = [
-                g.origin[0] + x as f64 * pitch,
-                g.origin[1] + y as f64 * pitch,
-                z,
-            ];
+            let q = [g.coord(0, x), g.coord(1, y), z];
             let Some(pos) = project(q) else {
                 mesh.colored_vertex(egui::Pos2::ZERO, Color32::TRANSPARENT);
                 continue;
