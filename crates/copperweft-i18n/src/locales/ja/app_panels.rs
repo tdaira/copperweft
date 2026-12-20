@@ -967,6 +967,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Provisional. Check decay, grid and power balance.",
         "参考値です。減衰時間・格子・電力収支を確認してください。",
     ),
+    ("Linear power", "線形電力"),
+    ("Linear field", "線形電界"),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

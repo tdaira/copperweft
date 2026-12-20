@@ -7,6 +7,7 @@ use std::sync::atomic::AtomicUsize;
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Request {
+    pattern_scale: Option<panel::Radius>,
     radiation_ghz: Option<f64>,
     loss_tangent: f64,
     feed_mm: Option<[f64; 2]>,
@@ -33,6 +34,9 @@ pub(super) fn check_duration(extended: bool, duration: usize) -> Result<(), Vec<
 }
 pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec<String>> {
     let r: Request = read_json(path)?;
+    if r.pattern_scale.is_some() && r.radiation_ghz.is_none() {
+        return Err(vec!["pattern_scale requires radiation_ghz".into()]);
+    }
     let defaults = Config::default();
     let cfg = Config {
         at: r.feed_mm.or_else(|| auto_port(board)).ok_or_else(|| {
@@ -85,6 +89,16 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     out["crossings_ghz_db"] = json!(solver::crossings(&data.curve).collect::<Vec<_>>());
     out["peak_ghz_db"] = json!(data.best());
     out["radiation"] = json!(data.radiation);
+    if let (Some(scale), Some(report)) = (r.pattern_scale, &data.radiation) {
+        out["radiation"]["pattern_scale"] = json!(scale);
+        out["radiation"]["radius"] = json!(
+            report
+                .relative_db
+                .iter()
+                .map(|row| row.iter().map(|v| scale.ratio(*v)).collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        );
+    }
     out["residual"] = json!(data.residual);
     out["provisional"] = json!(data.provisional());
     out["heights_mm"] = json!(data.heights.map(|i| grid.height(i)));

@@ -1036,6 +1036,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Provisional. Check decay, grid and power balance.",
         "Provisoire. Vérifier décroissance, grille et bilan.",
     ),
+    ("Linear power", "Puissance linéaire"),
+    ("Linear field", "Champ linéaire"),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

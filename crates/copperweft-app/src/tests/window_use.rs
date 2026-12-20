@@ -2092,6 +2092,16 @@ fn ui_rf_radiation() {
             break;
         }
     }
+    for (key, name) in [
+        (tr!("Linear field"), "field"),
+        ("−10 dB", "10"),
+        ("−20 dB", "20"),
+        ("−30 dB", "30"),
+        (tr!("Linear power"), "power"),
+    ] {
+        press(&mut w, &mut app, key);
+        capture(&w, &format!("62-{name}"));
+    }
     capture(&w, "61-pattern");
     let pt = w.find("XY").unwrap() + egui::vec2(20., 105.);
     w.drag(&mut app, pt, pt + egui::vec2(68., 23.));
