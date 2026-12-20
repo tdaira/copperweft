@@ -9,14 +9,14 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-i18n = { version = "0.3.0", path = "../copperweft-i18n" }
+copperweft-i18n = { version = "0.4.0", path = "../copperweft-i18n" }
 # Deriving the schematic (`schematic`) handles coordinates.
-copperweft-units = { path = "../copperweft-units", version = "0.3.0" }
-copperweft-geom = { path = "../copperweft-geom", version = "0.3.0" }
-copperweft-model = { path = "../copperweft-model", version = "0.3.0" }
+copperweft-units = { path = "../copperweft-units", version = "0.4.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.4.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.4.0" }
 # The severity levels (`Severity`) are shared with DRC. **Defining them
 # separately would make the window list two kinds of "error".**
-copperweft-rules = { path = "../copperweft-rules", version = "0.3.0" }
+copperweft-rules = { path = "../copperweft-rules", version = "0.4.0" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
