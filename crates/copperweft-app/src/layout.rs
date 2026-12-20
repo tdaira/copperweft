@@ -1714,7 +1714,7 @@ impl App {
             .retain(|_, keepout| !marked(&keepout.provenance));
     }
 
-    /// Draws an inverted-F antenna. A previous antenna is redrawn.
+    /// Replaces the generated antenna. A CLI redraw invalidates machine routes.
     ///
     /// What is drawn: the radiating element, the feed arm and the feed line (feed-side
     /// net), the short and its vias (GND), the strip's keepouts (no copper on the inner
@@ -1722,12 +1722,22 @@ impl App {
     /// antenna), and the net tie between the feed-side net and GND. The planes are
     /// reshaped to avoid the strip (zones of their own shape, a person's and locked ones are not).
     pub(crate) fn draw_antenna(&mut self, spec: &AntennaSpec) -> Result<Value, Vec<String>> {
+        self.build_antenna(spec, true)
+    }
+    pub(crate) fn build_antenna(
+        &mut self,
+        spec: &AntennaSpec,
+        drop_routes: bool,
+    ) -> Result<Value, Vec<String>> {
         let Some(board) = self.board_box() else {
             return Err(vec![
                 "there is no outline. Set it with `board outline` first".into(),
             ]);
         };
-        let (feed_pad, feed_net, _) = self.pad_of(&spec.feed_to)?;
+        let (feed_pad, feed_net, face) = self.pad_of(&spec.feed_to)?;
+        if face.is_some_and(|l| l != self.board.stackup.top()) {
+            return Err(vec!["feed pad is not on the top layer".into()]);
+        }
         let Some(feed_net) = feed_net else {
             return Err(vec![format!(
                 "{} is not connected to any net",
@@ -1749,6 +1759,15 @@ impl App {
             .map(|net| net.name.clone())
             .unwrap_or_default();
 
+        // Before changing the feed or removing the short, retire only the
+        // exception at the generated short (or its legacy global form).
+        let previous = antenna::generated_tie(&self.board);
+        let shorted = !plan.short.is_empty();
+        if let Some(old) = previous {
+            self.rules
+                .net_ties
+                .retain(|t| !(t == &old || (t.place.is_none() && t.joins(&old.a, &old.b))));
+        }
         self.remove_antenna();
         let mark = |part: &str| {
             Provenance::generated(Author::Agent)
@@ -1762,6 +1781,9 @@ impl App {
             (&plan.feed_line, spec.feed_width, feed_net, "feed line"),
             (&plan.short, spec.width, ground, "short"),
         ] {
+            if points.is_empty() {
+                continue;
+            }
             self.board.tracks.insert(
                 Track::new(points.clone(), width, copperweft_model::CopperLayer(0))
                     .with_net(net)
@@ -1821,16 +1843,10 @@ impl App {
         top.provenance = mark("strip (front)");
         self.board.keepouts.insert(top);
 
-        // Two nets join at the corner of the short. Written into the rules as **an intended connection**
-        if !self
-            .rules
-            .net_ties
-            .iter()
-            .any(|tie| tie.joins(&feed_name, &spec.ground_net))
+        if let Some(tie) = antenna::generated_tie(&self.board)
+            && !self.rules.net_ties.iter().any(|t| t == &tie)
         {
-            self.rules
-                .net_ties
-                .push(copperweft_rules::NetTie::new(&feed_name, &spec.ground_net));
+            self.rules.net_ties.push(tie);
         }
         // Without the RF role, the net does not fall under the front strip's exception (Rf) and DRC turns red
         if let Some(net) = self.board.netlist.get_mut(feed_net)
@@ -1850,7 +1866,11 @@ impl App {
                 zone.outline = area.clone();
             }
         }
-        let dropped = self.drop_machine_routing();
+        let dropped = if drop_routes {
+            self.drop_machine_routing()
+        } else {
+            0
+        };
         self.refill_zones();
 
         let length = |points: &[Point]| -> Nm {
@@ -1869,7 +1889,8 @@ impl App {
                 "min": [plan.strip.min().x.to_string(), plan.strip.min().y.to_string()],
                 "max": [plan.strip.max().x.to_string(), plan.strip.max().y.to_string()],
             },
-            "net_tie": [feed_name, spec.ground_net],
+            "pattern": spec.pattern,
+            "net_tie": shorted.then_some([&feed_name, &spec.ground_net]),
             "dropped_tracks": dropped,
             "not_verified": "only the shape was built. The resonant frequency and the matching are not calculated (measure on real hardware and tune with the matching network)",
         }))
