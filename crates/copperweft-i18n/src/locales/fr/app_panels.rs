@@ -999,6 +999,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "FDTD uses the applied board. Draft changes are excluded.",
         "FDTD utilise la carte appliquée sans le brouillon.",
     ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "La marge doit être comprise entre 1 et 100 mm.",
+    ),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

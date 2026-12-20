@@ -689,7 +689,10 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
         ["antenna", "apply", path] => {
             let spec = read_json(path)?;
             let global = app.antenna_global_tie();
-            app.apply_antenna(&spec).map_err(|e| vec![e])?;
+            // CLI edits use the agent-generated geometry and the usual revision
+            // guard on save. Only the GUI needs a human undo step.
+            (app.board, app.rules.net_ties) =
+                crate::antenna_design::trial(&app.board, &app.rules, &spec).map_err(|e| vec![e])?;
             json!({"antenna":spec,"retained_global_tie":global,"dropped_tracks":0})
         }
         ["antenna", path] => {

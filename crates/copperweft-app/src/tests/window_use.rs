@@ -1798,6 +1798,10 @@ fn ui_walk_51_fdtd() {
     assert!(app.reload());
     w.settle(&mut app);
     assert!(w.find(tr!("Electric field")).is_some());
+    press(&mut w, &mut app, tr!("Antenna design"));
+    assert!(w.find(tr!("Electric field")).is_none());
+    press(&mut w, &mut app, tr!("Antenna · FDTD"));
+    assert!(w.find(tr!("Electric field")).is_some());
     capture(&w, "51-e");
     press(&mut w, &mut app, tr!("Magnetic field"));
     capture(&w, "51-h");
@@ -1924,6 +1928,8 @@ fn ui_walk_56_tune() {
             break;
         }
     }
+    press(&mut w, &mut app, tr!("Antenna design"));
+    press(&mut w, &mut app, tr!("Length tuning · FDTD"));
     capture(&w, "56-results");
     assert_eq!(before, app.editor.edits());
     press(&mut w, &mut app, tr!("Use suggested length"));
@@ -1953,12 +1959,26 @@ fn ui_walk_57_air() {
         (tr!("Run FDTD"), "57-run"),
         (tr!("Cancel"), "57-stop"),
         (tr!("Length tuning · FDTD"), "57-resume"),
+        (tr!("Antenna · FDTD"), "57-back"),
+        ("×", "57-closed"),
     ] {
         press(&mut w, &mut app, label);
         if matches!(shot, "57-manual" | "57-grid" | "57-inherited" | "57-resume") {
             assert_eq!(app.view3d.air_mm, Some(15.));
         } else if shot == "57-auto" {
             assert!(app.view3d.air_mm.is_none());
+        }
+        if shot == "57-stop" {
+            for _ in 0..100 {
+                if !app.view3d.fdtd.busy() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                w.settle(&mut app);
+            }
+        }
+        if shot == "57-closed" {
+            assert!(!app.view3d.fdtd.is_open() && app.view3d.designer.is_none());
         }
         capture(&w, shot);
     }

@@ -948,6 +948,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "FDTD uses the applied board. Draft changes are excluded.",
         "적용된 보드만 해석합니다. 초안은 제외됩니다.",
     ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "여백은 1~100 mm로 지정하세요.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

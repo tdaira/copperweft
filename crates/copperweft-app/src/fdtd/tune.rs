@@ -198,6 +198,9 @@ pub(crate) struct Tuner {
     failed: bool,
 }
 impl Tuner {
+    pub(crate) fn busy(&self) -> bool {
+        self.job.is_some()
+    }
     pub(crate) fn reset_results(&mut self) {
         self.job = None;
         self.rows.clear();

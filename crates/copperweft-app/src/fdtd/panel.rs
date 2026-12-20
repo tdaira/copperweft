@@ -19,6 +19,7 @@ use std::{
 pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
+    hidden: bool,
     stamp: (u64, u64),
     board: Arc<Board>,
     cfg: Config,
@@ -55,7 +56,17 @@ impl Panel {
     }
 
     pub(crate) fn is_open(&self) -> bool {
-        self.0.is_some()
+        self.0.as_ref().is_some_and(|s| !s.hidden)
+    }
+    pub(crate) fn busy(&self) -> bool {
+        self.0.as_ref().is_some_and(|s| s.job.is_some())
+    }
+    pub(crate) fn hide(&mut self) {
+        if let Some(s) = &mut self.0 {
+            s.hidden = true;
+            s.player.playing = false;
+            s.picking = false;
+        }
     }
     pub(crate) fn sync_board(&mut self, b: &Board, stamp: (u64, u64)) {
         if let Some(s) = &mut self.0 {
@@ -92,6 +103,11 @@ impl Panel {
             }));
         }
         if let Some(s) = &mut self.0 {
+            s.hidden = false;
+            if s.cfg.air_mm != *air_mm {
+                s.cfg.air_mm = *air_mm;
+                s.error = None;
+            }
             egui::ScrollArea::vertical()
                 .id_salt("fdtd")
                 .show(ui, |ui| s.controls(ui, b));
@@ -107,6 +123,9 @@ impl Panel {
         [w, h]: [usize; 2],
         board: &Board,
     ) {
+        if !self.is_open() {
+            return;
+        }
         let Some(s) = &mut self.0 else {
             return;
         };
@@ -550,7 +569,7 @@ impl Player {
 
 pub(super) fn error_message(e: Error) -> &'static str {
     match e {
-        Error::Air => tr!("Air gap (1–100 mm)"),
+        Error::Air => tr!("Air gap must be between 1 and 100 mm."),
         Error::Board => tr!("Check outline and dielectric stackup."),
         Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
         Error::Size => tr!("Budget exceeded. Increase grid pitch or shorten decay."),

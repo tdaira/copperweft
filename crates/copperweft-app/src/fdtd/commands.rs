@@ -49,7 +49,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     if r.plane.is_some_and(|p| p > 2 || r.frame.is_none()) {
         return Err(vec!["plane requires frame and must be 0, 1 or 2".into()]);
     }
-    let frame_count = grid.steps.div_ceil(grid.steps.div_ceil(144));
+    let frame_count = grid.steps.div_ceil(solver::sample_interval(grid.steps));
     if r.frame.is_some_and(|f| f >= frame_count) {
         return Err(vec![format!("frame must be below {frame_count}")]);
     }
@@ -102,7 +102,10 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
         }
         if let Some(index) = r.frame {
             let plane = r.plane.unwrap_or(0);
-            let f = &data.frames[index];
+            let f = data
+                .frames
+                .get(index)
+                .ok_or_else(|| vec!["Frame unavailable".to_owned()])?;
             out["frame"] = json!({"ns":f.time,"plane":plane,"xy_mm":points,"samples":f.samples.chunks_exact(points.len()).nth(plane).unwrap_or_default().iter().map(sample).collect::<Vec<_>>()});
         }
     }

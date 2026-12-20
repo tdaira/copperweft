@@ -984,6 +984,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "FDTD uses the applied board. Draft changes are excluded.",
         "FDTD nutzt die übernommene Platine ohne Entwurf.",
     ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "Der Abstand muss zwischen 1 und 100 mm liegen.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

@@ -220,6 +220,9 @@ fn spectrum(
         })
         .collect()
 }
+pub(super) fn sample_interval(steps: usize) -> usize {
+    steps.div_ceil(144).max(1)
+}
 pub(super) fn run(board: &Board, g: Grid, progress: &AtomicUsize) -> Result<ResultSet, Error> {
     simulate(board, g, progress, true)
 }
@@ -248,7 +251,7 @@ pub(super) fn simulate(
         peaks: [0.; 2],
         residual: 0.,
     };
-    let every = g.steps.div_ceil(144).max(1);
+    let every = sample_interval(g.steps);
     for step in 0..g.steps {
         if progress.load(Ordering::Relaxed) == STOP {
             return Err(Error::Stopped);

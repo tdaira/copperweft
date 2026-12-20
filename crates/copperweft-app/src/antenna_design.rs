@@ -330,9 +330,18 @@ impl App {
     pub(crate) fn antenna_panel(&mut self, ui: &mut Ui) -> bool {
         let analysis = self.view3d.fdtd.is_open();
         let tab = self.view3d.designer.as_ref().map(|p| p.tuning);
+        let busy = self.view3d.fdtd.busy()
+            || self
+                .view3d
+                .designer
+                .as_ref()
+                .is_some_and(|d| d.tuner.busy());
         let mut open = analysis;
         let mut close = false;
         ui.horizontal_wrapped(|ui| {
+            if busy {
+                ui.disable();
+            }
             for (tuning, label) in [
                 (false, tr!("Antenna design")),
                 (true, tr!("Length tuning · FDTD")),
@@ -341,15 +350,12 @@ impl App {
                     .selectable_label(!analysis && tab == Some(tuning), label)
                     .clicked()
                 {
-                    self.view3d.fdtd = Default::default();
+                    self.view3d.fdtd.hide();
                     open = false;
                     if self.view3d.designer.is_none() {
                         self.view3d.designer = Some(Box::new(Designer::new(self)));
                     }
                     if let Some(p) = &mut self.view3d.designer {
-                        if !tuning {
-                            p.pause();
-                        }
                         p.tuning = tuning;
                     }
                 }
@@ -358,9 +364,6 @@ impl App {
                 .selectable_label(analysis, tr!("Antenna · FDTD"))
                 .clicked()
             {
-                if let Some(p) = &mut self.view3d.designer {
-                    p.pause();
-                }
                 open = true;
             }
             if analysis || tab.is_some() {
@@ -369,9 +372,7 @@ impl App {
         });
         if close {
             self.view3d.fdtd = Default::default();
-            if !analysis {
-                self.view3d.designer = None;
-            }
+            self.view3d.designer = None;
             return true;
         }
         if open {
@@ -432,7 +433,7 @@ impl App {
             }
         }
     }
-    pub(crate) fn apply_antenna(&mut self, spec: &AntennaSpec) -> Result<(), String> {
+    fn apply_antenna(&mut self, spec: &AntennaSpec) -> Result<(), String> {
         let (candidate, after) = trial(&self.board, &self.rules, spec)?;
         let mut set = ChangeSet::new(tr!("Apply antenna"), Author::Human);
         for id in self

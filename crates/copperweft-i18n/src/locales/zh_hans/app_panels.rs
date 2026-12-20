@@ -897,6 +897,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "FDTD uses the applied board. Draft changes are excluded.",
         "只分析已应用的电路板，不包含草稿。",
     ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "余量必须在 1 至 100 mm 之间。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
