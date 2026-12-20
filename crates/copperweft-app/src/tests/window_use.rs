@@ -2111,6 +2111,8 @@ fn ui_rf_radiation() {
         assert!(w.find(key).is_some());
     }
     capture(&w, "65-gain");
+    assert!(w.find(tr!("Pattern origin")).is_some());
+    capture(&w, "66-origin");
     capture(&w, "63-board");
     let origin = egui::pos2(490., 470.);
     w.drag(&mut app, origin, origin + egui::vec2(194., -106.));

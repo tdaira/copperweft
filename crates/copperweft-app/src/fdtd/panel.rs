@@ -216,7 +216,7 @@ impl Panel {
         if let Some(result) = &s.result {
             if s.overlay
                 && let Some(report) = &result.radiation
-                && let Some(frame) = overlay_frame(board)
+                && let Some(frame) = overlay_frame(board, result.grid.cfg.at)
             {
                 let eye = cam.eye();
                 let towards_eye = [0, 1, 2].map(|i| (eye[i] - cam.target[i]) / cam.distance);
@@ -250,7 +250,12 @@ impl Panel {
                             );
                         }
                     }
+                    p.circle_filled(centre, 6., theme::BASE);
+                    p.circle_stroke(centre, 6., (2., CYAN));
+                    p.circle_filled(centre, 2., CYAN);
                 }
+                // In pattern mode mark only its origin, not the simulation port.
+                return;
             } else {
                 s.player.overlay(p, result, &project);
             }
@@ -308,6 +313,11 @@ impl Analysis {
             }
             if self.overlay && data.radiation.is_some() {
                 self.player.playing = false;
+                let [x, y] = pattern_origin(b, c.at);
+                ui.colored_label(
+                    CYAN,
+                    format!("{} · X {x:.2}  Y {y:.2} mm", tr!("Pattern origin")),
+                );
                 ui.small(tr!("Relative strength · radius is not distance"));
             } else {
                 self.player.controls(ui, data);
@@ -926,18 +936,42 @@ pub(super) struct OverlayFrame {
     centre_mm: [f64; 3],
     radius_mm: f64,
 }
-pub(super) fn overlay_frame(board: &Board) -> Option<OverlayFrame> {
+// The generated line runs from the antenna feed arm to the matching pad.
+// A different simulation port denotes a user-selected feed.
+fn pattern_origin(board: &Board, port: [f64; 2]) -> [f64; 2] {
+    if let Some(line) = crate::antenna::part(board, "feed line")
+        && let [start, .., end] = line.points.as_slice()
+        && super::xy(*end) == port
+    {
+        return super::xy(*start);
+    }
+    port
+}
+pub(super) fn overlay_frame(board: &Board, port: [f64; 2]) -> Option<OverlayFrame> {
     let bounds = board.boundary()?.aabb();
     let [x, y] = super::xy(bounds.min());
     let [u, v] = super::xy(bounds.max());
+    let [fx, fy] = pattern_origin(board, port);
     Some(OverlayFrame {
-        centre_mm: [
-            (x + u) / 2.,
-            (y + v) / 2.,
-            board.stackup.total_thickness().to_f64(Unit::Mm) / 2.,
-        ],
+        centre_mm: [fx, fy, board.stackup.total_thickness().to_f64(Unit::Mm)],
         radius_mm: 0.6 * (u - x).max(v - y),
     })
+}
+#[test]
+fn pattern_follows_the_feed_without_moving_the_port() {
+    let board = crate::App::open(
+        Some(crate::tests::example::with_board("pattern-origin")),
+        false,
+    )
+    .board;
+    let port = auto_port(&board).unwrap();
+    let frame = overlay_frame(&board, port).unwrap();
+    assert_eq!(port, [-3.9, -4.]);
+    assert_eq!(frame.centre_mm, [-8.75, -4., 1.6]);
+    assert_eq!(
+        overlay_frame(&board, [2., 3.]).unwrap().centre_mm,
+        [2., 3., 1.6]
+    );
 }
 fn surface(
     p: &egui::Painter,

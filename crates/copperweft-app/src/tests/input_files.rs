@@ -891,6 +891,8 @@ fn cli_rf_reports() {
     );
     let res = tool(&p, &["board", "fdtd", &path]);
     let r = &res["radiation"];
+    assert_eq!(res["feed_mm"], json!([-3.9, -4.0]));
+    assert_eq!(r["overlay"]["centre_mm"], json!([-8.75, -4.0, 1.6]));
     assert_eq!(r["overlay"]["radius_mm"], 18.0);
     let d = r["directivity_dbi"].as_f64().unwrap();
     for (key, eff) in [

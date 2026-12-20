@@ -98,7 +98,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     if let (Some(scale), Some(report)) = (r.pattern_scale, &data.radiation) {
         let pol = r.polarization.unwrap_or_default();
         out["radiation"]["polarization"] = json!(pol);
-        out["radiation"]["overlay"] = json!(panel::overlay_frame(board));
+        out["radiation"]["overlay"] = json!(panel::overlay_frame(board, grid.cfg.at));
         out["radiation"]["pattern_scale"] = json!(scale);
         out["radiation"]["radius"] = json!(
             report
