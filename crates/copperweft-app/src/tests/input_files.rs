@@ -891,6 +891,7 @@ fn cli_rf_reports() {
     );
     let res = tool(&p, &["board", "fdtd", &path]);
     let r = &res["radiation"];
+    assert_eq!(r["overlay"]["radius_mm"], 18.0);
     assert_eq!(r["pattern_scale"], "power");
     assert_eq!(r["radius"].as_array().unwrap().len(), 19);
     let db = r["relative_db"].as_array().unwrap();

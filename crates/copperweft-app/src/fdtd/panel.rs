@@ -19,6 +19,7 @@ use std::{
 pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
+    overlay: bool,
     pattern: PatternView,
     hidden: bool,
     stamp: (u64, u64),
@@ -212,7 +213,40 @@ impl Panel {
             rect.expand(3000.).contains(v).then_some(v)
         };
         if let Some(result) = &s.result {
-            s.player.overlay(p, result, &project);
+            if s.overlay
+                && let Some(report) = &result.radiation
+                && let Some(frame) = overlay_frame(board)
+            {
+                let eye = cam.eye();
+                let towards_eye = [0, 1, 2].map(|i| (eye[i] - cam.target[i]) / cam.distance);
+                let projected = |v: [f32; 3]| {
+                    let point =
+                        [0, 1, 2].map(|i| frame.centre_mm[i] + f64::from(v[i]) * frame.radius_mm);
+                    let depth = (0..3)
+                        .map(|i| f64::from(v[i]) * towards_eye[i])
+                        .sum::<f64>();
+                    Some((project(point)?, depth as f32))
+                };
+                surface(p, &report.relative_db, s.pattern.scale, true, projected);
+                if let Some(centre) = project(frame.centre_mm) {
+                    for (i, name) in ["+X", "+Y", "+Z"].iter().enumerate() {
+                        let mut v = [0.; 3];
+                        v[i] = 1.06;
+                        if let Some((end, _)) = projected(v) {
+                            p.line_segment([centre, end], (1., Color32::from_white_alpha(160)));
+                            p.text(
+                                end,
+                                egui::Align2::CENTER_CENTER,
+                                *name,
+                                egui::FontId::monospace(13.),
+                                Color32::WHITE,
+                            );
+                        }
+                    }
+                }
+            } else {
+                s.player.overlay(p, result, &project);
+            }
         }
         let [x, y] = s.cfg.at;
         if let Some(pos) = project([x, y, top]) {
@@ -262,7 +296,15 @@ impl Analysis {
             ));
             air_summary(ui, &data.grid);
             graph(ui, data);
-            self.player.controls(ui, data);
+            if data.radiation.is_some() {
+                ui.checkbox(&mut self.overlay, tr!("Overlay pattern on board"));
+            }
+            if self.overlay && data.radiation.is_some() {
+                self.player.playing = false;
+                ui.small(tr!("Relative strength · radius is not distance"));
+            } else {
+                self.player.controls(ui, data);
+            }
             if let Some(r) = &data.radiation {
                 radiation_plot(ui, r, &mut self.pattern);
             } else if c.radiation_ghz.is_some() {
@@ -801,43 +843,7 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
             *rotation += response.drag_delta() * 0.012;
         }
         let project = pattern_projection(*rotation, centre, radius);
-        let vertex = |i: usize, j: usize| {
-            let (st, ct) = (i as f32 * PI / 18.).sin_cos();
-            let (sa, ca) = (j as f32 * PI / 18.).sin_cos();
-            let value = scale(r.relative_db[i][j % 36]);
-            let (pt, depth) = project([ca * st * value, sa * st * value, ct * value]);
-            (pt, depth, value)
-        };
-        let mut faces = Vec::new();
-        for i in 0..18 {
-            for j in 0..36 {
-                let a = vertex(i, j);
-                let b = vertex(i + 1, j);
-                let c = vertex(i + 1, j + 1);
-                let d = vertex(i, j + 1);
-                for [x, y, z] in [[a, b, c], [a, c, d]] {
-                    let v = (x.2 + y.2 + z.2) / 3.;
-                    let rgb = Color32::from_rgb(
-                        (245. * v.powi(4)) as u8,
-                        (195. * (1. - v.powi(8)) + 47.) as u8,
-                        (235. * (1. - v * v) + 15.) as u8,
-                    );
-                    faces.push((x.1 + y.1 + z.1, [x.0, y.0, z.0], rgb));
-                }
-            }
-        }
-        faces.sort_by(|a, b| a.0.total_cmp(&b.0));
-        // A single mesh avoids antialiasing seams and degenerate polygon
-        // normals at the poles and along the silhouette.
-        let mut mesh = egui::Mesh::default();
-        for (_, points, rgb) in faces {
-            let start = mesh.vertices.len() as u32;
-            for point in points {
-                mesh.colored_vertex(point, rgb);
-            }
-            mesh.add_triangle(start, start + 1, start + 2);
-        }
-        p.add(egui::Shape::mesh(mesh));
+        surface(&p, &r.relative_db, *mode, false, |v| Some(project(v)));
         for (i, axis) in ["X", "Y", "Z"].iter().enumerate() {
             let mut v = [0.; 3];
             v[i] = 1.1;
@@ -881,4 +887,86 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
         p.add(egui::Shape::line(points, (2., CYAN)));
     }
     ui.small(mode.legend());
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct OverlayFrame {
+    centre_mm: [f64; 3],
+    radius_mm: f64,
+}
+pub(super) fn overlay_frame(board: &Board) -> Option<OverlayFrame> {
+    let bounds = board.boundary()?.aabb();
+    let [x, y] = super::xy(bounds.min());
+    let [u, v] = super::xy(bounds.max());
+    Some(OverlayFrame {
+        centre_mm: [
+            (x + u) / 2.,
+            (y + v) / 2.,
+            board.stackup.total_thickness().to_f64(Unit::Mm) / 2.,
+        ],
+        radius_mm: 0.6 * (u - x).max(v - y),
+    })
+}
+fn surface(
+    p: &egui::Painter,
+    db: &[Vec<f64>],
+    scale: Radius,
+    overlay: bool,
+    project: impl Fn([f32; 3]) -> Option<(egui::Pos2, f32)>,
+) {
+    use std::f32::consts::PI;
+    let vertex = |i: usize, j: usize| {
+        let (st, ct) = (i as f32 * PI / 18.).sin_cos();
+        let (sa, ca) = (j as f32 * PI / 18.).sin_cos();
+        let value = scale.ratio(db[i][j % 36]) as f32;
+        let (pt, depth) = project([ca * st * value, sa * st * value, ct * value])?;
+        Some((pt, depth, value))
+    };
+    let mut faces = Vec::new();
+    for i in 0..18 {
+        for j in 0..36 {
+            let a = vertex(i, j);
+            let b = vertex(i + 1, j);
+            let c = vertex(i + 1, j + 1);
+            let d = vertex(i, j + 1);
+            if overlay {
+                for (draw, end) in [(j % 3 == 0, b), (i % 3 == 0 && i > 0, d)] {
+                    if draw && let (Some(start), Some(end)) = (a, end) {
+                        p.line_segment([start.0, end.0], (0.85, Color32::from_white_alpha(90)));
+                    }
+                }
+            }
+            for tri in [[a, b, c], [a, c, d]] {
+                let [Some(x), Some(y), Some(z)] = tri else {
+                    continue;
+                };
+                let v = (x.2 + y.2 + z.2) / 3.;
+                let rgb = Color32::from_rgb(
+                    (245. * v.powi(4)) as u8,
+                    (195. * (1. - v.powi(8)) + 47.) as u8,
+                    (235. * (1. - v * v) + 15.) as u8,
+                );
+                faces.push((x.1 + y.1 + z.1, [x.0, y.0, z.0], rgb));
+            }
+        }
+    }
+    faces.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // A single mesh avoids antialiasing seams and degenerate polygon
+    // normals at the poles and along the silhouette.
+    let mut mesh = egui::Mesh::default();
+    for (_, points, rgb) in faces {
+        let start = mesh.vertices.len() as u32;
+        for point in points {
+            mesh.colored_vertex(
+                point,
+                if overlay {
+                    rgb.linear_multiply(0.26)
+                } else {
+                    rgb
+                },
+            );
+        }
+        mesh.add_triangle(start, start + 1, start + 2);
+    }
+    p.add(egui::Shape::mesh(mesh));
 }

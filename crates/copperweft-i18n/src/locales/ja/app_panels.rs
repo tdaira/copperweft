@@ -969,6 +969,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Linear power", "線形電力"),
     ("Linear field", "線形電界"),
+    ("Overlay pattern on board", "放射パターンを基板に重ねる"),
+    (
+        "Relative strength · radius is not distance",
+        "相対強度を表示。半径は距離を表しません。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),
