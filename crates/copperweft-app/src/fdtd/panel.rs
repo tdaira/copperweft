@@ -46,6 +46,14 @@ impl Drop for Job {
     }
 }
 impl Panel {
+    pub(crate) fn pause(&mut self) {
+        if let Some(s) = &mut self.0 {
+            s.job = None;
+            s.player.playing = false;
+            s.picking = false;
+        }
+    }
+
     pub(crate) fn is_open(&self) -> bool {
         self.0.is_some()
     }
@@ -304,24 +312,7 @@ impl Analysis {
             }
         }
         if let Some(e) = grid.err().or(self.error) {
-            ui.colored_label(
-                theme::WARN,
-                match e {
-                    Error::Board => tr!("Check outline and dielectric stackup."),
-                    Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
-                    Error::Size => tr!("Budget exceeded. Increase grid pitch or shorten decay."),
-                    Error::Unresolved => tr!(
-                        "Cannot resolve the feed or return. Reduce grid pitch or move the feed."
-                    ),
-                    Error::Port => tr!("Select top copper inside the board."),
-                    Error::Return => {
-                        tr!("No bottom return here. Move the feed or refine the grid.")
-                    }
-                    Error::Short => tr!("Via at feed. Move the feed or refine the grid."),
-                    Error::Unstable => tr!("Simulation failed. Change the grid or band."),
-                    Error::Stopped => return,
-                },
-            );
+            ui.colored_label(theme::WARN, error_message(e));
         }
     }
 }
@@ -552,5 +543,23 @@ impl Player {
         for (pos, v) in arrows {
             p.arrow(pos, v, (1.2, Color32::from_white_alpha(210)));
         }
+    }
+}
+
+pub(super) fn error_message(e: Error) -> &'static str {
+    match e {
+        Error::Board => tr!("Check outline and dielectric stackup."),
+        Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
+        Error::Size => tr!("Budget exceeded. Increase grid pitch or shorten decay."),
+        Error::Unresolved => {
+            tr!("Cannot resolve the feed or return. Reduce grid pitch or move the feed.")
+        }
+        Error::Port => tr!("Select top copper inside the board."),
+        Error::Return => {
+            tr!("No bottom return here. Move the feed or refine the grid.")
+        }
+        Error::Short => tr!("Via at feed. Move the feed or refine the grid."),
+        Error::Unstable => tr!("Simulation failed. Change the grid or band."),
+        Error::Stopped => tr!("Cancel"),
     }
 }

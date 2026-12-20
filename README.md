@@ -369,6 +369,10 @@ In **3D → Antenna design**, select an edge, feed pin (e.g. `L4.2`), ground net
 
 The `board antenna` JSON accepts `pattern` values `inverted_f` (default), `inverted_l` or `folded_monopole`. For monopoles `short_at` sets the feed coordinate and `length` follows the radiating path. Only the inverted F uses `feed_gap` and `ground_vias`. As before, CLI regeneration clears machine routes.
 
+**Length tuning · FDTD** compares the current path and ±1 and ±2 steps on independent board copies. Set the target frequency (0.125–10 GHz), length step and grid pitch. The sweep uses 50 Ω over ±20% around the target and double decay time. Large grids enable longer runs (T ×2 or ×4). Reducing the grid pitch can separate candidates that look identical on a coarse grid.
+
+The table shows the nearest reactance zero crossing with positive return loss and RL at the target. Hover over an invalid row for the reason. A star marks incomplete decay or negative RL elsewhere in the sweep. The suggestion prioritizes unflagged crossings, then frequency error, then RL. No crossing means no suggestion. **Use suggested length** changes the preview. Check the result at finer resolution and with longer decay before relying on it. **Apply antenna** commits the design.
+
 ### Antenna · FDTD
 
 In **3D**, open **Antenna · FDTD**. Fill ground zones first. Use the generated

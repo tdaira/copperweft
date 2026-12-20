@@ -216,6 +216,14 @@ fn spectrum(
         .collect()
 }
 pub(super) fn run(board: &Board, g: Grid, progress: &AtomicUsize) -> Result<ResultSet, Error> {
+    simulate(board, g, progress, true)
+}
+pub(super) fn simulate(
+    board: &Board,
+    g: Grid,
+    progress: &AtomicUsize,
+    record: bool,
+) -> Result<ResultSet, Error> {
     let inv = g.material(board, progress)?;
     super::checkpoint(progress)?;
     let mut e = vec![Field::default(); inv.len()];
@@ -253,7 +261,9 @@ pub(super) fn run(board: &Board, g: Grid, progress: &AtomicUsize) -> Result<Resu
         }
         waves.push([vs, 2. * measured - vs]);
         if step % every == 0 {
-            result.record(&e, &h, t + 0.5 * g.dt);
+            if record {
+                result.record(&e, &h, t + 0.5 * g.dt);
+            }
             if progress.swap(step * 100 / g.steps, Ordering::Relaxed) == STOP {
                 return Err(Error::Stopped);
             }

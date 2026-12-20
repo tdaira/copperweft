@@ -106,7 +106,7 @@ impl App {
         self.review_panel = Some(Panel::Report(report));
     }
     pub(crate) fn locate_check(&mut self, at: Point, layer: Option<CopperLayer>) {
-        self.view3d.on = false;
+        self.view3d.leave();
         if let Some(layer) = layer
             && self.board.stackup.has(layer)
         {

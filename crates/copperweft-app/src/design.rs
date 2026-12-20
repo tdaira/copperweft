@@ -479,7 +479,7 @@ impl App {
         let from = self.workflow.page;
         // **Going to a page leaves the 3D preview**, whoever asks: a tab, X, or an import that
         // shows its result on the schematic ([`crate::view3d`])
-        let from_3d = std::mem::take(&mut self.view3d.on);
+        let from_3d = self.view3d.leave();
         if from == page {
             if from_3d {
                 self.status = tr!("Page: {page}", page = page.label());

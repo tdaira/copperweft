@@ -8,6 +8,7 @@
 )]
 mod panel;
 mod solver;
+pub(crate) mod tune;
 use copperweft_geom::{Point, Polygon};
 use copperweft_model::{Board, CopperLayer, PadKind};
 use copperweft_units::{Nm, Unit};
