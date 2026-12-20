@@ -1854,3 +1854,41 @@ fn ui_walk_52_ble() {
     assert!(w.find(tr!("Electric field")).is_some());
     capture(&w, "52-ble");
 }
+
+#[test]
+#[ignore = "interactive antenna screenshots"]
+fn ui_walk_55_shapes() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("antenna-patterns")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1340., 920.);
+    w.settle(&mut app);
+    press(&mut w, &mut app, "3D");
+    for (label, shot, points) in [
+        (tr!("Inverted L"), "55-l", 2),
+        (tr!("Folded monopole"), "55-fold", 4),
+    ] {
+        press(&mut w, &mut app, tr!("Antenna design"));
+        capture(&w, "55-start");
+        press(&mut w, &mut app, label);
+        capture(&w, shot);
+        press(&mut w, &mut app, tr!("Apply antenna"));
+        capture(&w, &format!("{shot}-board"));
+        assert!(crate::antenna::part(&app.board, "short").is_none());
+        assert_eq!(
+            crate::antenna::part(&app.board, "radiating element")
+                .unwrap()
+                .points
+                .len(),
+            points
+        );
+        app.undo_told();
+        w.settle(&mut app);
+        assert!(crate::antenna::part(&app.board, "short").is_some());
+        app.redo_told();
+        w.settle(&mut app);
+        assert!(crate::antenna::part(&app.board, "short").is_none());
+        app.undo_told();
+        w.settle(&mut app);
+    }
+}

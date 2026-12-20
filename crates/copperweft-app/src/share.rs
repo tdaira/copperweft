@@ -257,6 +257,8 @@ impl crate::App {
         self.workflow = fresh.workflow;
         self.workflow.page = page;
         self.revision = fresh.revision;
+        self.antenna_steps.clear();
+        self.view3d.designer = None;
         self.editor.board_replaced(&self.board);
         self.view3d.highlight(Vec::new());
         self.view3d

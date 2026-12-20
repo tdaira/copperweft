@@ -41,6 +41,7 @@ use eframe::egui;
 mod ai;
 mod ai_steps;
 mod antenna;
+mod antenna_design;
 mod autoplace;
 mod board_tools;
 mod channels;
@@ -301,6 +302,7 @@ struct App {
     /// Counted in order to show the unsaved mark.
     extra_edits: u64,
     /// The 3D preview: whether it is shown, its camera and its picture ([`view3d`]).
+    antenna_steps: Vec<antenna_design::TieStep>,
     view3d: view3d::View3d,
     saved_extra: u64,
     /// Which revision of the project the design in hand is based on ([`share`]).
@@ -1001,6 +1003,7 @@ impl App {
             },
             ai: ai::AiPanel::default(),
             extra_edits: 0,
+            antenna_steps: Vec::new(),
             view3d: view3d::View3d::default(),
             saved_extra: 0,
             revision: 0,

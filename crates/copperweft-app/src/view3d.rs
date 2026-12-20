@@ -51,6 +51,7 @@ pub(crate) struct View3d {
     pub(crate) highlighted: Vec<String>,
     /// Whether the preview is shown in place of the layout's canvas.
     pub(crate) on: bool,
+    pub(crate) designer: Option<Box<crate::antenna_design::Designer>>,
     pub(crate) fdtd: crate::fdtd::Panel,
     /// `None` until the first picture: the camera is fitted to the model then.
     camera: Option<Camera>,
@@ -83,6 +84,7 @@ impl View3d {
     /// The board was replaced by someone else: the count of edits no longer
     /// says whether the model is of this board.
     pub(crate) fn forget(&mut self) {
+        self.designer = None;
         self.fdtd = Default::default();
         self.highlight(Vec::new());
     }

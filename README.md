@@ -363,6 +363,12 @@ is no model, or the file is not on this machine, the body is approximate,
 sized from the pads; the note beside "Whole board" says which you are looking
 at.
 
+### Printed antenna design
+
+In **3D → Antenna design**, select an edge, feed pin (e.g. `L4.2`), ground net and dimensions in mm. The root coordinate is Y on the left/right edges and X on the top/bottom edges. Switching away from the inverted F moves the root to the feed and subtracts the feed gap from the path length. The folded option folds the tip back toward the feed. **Apply antenna** replaces the generated antenna, updates its ground tie and planes and preserves other routes. Undo restores the previous geometry and tie. Check connectivity and tuning again after editing.
+
+The `board antenna` JSON accepts `pattern` values `inverted_f` (default), `inverted_l` or `folded_monopole`. For monopoles `short_at` sets the feed coordinate and `length` follows the radiating path. Only the inverted F uses `feed_gap` and `ground_vias`. As before, CLI regeneration clears machine routes.
+
 ### Antenna · FDTD
 
 In **3D**, open **Antenna · FDTD**. Fill ground zones first. Use the generated

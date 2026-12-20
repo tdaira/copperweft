@@ -46,6 +46,9 @@ impl Drop for Job {
     }
 }
 impl Panel {
+    pub(crate) fn is_open(&self) -> bool {
+        self.0.is_some()
+    }
     pub(crate) fn sync_board(&mut self, b: &Board, stamp: (u64, u64)) {
         if let Some(s) = &mut self.0 {
             if *s.board == *b {

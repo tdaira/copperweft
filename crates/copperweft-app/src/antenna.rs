@@ -1,4 +1,4 @@
-//! An inverted-F antenna (IFA) drawn on the board. **Takes dimensions and builds the shape.**
+//! Printed edge antennas. The original dimensions describe the inverted F.
 //!
 //! # Why it takes dimensions
 //!
@@ -70,10 +70,21 @@ pub(crate) enum Edge {
     Bottom,
 }
 
-/// The dimensions of an inverted-F antenna. Lengths are written like `"19mm"`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Pattern {
+    #[default]
+    InvertedF,
+    InvertedL,
+    FoldedMonopole,
+}
+
+/// Lengths are written like `"19mm"`. For monopoles short_at locates the feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AntennaSpec {
+    #[serde(default)]
+    pub(crate) pattern: Pattern,
     /// The edge to place it on.
     pub(crate) edge: Edge,
     /// Distance from the board edge to the GND edge (the width of the strip with no copper).
@@ -89,6 +100,7 @@ pub(crate) struct AntennaSpec {
     /// Length of the radiating element (from the centre line of the short to the tip). **One straight line.**
     pub(crate) length: Nm,
     /// From the centre line of the short to the centre line of the feed arm. **This changes the matching.**
+    #[serde(default)]
     pub(crate) feed_gap: Nm,
     /// Track width of the element, the short and the feed arm.
     pub(crate) width: Nm,
@@ -164,6 +176,10 @@ pub(crate) fn octilinear(from: Point, to: Point) -> Vec<Point> {
 /// different antenna.
 pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<Plan, Vec<String>> {
     let mut problems = Vec::new();
+    let shorted = spec.pattern == Pattern::InvertedF;
+    if shorted && spec.ground_vias > 128 {
+        problems.push("ground_vias exceeds 128".to_owned());
+    }
     if spec.source.trim().is_empty() {
         problems.push(
             "source is empty. Write where the dimensions come from (the application note's name and its table or figure)".to_owned(),
@@ -173,7 +189,6 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
         ("strip", spec.strip),
         ("height", spec.height),
         ("length", spec.length),
-        ("feed_gap", spec.feed_gap),
         ("width", spec.width),
         ("feed_width", spec.feed_width),
     ] {
@@ -217,18 +232,35 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
             spec.height, spec.strip
         ));
     }
-    if spec.feed_gap < spec.width + Nm::new(200_000) {
+    if shorted && spec.feed_gap < spec.width + Nm::new(200_000) {
         problems.push(format!(
             "feed_gap {} is too narrow: the short and the feed arm overlap (track width {})",
             spec.feed_gap, spec.width
         ));
     }
-    if spec.length < spec.feed_gap + half {
+    if shorted && spec.length < spec.feed_gap + half {
         problems.push(
             "length is shorter than feed_gap (the feed arm does not reach the element)".to_owned(),
         );
     }
-    let tip_u = spec.short_at + spec.length * direction;
+    // Fold the open third of the horizontal run back towards the feed.
+    // Keep the specified centreline length, including the transverse leg.
+    let fold = spec.pattern == Pattern::FoldedMonopole;
+    let offset = if fold { spec.height / 2 } else { Nm::ZERO };
+    let back = if fold {
+        (spec.length - offset) / 3
+    } else {
+        Nm::ZERO
+    };
+    let run = spec.length - offset - back;
+    if fold
+        && (offset < spec.width + TIP_MARGIN
+            || back < spec.width + TIP_MARGIN
+            || run - back < spec.width + TIP_MARGIN)
+    {
+        problems.push("fold needs more height or length for separated legs".to_owned());
+    }
+    let tip_u = spec.short_at + run * direction;
     let reach = half + TIP_MARGIN;
     if tip_u + reach > along_max || tip_u - reach < along_min {
         let room = if spec.toward_positive {
@@ -238,8 +270,8 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
         };
         problems.push(format!(
             "the tip of the element runs off the board (from short_at to the edge there is {room}, {} is needed). \
-             The element is drawn as a straight line. Move short_at, or place it on a longer edge",
-            spec.length + reach
+             Move short_at, shorten the element or choose a longer edge",
+            run + reach
         ));
     }
     let short_low = spec.short_at - half;
@@ -251,26 +283,52 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
         return Err(problems);
     }
 
-    let element = vec![
+    let mut element = vec![
         to_board(spec.short_at, spec.height),
         to_board(tip_u, spec.height),
     ];
-    let feed_u = spec.short_at + spec.feed_gap * direction;
+    if fold {
+        element.push(to_board(tip_u, spec.height - offset));
+        element.push(to_board(tip_u - back * direction, spec.height - offset));
+    }
+    let feed_u = if shorted {
+        spec.short_at + spec.feed_gap * direction
+    } else {
+        spec.short_at
+    };
     let feed_end = to_board(feed_u, FEED_STOP.min(spec.height / 2));
     let feed_arm = vec![to_board(feed_u, spec.height), feed_end];
     let feed_line = octilinear(feed_end, feed_pad);
 
-    let count = spec.ground_vias.max(1);
+    // Same-net shortcuts bypass clearance DRC and shorten the resonant path.
+    if fold {
+        use copperweft_geom::Segment;
+        let gap = (spec.width + spec.feed_width) / 2 + TIP_MARGIN;
+        if feed_line.windows(2).any(|f| {
+            element[1..].windows(2).any(|e| {
+                Segment::new(f[0], f[1])
+                    .distance_cmp_segment(Segment::new(e[0], e[1]), gap)
+                    .is_lt()
+            })
+        }) {
+            return Err(vec!["feed line is too close to the folded element".into()]);
+        }
+    }
+    let count = if shorted { spec.ground_vias.max(1) } else { 0 };
     let vias: Vec<Point> = (0..count)
         .map(|index| {
             let index = i64::try_from(index).unwrap_or(0);
             to_board(spec.short_at, Nm::ZERO - VIA_INSET - VIA_PITCH * index)
         })
         .collect();
-    let short = vec![
-        to_board(spec.short_at, spec.height),
-        *vias.last().unwrap_or(&to_board(spec.short_at, Nm::ZERO)),
-    ];
+    let short = if let Some(&end) = vias.last() {
+        if !board.contains(end) {
+            return Err(vec!["ground vias extend off the board".into()]);
+        }
+        vec![element[0], end]
+    } else {
+        vec![]
+    };
 
     let (strip, ground) = {
         let (near, far) = match spec.edge {
@@ -300,6 +358,44 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     })
 }
 
+pub(crate) fn part<'a>(
+    board: &'a copperweft_model::Board,
+    name: &str,
+) -> Option<&'a copperweft_model::Track> {
+    board.tracks.values().find(|t| {
+        t.provenance.is_made_with(crate::layout::ANTENNA_MARK)
+            && t.provenance
+                .rationale
+                .as_deref()
+                .is_some_and(|r| r.split_once(" (").is_some_and(|(label, _)| label == name))
+    })
+}
+pub(crate) fn generated_tie(board: &copperweft_model::Board) -> Option<copperweft_rules::NetTie> {
+    let element = part(board, "radiating element")?;
+    let short = part(board, "short")?;
+    let root = *element.points.first()?;
+    if short.points.first() != Some(&root) {
+        return None;
+    }
+    let feed = &board.netlist.get(element.net?)?.name;
+    let ground = &board.netlist.get(short.net?)?.name;
+    Some(
+        copperweft_rules::NetTie::new(feed, ground).at(copperweft_rules::TiePlace {
+            x: root.x,
+            y: root.y,
+            // The clearance may have changed since the antenna was drawn.
+            radius: short
+                .provenance
+                .rationale
+                .as_deref()
+                .and_then(|r| r.strip_prefix("short (radius_nm="))
+                .and_then(|r| r.split_once(','))
+                .and_then(|(n, _)| n.parse::<i64>().ok())
+                .map_or(element.width + TIP_MARGIN, Nm::new),
+        }),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,6 +413,7 @@ mod tests {
 
     fn spec() -> AntennaSpec {
         AntennaSpec {
+            pattern: Pattern::InvertedF,
             edge: Edge::Left,
             strip: mm("7"),
             short_at: mm("-6.4"),
@@ -401,6 +498,53 @@ mod tests {
     }
 
     /// Whichever edge it is placed on, the element stays inside the board.
+    #[test]
+    fn wide_feed_leaving_the_strip_can_meet_the_root() {
+        let mut s = spec();
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = mm("1.4");
+        s.width = mm("0.3");
+        s.feed_width = mm("1");
+        assert!(plan(&s, board(), Point::new(mm("-3"), s.short_at)).is_ok());
+    }
+    #[test]
+    fn folded_tip_cannot_short_to_the_feed_line() {
+        let mut s = spec();
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = mm("2");
+        s.width = mm("0.5");
+        assert!(
+            plan(&s, board(), Point::new(mm("-7"), mm("10")))
+                .err()
+                .unwrap()
+                .join(" ")
+                .contains("feed line")
+        );
+    }
+    #[test]
+    fn monopoles_start_at_feed_and_keep_path_length() {
+        for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
+            for pattern in [Pattern::InvertedL, Pattern::FoldedMonopole] {
+                for toward_positive in [false, true] {
+                    let mut s = spec();
+                    s.edge = edge;
+                    s.pattern = pattern;
+                    s.toward_positive = toward_positive;
+                    s.short_at = mm(if toward_positive { "-7" } else { "7" });
+                    let a = plan(&s, board(), Point::ORIGIN).unwrap();
+                    assert!(a.vias.is_empty() && a.short.is_empty());
+                    assert_eq!(a.element[0], a.feed_arm[0]);
+                    assert_eq!(path_length(&a.element), s.length);
+                    assert!(a.element.iter().all(|p| a.strip.contains(*p)));
+                }
+            }
+        }
+        let mut s = spec();
+        s.pattern = Pattern::FoldedMonopole;
+        s.height = mm("2");
+        assert!(plan(&s, board(), Point::ORIGIN).is_err());
+    }
+
     #[test]
     fn every_edge_keeps_the_element_inside_the_board() {
         for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {

@@ -873,7 +873,11 @@ impl App {
             return;
         };
         let stack = self.board.stackup.clone();
+        let antenna = self.antenna_transition(false);
         self.editor.undo(&mut self.board);
+        if let Some(track) = antenna {
+            self.antenna_history(false, track);
+        }
         if self.board.stackup != stack {
             self.reset_stack_approval();
         }
@@ -916,7 +920,11 @@ impl App {
             .map(|component| component.reference.clone())
             .collect();
         let stack = self.board.stackup.clone();
+        let antenna = self.antenna_transition(true);
         self.editor.redo(&mut self.board);
+        if let Some(track) = antenna {
+            self.antenna_history(true, track);
+        }
         if self.board.stackup != stack {
             self.reset_stack_approval();
         }
