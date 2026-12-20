@@ -6,6 +6,7 @@
     clippy::cast_sign_loss,
     reason = "Bounded grid indices, field samples and screen coordinates, never CAD edits"
 )]
+pub(crate) mod commands;
 mod panel;
 mod solver;
 pub(crate) mod tune;
@@ -30,6 +31,7 @@ struct Config {
     at: [f64; 2],
     band: [f64; 2],
     pitch: f64,
+    air_mm: Option<f64>,
     resistance: f64,
     long: bool,
     extended: bool,
@@ -41,6 +43,7 @@ impl Default for Config {
             at: [0.; 2],
             band: [1., 4.],
             pitch: 1.,
+            air_mm: None,
             resistance: 50.,
             long: false,
             extended: false,
@@ -67,6 +70,7 @@ fn auto_port(board: &Board) -> Option<[f64; 2]> {
 }
 #[derive(Debug, Clone, Copy)]
 enum Error {
+    Air,
     Board,
     Band,
     Size,
@@ -81,6 +85,7 @@ enum Error {
 struct Grid {
     cfg: Config,
     reduced_padding: bool,
+    air_min_mm: [f64; 3],
     n: [usize; 3],
     origin: [f64; 2],
     port: usize,
@@ -101,6 +106,12 @@ struct Land {
 
 impl Grid {
     fn new(board: &Board, cfg: Config) -> Result<Self, Error> {
+        if let Some(mm) = cfg.air_mm {
+            if !(1.0..=100.).contains(&mm) {
+                return Err(Error::Air);
+            }
+            return Self::with_padding(board, cfg, mm);
+        }
         let [lo, hi] = cfg.band;
         let minimum = (0.1 * C / hi).clamp(7., 18.);
         let preferred = minimum.max((0.08 * C / lo).min(18.));
@@ -142,7 +153,17 @@ impl Grid {
         {
             return Err(Error::Board);
         }
-        let pad = PML + 2 + (distance / h).ceil() as usize;
+        // A manual gap is a minimum up to the start of PML. Round outward.
+        // Four free cells keep the three recording planes distinct.
+        let padding = |pitch: f64| {
+            let cells = (distance / pitch).ceil() as usize;
+            PML + if cfg.air_mm.is_some() {
+                cells.max(4)
+            } else {
+                cells + 2
+            }
+        };
+        let pad = padding(h);
         let mut origin = [0.; 2];
         let mut n = [0; 3];
         let mut feed = [0; 2];
@@ -159,7 +180,7 @@ impl Grid {
         }
         let depth = (t / h).round().max(1.) as usize;
         let dz = t / depth as f64;
-        let base = PML + 2 + (distance / dz).ceil() as usize;
+        let base = padding(dz);
         n[2] = 2 * base + depth + 1;
         let dt = 0.96 / C / (2. / (h * h) + 1. / (dz * dz)).sqrt();
         let center = (f0 + f1) / 2.;
@@ -187,6 +208,14 @@ impl Grid {
         Ok(Self {
             cfg,
             reduced_padding: false,
+            air_min_mm: std::array::from_fn(|i| {
+                if i == 2 {
+                    (base - PML) as f64 * dz
+                } else {
+                    (lo[i] - origin[i] - PML as f64 * h)
+                        .min(origin[i] + (n[i] - 1 - PML) as f64 * h - hi[i])
+                }
+            }),
             n,
             origin,
             port,

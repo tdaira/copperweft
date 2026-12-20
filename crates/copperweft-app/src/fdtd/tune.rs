@@ -11,10 +11,15 @@ use std::sync::{
     mpsc,
 };
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 struct Setup {
+    #[serde(rename = "target_ghz")]
     target: f64,
+    air_mm: Option<f64>,
+    #[serde(rename = "pitch_mm")]
     pitch: f64,
+    #[serde(rename = "step_mm")]
     step: f64,
     extended: bool,
     duration: usize,
@@ -22,6 +27,7 @@ struct Setup {
 impl Default for Setup {
     fn default() -> Self {
         Self {
+            air_mm: None,
             target: 2.44,
             pitch: 1.,
             step: 1.,
@@ -35,6 +41,8 @@ struct Estimate {
     crossing: Option<f64>,
     rl: f64,
     provisional: bool,
+    air_min_mm: [f64; 3],
+    reduced: bool,
 }
 #[derive(Debug)]
 struct Row {
@@ -63,6 +71,7 @@ fn estimate(b: &Board, setup: Setup, progress: &AtomicUsize) -> Result<Estimate,
     let cfg = Config {
         at: auto_port(b).ok_or("Missing feed")?,
         band: [setup.target * 0.8, setup.target * 1.2],
+        air_mm: setup.air_mm,
         pitch: setup.pitch,
         long: true,
         extended: setup.extended,
@@ -77,10 +86,10 @@ fn estimate(b: &Board, setup: Setup, progress: &AtomicUsize) -> Result<Estimate,
         .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
         .map(|p| p[0]);
     let rl = result.curve[result.curve.len() / 2].point[1];
-    let provisional = result.grid.reduced_padding
-        || result.residual > 0.02
-        || result.curve.iter().any(|b| b.point[1] < -0.1);
+    let provisional = result.provisional();
     Ok(Estimate {
+        air_min_mm: result.grid.air_min_mm,
+        reduced: result.grid.reduced_padding,
         crossing,
         rl,
         provisional,
@@ -96,33 +105,86 @@ impl Drop for Job {
     }
 }
 const OFFSETS: [i64; 5] = [0, -1, 1, -2, 2];
+fn sweep(
+    board: &Board,
+    rules: &crate::Rules,
+    mut spec: AntennaSpec,
+    setup: Setup,
+    task: &AtomicUsize,
+    mut emit: impl FnMut(Row) -> bool,
+) {
+    let base = spec.length;
+    let step = Nm::new((setup.step * 1e6).round() as i64);
+    for offset in OFFSETS {
+        if task.swap(0, Ordering::Relaxed) == STOP {
+            break;
+        }
+        spec.length = base + step * offset;
+        let estimate = trial(board, rules, &spec).and_then(|(b, _)| estimate(&b, setup, task));
+        if !emit(Row {
+            length: spec.length,
+            estimate,
+        }) {
+            break;
+        }
+    }
+}
+pub(crate) fn compare(
+    app: &App,
+    settings: &str,
+    draft: Option<&str>,
+) -> Result<serde_json::Value, Vec<String>> {
+    use crate::cli::read_json;
+    use serde_json::json;
+    let setup: Setup = read_json(settings)?;
+    super::commands::check_duration(setup.extended, setup.duration)?;
+    if !(0.125..=10.).contains(&setup.target)
+        || !(0.01..=100.).contains(&setup.step)
+        || !(0.25..=4.).contains(&setup.pitch)
+        || setup.air_mm.is_some_and(|a| !(1.0..=100.).contains(&a))
+    {
+        return Err(vec![
+            "Expected target_ghz 0.125..10, step_mm 0.01..100, pitch_mm 0.25..4, air_mm 1..100"
+                .into(),
+        ]);
+    }
+    let spec = if let Some(path) = draft {
+        read_json(path)?
+    } else {
+        crate::antenna_design::existing(app).ok_or_else(|| {
+            vec!["Supply an antenna JSON file or create an antenna first".to_owned()]
+        })?
+    };
+    let mut rows = Vec::new();
+    sweep(
+        &app.board,
+        &app.rules,
+        spec.clone(),
+        setup,
+        &AtomicUsize::new(0),
+        |row| {
+            rows.push(row);
+            true
+        },
+    );
+    let suggested = best(&rows, setup.target).map(|length| AntennaSpec { length, ..spec });
+    let values:Vec<_>=rows.iter().map(|r|match &r.estimate{
+        Ok(e)=>json!({"length":r.length,"crossing_ghz":e.crossing,"rl_db":e.rl,"provisional":e.provisional,"air_min_mm":e.air_min_mm,"reduced_padding":e.reduced}),
+        Err(msg)=>json!({"length":r.length,"error":msg})
+    }).collect();
+    Ok(json!({"target_ghz":setup.target,"rows":values,"suggested":suggested}))
+}
 impl Job {
-    fn start(app: &App, mut spec: AntennaSpec, setup: Setup) -> Self {
+    fn start(app: &App, spec: AntennaSpec, setup: Setup) -> Self {
         let (tx, rx) = mpsc::channel();
         let board = app.board.clone();
         let rules = app.rules.clone();
         let progress = Arc::new(AtomicUsize::new(0));
         let task = progress.clone();
         std::thread::spawn(move || {
-            let base = spec.length;
-            let step = Nm::new((setup.step * 1e6).round() as i64);
-            for offset in OFFSETS {
-                if task.swap(0, Ordering::Relaxed) == STOP {
-                    break;
-                }
-                spec.length = base + step * offset;
-                let estimate =
-                    trial(&board, &rules, &spec).and_then(|(b, _)| estimate(&b, setup, &task));
-                if tx
-                    .send(Row {
-                        length: spec.length,
-                        estimate,
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-            }
+            sweep(&board, &rules, spec, setup, &task, |row| {
+                tx.send(row).is_ok()
+            });
         });
         Self { progress, rx }
     }
@@ -136,23 +198,24 @@ pub(crate) struct Tuner {
     failed: bool,
 }
 impl Tuner {
+    pub(crate) fn reset_results(&mut self) {
+        self.job = None;
+        self.rows.clear();
+        self.failed = false;
+    }
+
     pub(crate) fn cancel(&mut self) {
         if self.job.take().is_some() {
             self.rows.clear();
         }
     }
 
-    pub(crate) fn show(
-        &mut self,
-        ui: &mut Ui,
-        app: &App,
-        s: &mut AntennaSpec,
-        changed: bool,
-    ) -> bool {
+    pub(crate) fn show(&mut self, ui: &mut Ui, app: &mut App, s: &mut AntennaSpec) -> bool {
         let stamp = (app.editor.edits(), app.extra_edits);
         let old = self.setup;
+        self.setup.air_mm = app.view3d.air_mm;
         ui.separator();
-        ui.strong(tr!("Length tuning · FDTD"));
+
         egui::Grid::new("tune").show(ui, |ui| {
             for (label, v, range, unit) in [
                 (
@@ -175,6 +238,8 @@ impl Tuner {
                 ui.end_row();
             }
         });
+        panel::air_setting(ui, &mut self.setup.air_mm);
+        app.view3d.air_mm = self.setup.air_mm;
         ui.checkbox(
             &mut self.setup.extended,
             tr!("Large grids (up to 400 MB, several minutes)"),
@@ -187,11 +252,9 @@ impl Tuner {
                 }
             });
         }
-        if changed || self.stamp != stamp || old != self.setup {
+        if self.stamp != stamp || old != self.setup {
             self.stamp = stamp;
-            self.job = None;
-            self.rows.clear();
-            self.failed = false;
+            self.reset_results();
         }
         if let Some(job) = &self.job {
             let disconnected = loop {
@@ -240,6 +303,19 @@ impl Tuner {
             );
         }
         if !self.rows.is_empty() {
+            if let Some(e) = self.rows.iter().find_map(|r| r.estimate.as_ref().ok()) {
+                let [x, y, z] = e.air_min_mm;
+                ui.small(format!(
+                    "{} · X {x:.2} / Y {y:.2} / Z {z:.2} mm",
+                    tr!("Air to PML")
+                ));
+                if e.reduced {
+                    ui.colored_label(
+                        theme::WARN,
+                        tr!("Air gap reduced to fit budget. Check low frequencies separately."),
+                    );
+                }
+            }
             egui::Grid::new("tune results").show(ui, |ui| {
                 ui.label("mm");
                 ui.label("X≈0 GHz");
@@ -289,6 +365,8 @@ mod tests {
         let row = |n, crossing, rl, provisional| Row {
             length: Nm::new(n),
             estimate: Ok(Estimate {
+                air_min_mm: [0.; 3],
+                reduced: false,
                 crossing,
                 rl,
                 provisional,

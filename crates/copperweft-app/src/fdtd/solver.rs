@@ -115,6 +115,11 @@ pub(super) struct ResultSet {
     pub residual: f64,
 }
 impl ResultSet {
+    pub(super) fn provisional(&self) -> bool {
+        self.grid.reduced_padding
+            || self.residual > 0.02
+            || self.curve.iter().any(|b| b.point[1] < -0.1)
+    }
     pub(super) fn best(&self) -> Option<[f64; 2]> {
         self.curve
             .windows(3)
@@ -315,6 +320,7 @@ mod tests {
         let port = plane + n + n / 2;
         let g = Grid {
             reduced_padding: false,
+            air_min_mm: [0.; 3],
             n: [n, 3, 3],
             cfg: super::super::Config {
                 resistance: Z / 2.,
@@ -378,6 +384,7 @@ mod tests {
     fn fdtd_cavity_resonance() {
         let g = Grid {
             reduced_padding: false,
+            air_min_mm: [0.; 3],
             n: [23, 23, 3],
             cfg: Default::default(),
             dz: 1.,

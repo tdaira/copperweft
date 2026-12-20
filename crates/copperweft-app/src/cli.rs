@@ -27,7 +27,7 @@ use crate::design::Page;
 /// The commands under `do <project> board`. **The one list**: the usage of `do`
 /// and of `board` both say it.
 const BOARD_COMMANDS: &str = "board commands: outline / layers / stackup / rules / place / placement / compact / autoplace / spread / \
-     antenna / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
+     antenna / antenna show / antenna tune / antenna apply / fdtd / fdtd grid / keepout / keepouts / zone / zone add / zone remove / zones / tie / untie / \
      jlcpcb / ties / lock / unlock / connect / route / unroute / population / mechanical / signal / impedance / fanout / via / track / remove / copper / \
      tidy / stock <mouser|digikey|both> [boards | part <manufacturer> <mpn> [quantity]] / check [--all] / png / png3d";
 
@@ -674,6 +674,23 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
                 }
             };
             app.spread_parts(length(ring)?, length(gap)?)
+        }
+        ["fdtd", path] => return crate::fdtd::commands::run(&app.board, path, false),
+        ["fdtd", "grid", path] => return crate::fdtd::commands::run(&app.board, path, true),
+        ["antenna", "show"] => {
+            return Ok(
+                json!({"antenna":crate::antenna_design::existing(&app),"global_tie":app.antenna_global_tie()}),
+            );
+        }
+        ["antenna", "tune", settings] => return crate::fdtd::tune::compare(&app, settings, None),
+        ["antenna", "tune", settings, path] => {
+            return crate::fdtd::tune::compare(&app, settings, Some(path));
+        }
+        ["antenna", "apply", path] => {
+            let spec = read_json(path)?;
+            let global = app.antenna_global_tie();
+            app.apply_antenna(&spec).map_err(|e| vec![e])?;
+            json!({"antenna":spec,"retained_global_tie":global,"dropped_tracks":0})
         }
         ["antenna", path] => {
             let spec: crate::antenna::AntennaSpec = read_json(path)?;

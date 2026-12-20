@@ -937,6 +937,17 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "RL at target · * uncertain · — no crossing or invalid",
         "목표 주파수의 RL · * 불확실 · — 교차 없음 또는 오류",
     ),
+    ("Air gap (1–100 mm)", "공기 여백 (1–100 mm)"),
+    ("Air to PML", "PML까지"),
+    (
+        "Minimum to PML, rounded up to at least 4 cells. No automatic reduction.",
+        "PML까지 최소 4셀로 올림. 자동 축소 없음.",
+    ),
+    ("Auto air gap", "자동 여백"),
+    (
+        "FDTD uses the applied board. Draft changes are excluded.",
+        "적용된 보드만 해석합니다. 초안은 제외됩니다.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),
