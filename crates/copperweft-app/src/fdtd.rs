@@ -90,6 +90,13 @@ struct Grid {
     steps: usize,
     tau: f64,
 }
+struct Land {
+    node: usize,
+    horizontal: bool,
+    // Valid midpoint directions (+X, -X, +Y, -Y) for a small isolated feed.
+    feed: Option<[bool; 4]>,
+}
+
 impl Grid {
     fn new(board: &Board, cfg: Config) -> Result<Self, Error> {
         let [lo, hi] = cfg.band;
@@ -282,16 +289,40 @@ impl Grid {
                     }
                 }
             })?;
-            if !represented || feed {
-                let mid = poly.aabb().center();
-                let [x, y] = self.index(mid);
-                if feed || poly.contains_point(mid).is_inside_or_boundary() {
-                    islands.push((
-                        feed,
-                        if feed { port } else { x + nx * y },
-                        poly.aabb().width() >= poly.aabb().height(),
-                    ));
+            // A missing edge at the end of a larger conductor must
+            // never be disguised as an isolated one-cell port.
+            if !represented {
+                let bounds = poly.aabb();
+                let half_span = bounds.width().max(bounds.height()) / 2;
+                if half_span.to_f64(Unit::Mm) > self.cfg.pitch {
+                    continue;
                 }
+                let mut center = bounds.center();
+                if !poly.contains_point(center).is_inside_or_boundary() {
+                    // Concave and annular lands can have an empty centre.
+                    let Some(&vertex) = poly.outer().points().first() else {
+                        continue;
+                    };
+                    center = vertex;
+                }
+                let [x, y] = self.index(center);
+                let node = if feed { port } else { x + nx * y };
+                if !feed && node == port {
+                    continue;
+                }
+                islands.push(Land {
+                    node,
+                    horizontal: bounds.width() >= bounds.height(),
+                    feed: feed.then(|| {
+                        [
+                            Point::new(at.x + half, at.y),
+                            Point::new(at.x - half, at.y),
+                            Point::new(at.x, at.y + half),
+                            Point::new(at.x, at.y - half),
+                        ]
+                        .map(|mid| poly.contains_point(mid).is_inside_or_boundary())
+                    }),
+                });
             }
         }
         // Preserve connectivity of sub-cell traces with a staircase of Yee edges.
@@ -352,14 +383,14 @@ impl Grid {
         layer: CopperLayer,
         mask: &mut [[bool; 2]],
         mut occupied: Vec<bool>,
-        mut islands: Vec<(bool, usize, bool)>,
+        mut islands: Vec<Land>,
     ) {
         // An isolated sub-cell land may have no full Yee edge. Give
         // it one edge along its long axis if a free neighbour exists.
         // Never attach an edge to a different conductor or to a barrel.
         let nx = self.n[0];
-        for &(_, i, _) in &islands {
-            occupied[i] = true;
+        for land in &islands {
+            occupied[land.node] = true;
         }
         for v in board.vias.values().filter(|v| v.connects(layer)) {
             let [x, y] = self.index(v.at);
@@ -375,8 +406,13 @@ impl Grid {
                 occupied[i + nx] = true;
             }
         }
-        islands.sort_by_key(|&(feed, _, _)| !feed);
-        for (_, i, horizontal) in islands {
+        islands.sort_by_key(|land| land.feed.is_none());
+        for Land {
+            node: i,
+            horizontal,
+            feed,
+        } in islands
+        {
             if i % nx == 0
                 || i % nx + 1 == nx
                 || i < nx
@@ -391,8 +427,8 @@ impl Grid {
                 [(nx, 1), (1, 0)]
             };
             'land: for (step, k) in dirs {
-                for j in [i + step, i - step] {
-                    if !occupied[j] {
+                for (side, j) in [i + step, i - step].into_iter().enumerate() {
+                    if !occupied[j] && feed.is_none_or(|valid| valid[2 * k + side]) {
                         mask[i.min(j)][k] = true;
                         occupied[j] = true;
                         break 'land;
@@ -497,12 +533,25 @@ mod tests {
         add(
             top,
             vec![
-                rect("-0.2", "-0.2", "0.2", "0.2"),
+                rect("-0.6", "-0.2", "0.2", "0.2"),
+                rect("-0.2", "2.8", "0.2", "3.2"),
                 rect("0.8", "-1", "2.6", "1"),
                 rect("2.4", "-1", "4", "1"),
             ],
         );
         let g = Grid::new(&board, Config::default()).unwrap();
+        let tiny = Grid::new(
+            &board,
+            Config {
+                at: [0., 3.],
+                ..Config::default()
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            tiny.material(&board, &AtomicUsize::new(0)),
+            Err(Error::Port)
+        ));
         let inv = g.material(&board, &AtomicUsize::new(0)).unwrap();
         let i = g.port + g.depth * g.plane();
         assert_eq!(inv[i - 1][0], 0., "the tiny feed should use its free side");

@@ -408,7 +408,10 @@ thickness-weighted uniform permittivity. Inner copper, losses, component
 loading and enclosures are omitted. Copper is merged by face. The solver samples
 both ends and the midpoint of each grid edge, and separately follows trace
 centrelines. An isolated land too small for a full edge can use one free
-adjacent edge. This approximation changes its effective size. Small gaps,
+adjacent edge. This approximation changes its effective size. For the
+feed and return that edge must also have its midpoint on the land.
+Choose a finer pitch if no such edge fits. Use a pitch smaller than the
+narrowest thermal spoke or neck to avoid losing its connection. Small gaps,
 narrow necks and diagonal traces can still change connectivity on the grid. Check critical designs with a detailed model and
 measurements. Results stay in memory and do not change the board.
 
