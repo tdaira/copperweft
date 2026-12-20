@@ -991,6 +991,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Branched monopole", "Verzweigter Monopol"),
     ("Branch length", "Astlänge"),
     ("Meander", "Mäander"),
+    ("Multiple bands", "Mehrere Bänder"),
+    ("Tune branch length", "Astlänge abstimmen"),
+    (
+        "Use increasing, separate bands ≥ 10 MHz wide.",
+        "Getrennte Bänder aufsteigend, mindestens 10 MHz breit.",
+    ),
+    (
+        "Maximize worst RL across bands. * Uncertain",
+        "Höchste minimale RL über alle Bänder. * Unsicher",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

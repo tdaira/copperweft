@@ -904,6 +904,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Branched monopole", "分支单极子"),
     ("Branch length", "分支长度"),
     ("Meander", "蛇形"),
+    ("Multiple bands", "多频段"),
+    ("Tune branch length", "调整分支长度"),
+    (
+        "Use increasing, separate bands ≥ 10 MHz wide.",
+        "按升序设置不重叠的频段，带宽至少 10 MHz。",
+    ),
+    (
+        "Maximize worst RL across bands. * Uncertain",
+        "最大化各频段的最低 RL。* 不确定",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
