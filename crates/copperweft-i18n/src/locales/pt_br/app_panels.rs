@@ -1004,6 +1004,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Maximize worst RL across bands. * Uncertain",
         "Maximizar o RL mínimo. * Incerto",
     ),
+    ("Coarsen outer air grid", "Malha externa mais grossa"),
     ("BOM stock quotes", "Estoque da lista"),
     ("Supplier", "Fornecedor"),
     ("Available quantity", "Quantidade disponível"),

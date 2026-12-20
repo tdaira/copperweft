@@ -2017,3 +2017,33 @@ fn ui_rf_bands() {
     press(&mut w, &mut app, tr!("Apply antenna"));
     assert!(crate::antenna::part(&app.board, "secondary arm").is_some());
 }
+
+#[test]
+#[ignore = "visual check of stretched grid"]
+fn ui_rf_grid() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("rf-grid")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1350., 1040.);
+    w.settle(&mut app);
+    for key in [
+        "3D",
+        tr!("Length tuning · FDTD"),
+        tr!("Coarsen outer air grid"),
+        tr!("Antenna · FDTD"),
+        tr!("Coarsen outer air grid"),
+    ] {
+        press(&mut w, &mut app, key);
+    }
+    capture(&w, "60-grid");
+    press(&mut w, &mut app, tr!("Run FDTD"));
+    for _ in 0..400 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        w.settle(&mut app);
+        if w.find(tr!("Electric field")).is_some() {
+            break;
+        }
+    }
+    press(&mut w, &mut app, tr!("Magnetic field"));
+    capture(&w, "60-map");
+}

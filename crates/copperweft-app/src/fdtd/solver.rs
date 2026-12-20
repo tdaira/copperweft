@@ -14,9 +14,10 @@ struct Axis {
     decay: f32,
     gain: f32,
 }
-fn coefficients(n: usize, courant: f64, half: bool) -> Vec<Axis> {
+fn coefficients(n: usize, courant: impl Fn(usize) -> f64, half: bool) -> Vec<Axis> {
     (0..n)
         .map(|i| {
+            let courant = courant(i);
             let x = i as f64 + if half { 0.5 } else { 0. };
             let distance = x.min((n - 1) as f64 - x);
             let u = (1. - distance / PML as f64).max(0.);
@@ -35,13 +36,7 @@ fn coefficients(n: usize, courant: f64, half: bool) -> Vec<Axis> {
 struct AxisSet([Vec<Axis>; 3]);
 impl AxisSet {
     fn new(g: &Grid, half: bool) -> Self {
-        Self([0, 1, 2].map(|a| {
-            coefficients(
-                g.n[a],
-                g.dt * C / if a == 2 { g.dz } else { g.cfg.pitch },
-                half,
-            )
-        }))
+        Self([0, 1, 2].map(|a| coefficients(g.n[a], |i| g.dt * C / g.spacing(a, i, half), half)))
     }
 }
 #[inline(always)]
@@ -323,6 +318,7 @@ mod tests {
         let port = plane + n + n / 2;
         let g = Grid {
             reduced_padding: false,
+            pad: 0,
             air_min_mm: [0.; 3],
             n: [n, 3, 3],
             cfg: super::super::Config {
@@ -341,7 +337,7 @@ mod tests {
         };
         let axes = |half| {
             AxisSet([
-                coefficients(n, 0.5, half),
+                coefficients(n, |_| 0.5, half),
                 vec![
                     Axis {
                         decay: 1.,
@@ -387,6 +383,7 @@ mod tests {
     fn fdtd_cavity_resonance() {
         let g = Grid {
             reduced_padding: false,
+            pad: 0,
             air_min_mm: [0.; 3],
             n: [23, 23, 3],
             cfg: Default::default(),
