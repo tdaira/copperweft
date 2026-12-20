@@ -1038,6 +1038,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Linear power", "Puissance linéaire"),
     ("Linear field", "Champ linéaire"),
+    (
+        "Overlay pattern on board",
+        "Superposer le diagramme à la carte",
+    ),
+    (
+        "Relative strength · radius is not distance",
+        "Intensité relative · le rayon ne mesure pas la distance",
+    ),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

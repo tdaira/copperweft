@@ -936,6 +936,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Linear power", "线性功率"),
     ("Linear field", "线性电场"),
+    ("Overlay pattern on board", "在电路板上叠加方向图"),
+    (
+        "Relative strength · radius is not distance",
+        "相对强度 · 半径不代表距离",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

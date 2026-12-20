@@ -1026,6 +1026,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Linear power", "Potência linear"),
     ("Linear field", "Campo linear"),
+    ("Overlay pattern on board", "Sobrepor padrão à placa"),
+    (
+        "Relative strength · radius is not distance",
+        "Intensidade relativa · o raio não mede distância",
+    ),
     ("BOM stock quotes", "Estoque da lista"),
     ("Supplier", "Fornecedor"),
     ("Available quantity", "Quantidade disponível"),

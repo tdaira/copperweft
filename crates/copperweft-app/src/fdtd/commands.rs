@@ -90,6 +90,7 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     out["peak_ghz_db"] = json!(data.best());
     out["radiation"] = json!(data.radiation);
     if let (Some(scale), Some(report)) = (r.pattern_scale, &data.radiation) {
+        out["radiation"]["overlay"] = json!(panel::overlay_frame(board));
         out["radiation"]["pattern_scale"] = json!(scale);
         out["radiation"]["radius"] = json!(
             report

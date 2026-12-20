@@ -2102,6 +2102,14 @@ fn ui_rf_radiation() {
         press(&mut w, &mut app, key);
         capture(&w, &format!("62-{name}"));
     }
+    press(&mut w, &mut app, tr!("Overlay pattern on board"));
+    capture(&w, "63-board");
+    let origin = egui::pos2(490., 470.);
+    w.drag(&mut app, origin, origin + egui::vec2(194., -106.));
+    w.settle(&mut app);
+    capture(&w, "63-turn");
+    press(&mut w, &mut app, tr!("Overlay pattern on board"));
+    assert!(w.find(tr!("Magnetic field")).is_some());
     capture(&w, "61-pattern");
     let pt = w.find("XY").unwrap() + egui::vec2(20., 105.);
     w.drag(&mut app, pt, pt + egui::vec2(68., 23.));

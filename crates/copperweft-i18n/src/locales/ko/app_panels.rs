@@ -987,6 +987,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Linear power", "선형 전력"),
     ("Linear field", "선형 전계"),
+    ("Overlay pattern on board", "기판에 방사 패턴 표시"),
+    (
+        "Relative strength · radius is not distance",
+        "상대 강도 · 반지름은 거리가 아닙니다",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),
