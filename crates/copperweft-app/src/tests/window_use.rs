@@ -1908,6 +1908,9 @@ fn ui_walk_56_tune() {
         tr!("Large grids (up to 400 MB, several minutes)"),
         "×4",
         tr!("Compare 5 lengths"),
+        tr!("Layout"),
+        "3D",
+        tr!("Compare 5 lengths"),
         tr!("Cancel"),
         tr!("Compare 5 lengths"),
     ] {

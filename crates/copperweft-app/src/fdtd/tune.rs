@@ -77,7 +77,9 @@ fn estimate(b: &Board, setup: Setup, progress: &AtomicUsize) -> Result<Estimate,
         .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
         .map(|p| p[0]);
     let rl = result.curve[result.curve.len() / 2].point[1];
-    let provisional = result.residual > 0.02 || result.curve.iter().any(|b| b.point[1] < -0.1);
+    let provisional = result.grid.reduced_padding
+        || result.residual > 0.02
+        || result.curve.iter().any(|b| b.point[1] < -0.1);
     Ok(Estimate {
         crossing,
         rl,
@@ -134,6 +136,12 @@ pub(crate) struct Tuner {
     failed: bool,
 }
 impl Tuner {
+    pub(crate) fn cancel(&mut self) {
+        if self.job.take().is_some() {
+            self.rows.clear();
+        }
+    }
+
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui,

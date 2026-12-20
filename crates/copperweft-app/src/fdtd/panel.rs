@@ -46,6 +46,14 @@ impl Drop for Job {
     }
 }
 impl Panel {
+    pub(crate) fn pause(&mut self) {
+        if let Some(s) = &mut self.0 {
+            s.job = None;
+            s.player.playing = false;
+            s.picking = false;
+        }
+    }
+
     pub(crate) fn is_open(&self) -> bool {
         self.0.is_some()
     }

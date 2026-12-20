@@ -113,6 +113,10 @@ pub(crate) fn existing(app: &App) -> Option<AntennaSpec> {
 }
 
 impl Designer {
+    pub(crate) fn pause(&mut self) {
+        self.tuner.cancel();
+    }
+
     fn new(app: &App) -> Self {
         let spec = existing(app).unwrap_or_else(|| AntennaSpec {
             pattern: Pattern::InvertedF,

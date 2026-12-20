@@ -76,6 +76,13 @@ struct Picture {
 }
 
 impl View3d {
+    pub(crate) fn leave(&mut self) -> bool {
+        if let Some(designer) = &mut self.designer {
+            designer.pause();
+        }
+        self.fdtd.pause();
+        std::mem::take(&mut self.on)
+    }
     pub(crate) fn highlight(&mut self, refs: Vec<String>) {
         self.model = None;
         self.picture = None;
