@@ -966,6 +966,25 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "최소 RL 최대화. * 불확실",
     ),
     ("Coarsen outer air grid", "외부 공기 격자 확대"),
+    ("Radiation pattern", "방사 패턴"),
+    ("Radiation efficiency", "방사 효율"),
+    ("Total efficiency", "총 효율"),
+    (
+        "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses.",
+        "이상 도체. 지정 주파수의 기판 tan δ를 입력하세요. 0은 무손실입니다.",
+    ),
+    (
+        "Select a frequency inside the band and tan δ from 0 to 0.2.",
+        "대역 내 주파수와 0~0.2의 tan δ를 지정하세요.",
+    ),
+    (
+        "Insufficient accepted power for a pattern.",
+        "수용 전력이 부족합니다.",
+    ),
+    (
+        "Provisional. Check decay, grid and power balance.",
+        "감쇠, 격자 및 전력 수지를 확인하세요.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

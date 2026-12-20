@@ -19,6 +19,8 @@ use std::{
 pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
+    cut: usize,
+    rotation: egui::Vec2,
     hidden: bool,
     stamp: (u64, u64),
     board: Arc<Board>,
@@ -211,6 +213,14 @@ impl Analysis {
             air_summary(ui, &data.grid);
             graph(ui, data);
             self.player.controls(ui, data);
+            if let Some(r) = &data.radiation {
+                radiation_plot(ui, r, &mut self.cut, &mut self.rotation);
+            } else if c.radiation_ghz.is_some() {
+                ui.colored_label(
+                    theme::WARN,
+                    tr!("Insufficient accepted power for a pattern."),
+                );
+            }
             if ui.button(tr!("Edit simulation")).clicked() {
                 self.result = None;
             }
@@ -296,6 +306,39 @@ impl Analysis {
                     ui.selectable_value(&mut c.pitch, pitch, format!("{pitch} mm"));
                 }
             });
+        }
+        let mut enabled = c.radiation_ghz.is_some();
+        if ui
+            .checkbox(&mut enabled, tr!("Radiation pattern"))
+            .changed()
+        {
+            c.radiation_ghz = enabled.then_some((c.band[0] + c.band[1]) * 0.5);
+            c.loss_tangent = 0.;
+        }
+        if let Some(f) = &mut c.radiation_ghz {
+            let [lo, hi] = c.band;
+            if old.band != c.band && lo < hi && !(lo..=hi).contains(f) {
+                *f = (lo + hi) * 0.5;
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::DragValue::new(f)
+                        .range(0.1..=12.)
+                        .min_decimals(3)
+                        .speed(0.005)
+                        .suffix(" GHz"),
+                );
+                ui.add(
+                    egui::DragValue::new(&mut c.loss_tangent)
+                        .range(0.0..=0.2)
+                        .speed(0.001)
+                        .min_decimals(3)
+                        .prefix("tan δ "),
+                );
+            });
+            ui.small(tr!(
+                "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses."
+            ));
         }
         if old != *c {
             self.error = None;
@@ -562,6 +605,7 @@ impl Player {
 
 pub(super) fn error_message(e: Error) -> &'static str {
     match e {
+        Error::Radiation => tr!("Select a frequency inside the band and tan δ from 0 to 0.2."),
         Error::Air => tr!("Air gap must be between 1 and 100 mm."),
         Error::Board => tr!("Check outline and dielectric stackup."),
         Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
@@ -607,4 +651,173 @@ fn air_summary(ui: &mut Ui, g: &Grid) {
         "{} · X {x:.2} / Y {y:.2} / Z {z:.2} mm",
         tr!("Air to PML")
     ));
+}
+
+fn pattern_projection(
+    rotation: egui::Vec2,
+    centre: egui::Pos2,
+    radius: f32,
+) -> impl Fn([f32; 3]) -> (egui::Pos2, f32) {
+    let (sy, cy) = (rotation.x + 0.48).sin_cos();
+    let (sp, cp) = (rotation.y + 0.47).sin_cos();
+    move |[x, y, z]| {
+        let v = x * sy + y * cy;
+        // Right × up points towards the viewer. Screen Y increases downwards.
+        (
+            centre + radius * vec2(y * sy - x * cy, v * sp - z * cp),
+            v * cp + z * sp,
+        )
+    }
+}
+
+#[test]
+fn pattern_axes_are_right_handed_after_rotation() {
+    for rotation in [egui::Vec2::ZERO, vec2(1.8, -0.9), vec2(-3.5, 1.7)] {
+        let project = pattern_projection(rotation, egui::Pos2::ZERO, 1.);
+        let [(x, dx), (y, dy), (z, dz)] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(project);
+        let det = (x.y * y.x - x.x * y.y) * dz
+            + (y.y * z.x - y.x * z.y) * dx
+            + (z.y * x.x - z.x * x.y) * dy;
+        assert!((det - 1.).abs() < 1e-5);
+    }
+}
+
+fn radiation_plot(
+    ui: &mut Ui,
+    r: &solver::radiation::Report,
+    cut: &mut usize,
+    rotation: &mut egui::Vec2,
+) {
+    use std::f32::consts::PI;
+    ui.separator();
+    ui.strong(format!("{} · {:.3} GHz", tr!("Radiation pattern"), r.ghz));
+    ui.label(format!(
+        "{}  {:.1}%   ·   {}  {:.1}%",
+        tr!("Radiation efficiency"),
+        100. * r.radiation_efficiency,
+        tr!("Total efficiency"),
+        100. * r.total_efficiency
+    ));
+    ui.small(format!(
+        "D {:.2} dBi  ·  tan δ {:.3}  ·  ΔP {:.1}%",
+        r.directivity_dbi,
+        r.loss_tangent,
+        100. * r.power_balance_error
+    ));
+    if r.loss_tangent == 0. {
+        ui.small(tr!(
+            "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses."
+        ));
+    }
+    if r.provisional {
+        ui.colored_label(
+            theme::WARN,
+            tr!("Provisional. Check decay, grid and power balance."),
+        );
+    }
+    ui.horizontal(|ui| {
+        for (i, label) in ["3D ↻", "XY", "XZ", "YZ"].iter().enumerate() {
+            ui.selectable_value(cut, i, *label);
+        }
+    });
+    let (response, p) = ui.allocate_painter(vec2(ui.available_width(), 220.), egui::Sense::drag());
+    let rect = response.rect;
+    let centre = rect.center();
+    let radius = 0.405 * rect.height().min(rect.width());
+    p.rect_filled(rect, 6., theme::BASE);
+    let scale = |db: f64| (1. + db as f32 / 30.).clamp(0., 1.);
+    let label = |pos, text: &str| {
+        p.text(
+            pos,
+            egui::Align2::CENTER_CENTER,
+            text,
+            egui::FontId::monospace(11.),
+            theme::TEXT,
+        );
+    };
+    if *cut == 0 {
+        if response.dragged() {
+            *rotation += response.drag_delta() * 0.012;
+        }
+        let project = pattern_projection(*rotation, centre, radius);
+        let vertex = |i: usize, j: usize| {
+            let (st, ct) = (i as f32 * PI / 18.).sin_cos();
+            let (sa, ca) = (j as f32 * PI / 18.).sin_cos();
+            let value = scale(r.relative_db[i][j % 36]);
+            let (pt, depth) = project([ca * st * value, sa * st * value, ct * value]);
+            (pt, depth, value)
+        };
+        let mut faces = Vec::new();
+        for i in 0..18 {
+            for j in 0..36 {
+                let a = vertex(i, j);
+                let b = vertex(i + 1, j);
+                let c = vertex(i + 1, j + 1);
+                let d = vertex(i, j + 1);
+                for [x, y, z] in [[a, b, c], [a, c, d]] {
+                    let v = (x.2 + y.2 + z.2) / 3.;
+                    let rgb = Color32::from_rgb(
+                        (245. * v.powi(4)) as u8,
+                        (195. * (1. - v.powi(8)) + 47.) as u8,
+                        (235. * (1. - v * v) + 15.) as u8,
+                    );
+                    faces.push((x.1 + y.1 + z.1, [x.0, y.0, z.0], rgb));
+                }
+            }
+        }
+        faces.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // A single mesh avoids antialiasing seams and degenerate polygon
+        // normals at the poles and along the silhouette.
+        let mut mesh = egui::Mesh::default();
+        for (_, points, rgb) in faces {
+            let start = mesh.vertices.len() as u32;
+            for point in points {
+                mesh.colored_vertex(point, rgb);
+            }
+            mesh.add_triangle(start, start + 1, start + 2);
+        }
+        p.add(egui::Shape::mesh(mesh));
+        for (i, axis) in ["X", "Y", "Z"].iter().enumerate() {
+            let mut v = [0.; 3];
+            v[i] = 1.1;
+            let end = project(v).0;
+            p.line_segment([centre, end], (0.8, Color32::from_white_alpha(135)));
+            label(end, axis);
+        }
+    } else {
+        for i in 1..=3 {
+            p.circle_stroke(centre, radius * i as f32 / 3., (1., Color32::from_gray(80)));
+        }
+        for axis in [egui::Vec2::X, egui::Vec2::Y] {
+            p.line_segment(
+                [centre - radius * axis, centre + radius * axis],
+                (1., Color32::from_gray(100)),
+            );
+        }
+        label(
+            centre + vec2(radius + 11., 0.),
+            if *cut == 3 { "+Y" } else { "+X" },
+        );
+        label(
+            centre - vec2(0., radius + 10.),
+            if *cut == 1 { "+Y" } else { "+Z" },
+        );
+        let points = (0usize..=36)
+            .map(|j| {
+                let (sn, cs) = (j as f32 * PI / 18.).sin_cos();
+                let (t, a, dir) = if *cut == 1 {
+                    (9, j % 36, vec2(cs, -sn))
+                } else {
+                    (
+                        j.min(36 - j),
+                        usize::from(*cut == 3) * 9 + usize::from(j > 18) * 18,
+                        vec2(sn, -cs),
+                    )
+                };
+                centre + radius * scale(r.relative_db[t][a]) * dir
+            })
+            .collect();
+        p.add(egui::Shape::line(points, (2., CYAN)));
+    }
+    ui.small("−30 / −20 / −10 / 0 dB");
 }

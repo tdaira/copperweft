@@ -803,6 +803,9 @@ fn antenna_commands_validate_air_and_preserve_other_routes() {
     for bad in [
         json!({"air_mm":0}),
         json!({"ar_mm":12}),
+        json!({"radiation_ghz":6.0}),
+        json!({"loss_tangent":0.02}),
+        json!({"radiation_ghz":2.4,"loss_tangent":0.21}),
         json!({"duration":2}),
         json!({"pitch_mm":0.25,"air_mm":99,"extended":true}),
     ] {
@@ -871,5 +874,43 @@ fn cli_walk_57() {
     eprintln!("sweep {out}");
     assert_eq!(out["rows"].as_array().unwrap().len(), 5);
     assert!(out["suggested"]["length"].is_string());
+    assert_eq!(before, App::open(Some(p), false).board);
+}
+
+#[test]
+#[ignore = "full antenna CAD command workflow"]
+fn cli_rf_reports() {
+    let p = with_board("rf-report");
+    let before = App::open(Some(p.clone()), false).board;
+    let path = written(
+        &p,
+        "settings.json",
+        &json!({"band_ghz":[2.2,2.7],"graded":true,"radiation_ghz":2.4,"loss_tangent":0.02,"double_decay":true,"extended":true,"duration":4}),
+    );
+    let res = tool(&p, &["board", "fdtd", &path]);
+    let r = &res["radiation"];
+    let db = r["relative_db"].as_array().unwrap();
+    assert_eq!(db.len(), 19);
+    assert!(db.iter().all(|row| row.as_array().unwrap().len() == 36));
+    assert!(r["power_balance_error"].as_f64().unwrap() < 0.10);
+    let mut draft = tool(&p, &["board", "antenna", "show"])["antenna"].clone();
+    draft["pattern"] = json!("branched_monopole");
+    draft["length"] = json!("16mm");
+    draft["short_at"] = json!("-4mm");
+    draft["branch_length"] = json!("7mm");
+    let antenna = written(&p, "draft.json", &draft);
+    let cfg = written(
+        &p,
+        "sweep.json",
+        &json!({"bands_ghz":[[2.4,2.484],[5.15,5.85]],"tune_branch":true,"graded":true}),
+    );
+    let out = tool(&p, &["board", "antenna", "tune", &cfg, &antenna]);
+    eprintln!("sweep {out}");
+    let rows = out["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 5);
+    assert!(
+        rows.iter()
+            .all(|r| r["bands"].as_array().is_some_and(|b| b.len() == 2))
+    );
     assert_eq!(before, App::open(Some(p), false).board);
 }

@@ -915,6 +915,25 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "最大化各频段的最低 RL。* 不确定",
     ),
     ("Coarsen outer air grid", "加粗外部空气网格"),
+    ("Radiation pattern", "辐射方向图"),
+    ("Radiation efficiency", "辐射效率"),
+    ("Total efficiency", "总效率"),
+    (
+        "Ideal copper. Set substrate tan δ at this frequency. Zero assumes no losses.",
+        "理想导体。输入该频率的基板损耗角正切，0 表示无损。",
+    ),
+    (
+        "Select a frequency inside the band and tan δ from 0 to 0.2.",
+        "请输入频段内的频率及 0 至 0.2 的 tan δ。",
+    ),
+    (
+        "Insufficient accepted power for a pattern.",
+        "接受功率不足。",
+    ),
+    (
+        "Provisional. Check decay, grid and power balance.",
+        "初步结果，请检查衰减、网格及功率平衡。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
