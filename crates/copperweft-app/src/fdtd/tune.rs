@@ -116,6 +116,9 @@ fn estimate(b: &Board, setup: &Setup, progress: &AtomicUsize) -> Result<Estimate
         combined.rl = combined.rl.min(e.rl);
         combined.provisional |= e.provisional;
         combined.reduced |= e.reduced;
+        for (min, gap) in combined.air_min_mm.iter_mut().zip(e.air_min_mm) {
+            *min = min.min(gap);
+        }
         combined.bands.extend(e.bands);
     }
     combined.crossing = None;
@@ -444,18 +447,28 @@ impl Tuner {
             );
         }
         if !self.rows.is_empty() {
-            if !multi && let Some(e) = self.rows.iter().find_map(|r| r.estimate.as_ref().ok()) {
-                let [x, y, z] = e.air_min_mm;
+            let mut estimates = self.rows.iter().filter_map(|r| r.estimate.as_ref().ok());
+            if let Some(mut gaps) = estimates.next().map(|e| e.air_min_mm) {
+                for estimate in estimates {
+                    for (min, gap) in gaps.iter_mut().zip(estimate.air_min_mm) {
+                        *min = min.min(gap);
+                    }
+                }
+                let [x, y, z] = gaps;
                 ui.small(format!(
-                    "{} · X {x:.2} / Y {y:.2} / Z {z:.2} mm",
+                    "{} · min X {x:.2} / Y {y:.2} / Z {z:.2} mm",
                     tr!("Air to PML")
                 ));
-                if e.reduced {
-                    ui.colored_label(
-                        theme::WARN,
-                        tr!("Air gap reduced to fit budget. Check low frequencies separately."),
-                    );
-                }
+            }
+            if self
+                .rows
+                .iter()
+                .any(|row| row.estimate.as_ref().is_ok_and(|e| e.reduced))
+            {
+                ui.colored_label(
+                    theme::WARN,
+                    tr!("Air gap reduced to fit budget. Check low frequencies separately."),
+                );
             }
             egui::Grid::new("tune results").show(ui, |ui| {
                 ui.label("mm");
