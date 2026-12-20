@@ -19,8 +19,7 @@ use std::{
 pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
-    cut: usize,
-    rotation: egui::Vec2,
+    pattern: PatternView,
     hidden: bool,
     stamp: (u64, u64),
     board: Arc<Board>,
@@ -31,6 +30,57 @@ struct Analysis {
     result: Option<ResultSet>,
     player: Player,
 }
+#[derive(Default)]
+struct PatternView {
+    cut: usize,
+    rotation: egui::Vec2,
+    scale: Radius,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Radius {
+    #[default]
+    Power,
+    Field,
+    Db10,
+    Db20,
+    Db30,
+}
+impl Radius {
+    pub(super) fn ratio(self, db: f64) -> f64 {
+        match self {
+            Self::Power => 10f64.powf(db / 10.),
+            Self::Field => 10f64.powf(db / 20.),
+            Self::Db10 => 1. + db / 10.,
+            Self::Db20 => 1. + db / 20.,
+            Self::Db30 => 1. + db / 30.,
+        }
+        .clamp(0., 1.)
+    }
+    fn legend(self) -> &'static str {
+        match self {
+            Self::Power | Self::Field => "0 / 25 / 50 / 75 / 100 %",
+            Self::Db10 => "−10 / −7.5 / −5 / −2.5 / 0 dB",
+            Self::Db20 => "−20 / −15 / −10 / −5 / 0 dB",
+            Self::Db30 => "−30 / −22.5 / −15 / −7.5 / 0 dB",
+        }
+    }
+}
+#[test]
+fn radii_are_normalized_to_the_same_peak() {
+    use Radius::*;
+    for s in [Power, Field, Db10, Db20, Db30] {
+        assert_eq!(s.ratio(0.), 1.);
+        assert!(s.ratio(-100.) < 0.0001);
+    }
+    assert!((Power.ratio(-10.) - 0.1).abs() < 1e-8);
+    assert!((Field.ratio(-20.) - 0.1).abs() < 1e-8);
+    assert_eq!(Db10.ratio(-11.), 0.);
+    assert_eq!(Db20.ratio(-10.), 0.5);
+    assert_eq!(Db30.ratio(-15.), 0.5);
+}
+
 #[derive(Default)]
 struct Player {
     field: usize,
@@ -214,7 +264,7 @@ impl Analysis {
             graph(ui, data);
             self.player.controls(ui, data);
             if let Some(r) = &data.radiation {
-                radiation_plot(ui, r, &mut self.cut, &mut self.rotation);
+                radiation_plot(ui, r, &mut self.pattern);
             } else if c.radiation_ghz.is_some() {
                 ui.colored_label(
                     theme::WARN,
@@ -682,14 +732,14 @@ fn pattern_axes_are_right_handed_after_rotation() {
     }
 }
 
-fn radiation_plot(
-    ui: &mut Ui,
-    r: &solver::radiation::Report,
-    cut: &mut usize,
-    rotation: &mut egui::Vec2,
-) {
+fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut PatternView) {
     use std::f32::consts::PI;
     ui.separator();
+    let PatternView {
+        cut,
+        rotation,
+        scale: mode,
+    } = view;
     ui.strong(format!("{} · {:.3} GHz", tr!("Radiation pattern"), r.ghz));
     ui.label(format!(
         "{}  {:.1}%   ·   {}  {:.1}%",
@@ -715,6 +765,17 @@ fn radiation_plot(
             tr!("Provisional. Check decay, grid and power balance."),
         );
     }
+    ui.horizontal_wrapped(|ui| {
+        for (value, name) in [
+            (Radius::Power, tr!("Linear power")),
+            (Radius::Field, tr!("Linear field")),
+            (Radius::Db10, "−10 dB"),
+            (Radius::Db20, "−20 dB"),
+            (Radius::Db30, "−30 dB"),
+        ] {
+            ui.selectable_value(mode, value, name);
+        }
+    });
     ui.horizontal(|ui| {
         for (i, label) in ["3D ↻", "XY", "XZ", "YZ"].iter().enumerate() {
             ui.selectable_value(cut, i, *label);
@@ -725,7 +786,7 @@ fn radiation_plot(
     let centre = rect.center();
     let radius = 0.405 * rect.height().min(rect.width());
     p.rect_filled(rect, 6., theme::BASE);
-    let scale = |db: f64| (1. + db as f32 / 30.).clamp(0., 1.);
+    let scale = |db: f64| mode.ratio(db) as f32;
     let label = |pos, text: &str| {
         p.text(
             pos,
@@ -785,8 +846,8 @@ fn radiation_plot(
             label(end, axis);
         }
     } else {
-        for i in 1..=3 {
-            p.circle_stroke(centre, radius * i as f32 / 3., (1., Color32::from_gray(80)));
+        for i in 1..=4 {
+            p.circle_stroke(centre, radius * i as f32 / 4., (1., Color32::from_gray(80)));
         }
         for axis in [egui::Vec2::X, egui::Vec2::Y] {
             p.line_segment(
@@ -819,5 +880,5 @@ fn radiation_plot(
             .collect();
         p.add(egui::Shape::line(points, (2., CYAN)));
     }
-    ui.small("−30 / −20 / −10 / 0 dB");
+    ui.small(mode.legend());
 }

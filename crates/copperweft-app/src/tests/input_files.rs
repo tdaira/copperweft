@@ -803,6 +803,8 @@ fn antenna_commands_validate_air_and_preserve_other_routes() {
     for bad in [
         json!({"air_mm":0}),
         json!({"ar_mm":12}),
+        json!({"pattern_scale":"power"}),
+        json!({"radiation_ghz":2.4,"pattern_scale":"log"}),
         json!({"radiation_ghz":6.0}),
         json!({"loss_tangent":0.02}),
         json!({"radiation_ghz":2.4,"loss_tangent":0.21}),
@@ -885,10 +887,12 @@ fn cli_rf_reports() {
     let path = written(
         &p,
         "settings.json",
-        &json!({"band_ghz":[2.2,2.7],"graded":true,"radiation_ghz":2.4,"loss_tangent":0.02,"double_decay":true,"extended":true,"duration":4}),
+        &json!({"band_ghz":[2.2,2.7],"graded":true,"pattern_scale":"power","radiation_ghz":2.4,"loss_tangent":0.02,"double_decay":true,"extended":true,"duration":4}),
     );
     let res = tool(&p, &["board", "fdtd", &path]);
     let r = &res["radiation"];
+    assert_eq!(r["pattern_scale"], "power");
+    assert_eq!(r["radius"].as_array().unwrap().len(), 19);
     let db = r["relative_db"].as_array().unwrap();
     assert_eq!(db.len(), 19);
     assert!(db.iter().all(|row| row.as_array().unwrap().len() == 36));

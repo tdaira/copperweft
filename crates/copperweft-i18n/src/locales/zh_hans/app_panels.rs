@@ -934,6 +934,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Provisional. Check decay, grid and power balance.",
         "初步结果，请检查衰减、网格及功率平衡。",
     ),
+    ("Linear power", "线性功率"),
+    ("Linear field", "线性电场"),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
