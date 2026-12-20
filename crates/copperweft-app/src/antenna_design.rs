@@ -474,6 +474,19 @@ pub(crate) fn trial(
         if a == b {
             return true;
         }
+        if let (ItemRef::Via(i), ItemRef::Via(j)) = (a, b)
+            && let Some(left) = board.vias.get(Id::from_raw(*i))
+            && let Some(right) = app.board.vias.get(Id::from_raw(*j))
+        {
+            return left.at == right.at
+                && left.net == right.net
+                && left.diameter == right.diameter
+                && left.drill == right.drill
+                && left.from == right.from
+                && left.to == right.to
+                && left.provenance.is_made_with(ANTENNA_MARK)
+                && right.provenance.is_made_with(ANTENNA_MARK);
+        }
         if let (ItemRef::Track(i), ItemRef::Track(j)) = (a, b)
             && let Some(left) = board.tracks.get(Id::from_raw(*i))
             && let Some(right) = app.board.tracks.get(Id::from_raw(*j))
@@ -534,6 +547,25 @@ mod tests {
         s.pattern = Pattern::InvertedL;
         app.build_antenna(&s, false).unwrap();
         assert!(app.rules.net_ties.contains(&global));
+    }
+    #[test]
+    fn antenna_length_edit_recognizes_existing_via_errors() {
+        let mut app = App::open(
+            Some(crate::tests::example::with_board("antenna-via")),
+            false,
+        );
+        let mut s = existing(&app).unwrap();
+        app.rules.fab.min_drill = mm(1);
+        let (_, old) = crate::run_drc(&app.board, &app.rules);
+        assert!(old.errors().any(|e| {
+            e.items
+                .iter()
+                .any(|item| matches!(item, copperweft_drc::ItemRef::Via(_)))
+        }));
+        s.length -= mm(1);
+        app.apply_antenna(&s).unwrap();
+        s.short_at += mm(1);
+        assert!(app.apply_antenna(&s).is_err());
     }
     #[test]
     fn antenna_tie_follows_geometry_and_invalid_edits_are_atomic() {
