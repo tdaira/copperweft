@@ -52,3 +52,7 @@ Both solvers accept `pitch_mm` (0.25–4, default 1), `extended` (default false)
 ## Additional monopoles
 
 Use `pattern: "branched_monopole"` for a parallel open arm attached halfway up the feed. Set `branch_length` (e.g. `"7mm"`) independently of the main `length`. Use `pattern: "meander"` for two alternating folds and three parallel runs. Here `length` includes both turns. Both patterns use the monopole root convention. Check each band with FDTD, since the two arms interact.
+
+## Multiband sweep
+
+In `board antenna tune`, set `"bands_ghz":[[2.4,2.484],[5.15,5.85]]` to replace the single target with two to four ordered, non-overlapping bands at least 10 MHz wide. Each candidate runs 201 samples per band independently. The highest worst-case sampled RL wins, with unflagged estimates preferred. Inspect each band and the provisional flags before applying. There is no threshold guarantee. Set `"tune_branch":true` to vary the secondary arm of a branched monopole instead of the main arm. Row length denotes the swept dimension.

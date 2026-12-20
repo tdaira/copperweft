@@ -937,6 +937,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Branched monopole", "分岐モノポール"),
     ("Branch length", "分岐長"),
     ("Meander", "ミアンダ"),
+    ("Multiple bands", "複数帯域"),
+    ("Tune branch length", "分岐長を調整"),
+    (
+        "Use increasing, separate bands ≥ 10 MHz wide.",
+        "各帯域を10 MHz以上の幅で重ならないよう昇順に指定してください。",
+    ),
+    (
+        "Maximize worst RL across bands. * Uncertain",
+        "全帯域の最低RLが最大の候補を優先。* は精度注意",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

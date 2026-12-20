@@ -955,6 +955,16 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Branched monopole", "분기 모노폴"),
     ("Branch length", "분기 길이"),
     ("Meander", "미앤더"),
+    ("Multiple bands", "다중 대역"),
+    ("Tune branch length", "분기 길이 조정"),
+    (
+        "Use increasing, separate bands ≥ 10 MHz wide.",
+        "10 MHz 이상의 대역을 겹치지 않게 오름차순으로 설정하세요.",
+    ),
+    (
+        "Maximize worst RL across bands. * Uncertain",
+        "최소 RL 최대화. * 불확실",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

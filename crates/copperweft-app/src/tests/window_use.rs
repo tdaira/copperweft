@@ -1985,3 +1985,35 @@ fn ui_walk_57_air() {
         capture(&w, shot);
     }
 }
+
+#[test]
+#[ignore = "two-band FDTD sweep"]
+fn ui_rf_bands() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("rf-bands")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1470., 1500.);
+    w.settle(&mut app);
+    for label in [
+        "3D",
+        tr!("Length tuning · FDTD"),
+        tr!("Branched monopole"),
+        tr!("Tune branch length"),
+        tr!("Multiple bands"),
+        tr!("Compare 5 lengths"),
+    ] {
+        press(&mut w, &mut app, label);
+    }
+    capture(&w, "59-progress");
+    for _ in 0..1500 {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        w.settle(&mut app);
+        if w.find(tr!("Compare 5 lengths")).is_some() {
+            break;
+        }
+    }
+    capture(&w, "59-results");
+    press(&mut w, &mut app, tr!("Use suggested length"));
+    press(&mut w, &mut app, tr!("Apply antenna"));
+    assert!(crate::antenna::part(&app.board, "secondary arm").is_some());
+}
