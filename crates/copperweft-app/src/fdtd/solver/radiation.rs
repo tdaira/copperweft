@@ -44,6 +44,8 @@ pub(crate) struct Report {
     pub radiation_efficiency: f64,
     pub total_efficiency: f64,
     pub directivity_dbi: f64,
+    pub gain_dbi: f64,
+    pub realized_gain_dbi: f64,
     pub power_balance_error: f64,
     pub flux_error: f64,
     pub provisional: bool,
@@ -68,6 +70,10 @@ impl Report {
         }
     }
 }
+fn gains(directivity_dbi: f64, radiation_efficiency: f64, total_efficiency: f64) -> [f64; 2] {
+    [radiation_efficiency, total_efficiency].map(|eff| directivity_dbi + 10. * eff.log10())
+}
+
 impl Monitor {
     pub(super) fn new(g: &Grid, inv: &[[f32; 3]], columns: &[usize], freq: f64) -> Self {
         let stride = [1, g.n[0], g.plane()];
@@ -303,12 +309,21 @@ impl Monitor {
         let power_balance_error = ((radiated + loss) / accepted - 1.).abs();
         let flux_error = (flux / radiated - 1.).abs();
         let [relative_db, theta_db, phi_db] = patterns;
+        let directivity_dbi = 10. * (4. * PI * peak / radiated).log10();
+        let total_efficiency = radiation_efficiency * accepted / power[0];
+        let [gain_dbi, realized_gain_dbi] =
+            gains(directivity_dbi, radiation_efficiency, total_efficiency);
+        if !gain_dbi.is_finite() || !realized_gain_dbi.is_finite() {
+            return Ok(None);
+        }
         Ok(Some(Report {
             ghz: self.freq,
             loss_tangent: self.tangent,
             radiation_efficiency,
-            total_efficiency: radiation_efficiency * accepted / power[0],
-            directivity_dbi: 10. * (4. * PI * peak / radiated).log10(),
+            total_efficiency,
+            directivity_dbi,
+            gain_dbi,
+            realized_gain_dbi,
             power_balance_error,
             flux_error,
             provisional: power_balance_error > 0.1 || flux_error > 0.1,
@@ -323,6 +338,13 @@ impl Monitor {
 mod tests {
     use super::*;
     use crate::fdtd::Config;
+    #[test]
+    fn gains_separate_material_loss_from_mismatch() {
+        assert_eq!(gains(2., 1., 1.), [2., 2.]);
+        let [g, realized] = gains(2., 0.5, 0.25);
+        assert!((g + 1.0103).abs() < 1e-5);
+        assert!((realized + 4.0206).abs() < 1e-5);
+    }
     #[test]
     fn matched_surface_currents_cancel_backwards() {
         let m = Monitor {

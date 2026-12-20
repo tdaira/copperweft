@@ -799,10 +799,26 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
         100. * r.total_efficiency
     ));
     ui.small(format!(
-        "D {:.2} dBi  ·  tan δ {:.3}  ·  ΔP {:.1}%",
-        r.directivity_dbi,
+        "tan δ {:.3}  ·  ΔP {:.1}%",
         r.loss_tangent,
         100. * r.power_balance_error
+    ));
+    ui.label(format!("{} · dBi", tr!("Combined peaks")));
+    egui::Grid::new("radiation gains")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for (name, value) in [
+                (tr!("Directivity"), r.directivity_dbi),
+                (tr!("Gain"), r.gain_dbi),
+                (tr!("Realized gain"), r.realized_gain_dbi),
+            ] {
+                ui.label(name);
+                ui.monospace(format!("{value:.2}"));
+                ui.end_row();
+            }
+        });
+    ui.small(tr!(
+        "Gain includes substrate loss. Realized gain also includes reflection."
     ));
     if r.loss_tangent == 0. {
         ui.small(tr!(

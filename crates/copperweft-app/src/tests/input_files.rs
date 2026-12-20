@@ -892,6 +892,15 @@ fn cli_rf_reports() {
     let res = tool(&p, &["board", "fdtd", &path]);
     let r = &res["radiation"];
     assert_eq!(r["overlay"]["radius_mm"], 18.0);
+    let d = r["directivity_dbi"].as_f64().unwrap();
+    for (key, eff) in [
+        ("gain_dbi", "radiation_efficiency"),
+        ("realized_gain_dbi", "total_efficiency"),
+    ] {
+        assert!(
+            (r[key].as_f64().unwrap() - d - 10. * r[eff].as_f64().unwrap().log10()).abs() < 1e-9
+        );
+    }
     assert_eq!(r["polarization"], "phi");
     for i in 0..19 {
         for j in 0..36 {

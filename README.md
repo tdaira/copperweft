@@ -418,7 +418,7 @@ are stored on a reduced spatial grid, so fast oscillations can alias.
 
 **Coarsen outer air grid** progressively increases cell size away from the board in both analysis and tuning. Compare against a uniform run when checking convergence.
 
-Enable **Radiation pattern** and choose a frequency inside the sweep. Enter the substrate loss tangent at that frequency. Zero models a lossless board and gives 100% radiation efficiency. Total efficiency includes mismatch. Drag the 3D pattern to rotate or select an XY, XZ or YZ cut. The scale is relative to the peak. See the [antenna guide](docs/ai/antenna.md) for assumptions and commands.
+Enable **Radiation pattern** and choose a frequency inside the sweep. Enter the substrate loss tangent at that frequency. Zero models a lossless board and gives 100% radiation efficiency. Total efficiency includes mismatch. Compare peak directivity, gain and realized gain in dBi. Drag the 3D pattern to rotate or select an XY, XZ or YZ cut. Select **Overlay pattern on board** to turn the pattern with the PCB. Compare the combined pattern, Eθ and Eφ on a shared scale relative to the combined peak. Choose linear power (default), linear field or a 10, 20 or 30 dB range. See the [antenna guide](docs/ai/antenna.md) for assumptions and commands.
 
 This is an exploratory estimate. Outer copper (including filled zones) and
 plated through connections are ideal conductors. The substrate uses a
