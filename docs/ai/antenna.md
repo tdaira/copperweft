@@ -48,3 +48,7 @@ Start with `board fdtd grid solve.json` to check the budget, then `board fdtd so
 Add `"probe_mm":[x,y]` for time samples on three planes above the board. The reply reports the nearest sampled XY coordinate, heights, times in ns and E/H vectors in V/m and A/m. Add `"frame":10,"plane":1` for a spatial map at one zero-based frame on plane 0, 1 or 2. The XY and sample arrays use the same order. Grid preview gives the frame count. Interactive playback and camera controls are available in the 3D view.
 
 Both solvers accept `pitch_mm` (0.25–4, default 1), `extended` (default false), `duration` (1, or 2/4 with extended), and `air_mm` (1–100). Omit air_mm for automatic frequency-dependent padding, which can shrink to fit the budget. Explicit padding is a minimum on all six faces, rounded outward to at least four cells. If it cannot fit, increase pitch or request a smaller gap. The returned `air_min_mm` gives actual minimum distances along X, Y, Z to the seven-cell PML. This is a free-space, two-copper-face approximation. It excludes enclosure, battery and bodies.
+
+## Additional monopoles
+
+Use `pattern: "branched_monopole"` for a parallel open arm attached halfway up the feed. Set `branch_length` (e.g. `"7mm"`) independently of the main `length`. Use `pattern: "meander"` for two alternating folds and three parallel runs. Here `length` includes both turns. Both patterns use the monopole root convention. Check each band with FDTD, since the two arms interact.
