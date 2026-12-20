@@ -255,7 +255,7 @@ pub(crate) fn plan(spec: &AntennaSpec, board: Aabb, feed_pad: Point) -> Result<P
     let run = spec.length - offset - back;
     if fold
         && (offset < spec.width + TIP_MARGIN
-            || back < spec.width
+            || back < spec.width + TIP_MARGIN
             || run - back < spec.width + TIP_MARGIN)
     {
         problems.push("fold needs more height or length for separated legs".to_owned());

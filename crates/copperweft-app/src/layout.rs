@@ -1702,7 +1702,27 @@ impl App {
         })
     }
 
-    /// Removes the antenna drawn before (copper, keepouts, net tie).
+    pub(crate) fn antenna_clearance(&self, feed: &str, ground: &str) -> Nm {
+        use copperweft_rules::{ItemContext, ItemKind};
+        let track = |name: &str, role| ItemContext {
+            net_name: Some(name.into()),
+            net_role: Some(role),
+            kind: Some(ItemKind::Track),
+            ..ItemContext::default()
+        };
+        self.rules
+            .board_rules(&self.board)
+            .clearance_between(
+                &track(feed, NetRole::Rf),
+                &track(ground, NetRole::Ground),
+                Some(copperweft_model::CopperLayer(0)),
+                self.board.stackup.copper_count(),
+            )
+            .value
+            .max(Nm::new(200_000))
+    }
+
+    /// Removes the antenna drawn before (copper and keepouts).
     fn remove_antenna(&mut self) {
         let marked = |provenance: &Provenance| provenance.is_made_with(ANTENNA_MARK);
         self.board
@@ -1763,10 +1783,21 @@ impl App {
         // exception at the generated short (or its legacy global form).
         let previous = antenna::generated_tie(&self.board);
         let shorted = !plan.short.is_empty();
+        if shorted
+            && spec.feed_gap < spec.width + self.antenna_clearance(&feed_name, &spec.ground_net)
+        {
+            return Err(vec![
+                "feed_gap is too narrow for the RF/GND clearance".into(),
+            ]);
+        }
         if let Some(old) = previous {
-            self.rules
-                .net_ties
-                .retain(|t| !(t == &old || (t.place.is_none() && t.joins(&old.a, &old.b))));
+            let ties = &mut self.rules.net_ties;
+            if let Some(i) = ties.iter().position(|t| *t == old) {
+                ties.remove(i);
+            } else if ties.iter().filter(|t| t.joins(&old.a, &old.b)).count() == 1 {
+                // A lone unscoped pair was the format used by the original generator.
+                ties.retain(|t| t.place.is_some() || !t.joins(&old.a, &old.b));
+            }
         }
         self.remove_antenna();
         let mark = |part: &str| {

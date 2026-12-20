@@ -89,7 +89,11 @@ fn existing(app: &App) -> Option<AntennaSpec> {
         feed_gap: if short.is_some() {
             (along(*arm.points.first()?) - along(root)).abs()
         } else {
-            rad.width * 2
+            let gap = app.antenna_clearance(
+                &b.netlist.get(line.net?)?.name,
+                ground.map_or("GND", |n| n.name.as_str()),
+            );
+            (rad.width * 2).max(rad.width + gap)
         },
         width: rad.width,
         feed_width: line.width,
@@ -444,10 +448,43 @@ pub(crate) fn trial(
     app.build_antenna(spec, false).map_err(|e| e.join("\n"))?;
     let (_, old) = crate::run_drc(board, rules);
     let (_, new) = crate::run_drc(&app.board, &app.rules);
+    // Refill can move a zone violation. Match each prior error at most once.
+    // Regeneration assigns new track IDs, so identify those tracks by their
+    // generated part on the same net. Never excuse unrelated coincident errors.
+    let same_item = |a: &copperweft_drc::ItemRef, b: &copperweft_drc::ItemRef| {
+        use copperweft_drc::ItemRef;
+        use copperweft_model::Id;
+        if a == b {
+            return true;
+        }
+        if let (ItemRef::Track(i), ItemRef::Track(j)) = (a, b)
+            && let Some(left) = board.tracks.get(Id::from_raw(*i))
+            && let Some(right) = app.board.tracks.get(Id::from_raw(*j))
+            && left.net == right.net
+            && left.provenance.is_made_with(ANTENNA_MARK)
+            && right.provenance.is_made_with(ANTENNA_MARK)
+            && let Some(l) = left.provenance.rationale.as_deref()
+            && let Some(r) = right.provenance.rationale.as_deref()
+        {
+            return l.split(" (").next() == r.split(" (").next();
+        }
+        false
+    };
+    let mut baseline: Vec<_> = old.errors().collect();
     for err in new.errors().filter(|e| e.constraint != "unconnected") {
-        if !old.errors().any(|v| {
-            v.constraint == err.constraint && v.location == err.location && v.layer == err.layer
-        }) {
+        let matched = baseline.iter().position(|v| {
+            v.constraint == err.constraint
+                && v.layer == err.layer
+                && v.source == err.source
+                && (v.location == err.location || !err.items.is_empty())
+                && v.items.len() == err.items.len()
+                && v.items
+                    .iter()
+                    .all(|a| err.items.iter().any(|b| same_item(a, b)))
+        });
+        if let Some(i) = matched {
+            baseline.swap_remove(i);
+        } else {
             return Err(format!("DRC · {}", err.message));
         }
     }
@@ -457,6 +494,28 @@ pub(crate) fn trial(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preserve_an_extra_global_tie_and_check_the_feed_clearance() {
+        let mut app = App::open(
+            Some(crate::tests::example::with_board("antenna-extra")),
+            false,
+        );
+        let mut s = existing(&app).unwrap();
+        let mut global = antenna::generated_tie(&app.board).unwrap();
+        global.place = None;
+        app.rules.net_ties.push(global.clone());
+        app.rules.clearance = Nm::new(500_000);
+        s.feed_gap = s.width + Nm::new(250_000);
+        assert!(
+            app.build_antenna(&s, false)
+                .unwrap_err()
+                .join(" ")
+                .contains("clearance")
+        );
+        s.pattern = Pattern::InvertedL;
+        app.build_antenna(&s, false).unwrap();
+        assert!(app.rules.net_ties.contains(&global));
+    }
     #[test]
     fn antenna_tie_follows_geometry_and_invalid_edits_are_atomic() {
         let mut app = App::open(
