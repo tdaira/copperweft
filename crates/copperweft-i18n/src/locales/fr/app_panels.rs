@@ -1059,6 +1059,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Gain includes substrate loss. Realized gain also includes reflection.",
         "Le gain inclut les pertes du substrat. Le gain réalisé inclut aussi la réflexion.",
     ),
+    ("Pattern origin", "Origine du diagramme"),
     ("BOM stock quotes", "Stocks de la nomenclature"),
     ("Supplier", "Fournisseur"),
     ("Available quantity", "Quantité disponible"),

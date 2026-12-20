@@ -2111,6 +2111,8 @@ fn ui_rf_radiation() {
         assert!(w.find(key).is_some());
     }
     capture(&w, "65-gain");
+    assert!(w.find(tr!("Pattern origin")).is_some());
+    capture(&w, "66-origin");
     capture(&w, "63-board");
     let origin = egui::pos2(490., 470.);
     w.drag(&mut app, origin, origin + egui::vec2(194., -106.));
@@ -2127,4 +2129,9 @@ fn ui_rf_radiation() {
         press(&mut w, &mut app, key);
         capture(&w, &format!("61-{key}"));
     }
+    press(&mut w, &mut app, tr!("Overlay pattern on board"));
+    press(&mut w, &mut app, tr!("Edit simulation"));
+    assert!(w.find(tr!("Pattern origin")).is_none());
+    press(&mut w, &mut app, tr!("Pick feed"));
+    capture(&w, "66-edit");
 }

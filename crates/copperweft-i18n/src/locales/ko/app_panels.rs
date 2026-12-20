@@ -1005,6 +1005,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Gain includes substrate loss. Realized gain also includes reflection.",
         "이득은 기판 손실을, 실현 이득은 반사까지 포함합니다.",
     ),
+    ("Pattern origin", "패턴 원점"),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

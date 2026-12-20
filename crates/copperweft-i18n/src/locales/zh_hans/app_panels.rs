@@ -954,6 +954,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Gain includes substrate loss. Realized gain also includes reflection.",
         "增益计入基材损耗，实现增益还计入反射。",
     ),
+    ("Pattern origin", "方向图原点"),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
