@@ -302,16 +302,6 @@ impl Grid {
             // A missing edge at the end of a larger conductor must
             // never be disguised as an isolated one-cell port.
             if !represented {
-                // A trace staircase already supplies this island's edges.
-                if board.tracks.values().filter(|t| t.layer == layer).any(|t| {
-                    t.points.windows(2).any(|w| {
-                        bounds.contains(w[0])
-                            && self.index(w[0]) != self.index(w[1])
-                            && poly.contains_point(w[0]).is_inside_or_boundary()
-                    })
-                }) {
-                    continue;
-                }
                 let anchor = if feed {
                     at
                 } else if poly.contains_point(center).is_inside_or_boundary() {
@@ -342,10 +332,26 @@ impl Grid {
                 if !feed && node == port {
                     continue;
                 }
-                // Never simulate just a stub for a long unresolved feed.
-                if feed
-                    && (bounds.width().max(bounds.height()) / 2).to_f64(Unit::Mm) > self.cfg.pitch
-                {
+                // Keep a full-pitch limit at the port. For passive
+                // lands, allow up to one pitch either side of centre.
+                let max_span = if feed {
+                    self.cfg.pitch
+                } else {
+                    2. * self.cfg.pitch
+                };
+                if bounds.width().max(bounds.height()).to_f64(Unit::Mm) > max_span {
+                    continue;
+                }
+                // A staircase must supply its own path to the port.
+                // If it misses, material() rejects the unconnected port
+                // rather than driving an artificial, isolated stub.
+                if board.tracks.values().filter(|t| t.layer == layer).any(|t| {
+                    t.points.windows(2).any(|w| {
+                        bounds.contains(w[0])
+                            && self.index(w[0]) != self.index(w[1])
+                            && poly.contains_point(w[0]).is_inside_or_boundary()
+                    })
+                }) {
                     continue;
                 }
                 islands.push(Land {
@@ -569,6 +575,7 @@ mod tests {
             vec![
                 rect("-0.6", "-0.2", "0.2", "0.2"),
                 rect("-0.2", "2.8", "0.2", "3.2"),
+                rect("-0.8", "-3.2", "0.8", "-2.8"),
                 rect("0.8", "-1", "2.6", "1"),
                 rect("2.4", "-1", "4", "1"),
             ],
@@ -584,6 +591,18 @@ mod tests {
         .unwrap();
         assert!(matches!(
             tiny.material(&board, &AtomicUsize::new(0)),
+            Err(Error::Unresolved)
+        ));
+        let long = Grid::new(
+            &board,
+            Config {
+                at: [0., -3.],
+                ..Config::default()
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            long.material(&board, &AtomicUsize::new(0)),
             Err(Error::Unresolved)
         ));
         let inv = g.material(&board, &AtomicUsize::new(0)).unwrap();
