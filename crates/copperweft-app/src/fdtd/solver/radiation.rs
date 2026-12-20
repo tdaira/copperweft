@@ -48,6 +48,25 @@ pub(crate) struct Report {
     pub flux_error: f64,
     pub provisional: bool,
     pub relative_db: Vec<Vec<f64>>,
+    pub theta_db: Vec<Vec<f64>>,
+    pub phi_db: Vec<Vec<f64>>,
+}
+#[derive(Default, Debug, Clone, Copy, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Polarization {
+    #[default]
+    Total,
+    Theta,
+    Phi,
+}
+impl Report {
+    pub(crate) fn pattern(&self, pol: Polarization) -> &[Vec<f64>] {
+        match pol {
+            Polarization::Total => &self.relative_db,
+            Polarization::Theta => &self.theta_db,
+            Polarization::Phi => &self.phi_db,
+        }
+    }
 }
 impl Monitor {
     pub(super) fn new(g: &Grid, inv: &[[f32; 3]], columns: &[usize], freq: f64) -> Self {
@@ -161,7 +180,13 @@ impl Monitor {
             }
         }
     }
-    fn intensity(&self, d: V, k: f64) -> f64 {
+    fn intensity(&self, theta: f64, phi: f64, k: f64) -> [f64; 2] {
+        let (st, ct) = theta.sin_cos();
+        let (sp, cp) = phi.sin_cos();
+        let d = [cp * st, sp * st, ct];
+        // At the poles, phi selects the limiting meridian for each cut.
+        let e_theta = [cp * ct, sp * ct, -st];
+        let e_phi = [-sp, cp, 0.];
         // Z J_s = n × Z H, M_s = -n × E. Integrate equivalent currents
         // with exp(+j k d·r) for the exp(-jωt) Fourier transform.
         let mut j = [[0.; 3]; 2];
@@ -178,14 +203,15 @@ impl Monitor {
                 m[i][b] -= v(0);
             }
         }
-        let mut sum = 0.;
+        let mut sum = [0.; 2];
         for i in 0..2 {
             let x = cross(d, cross(d, j[i]));
             let y = cross(d, m[i]);
             let v = [0, 1, 2].map(|q| x[q] + y[q]);
-            sum += dot(v, v);
+            sum[0] += dot(v, e_theta).powi(2);
+            sum[1] += dot(v, e_phi).powi(2);
         }
-        sum * (k / (4. * PI)).powi(2) / Z
+        sum.map(|u| u * (k / (4. * PI)).powi(2) / Z)
     }
     pub(super) fn finish(
         &self,
@@ -244,35 +270,39 @@ impl Monitor {
             * g.cfg.pitch.powi(2)
             * g.dz
             / Z;
-        let mut pattern = Vec::new();
+        let mut patterns = [Vec::new(), Vec::new(), Vec::new()];
         let mut peak = 0f64;
         let mut radiated = 0.;
         let angle = PI / 18.;
         for i in 0..=18 {
             let theta = f64::from(i) * angle;
-            let (st, ct) = theta.sin_cos();
             let weight =
                 ((theta - angle * 0.5).max(0.).cos() - (theta + angle * 0.5).min(PI).cos()) * angle;
-            let mut row = Vec::new();
+            let mut rows = [Vec::new(), Vec::new(), Vec::new()];
             for j in 0..36 {
                 super::super::checkpoint(progress)?;
-                let (sp, cp) = (f64::from(j) * angle).sin_cos();
-                let intensity = self.intensity([cp * st, sp * st, ct], k);
+                let [ut, up] = self.intensity(theta, f64::from(j) * angle, k);
+                let intensity = ut + up;
                 radiated += intensity * weight;
                 peak = peak.max(intensity);
-                row.push(intensity);
+                for (row, value) in rows.iter_mut().zip([intensity, ut, up]) {
+                    row.push(value);
+                }
             }
-            pattern.push(row);
+            for (p, row) in patterns.iter_mut().zip(rows) {
+                p.push(row);
+            }
         }
         if !radiated.is_finite() || radiated <= 0. || !loss.is_finite() {
             return Ok(None);
         }
-        for v in pattern.iter_mut().flatten() {
+        for v in patterns.iter_mut().flatten().flatten() {
             *v = 10. * (*v / peak).max(1e-12).log10();
         }
         let radiation_efficiency = radiated / (radiated + loss);
         let power_balance_error = ((radiated + loss) / accepted - 1.).abs();
         let flux_error = (flux / radiated - 1.).abs();
+        let [relative_db, theta_db, phi_db] = patterns;
         Ok(Some(Report {
             ghz: self.freq,
             loss_tangent: self.tangent,
@@ -282,7 +312,9 @@ impl Monitor {
             power_balance_error,
             flux_error,
             provisional: power_balance_error > 0.1 || flux_error > 0.1,
-            relative_db: pattern,
+            relative_db,
+            theta_db,
+            phi_db,
         }))
     }
 }
@@ -306,10 +338,14 @@ mod tests {
                 field: [[1., 0., 0., 1.], [0.; 4]],
             }],
         };
-        let forward = m.intensity([0., 0., 1.], 1.);
-        assert!(forward > 0.);
-        assert!(m.intensity([0., 0., -1.], 1.) < 1e-20);
-        assert!((forward / m.intensity([1., 0., 0.], 1.) - 4.).abs() < 1e-10);
+        let [forward, orthogonal] = m.intensity(0., 0., 1.);
+        assert!(forward > 0. && orthogonal < 1e-20);
+        let [t, p] = m.intensity(0., PI / 2., 1.);
+        assert!(t < 1e-20 && (p / forward - 1.).abs() < 1e-10);
+        let [t, p] = m.intensity(0., PI / 4., 1.);
+        assert!((t / forward - 0.5).abs() < 1e-10 && (p / forward - 0.5).abs() < 1e-10);
+        assert!(m.intensity(PI, 0., 1.).iter().sum::<f64>() < 1e-20);
+        assert!((forward / m.intensity(PI / 2., 0., 1.).iter().sum::<f64>() - 4.).abs() < 1e-10);
     }
     #[test]
     fn unit_permittivity_does_not_erase_dielectric_loss() {

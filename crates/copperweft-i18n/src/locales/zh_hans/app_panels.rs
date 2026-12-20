@@ -941,6 +941,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Relative strength · radius is not distance",
         "相对强度 · 半径不代表距离",
     ),
+    ("Combined", "合成"),
+    (
+        "Both components use the combined peak.",
+        "两个分量均以合成峰值为基准。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),

@@ -35,6 +35,7 @@ struct Analysis {
 struct PatternView {
     cut: usize,
     rotation: egui::Vec2,
+    polarization: solver::radiation::Polarization,
     scale: Radius,
 }
 
@@ -227,7 +228,13 @@ impl Panel {
                         .sum::<f64>();
                     Some((project(point)?, depth as f32))
                 };
-                surface(p, &report.relative_db, s.pattern.scale, true, projected);
+                surface(
+                    p,
+                    report.pattern(s.pattern.polarization),
+                    s.pattern.scale,
+                    true,
+                    projected,
+                );
                 if let Some(centre) = project(frame.centre_mm) {
                     for (i, name) in ["+X", "+Y", "+Z"].iter().enumerate() {
                         let mut v = [0.; 3];
@@ -780,6 +787,7 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
     let PatternView {
         cut,
         rotation,
+        polarization,
         scale: mode,
     } = view;
     ui.strong(format!("{} · {:.3} GHz", tr!("Radiation pattern"), r.ghz));
@@ -807,6 +815,14 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
             tr!("Provisional. Check decay, grid and power balance."),
         );
     }
+    use solver::radiation::Polarization;
+    ui.horizontal(|ui| {
+        ui.selectable_value(polarization, Polarization::Total, tr!("Combined"));
+        ui.selectable_value(polarization, Polarization::Theta, "Eθ");
+        ui.selectable_value(polarization, Polarization::Phi, "Eφ");
+    });
+    ui.small(tr!("Both components use the combined peak."));
+    let db = r.pattern(*polarization);
     ui.horizontal_wrapped(|ui| {
         for (value, name) in [
             (Radius::Power, tr!("Linear power")),
@@ -843,7 +859,7 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
             *rotation += response.drag_delta() * 0.012;
         }
         let project = pattern_projection(*rotation, centre, radius);
-        surface(&p, &r.relative_db, *mode, false, |v| Some(project(v)));
+        surface(&p, db, *mode, false, |v| Some(project(v)));
         for (i, axis) in ["X", "Y", "Z"].iter().enumerate() {
             let mut v = [0.; 3];
             v[i] = 1.1;
@@ -881,7 +897,7 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
                         vec2(sn, -cs),
                     )
                 };
-                centre + radius * scale(r.relative_db[t][a]) * dir
+                centre + radius * scale(db[t][a]) * dir
             })
             .collect();
         p.add(egui::Shape::line(points, (2., CYAN)));

@@ -992,6 +992,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Relative strength · radius is not distance",
         "상대 강도 · 반지름은 거리가 아닙니다",
     ),
+    ("Combined", "합성"),
+    (
+        "Both components use the combined peak.",
+        "두 성분은 합성 최댓값을 기준으로 합니다.",
+    ),
     ("BOM stock quotes", "BOM 재고"),
     ("Supplier", "공급사"),
     ("Available quantity", "재고 수량"),

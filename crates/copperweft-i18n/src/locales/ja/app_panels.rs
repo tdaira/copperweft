@@ -974,6 +974,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Relative strength · radius is not distance",
         "相対強度を表示。半径は距離を表しません。",
     ),
+    ("Combined", "合成"),
+    (
+        "Both components use the combined peak.",
+        "両偏波とも合成電力の最大値を基準に表示します。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),
