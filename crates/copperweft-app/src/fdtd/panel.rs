@@ -649,6 +649,35 @@ fn air_summary(ui: &mut Ui, g: &Grid) {
     ));
 }
 
+fn pattern_projection(
+    rotation: egui::Vec2,
+    centre: egui::Pos2,
+    radius: f32,
+) -> impl Fn([f32; 3]) -> (egui::Pos2, f32) {
+    let (sy, cy) = (rotation.x + 0.48).sin_cos();
+    let (sp, cp) = (rotation.y + 0.47).sin_cos();
+    move |[x, y, z]| {
+        let v = x * sy + y * cy;
+        // Right × up points towards the viewer. Screen Y increases downwards.
+        (
+            centre + radius * vec2(y * sy - x * cy, v * sp - z * cp),
+            v * cp + z * sp,
+        )
+    }
+}
+
+#[test]
+fn pattern_axes_are_right_handed_after_rotation() {
+    for rotation in [egui::Vec2::ZERO, vec2(1.8, -0.9), vec2(-3.5, 1.7)] {
+        let project = pattern_projection(rotation, egui::Pos2::ZERO, 1.);
+        let [(x, dx), (y, dy), (z, dz)] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(project);
+        let det = (x.y * y.x - x.x * y.y) * dz
+            + (y.y * z.x - y.x * z.y) * dx
+            + (z.y * x.x - z.x * x.y) * dy;
+        assert!((det - 1.).abs() < 1e-5);
+    }
+}
+
 fn radiation_plot(
     ui: &mut Ui,
     r: &solver::radiation::Report,
@@ -706,15 +735,7 @@ fn radiation_plot(
         if response.dragged() {
             *rotation += response.drag_delta() * 0.012;
         }
-        let (sy, cy) = (rotation.x + 0.48).sin_cos();
-        let (sp, cp) = (rotation.y + 0.47).sin_cos();
-        let project = |[x, y, z]: [f32; 3]| {
-            let v = x * sy + y * cy;
-            (
-                centre + radius * vec2(x * cy - y * sy, -z * cp + v * sp),
-                v * cp + z * sp,
-            )
-        };
+        let project = pattern_projection(*rotation, centre, radius);
         let vertex = |i: usize, j: usize| {
             let (st, ct) = (i as f32 * PI / 18.).sin_cos();
             let (sa, ca) = (j as f32 * PI / 18.).sin_cos();
