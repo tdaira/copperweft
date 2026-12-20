@@ -973,6 +973,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "RL at target · * uncertain · — no crossing or invalid",
         "RL en el objetivo · * incierto · — sin cruce o inválido",
     ),
+    ("Air gap (1–100 mm)", "Aire (1–100 mm)"),
+    ("Air to PML", "Aire hasta PML"),
+    (
+        "Minimum to PML, rounded up to at least 4 cells. No automatic reduction.",
+        "Hasta PML, mínimo 4 celdas. Sin reducción automática.",
+    ),
+    ("Auto air gap", "Margen automático"),
+    (
+        "FDTD uses the applied board. Draft changes are excluded.",
+        "FDTD usa la placa aplicada sin el borrador.",
+    ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "El margen debe estar entre 1 y 100 mm.",
+    ),
     ("BOM stock quotes", "Existencias de la lista"),
     ("Supplier", "Proveedor"),
     ("Available quantity", "Cantidad disponible"),

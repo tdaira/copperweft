@@ -919,6 +919,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "RL at target · * uncertain · — no crossing or invalid",
         "RLは目標周波数での値。* は精度注意、— は交差なし、または計算不可。",
     ),
+    ("Air gap (1–100 mm)", "空気層の余白（1～100 mm）"),
+    ("Air to PML", "吸収層まで"),
+    (
+        "Minimum to PML, rounded up to at least 4 cells. No automatic reduction.",
+        "吸収層までの最小距離です。最低4セルに切り上げ、自動では縮めません。",
+    ),
+    ("Auto air gap", "余白を自動設定"),
+    (
+        "FDTD uses the applied board. Draft changes are excluded.",
+        "反映済みの基板を解析します。編集中の寸法は含まれません。",
+    ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "余白は1～100 mmで指定してください。",
+    ),
     ("BOM stock quotes", "BOMの在庫情報"),
     ("Supplier", "仕入先"),
     ("Available quantity", "在庫数"),

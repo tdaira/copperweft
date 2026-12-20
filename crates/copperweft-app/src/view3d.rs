@@ -53,6 +53,7 @@ pub(crate) struct View3d {
     pub(crate) on: bool,
     pub(crate) designer: Option<Box<crate::antenna_design::Designer>>,
     pub(crate) fdtd: crate::fdtd::Panel,
+    pub(crate) air_mm: Option<f64>,
     /// `None` until the first picture: the camera is fitted to the model then.
     camera: Option<Camera>,
     /// Angles (yaw, pitch) to fit the whole board at, at the next frame, and

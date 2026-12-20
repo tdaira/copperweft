@@ -188,15 +188,7 @@ fn labelled(ui: &mut egui::Ui, label: &str, text: &mut String) -> egui::Response
 impl App {
     /// The whole right panel.
     pub(crate) fn side_panel(&mut self, ui: &mut egui::Ui) {
-        if self.view3d.on && !self.view3d.fdtd.is_open() && self.antenna_panel(ui) {
-            return;
-        }
-        if self.view3d.on
-            && self
-                .view3d
-                .fdtd
-                .side(ui, &self.board, (self.editor.edits(), self.extra_edits))
-        {
+        if self.view3d.on && self.antenna_panel(ui) {
             return;
         }
         // **The schematic page shows neither layers nor the board checks.** A list of things

@@ -1798,6 +1798,10 @@ fn ui_walk_51_fdtd() {
     assert!(app.reload());
     w.settle(&mut app);
     assert!(w.find(tr!("Electric field")).is_some());
+    press(&mut w, &mut app, tr!("Antenna design"));
+    assert!(w.find(tr!("Electric field")).is_none());
+    press(&mut w, &mut app, tr!("Antenna · FDTD"));
+    assert!(w.find(tr!("Electric field")).is_some());
     capture(&w, "51-e");
     press(&mut w, &mut app, tr!("Magnetic field"));
     capture(&w, "51-h");
@@ -1904,7 +1908,7 @@ fn ui_walk_56_tune() {
     let before = app.editor.edits();
     for key in [
         "3D",
-        tr!("Antenna design"),
+        tr!("Length tuning · FDTD"),
         tr!("Large grids (up to 400 MB, several minutes)"),
         "×4",
         tr!("Compare 5 lengths"),
@@ -1924,6 +1928,8 @@ fn ui_walk_56_tune() {
             break;
         }
     }
+    press(&mut w, &mut app, tr!("Antenna design"));
+    press(&mut w, &mut app, tr!("Length tuning · FDTD"));
     capture(&w, "56-results");
     assert_eq!(before, app.editor.edits());
     press(&mut w, &mut app, tr!("Use suggested length"));
@@ -1932,4 +1938,48 @@ fn ui_walk_56_tune() {
     press(&mut w, &mut app, tr!("Apply antenna"));
     assert!(app.editor.edits() > before);
     capture(&w, "56-applied");
+}
+
+#[test]
+#[ignore = "antenna tool navigation and air gap controls"]
+fn ui_walk_57_air() {
+    use copperweft_i18n::tr;
+    let mut app = App::open(Some(super::example::with_board("antenna-air")), false);
+    let _language = ShotLanguage::new();
+    let mut w = Window::new(1360., 1000.);
+    w.settle(&mut app);
+    for (label, shot) in [
+        ("3D", "57-start"),
+        (tr!("Antenna design"), "57-design"),
+        (tr!("Length tuning · FDTD"), "57-tune"),
+        (tr!("Auto air gap"), "57-manual"),
+        (tr!("Antenna · FDTD"), "57-inherited"),
+        (tr!("Auto air gap"), "57-auto"),
+        (tr!("Auto air gap"), "57-grid"),
+        (tr!("Run FDTD"), "57-run"),
+        (tr!("Cancel"), "57-stop"),
+        (tr!("Length tuning · FDTD"), "57-resume"),
+        (tr!("Antenna · FDTD"), "57-back"),
+        ("×", "57-closed"),
+    ] {
+        press(&mut w, &mut app, label);
+        if matches!(shot, "57-manual" | "57-grid" | "57-inherited" | "57-resume") {
+            assert_eq!(app.view3d.air_mm, Some(15.));
+        } else if shot == "57-auto" {
+            assert!(app.view3d.air_mm.is_none());
+        }
+        if shot == "57-stop" {
+            for _ in 0..100 {
+                if !app.view3d.fdtd.busy() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                w.settle(&mut app);
+            }
+        }
+        if shot == "57-closed" {
+            assert!(!app.view3d.fdtd.is_open() && app.view3d.designer.is_none());
+        }
+        capture(&w, shot);
+    }
 }

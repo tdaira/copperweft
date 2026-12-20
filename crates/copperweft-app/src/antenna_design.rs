@@ -16,6 +16,7 @@ use eframe::egui::{self, Ui};
 pub(crate) struct Designer {
     spec: AntennaSpec,
     error: Option<String>,
+    tuning: bool,
     tuner: crate::fdtd::tune::Tuner,
 }
 
@@ -137,15 +138,11 @@ impl Designer {
         Self {
             spec,
             error: None,
+            tuning: false,
             tuner: Default::default(),
         }
     }
     fn form(&mut self, app: &mut App, ui: &mut Ui) -> bool {
-        let mut close = false;
-        ui.horizontal(|ui| {
-            ui.strong(tr!("Antenna design"));
-            close = ui.button("×").clicked();
-        });
         let old = self.spec.clone();
         let s = &mut self.spec;
         ui.horizontal_wrapped(|ui| {
@@ -178,20 +175,25 @@ impl Designer {
             ui.label("GND");
             ui.add(egui::TextEdit::singleline(&mut s.ground_net).desired_width(64.));
         });
-        ui.horizontal_wrapped(|ui| {
-            for (edge, label) in [
-                (Edge::Left, "←"),
-                (Edge::Right, "→"),
-                (Edge::Top, "↑"),
-                (Edge::Bottom, "↓"),
-            ] {
-                ui.selectable_value(&mut s.edge, edge, label);
-            }
-            ui.checkbox(&mut s.toward_positive, tr!("Positive direction"));
-        });
-        dimensions(ui, s);
+        if !self.tuning {
+            ui.horizontal_wrapped(|ui| {
+                for (edge, label) in [
+                    (Edge::Left, "←"),
+                    (Edge::Right, "→"),
+                    (Edge::Top, "↑"),
+                    (Edge::Bottom, "↓"),
+                ] {
+                    ui.selectable_value(&mut s.edge, edge, label);
+                }
+                ui.checkbox(&mut s.toward_positive, tr!("Positive direction"));
+            });
+        }
+        dimensions(ui, s, self.tuning);
         preview(ui, app, s);
-        let busy = self.tuner.show(ui, app, s, *s != old);
+        if *s != old {
+            self.tuner.reset_results();
+        }
+        let busy = self.tuning && self.tuner.show(ui, app, s);
         if *s != old {
             self.error = None;
         }
@@ -220,11 +222,11 @@ impl Designer {
         if let Some(msg) = &self.error {
             ui.colored_label(theme::WARN, msg);
         }
-        close
+        false
     }
 }
 
-fn dimensions(ui: &mut Ui, s: &mut AntennaSpec) {
+fn dimensions(ui: &mut Ui, s: &mut AntennaSpec, tuning: bool) {
     egui::Grid::new("antenna dimensions")
         .num_columns(2)
         .show(ui, |ui| {
@@ -247,6 +249,9 @@ fn dimensions(ui: &mut Ui, s: &mut AntennaSpec) {
                 ui.end_row();
             };
             field(tr!("Element length"), &mut s.length, 0.1..=1000.);
+            if tuning {
+                return;
+            }
             field(tr!("Strip width"), &mut s.strip, 0.1..=1000.);
             field(tr!("Antenna height"), &mut s.height, 0.1..=1000.);
             field(tr!("Root coordinate"), &mut s.short_at, -10000.0..=10000.);
@@ -323,15 +328,72 @@ impl App {
             .then_some([old.a, old.b])
     }
     pub(crate) fn antenna_panel(&mut self, ui: &mut Ui) -> bool {
-        if self.view3d.designer.is_none() {
-            if !ui.button(tr!("Antenna design")).clicked() {
-                return false;
+        let analysis = self.view3d.fdtd.is_open();
+        let tab = self.view3d.designer.as_ref().map(|p| p.tuning);
+        let busy = self.view3d.fdtd.busy()
+            || self
+                .view3d
+                .designer
+                .as_ref()
+                .is_some_and(|d| d.tuner.busy());
+        let mut open = analysis;
+        let mut close = false;
+        ui.horizontal_wrapped(|ui| {
+            if busy {
+                ui.disable();
             }
-            self.view3d.designer = Some(Box::new(Designer::new(self)));
+            for (tuning, label) in [
+                (false, tr!("Antenna design")),
+                (true, tr!("Length tuning · FDTD")),
+            ] {
+                if ui
+                    .selectable_label(!analysis && tab == Some(tuning), label)
+                    .clicked()
+                {
+                    self.view3d.fdtd.hide();
+                    open = false;
+                    if self.view3d.designer.is_none() {
+                        self.view3d.designer = Some(Box::new(Designer::new(self)));
+                    }
+                    if let Some(p) = &mut self.view3d.designer {
+                        p.tuning = tuning;
+                    }
+                }
+            }
+            if ui
+                .selectable_label(analysis, tr!("Antenna · FDTD"))
+                .clicked()
+            {
+                open = true;
+            }
+            if analysis || tab.is_some() {
+                close = ui.button("×").clicked();
+            }
+        });
+        if close {
+            self.view3d.fdtd = Default::default();
+            self.view3d.designer = None;
+            return true;
+        }
+        if open {
+            if self.view3d.designer.is_some() {
+                ui.small(tr!(
+                    "FDTD uses the applied board. Draft changes are excluded."
+                ));
+            }
+            return self.view3d.fdtd.side(
+                ui,
+                &self.board,
+                (self.editor.edits(), self.extra_edits),
+                &mut self.view3d.air_mm,
+            );
+        }
+        if self.view3d.designer.is_none() {
+            return false;
         }
         if let Some(mut panel) = self.view3d.designer.take() {
             let close = egui::ScrollArea::vertical()
-                .id_salt("antenna_design")
+                .id_salt(("antenna_design", panel.tuning))
                 .show(ui, |ui| panel.form(self, ui))
                 .inner;
             if !close {

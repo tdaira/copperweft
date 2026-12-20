@@ -19,6 +19,7 @@ use std::{
 pub(crate) struct Panel(Option<Box<Analysis>>);
 #[derive(Default)]
 struct Analysis {
+    hidden: bool,
     stamp: (u64, u64),
     board: Arc<Board>,
     cfg: Config,
@@ -55,7 +56,17 @@ impl Panel {
     }
 
     pub(crate) fn is_open(&self) -> bool {
-        self.0.is_some()
+        self.0.as_ref().is_some_and(|s| !s.hidden)
+    }
+    pub(crate) fn busy(&self) -> bool {
+        self.0.as_ref().is_some_and(|s| s.job.is_some())
+    }
+    pub(crate) fn hide(&mut self) {
+        if let Some(s) = &mut self.0 {
+            s.hidden = true;
+            s.player.playing = false;
+            s.picking = false;
+        }
     }
     pub(crate) fn sync_board(&mut self, b: &Board, stamp: (u64, u64)) {
         if let Some(s) = &mut self.0 {
@@ -66,14 +77,17 @@ impl Panel {
             }
         }
     }
-    pub(crate) fn side(&mut self, ui: &mut Ui, b: &Board, stamp: (u64, u64)) -> bool {
+    pub(crate) fn side(
+        &mut self,
+        ui: &mut Ui,
+        b: &Board,
+        stamp: (u64, u64),
+        air_mm: &mut Option<f64>,
+    ) -> bool {
         if self.0.as_ref().is_some_and(|s| s.stamp != stamp) {
             self.sync_board(b, stamp);
         }
         if self.0.is_none() {
-            if !ui.button(tr!("Antenna · FDTD")).clicked() {
-                return false;
-            }
             let at = auto_port(b)
                 .or_else(|| b.boundary().map(|p| super::xy(p.aabb().min())))
                 .unwrap_or_default();
@@ -82,21 +96,22 @@ impl Panel {
                 board: Arc::new(b.clone()),
                 cfg: Config {
                     at,
+                    air_mm: *air_mm,
                     ..Default::default()
                 },
                 ..Default::default()
             }));
         }
-        ui.horizontal(|ui| {
-            ui.strong(tr!("Antenna · FDTD"));
-            if ui.button("×").clicked() {
-                self.0 = None;
-            }
-        });
         if let Some(s) = &mut self.0 {
+            s.hidden = false;
+            if s.cfg.air_mm != *air_mm {
+                s.cfg.air_mm = *air_mm;
+                s.error = None;
+            }
             egui::ScrollArea::vertical()
                 .id_salt("fdtd")
                 .show(ui, |ui| s.controls(ui, b));
+            *air_mm = s.cfg.air_mm;
         }
         true
     }
@@ -108,6 +123,9 @@ impl Panel {
         [w, h]: [usize; 2],
         board: &Board,
     ) {
+        if !self.is_open() {
+            return;
+        }
         let Some(s) = &mut self.0 else {
             return;
         };
@@ -190,6 +208,7 @@ impl Analysis {
                 "X {:.2}   Y {:.2} mm   ·   {} Ω   ·   {} mm",
                 c.at[0], c.at[1], c.resistance, c.pitch
             ));
+            air_summary(ui, &data.grid);
             graph(ui, data);
             self.player.controls(ui, data);
             if ui.button(tr!("Edit simulation")).clicked() {
@@ -258,6 +277,7 @@ impl Analysis {
                     .suffix(" mm"),
             );
         });
+        air_setting(ui, &mut c.air_mm);
         ui.checkbox(&mut c.long, tr!("Double decay time"));
         ui.checkbox(
             &mut c.extended,
@@ -281,6 +301,7 @@ impl Analysis {
         }
         let grid = Grid::new(b, *c);
         if let Ok(g) = grid {
+            air_summary(ui, &g);
             if g.reduced_padding {
                 ui.colored_label(
                     theme::WARN,
@@ -548,6 +569,7 @@ impl Player {
 
 pub(super) fn error_message(e: Error) -> &'static str {
     match e {
+        Error::Air => tr!("Air gap must be between 1 and 100 mm."),
         Error::Board => tr!("Check outline and dielectric stackup."),
         Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
         Error::Size => tr!("Budget exceeded. Increase grid pitch or shorten decay."),
@@ -562,4 +584,34 @@ pub(super) fn error_message(e: Error) -> &'static str {
         Error::Unstable => tr!("Simulation failed. Change the grid or band."),
         Error::Stopped => tr!("Cancel"),
     }
+}
+
+pub(super) fn air_setting(ui: &mut Ui, air: &mut Option<f64>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("Air gap (1–100 mm)"));
+        let mut auto = air.is_none();
+        if ui.checkbox(&mut auto, tr!("Auto air gap")).changed() {
+            *air = if auto { None } else { Some(15.) };
+        }
+        if let Some(v) = air {
+            ui.add(
+                egui::DragValue::new(v)
+                    .range(1.0..=100.)
+                    .speed(0.25)
+                    .suffix(" mm"),
+            );
+        }
+    });
+    if air.is_some() {
+        ui.small(tr!(
+            "Minimum to PML, rounded up to at least 4 cells. No automatic reduction."
+        ));
+    }
+}
+fn air_summary(ui: &mut Ui, g: &Grid) {
+    let [x, y, z] = g.air_min_mm;
+    ui.small(format!(
+        "{} · X {x:.2} / Y {y:.2} / Z {z:.2} mm",
+        tr!("Air to PML")
+    ));
 }

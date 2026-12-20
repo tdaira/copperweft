@@ -776,3 +776,100 @@ fn the_window_edits_the_stack_and_previews_fanout_before_one_undoable_change() {
     );
     assert_eq!(counts(&app), before);
 }
+
+#[test]
+fn antenna_commands_validate_air_and_preserve_other_routes() {
+    let p = with_board("antenna-commands");
+    let run = |value| written(&p, "settings.json", &value);
+    let before = tool(&p, &["board", "antenna", "show"])["antenna"].clone();
+    assert_eq!(before["pattern"], "inverted_f");
+    let grid = tool(
+        &p,
+        &[
+            "board",
+            "fdtd",
+            "grid",
+            &run(json!({"air_mm":16.5,"pitch_mm":1.0})),
+        ],
+    );
+    assert_eq!(grid["reduced_padding"], false);
+    assert!(
+        grid["air_min_mm"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v.as_f64().unwrap() >= 16.49)
+    );
+    for bad in [
+        json!({"air_mm":0}),
+        json!({"ar_mm":12}),
+        json!({"duration":2}),
+        json!({"pitch_mm":0.25,"air_mm":99,"extended":true}),
+    ] {
+        assert!(try_tool(&p, &["board", "fdtd", "grid", &run(bad)]).is_err());
+    }
+    assert!(
+        try_tool(
+            &p,
+            &["board", "antenna", "tune", &run(json!({"step_mm":0}))]
+        )
+        .is_err()
+    );
+    assert_eq!(before, tool(&p, &["board", "antenna", "show"])["antenna"]);
+    let mut spec = before;
+    spec["length"] = json!("18mm");
+    let req = written(&p, "apply.json", &spec);
+    let board = App::open(Some(p.clone()), false).board;
+    let reply = tool(&p, &["board", "antenna", "apply", &req]);
+    assert_eq!(reply["dropped_tracks"], 0);
+    assert_eq!(
+        tool(&p, &["board", "antenna", "show"])["antenna"]["length"],
+        "18mm"
+    );
+    let new = App::open(Some(p), false).board;
+    for (id, t) in board
+        .tracks
+        .iter()
+        .filter(|(_, t)| !t.provenance.is_made_with(crate::layout::ANTENNA_MARK))
+    {
+        assert_eq!(Some(t), new.tracks.get(*id));
+    }
+}
+#[test]
+#[ignore = "real CLI FDTD curve, timeline, spatial frame and tuning"]
+fn cli_walk_57() {
+    let p = with_board("antenna-cli-solve");
+    let before = App::open(Some(p.clone()), false).board;
+    let cfg = written(
+        &p,
+        "settings.json",
+        &json!({"band_ghz":[2.2,2.7],"air_mm":12,"pitch_mm":1.0,"probe_mm":[0,0],"frame":10,"plane":1}),
+    );
+    let res = tool(&p, &["board", "fdtd", &cfg]);
+    assert_eq!(res["curve_ghz_rl_db_x_ohm"].as_array().unwrap().len(), 201);
+    assert_eq!(
+        res["timeline"].as_array().unwrap().len() as u64,
+        res["frames"].as_u64().unwrap()
+    );
+    assert_eq!(
+        res["timeline"][10]["planes"][1]["e_v_m"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        res["frame"]["xy_mm"].as_array().unwrap().len(),
+        res["frame"]["samples"].as_array().unwrap().len()
+    );
+    let sweep = written(
+        &p,
+        "tune.json",
+        &json!({"target_ghz":2.44,"step_mm":1,"pitch_mm":1.0,"air_mm":15}),
+    );
+    let out = tool(&p, &["board", "antenna", "tune", &sweep]);
+    eprintln!("sweep {out}");
+    assert_eq!(out["rows"].as_array().unwrap().len(), 5);
+    assert!(out["suggested"]["length"].is_string());
+    assert_eq!(before, App::open(Some(p), false).board);
+}

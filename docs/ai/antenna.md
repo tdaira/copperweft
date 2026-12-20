@@ -1,4 +1,6 @@
-# An inverted-F antenna: `board antenna <antenna.json>`
+# Printed antennas and FDTD
+
+## Inverted F example
 
 Antenna (take the dimensions from an application note. Write where they came from in `source`):
 
@@ -18,8 +20,7 @@ Antenna (take the dimensions from an application note. Write where they came fro
   autorouted track that is not locked**: draw the antenna before routing
 - The shorting stub is at `short_at` (a coordinate along the edge). From there the element runs
   for `length` as **one straight line parallel to the edge of the GND**, and its end is open.
-  It is not bent on the way — every widely copied inverted-F antenna has this shape, and there
-  is no dimension table for a bent one. If it does not fit, change `short_at` or `edge`
+  If it does not fit, change `short_at` or `edge`
 - `height` is from the edge of the GND to the centre line of the element; `feed_gap` is between
   the centre lines of the shorting stub and the feed arm
 - `feed_to` is the antenna-side pin of the matching network. The feed-side net and GND become a net tie
@@ -31,3 +32,19 @@ Antenna (take the dimensions from an application note. Write where they came fro
 - The resonance changes with the thickness and the permittivity of the board. **Copy the
   dimensions as a set from one document; do not mix them.** Keep the land patterns of the
   matching components (π network)
+
+## Editing and tuning
+
+Use `copperweft-app do P` before the commands below. Read `board antenna show` first. Its `antenna` object contains the reconstructed dimensions if available. Restore the original source citation when editing. For a routed board, use `board antenna apply antenna.json` to keep other tracks and check new DRC errors. The older `board antenna antenna.json` clears unlocked machine routes. Check connectivity, retained global ties and DRC after applying.
+
+Set `pattern` to `inverted_f` (default), `inverted_l` or `folded_monopole`. Monopoles use `short_at` for the feed, omit the short, and ignore `ground_vias` and `feed_gap`. To keep the feed position when converting an F to a monopole, shift the root by the feed gap along the run and subtract the gap from the length. The folded path includes a transverse leg of half the height and returns one third of the remaining length.
+
+Run `board antenna tune tune.json [antenna.json]` on the existing antenna or an explicit draft. Example tune.json (all fields optional) is `{"target_ghz":2.44,"step_mm":1,"pitch_mm":1,"air_mm":15,"extended":true,"duration":4}`. This solves the current path and ±1 and ±2 steps on copies at 50 Ω, over ±20% of target. Use 0.125–10 GHz and 0.01–100 mm steps. Inspect each row for errors, provisional results and actual padding. The nearest reliable reactance crossing ranks first, with target RL breaking ties. A suggestion can be provisional. No crossing gives null. Check with a finer grid and longer run. Save only the `suggested` object to antenna.json for an authorized apply. No sweep writes the project.
+
+## FDTD on the saved board
+
+Start with `board fdtd grid solve.json` to check the budget, then `board fdtd solve.json`. Example solve.json is `{"band_ghz":[2.2,2.7],"pitch_mm":1,"air_mm":15,"ohms":50,"double_decay":true,"extended":true,"duration":2}`. Optional `feed_mm` is [x,y] on top copper over a bottom return. Omit for the generated feed pin. Default band is 1–4 GHz. Use 0.1–12 GHz in ascending order with a span of at least 0.01 GHz and 1–1000 Ω. Inspect peak, zero crossings and the 201 [GHz, RL dB, X Ω] samples. Check residual and provisional flags before drawing conclusions.
+
+Add `"probe_mm":[x,y]` for time samples on three planes above the board. The reply reports the nearest sampled XY coordinate, heights, times in ns and E/H vectors in V/m and A/m. Add `"frame":10,"plane":1` for a spatial map at one zero-based frame on plane 0, 1 or 2. The XY and sample arrays use the same order. Grid preview gives the frame count. Interactive playback and camera controls are available in the 3D view.
+
+Both solvers accept `pitch_mm` (0.25–4, default 1), `extended` (default false), `duration` (1, or 2/4 with extended), and `air_mm` (1–100). Omit air_mm for automatic frequency-dependent padding, which can shrink to fit the budget. Explicit padding is a minimum on all six faces, rounded outward to at least four cells. If it cannot fit, increase pitch or request a smaller gap. The returned `air_min_mm` gives actual minimum distances along X, Y, Z to the seven-cell PML. This is a free-space, two-copper-face approximation. It excludes enclosure, battery and bodies.

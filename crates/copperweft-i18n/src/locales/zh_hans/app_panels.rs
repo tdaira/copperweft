@@ -886,6 +886,21 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "RL at target · * uncertain · — no crossing or invalid",
         "目标频率下的 RL · * 不确定 · — 无交点或无效",
     ),
+    ("Air gap (1–100 mm)", "空气余量 (1–100 mm)"),
+    ("Air to PML", "至吸收层"),
+    (
+        "Minimum to PML, rounded up to at least 4 cells. No automatic reduction.",
+        "到吸收层的最小距离，向上取整至至少 4 格，不自动缩小。",
+    ),
+    ("Auto air gap", "自动余量"),
+    (
+        "FDTD uses the applied board. Draft changes are excluded.",
+        "只分析已应用的电路板，不包含草稿。",
+    ),
+    (
+        "Air gap must be between 1 and 100 mm.",
+        "余量必须在 1 至 100 mm 之间。",
+    ),
     ("BOM stock quotes", "BOM 库存"),
     ("Supplier", "供应商"),
     ("Available quantity", "库存量"),
