@@ -1028,6 +1028,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Relative strength · radius is not distance",
         "Relative Stärke · Radius ist keine Entfernung",
     ),
+    ("Combined", "Gesamt"),
+    (
+        "Both components use the combined peak.",
+        "Beide Komponenten beziehen sich auf das Gesamtmaximum.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

@@ -7,6 +7,7 @@ use std::sync::atomic::AtomicUsize;
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Request {
+    polarization: Option<solver::radiation::Polarization>,
     pattern_scale: Option<panel::Radius>,
     radiation_ghz: Option<f64>,
     loss_tangent: f64,
@@ -34,6 +35,11 @@ pub(super) fn check_duration(extended: bool, duration: usize) -> Result<(), Vec<
 }
 pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec<String>> {
     let r: Request = read_json(path)?;
+    if r.polarization.is_some() && r.pattern_scale.is_none() {
+        return Err(vec![
+            "polarization selects the radius table and requires pattern_scale".into(),
+        ]);
+    }
     if r.pattern_scale.is_some() && r.radiation_ghz.is_none() {
         return Err(vec!["pattern_scale requires radiation_ghz".into()]);
     }
@@ -90,11 +96,13 @@ pub(crate) fn run(board: &Board, path: &str, preview: bool) -> Result<Value, Vec
     out["peak_ghz_db"] = json!(data.best());
     out["radiation"] = json!(data.radiation);
     if let (Some(scale), Some(report)) = (r.pattern_scale, &data.radiation) {
+        let pol = r.polarization.unwrap_or_default();
+        out["radiation"]["polarization"] = json!(pol);
         out["radiation"]["overlay"] = json!(panel::overlay_frame(board));
         out["radiation"]["pattern_scale"] = json!(scale);
         out["radiation"]["radius"] = json!(
             report
-                .relative_db
+                .pattern(pol)
                 .iter()
                 .map(|row| row.iter().map(|v| scale.ratio(*v)).collect::<Vec<_>>())
                 .collect::<Vec<_>>()

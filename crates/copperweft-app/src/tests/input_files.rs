@@ -887,11 +887,19 @@ fn cli_rf_reports() {
     let path = written(
         &p,
         "settings.json",
-        &json!({"band_ghz":[2.2,2.7],"graded":true,"pattern_scale":"power","radiation_ghz":2.4,"loss_tangent":0.02,"double_decay":true,"extended":true,"duration":4}),
+        &json!({"band_ghz":[2.2,2.7],"graded":true,"pattern_scale":"power","polarization":"phi","radiation_ghz":2.4,"loss_tangent":0.02,"double_decay":true,"extended":true,"duration":4}),
     );
     let res = tool(&p, &["board", "fdtd", &path]);
     let r = &res["radiation"];
     assert_eq!(r["overlay"]["radius_mm"], 18.0);
+    assert_eq!(r["polarization"], "phi");
+    for i in 0..19 {
+        for j in 0..36 {
+            let power = |name: &str| 10f64.powf(r[name][i][j].as_f64().unwrap() / 10.);
+            assert!((power("relative_db") - power("theta_db") - power("phi_db")).abs() < 1e-10);
+            assert!((r["radius"][i][j].as_f64().unwrap() - power("phi_db")).abs() < 1e-10);
+        }
+    }
     assert_eq!(r["pattern_scale"], "power");
     assert_eq!(r["radius"].as_array().unwrap().len(), 19);
     let db = r["relative_db"].as_array().unwrap();

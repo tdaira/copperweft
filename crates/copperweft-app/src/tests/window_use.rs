@@ -2103,6 +2103,10 @@ fn ui_rf_radiation() {
         capture(&w, &format!("62-{name}"));
     }
     press(&mut w, &mut app, tr!("Overlay pattern on board"));
+    for (key, name) in [("Eθ", "theta"), ("Eφ", "phi"), (tr!("Combined"), "total")] {
+        press(&mut w, &mut app, key);
+        capture(&w, &format!("64-{name}"));
+    }
     capture(&w, "63-board");
     let origin = egui::pos2(490., 470.);
     w.drag(&mut app, origin, origin + egui::vec2(194., -106.));
