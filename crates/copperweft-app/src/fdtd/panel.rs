@@ -188,6 +188,10 @@ impl Analysis {
             self.settings(ui, b);
         }
         ui.separator();
+        ui.colored_label(
+            theme::WARN,
+            tr!("Narrow copper and thermal spokes may disconnect. Use a finer grid."),
+        );
         ui.small(tr!("Estimate only. Outer copper and through holes, uniform dielectric. Internal layers and components omitted. Fine gaps may close. Compare finer grids."));
     }
     fn settings(&mut self, ui: &mut Ui, b: &Board) {
@@ -303,6 +307,9 @@ impl Analysis {
                     Error::Board => tr!("Check outline and dielectric stackup."),
                     Error::Band => tr!("Use 0.1–12 GHz in ascending order, span ≥ 0.01 GHz."),
                     Error::Size => tr!("Budget exceeded. Increase grid pitch or shorten decay."),
+                    Error::Unresolved => tr!(
+                        "Cannot resolve the feed or return. Reduce grid pitch or move the feed."
+                    ),
                     Error::Port => tr!("Select top copper inside the board."),
                     Error::Return => {
                         tr!("No bottom return here. Move the feed or refine the grid.")

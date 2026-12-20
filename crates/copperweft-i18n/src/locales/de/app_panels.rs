@@ -933,6 +933,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Air gap reduced to fit budget. Check low frequencies separately.",
         "Luftabstand wegen Rechenlimit verkleinert. Tiefe Frequenzen separat prüfen.",
     ),
+    (
+        "Narrow copper and thermal spokes may disconnect. Use a finer grid.",
+        "Dünne Leiter und Wärmefallen können abreißen. Gitter verfeinern.",
+    ),
+    (
+        "Cannot resolve the feed or return. Reduce grid pitch or move the feed.",
+        "Speisung oder Rückleiter nicht aufgelöst. Gitter verfeinern oder Speisepunkt verschieben.",
+    ),
     ("BOM stock quotes", "Stücklistenbestand"),
     ("Supplier", "Lieferant"),
     ("Available quantity", "Bestand"),

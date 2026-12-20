@@ -70,6 +70,7 @@ enum Error {
     Band,
     Size,
     Port,
+    Unresolved,
     Return,
     Short,
     Unstable,
@@ -286,8 +287,7 @@ impl Grid {
                     (x, y + 1, Point::new(p.x, p.y + half)),
                 ];
                 for (edge, (u, v, mid)) in mask[i].iter_mut().zip(edges) {
-                    if !*edge
-                        && u < nx
+                    if u < nx
                         && v < self.n[1]
                         && poly
                             .contains_point(self.point(u, v))
@@ -336,6 +336,9 @@ impl Grid {
                 {
                     occupied[node] = occupied[node].saturating_add(1);
                 }
+                // Two lands snapped to one port are ambiguous. Count
+                // both claims above so a synthetic stub cannot make
+                // the unresolved port look valid.
                 if !feed && node == port {
                     continue;
                 }
@@ -498,8 +501,11 @@ impl Grid {
         }
         for (layer, k, error) in [(top, self.depth, Error::Port), (bottom, 0, Error::Return)] {
             let (contact, mask) = self.metal(board, layer, progress)?;
-            if !contact || !self.incident(&mask, p) {
+            if !contact {
                 return Err(error);
+            }
+            if !self.incident(&mask, p) {
+                return Err(Error::Unresolved);
             }
             for (i, edges) in mask.iter().enumerate() {
                 for a in 0..2 {
@@ -578,7 +584,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             tiny.material(&board, &AtomicUsize::new(0)),
-            Err(Error::Port)
+            Err(Error::Unresolved)
         ));
         let inv = g.material(&board, &AtomicUsize::new(0)).unwrap();
         let i = g.port + g.depth * g.plane();
