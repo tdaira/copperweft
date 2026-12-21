@@ -1003,3 +1003,107 @@ fn kicad_board_priority_preserves_copper_in_openings() {
         assert_eq!(copper, z.priority == 0);
     }
 }
+
+#[test]
+fn kicad_board_preflight_collects_blockers_across_files() {
+    let dest = scratch("kicad-preflight-errors");
+    let input = dest.with_extension("kicad_sch");
+    std::fs::write(&input, "(kicad_sch (sheet) (sheet))").unwrap();
+    std::fs::write(input.with_extension("kicad_pro"), "[]").unwrap();
+    std::fs::write(
+        input.with_extension("kicad_pcb"),
+        PCB.replace("(via ", "(via micro ")
+            .replace("(size 1 2)", "(size 1 2) (padstack)")
+            .replace(
+                "(property \"Value\"",
+                "(fp_line (layer \"Edge.Cuts\")) (property \"Value\"",
+            ),
+    )
+    .unwrap();
+    let name = input.display().to_string();
+    let report =
+        crate::cli::call(vec!["import-kicad".into(), "--check".into(), name.clone()]).unwrap();
+    assert_eq!(report["can_import"], false);
+    let rows = report["findings"].as_array().unwrap();
+    for (msg, n) in [
+        ("microvia", 1),
+        ("padstack", 2),
+        ("Edge.Cuts", 1),
+        ("JSON object", 1),
+    ] {
+        assert!(
+            rows.iter().any(|r| r["level"] == "error"
+                && r["message"].as_str().unwrap().contains(msg)
+                && r["count"] == n),
+            "{report}"
+        );
+    }
+    assert!(
+        rows.iter()
+            .any(|r| r["code"] == "hierarchy" && r["count"] == 2)
+    );
+    assert!(
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            "--allow-loss".into(),
+            name,
+            dest.display().to_string()
+        ])
+        .is_err()
+    );
+    assert!(!dest.exists());
+}
+
+#[test]
+fn kicad_board_preflight_requires_consent_and_persists_report() {
+    let dest = scratch("kicad-preflight-consent");
+    let input = dest.with_extension("kicad_pcb");
+    std::fs::write(&input, PCB).unwrap();
+    let name = input.display().to_string();
+    let check =
+        || crate::cli::call(vec!["import-kicad".into(), "--check".into(), name.clone()]).unwrap();
+    let clean = check();
+    assert_eq!(clean["requires_approval"], false);
+    assert_eq!(clean["summary"]["components"], 1);
+    std::fs::write(
+        input.with_extension("kicad_dru"),
+        "(version 1)\n# comment\n(rule A) (rule B)",
+    )
+    .unwrap();
+    let mut report = check();
+    assert_eq!(report["requires_approval"], true);
+    assert_eq!(report["can_import"], true);
+    assert!(
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["code"] == "custom_rule" && r["count"] == 2)
+    );
+    assert!(!dest.exists());
+    assert!(
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            name.clone(),
+            dest.display().to_string()
+        ])
+        .is_err()
+    );
+    assert!(!dest.exists());
+    let result = crate::cli::call(vec![
+        "import-kicad".into(),
+        "--allow-loss".into(),
+        name,
+        dest.display().to_string(),
+    ])
+    .unwrap();
+    report["loss_accepted"] = true.into();
+    assert_eq!(result["report"], report);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(
+            &std::fs::read(dest.join("kicad-import.json")).unwrap()
+        )
+        .unwrap(),
+        report
+    );
+}

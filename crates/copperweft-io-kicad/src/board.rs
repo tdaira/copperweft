@@ -585,126 +585,186 @@ fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
 /// Drawing annotations, project rules and schematic are absent.
 pub fn read_board(text: &str) -> Result<Board> {
     let root = super::sexpr::parse_document(text, true)?;
-    if !root.is("kicad_pcb") {
-        return Err("expected kicad_pcb".into());
+    inspect_board(&root).map_err(|errors| {
+        errors
+            .into_iter()
+            .map(|(at, why)| format!("{at}: {why}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+/// Run the actual converter across independent items. Never expose the
+/// partially constructed board if any item failed.
+pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, String)>> {
+    if !root.is("kicad_pcb") || root.get("version").and_then(|n| word(n, 1)) != Some("20241229") {
+        return Err(vec![(
+            "version".into(),
+            "expected KiCad 9 board format 20241229".into(),
+        )]);
     }
-    if word(field(&root, "version")?, 1) != Some("20241229") {
-        return Err("expected KiCad 9 board format 20241229".into());
+    let mut problems = Vec::new();
+    let mut board = Board::new();
+    match outline(root) {
+        Ok(c) => board.outline = c,
+        Err(e) => problems.push(("Edge.Cuts".into(), e)),
     }
-    let mut board = Board {
-        outline: outline(&root)?,
-        stackup: stackup::read(&root)?,
-        ..Board::new()
-    };
+    match stackup::read(root) {
+        Ok(stack) => board.stackup = stack,
+        Err(e) => problems.push(("stackup".into(), e)),
+    }
     let mut nets = Nets::new();
     let mut names = BTreeSet::new();
-    for entry in root.all("net") {
-        let code = number(entry)?;
-        let name = word(entry, 2).ok_or("missing net name")?;
-        if code == 0 && name.is_empty() {
-            continue;
-        }
-        if code == 0
-            || name.is_empty()
-            || !names.insert(name)
-            || nets
-                .insert(code, board.netlist.add(Net::new(name)))
-                .is_some()
-        {
-            return Err(format!("invalid or duplicate net {code} {name}"));
+    for (i, entry) in root.all("net").enumerate() {
+        if let Err(e) = (|| -> Result<()> {
+            let code = number(entry)?;
+            let name = word(entry, 2).ok_or("missing net name")?;
+            if code == 0 && name.is_empty() {
+                return Ok(());
+            }
+            if code == 0
+                || name.is_empty()
+                || !names.insert(name)
+                || nets
+                    .insert(code, board.netlist.add(Net::new(name)))
+                    .is_some()
+            {
+                return Err(format!("invalid or duplicate net {code} {name}"));
+            }
+            Ok(())
+        })() {
+            problems.push((format!("net #{}", i + 1), e));
         }
     }
     let mut references = BTreeSet::new();
-    for n in root.items() {
-        match word(n, 0) {
-            Some("footprint") => {
-                let reference = property(n, "Reference").ok_or("missing footprint reference")?;
-                if !references.insert(reference.clone()) {
-                    return Err(format!(
-                        "duplicate reference {reference}; assign unique references in KiCad"
+    for (i, n) in root.items().iter().enumerate() {
+        // Report independent unsupported features together, even on the same footprint.
+        if n.is("footprint") {
+            let before = problems.len();
+            let reference = property(n, "Reference").unwrap_or_else(|| format!("#{}", i + 1));
+            for item in n.items() {
+                if item.is("pad") && item.get("padstack").is_some() {
+                    problems.push((
+                        format!("{reference} pad {}", word(item, 1).unwrap_or("?")),
+                        "unsupported padstack".into(),
                     ));
                 }
-                component(&mut board, n, &nets, &reference)
-                    .map_err(|e| format!("{reference}: {e}"))?;
-            }
-            Some("segment" | "arc") => {
-                let points = if n.is("arc") {
-                    let points = super::arc_points(n);
-                    if points.len() < 2 {
-                        return Err("invalid track arc".into());
-                    }
-                    points
-                } else {
-                    vec![point(n, "start")?, point(n, "end")?]
-                };
-                let mut track = Track::new(points, length(n, "width")?, layer(n, &board.stackup)?);
-                track.net = net(n, &nets)?;
-                track.provenance.locked = locked(n);
-                board.add_track(track);
-            }
-            Some("via") => {
-                reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
-                if removes_layers(n, board.stackup.copper_count() == 2) {
-                    return Err("unsupported via layer removal".into());
-                }
-                let l = field(n, "layers")?;
-                if l.items().len() != 3 {
-                    return Err("expected two via endpoints".into());
-                }
-                let stack = &board.stackup;
-                let from = named_layer(word(l, 1).ok_or("via start")?, stack)?;
-                let to = named_layer(word(l, 2).ok_or("via end")?, stack)?;
-                let through = from == stack.top() && to == stack.bottom();
-                if from >= to
-                    || !matches!((word(n, 1), through), (None, true) | (Some("blind"), false))
-                {
-                    return Err("invalid or unsupported via span".into());
-                }
-                let mut via = Via::new(
-                    point(n, "at")?,
-                    length(n, "size")?,
-                    length(n, "drill")?,
-                    from,
-                    to,
-                );
-                if via.drill >= via.diameter {
-                    return Err("invalid via drill".into());
-                }
-                via.net = net(n, &nets)?;
-                via.provenance.locked = locked(n);
-                board.add_via(via);
-            }
-            Some("zone") => {
-                if n.get("keepout").is_some() {
-                    board.keepouts.insert(keepout(n, &board.stackup)?);
-                    continue;
-                }
-                // Generated teardrops can contain degenerate geometry. They
-                // are deliberately omitted, so never interpret them as zones.
-                if n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
-                    continue;
-                }
-                for z in zones(n, &board.stackup, &nets)? {
-                    if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
-                        && name
-                            != z.net
-                                .and_then(|id| board.netlist.get(id))
-                                .map_or("", |v| v.name.as_str())
-                    {
-                        return Err(format!("zone net name mismatch: {name}"));
-                    }
-                    board.add_zone(z);
+                if item.get("layer").and_then(|l| word(l, 1)) == Some("Edge.Cuts") {
+                    problems.push((reference.clone(), "unsupported footprint Edge.Cuts".into()));
                 }
             }
-            Some("module" | "gr_curve" | "embedded_files") => {
-                return Err(format!("unsupported board item {:?}", word(n, 0)));
+            if problems.len() != before {
+                continue;
             }
-            _ => {}
+        }
+        if let Err(e) = read_item(n, &mut board, &nets, &mut references) {
+            let at = property(n, "Reference")
+                .or_else(|| n.get("at").map(|v| v.to_string()))
+                .unwrap_or_else(|| format!("#{}", i + 1));
+            problems.push((format!("{} {at}", word(n, 0).unwrap_or("item")), e));
         }
     }
-    board
-        .netlist
-        .validate()
-        .map_err(|e| format!("invalid netlist: {e:?}"))?;
-    Ok(board)
+    if let Err(e) = board.netlist.validate() {
+        problems.push(("netlist".into(), format!("invalid netlist: {e:?}")));
+    }
+    if problems.is_empty() {
+        Ok(board)
+    } else {
+        Err(problems)
+    }
+}
+
+fn read_item(
+    n: &Node,
+    board: &mut Board,
+    nets: &Nets,
+    references: &mut BTreeSet<String>,
+) -> Result<()> {
+    match word(n, 0) {
+        Some("footprint") => {
+            let reference = property(n, "Reference").ok_or("missing footprint reference")?;
+            if !references.insert(reference.clone()) {
+                return Err(format!(
+                    "duplicate reference {reference}; assign unique references in KiCad"
+                ));
+            }
+            component(board, n, nets, &reference)?;
+        }
+        Some("segment" | "arc") => {
+            let points = if n.is("arc") {
+                let points = super::arc_points(n);
+                if points.len() < 2 {
+                    return Err("invalid track arc".into());
+                }
+                points
+            } else {
+                vec![point(n, "start")?, point(n, "end")?]
+            };
+            let mut track = Track::new(points, length(n, "width")?, layer(n, &board.stackup)?);
+            track.net = net(n, nets)?;
+            track.provenance.locked = locked(n);
+            board.add_track(track);
+        }
+        Some("via") => {
+            if word(n, 1) == Some("micro") {
+                return Err("unsupported microvia".into());
+            }
+            reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
+            if removes_layers(n, board.stackup.copper_count() == 2) {
+                return Err("unsupported via layer removal".into());
+            }
+            let l = field(n, "layers")?;
+            if l.items().len() != 3 {
+                return Err("expected two via endpoints".into());
+            }
+            let stack = &board.stackup;
+            let from = named_layer(word(l, 1).ok_or("via start")?, stack)?;
+            let to = named_layer(word(l, 2).ok_or("via end")?, stack)?;
+            let through = from == stack.top() && to == stack.bottom();
+            if from >= to || !matches!((word(n, 1), through), (None, true) | (Some("blind"), false))
+            {
+                return Err("invalid or unsupported via span".into());
+            }
+            let mut via = Via::new(
+                point(n, "at")?,
+                length(n, "size")?,
+                length(n, "drill")?,
+                from,
+                to,
+            );
+            if via.drill >= via.diameter {
+                return Err("invalid via drill".into());
+            }
+            via.net = net(n, nets)?;
+            via.provenance.locked = locked(n);
+            board.add_via(via);
+        }
+        Some("zone") => {
+            if n.get("keepout").is_some() {
+                board.keepouts.insert(keepout(n, &board.stackup)?);
+                return Ok(());
+            }
+            // Generated teardrops can contain degenerate geometry. They
+            // are deliberately omitted, so never interpret them as zones.
+            if n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
+                return Ok(());
+            }
+            for z in zones(n, &board.stackup, nets)? {
+                if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
+                    && name
+                        != z.net
+                            .and_then(|id| board.netlist.get(id))
+                            .map_or("", |v| v.name.as_str())
+                {
+                    return Err(format!("zone net name mismatch: {name}"));
+                }
+                board.add_zone(z);
+            }
+        }
+        Some("module" | "gr_curve" | "embedded_files") => {
+            return Err(format!("unsupported board item {:?}", word(n, 0)));
+        }
+        _ => {}
+    }
+    Ok(())
 }

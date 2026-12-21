@@ -185,6 +185,7 @@ struct App {
     render: RenderOptions,
     path: Option<PathBuf>,
     status: String,
+    kicad_dialog: Option<kicad_board::Dialog>,
     /// The project named at start-up exists but could not be read. The status says why;
     /// this says *that*, so that nothing has to recognise the sentence.
     open_failed: bool,
@@ -950,6 +951,7 @@ impl App {
             render: RenderOptions::default(),
             path,
             status,
+            kicad_dialog: None,
             open_failed: false,
             save_failed: false,
             view: Viewport::new(1024.0, 768.0),
@@ -3019,7 +3021,7 @@ impl eframe::App for App {
         // Before looking at input, load what others (the AI) wrote ([`share`])
         self.ai_poll(&ctx);
         self.share_begin(&ctx);
-        if self.review_panel.is_none() {
+        if self.review_panel.is_none() && self.kicad_dialog.is_none() {
             self.keys(&ctx);
         }
         if !self.locked() {
@@ -3097,6 +3099,7 @@ impl eframe::App for App {
         self.save_as_dialog(&ctx);
         self.file_dialogs(&ctx);
         self.show_review_panel(&ctx);
+        self.show_kicad_dialog(&ctx);
         self.share_end();
     }
 }

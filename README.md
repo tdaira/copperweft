@@ -693,12 +693,23 @@ Connections are redrawn from the **PCB netlist**. Check schematic and
 board parity first. Sheet wiring, graphical annotations, power symbols
 and schematic-only items are omitted. Hierarchical sheets are rejected.
 
-For CLI use, run
+Review the preflight before saving. An error blocks import. Omissions
+require explicit approval in the window or with `--allow-loss`. Changes
+such as default stackups and flattened curves are informational.
+Copperweft DRC errors and unrouted connections are listed separately.
+This does not run KiCad or establish electrical equivalence.
+
+Use `--check` for a JSON preview without writing files. It exits with
+status 1 on blocking errors. If parsing fails, dependent checks may be
+unavailable. Detection covers known limitations. Review the saved
+`kicad-import.json` inside the new project before fabrication.
 
 ```sh
-copperweft-app import-kicad demo.kicad_pro demo.cwft
+copperweft-app import-kicad --check demo.kicad_pro
+copperweft-app import-kicad --allow-loss demo.kicad_pro demo.cwft
 copperweft-app do demo.cwft board png demo.png --no-overlays
-copperweft-app import-kicad demo.kicad_sch linked.cwft
+copperweft-app import-kicad --check demo.kicad_sch
+copperweft-app import-kicad --allow-loss demo.kicad_sch linked.cwft
 copperweft-app do linked.cwft schematic png sheet.png
 ```
 
