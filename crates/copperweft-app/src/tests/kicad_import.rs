@@ -743,7 +743,7 @@ fn kicad_board_physical_stackup() {
         ("0.018", "0"),
         ("4.5", "NaN"),
         ("0.02", "-1"),
-        ("core", "prepreg addsublayer"),
+        ("(type core)", "(type prepreg) addsublayer"),
         ("HAL lead-free", "unknown"),
         ("(layer B.Cu (type copper) (thickness 0.035))", ""),
     ] {

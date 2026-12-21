@@ -14,7 +14,7 @@ pub(super) fn read(root: &Node) -> Result<Stackup> {
     if !(2..=Stackup::MAX_LAYERS as usize).contains(&count) || !count.is_multiple_of(2) {
         return Err(format!("unsupported copper layer count {count}"));
     }
-    let mut stack = Stackup::standard(count as u8);
+    let mut stack = Stackup::standard(u8::try_from(count).map_err(|_| "too many layers")?);
     for (i, name) in layers.iter().enumerate() {
         let expected = if i == 0 {
             "F.Cu".into()

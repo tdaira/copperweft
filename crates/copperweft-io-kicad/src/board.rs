@@ -57,7 +57,8 @@ fn layer(n: &Node, stack: &Stackup) -> Result<CopperLayer> {
         .copper
         .iter()
         .position(|l| l.name == name)
-        .map(|i| CopperLayer(i as u8))
+        .and_then(|i| u8::try_from(i).ok())
+        .map(CopperLayer)
         .ok_or_else(|| format!("unsupported copper layer {name}"))
 }
 
