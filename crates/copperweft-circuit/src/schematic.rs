@@ -398,11 +398,10 @@ impl Router {
             ))
             .as_nm()
         };
-        // Use the old distance-first ordering for ties. All edges have
-        // positive length, so every optimal parent is processed before its
-        // child, even when their estimated totals are equal.
-        type Parent = (i64, Node);
-        let mut best: BTreeMap<Node, (i64, Option<Parent>)> = BTreeMap::new();
+        // A node includes its incoming direction, so all its possible parents
+        // are at the same point and have the same estimate. Ordering ties by
+        // cost then node preserves Dijkstra's first parent and goal choices.
+        let mut best: BTreeMap<Node, (i64, Option<Node>)> = BTreeMap::new();
         let mut queue = BinaryHeap::new();
         best.insert((sx, sy, first), (0, None));
         queue.push(Reverse((estimate(start), 0, (sx, sy, first))));
@@ -454,18 +453,13 @@ impl Router {
                 let next_cost =
                     cost + here.manhattan_distance(to).as_nm() + turned * bend + crossings * cross;
                 let next = (next_x, next_y, next_way);
-                let candidate = (next_cost, Some((cost, node)));
-                if let Some(known) = best.get_mut(&next) {
-                    if next_cost == known.0 {
-                        // Keep the parent Dijkstra would have visited first.
-                        *known = candidate.min(*known);
-                        continue;
-                    }
-                    if next_cost > known.0 {
-                        continue;
-                    }
+                if best
+                    .get(&next)
+                    .is_some_and(|(known, _)| next_cost >= *known)
+                {
+                    continue;
                 }
-                best.insert(next, candidate);
+                best.insert(next, (next_cost, Some(node)));
                 queue.push(Reverse((
                     next_cost.saturating_add(estimate(to)),
                     next_cost,
@@ -477,9 +471,7 @@ impl Router {
         let mut at = found;
         while let Some(node) = at {
             points.push(point(node.0, node.1));
-            at = best
-                .get(&node)
-                .and_then(|(_, before)| before.map(|(_, parent)| parent));
+            at = best.get(&node).and_then(|(_, before)| *before);
         }
         points.reverse();
         Some(simplified(points))
@@ -1467,7 +1459,7 @@ mod tests {
         let goals = [(upper, None), (lower, None)];
         let route = |router: &Router| router.detour(start, (1, 0), &goals, &[], &[]);
         let path = route(&router).expect("two equally short detours");
-        assert_eq!(path.last(), Some(&lower));
+        assert_eq!(path, vec![start, p("1.27", "0"), p("1.27", "-2.54"), lower]);
         // A wire with both endpoints outside the search area still blocks
         // a goal on it. Filtering by its endpoints would miss the overlap.
         router.commit(&[p("-50", "-2.54"), p("50", "-2.54")]);
