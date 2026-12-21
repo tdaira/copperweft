@@ -2,3 +2,8 @@
 # The alias is there so that there is no extra command to remember.
 [alias]
 xtask = "run --package xtask --quiet --"
+
+# A standalone Windows build should start on a clean machine without
+# installing the Visual C++ redistributable first.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
