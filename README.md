@@ -703,10 +703,17 @@ Imported tracks survive rerouting. The importer reopens the new project and
 compares both board and settings.
 
 Project import reads class clearance, track width, via diameter and drill,
-exact net assignments and board minima for track width and via diameter.
+exact net assignments and board minima for clearance, track width and via
+diameter. The clearance minimum is applied to class values at import.
 Use the PCB directly if the project uses unsupported wildcard assignments.
 Pad clearance is a lower bound in DRC and zone filling. A smaller local
-value does not relax board rules.
+value does not relax board rules. Same-component pads use the fabrication
+minimum. Saved copper reflects KiCad rules, so DRC results can differ.
+
+Projects with copper offsets, local pad rules or stored classes require
+Copperweft project format 2 to prevent older builds from silently dropping
+these fields. This build can still open version 1 and continues to write it
+for boards without these features.
 
 **Check before fabrication.** The schematic, remaining rules, physical
 stackup, drawings (including copper text), teardrops, sourcing and BOM or

@@ -323,7 +323,7 @@ fn kicad_board_round_trip() {
     use copperweft_model::{Author, Side};
     let dest = scratch("kicad-board");
     let input = dest.with_extension("kicad_pro");
-    std::fs::write(&input, r#"{"net_settings":{"classes":[{"name":"Default","clearance":0.21,"via_diameter":0.8,"via_drill":0.4},{"name":"Fast","track_width":0.33}],"netclass_patterns":[{"pattern":"SIG","netclass":"Fast"}]}}"#).unwrap();
+    std::fs::write(&input, r#"{"net_settings":{"classes":[{"name":"Default","clearance":0.21,"via_diameter":0.8,"via_drill":0.4},{"name":"Power","track_width":0.33}],"netclass_patterns":[{"pattern":"SIG","netclass":"Power"}]}}"#).unwrap();
     std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
     let run = || {
         crate::cli::call(vec![
@@ -337,9 +337,15 @@ fn kicad_board_round_trip() {
     let app = App::open(Some(dest.clone()), false);
     let board = &app.board;
     let stored = app.rules.stored();
-    let classes = stored.resolve(&board.netlist).unwrap().net_classes;
-    assert_eq!(classes.class_of("SIG"), "Fast");
-    let resolved = classes.resolve("Fast").unwrap();
+    let mut inferred = board.netlist.clone();
+    let signal = inferred.find_by_name_mut("SIG").unwrap();
+    assert_eq!(signal.class.as_deref(), Some("Power"));
+    signal.role = copperweft_model::NetRole::Ground;
+    inferred.add(copperweft_model::Net::new("VCC").with_role(copperweft_model::NetRole::Power));
+    let classes = stored.resolve(&inferred).unwrap().net_classes;
+    assert_ne!(classes.class_of("VCC"), "Power");
+    assert_eq!(classes.class_of("SIG"), "Power");
+    let resolved = classes.resolve("Power").unwrap();
     assert_eq!(resolved.clearance.as_nm(), 210_000);
     assert_eq!(resolved.track_width.as_nm(), 330_000);
     assert_eq!(resolved.via_diameter.as_nm(), 800_000);
@@ -532,4 +538,105 @@ fn kicad_board_arcs_keep_endpoints_and_net() {
         track.net,
         Some(board.netlist.find_by_name("SIG").unwrap().0)
     );
+}
+
+#[test]
+fn kicad_board_refill_honours_retained_copper_islands() {
+    // Split the pour with an unrelated track. Only its left half
+    // connects to SIG. Mode 1 must still keep the right half.
+    let text = PCB
+        .replace(
+            "(zone",
+            r#"(segment (start 3 0) (end 3 6) (width 0.2) (layer "F.Cu") (net 0))
+      (zone (fill yes (island_removal_mode 1))"#,
+        )
+        .replace("(via (at 16 8)", "(via (at 2 3)");
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    let mut app = App::with(board, None, String::new());
+    app.refill_zones();
+    let zone = app.board.zones.values_mut().next().unwrap();
+    assert_eq!(zone.filled.as_ref().unwrap().len(), 2);
+    zone.remove_islands = true;
+    app.refill_zones();
+    assert_eq!(
+        app.board
+            .zones
+            .values()
+            .next()
+            .unwrap()
+            .filled
+            .as_ref()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn kicad_board_minimum_width_is_distinct_from_routing_default() {
+    let dest = scratch("kicad-project-minima");
+    let input = dest.with_extension("kicad_pro");
+    std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
+    let text = r#"{"board":{"design_settings":{"rules":{"min_track_width":0.2,"min_via_diameter":0.5}}},
+        "net_settings":{"classes":[{"name":"Default","track_width":0.4}],"netclass_patterns":[{"pattern":"SIG*","netclass":"Default"}]}}"#;
+    std::fs::write(&input, text).unwrap();
+    assert!(crate::kicad_board::import(&input, &dest).is_err());
+    assert!(!dest.exists());
+    std::fs::write(&input, text.replace("SIG*", "SIG")).unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let app = App::open(Some(dest), false);
+    let rules = app.rules.board_rules(&app.board);
+    let item = copperweft_rules::ItemContext::default().with_net("SIG");
+    assert_eq!(
+        rules
+            .net_classes
+            .resolve("Default")
+            .unwrap()
+            .track_width
+            .as_nm(),
+        400_000
+    );
+    for (field, expected) in [("track_width", 200_000), ("via_diameter", 500_000)] {
+        let limits = rules.bounds_for(field, &item, None, 2).unwrap();
+        assert_eq!(limits.value.min.unwrap().as_nm(), expected);
+    }
+}
+
+#[test]
+fn kicad_board_explicit_classes_and_clearance_floor() {
+    let dest = scratch("kicad-explicit");
+    let input = dest.with_extension("kicad_pro");
+    std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
+    let text = r#"{"board":{"design_settings":{"rules":{"min_track_width":0,"min_clearance":0.23}}},
+        "net_settings":{"classes":[{"name":"Default"},{"name":"Fast","clearance":0.2}],"netclass_assignments":{"SIG":["Fast"]}}}"#;
+    std::fs::write(&input, text.replace("[\"Fast\"]", "[\"Fast\",\"Default\"]")).unwrap();
+    assert!(crate::kicad_board::import(&input, &dest).is_err());
+    std::fs::write(&input, text).unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let loaded = copperweft_project::read(&dest).unwrap();
+    assert!(loaded.settings.rules.rules.is_empty());
+    let classes = loaded.settings.rules.net_classes.unwrap();
+    assert_eq!(classes.class_of("SIG"), "Fast");
+    assert_eq!(classes.resolve("Fast").unwrap().clearance.as_nm(), 230_000);
+    assert_eq!(
+        classes.resolve("Default").unwrap().clearance.as_nm(),
+        230_000
+    );
+}
+
+#[test]
+fn kicad_board_and_library_preserve_copper_offsets_on_export() {
+    use copperweft_io_kicad::{read_footprint, write_footprint};
+    let text = r#"(footprint "test" (clearance 0.25)
+       (pad "1" thru_hole rect (at 1 2) (size 2 3) (drill 0.5 (offset 0 0.4)) (layers "*.Cu" "*.Mask"))
+       (pad "2" smd rect (at 3 4) (size 1 1) (drill (offset 0.1 0)) (layers "F.Cu" "F.Mask") (zone_connect 2)))"#;
+    let read = read_footprint(text).unwrap();
+    assert!(read.unsupported.is_empty());
+    let fp = read.footprint;
+    assert_eq!(fp.pads[0].clearance.unwrap().as_nm(), 250_000);
+    assert_eq!(fp.pads[0].shape_offset.unwrap().y.as_nm(), -400_000);
+    assert_eq!(fp.pads[1].shape_offset.unwrap().x.as_nm(), 100_000);
+    let saved = write_footprint(&fp);
+    assert!(saved.contains("(drill 0.5 (offset 0 0.4))"));
+    assert_eq!(read_footprint(&saved).unwrap().footprint.pads, fp.pads);
 }

@@ -197,14 +197,6 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             "net_tie_pad_groups",
         ],
     )?;
-    let local_clearance = n
-        .get("clearance")
-        .map(|c| {
-            c.length(1)
-                .filter(|v| *v >= Nm::ZERO)
-                .ok_or("invalid footprint clearance")
-        })
-        .transpose()?;
     let bottom = layer(n, &board.stackup)? == board.stackup.bottom();
     let rotation = angle(n)?;
     for item in n.items() {
@@ -272,10 +264,17 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             }
             _ => return Err("unsupported pad type".into()),
         }
-        pad.clearance = pad.clearance.or(local_clearance);
         if word(source, 3) == Some("custom") {
             // Only one solid, zero-width polygon plus an anchor. Reject
             // unknown primitives rather than silently simplifying the pad.
+            let options = field(source, "options")?;
+            if !matches!(
+                options.get("clearance").and_then(|n| word(n, 1)),
+                None | Some("outline")
+            ) || !matches!(word(field(options, "anchor")?, 1), Some("circle" | "rect"))
+            {
+                return Err("unsupported custom pad options".into());
+            }
             let primitives = field(source, "primitives")?;
             let poly = field(primitives, "gr_poly")?;
             if primitives.items().len() != 2
@@ -293,21 +292,6 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
                 return Err("invalid custom pad".into());
             }
         }
-        // KiCad PAD::ShapePos offsets the copper relative to the fixed
-        // drill anchor, in the pad's local (pre-rotation) coordinates.
-        if let Some(drill) = source.get("drill") {
-            if pad.kind.drill().is_none() {
-                return Err("unexpected drill on SMD pad".into());
-            }
-            if drill.get("offset").is_some() {
-                let delta = point(drill, "offset")? - Point::ORIGIN;
-                let outline = pad
-                    .shape
-                    .outline(super::ARC_TOLERANCE)
-                    .transformed(Transform::translate(delta));
-                pad.shape = copperweft_model::PadShape::Custom { outline };
-            }
-        }
         // KiCad stores the centre locally but the pad angle in board space.
         // Undo the bottom flip here, since Component::transform applies it.
         pad.rotation = angle(source)? - rotation;
@@ -315,6 +299,9 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             pad.at.y = -pad.at.y;
             pad.rotation = -pad.rotation;
             pad.side = pad.side.flipped();
+            if let Some(offset) = &mut pad.shape_offset {
+                offset.y = -offset.y;
+            }
             if let copperweft_model::PadShape::Custom { outline } = &mut pad.shape {
                 *outline = outline
                     .transformed(Transform::placement(

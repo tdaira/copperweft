@@ -335,8 +335,13 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
             if same_part {
                 required.value = required.value.min(input.rules.fab.min_clearance);
             }
-            let local = a.local_clearance.max(b.local_clearance).unwrap_or(Nm::ZERO);
+            let local = if same_part {
+                Nm::ZERO
+            } else {
+                a.local_clearance.max(b.local_clearance).unwrap_or(Nm::ZERO)
+            };
             if local >= required.value && local > Nm::ZERO {
+                required.source = "pad clearance".into();
                 required.value = local;
                 required.severity = Severity::Error;
             }
@@ -351,7 +356,10 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                 if same_part {
                     floor.value = floor.value.min(input.rules.fab.min_clearance);
                 }
-                floor.value = floor.value.max(local);
+                if local > floor.value {
+                    floor.value = local;
+                    floor.source = "pad clearance".into();
+                }
                 if floor.value < required.value && violates_clearance(shape_a, shape_b, floor.value)
                 {
                     required = floor;

@@ -5,12 +5,15 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn warning() -> String {
-    tr!("Board only. A project imports net class dimensions and exact assignments. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Check cached fills and connectivity before fabrication.").to_string()
+    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
 }
 
 // Only explicit net names are unambiguous across KiCad and Copperweft.
 // Refuse compound patterns rather than treating them as literal net names.
-fn settings(input: &Path) -> Result<project::Settings, String> {
+fn settings(
+    input: &Path,
+    board: &mut copperweft_model::Board,
+) -> Result<project::Settings, String> {
     use copperweft_rules::{DEFAULT_CLASS, NetClass, NetClasses};
     let mut settings = project::Settings::default();
     if input.extension().and_then(|v| v.to_str()) != Some("kicad_pro") {
@@ -21,14 +24,22 @@ fn settings(input: &Path) -> Result<project::Settings, String> {
         serde_json::from_slice(&bytes).map_err(|e| format!("invalid project JSON: {e}"))?;
     // Class dimensions select routing defaults. Explicit board minima take
     // precedence in DRC, just as hand-written Copperweft rules do.
+    let mut minimum_clearance = copperweft_units::Nm::ZERO;
     if let Some(rules) = document.pointer("/board/design_settings/rules") {
         use copperweft_rules::{Bounds, Constraint, Rule, StoredRule};
-        for key in ["min_track_width", "min_via_diameter"] {
+        for key in ["min_track_width", "min_via_diameter", "min_clearance"] {
             let Some(raw) = rules.get(key) else { continue };
             let value =
                 copperweft_units::mm(&raw.to_string()).map_err(|_| format!("invalid {key}"))?;
             if value.as_nm() < 0 {
                 return Err(format!("negative {key}"));
+            }
+            if value.is_zero() {
+                continue;
+            }
+            if key == "min_clearance" {
+                minimum_clearance = value;
+                continue;
             }
             let bounds = Bounds::min(value);
             let constraint = if key == "min_track_width" {
@@ -41,6 +52,9 @@ fn settings(input: &Path) -> Result<project::Settings, String> {
                 constraint,
             )));
         }
+    }
+    if let Some(value) = &mut settings.rules.default_class.clearance {
+        *value = (*value).max(minimum_clearance);
     }
     let Some(net) = document.get("net_settings") else {
         return Ok(settings);
@@ -78,15 +92,35 @@ fn settings(input: &Path) -> Result<project::Settings, String> {
                 *slot = Some(v);
             }
         }
+        if let Some(v) = &mut class.clearance {
+            *v = (*v).max(minimum_clearance);
+        }
         if name == DEFAULT_CLASS {
             settings.rules.default_class = class.clone()
         }
         classes.add(class);
     }
+    if !names.contains(DEFAULT_CLASS) {
+        return Err("missing Default net class".into());
+    }
     for name in classes.names() {
         let class = classes.resolve(name).map_err(|e| e.to_string())?;
         if class.via_drill >= class.via_diameter {
             return Err(format!("invalid via in class {name}"));
+        }
+    }
+    if let Some(explicit) = net.get("netclass_assignments").filter(|v| !v.is_null()) {
+        for (net_name, assignment) in explicit.as_object().ok_or("invalid netclass_assignments")? {
+            let name = match assignment {
+                Value::String(name) => Some(name.as_str()),
+                Value::Array(items) if items.len() == 1 => items[0].as_str(),
+                _ => None,
+            }
+            .ok_or_else(|| format!("expected a single net class for {net_name}"))?;
+            if classes.get(name).is_none() {
+                return Err(format!("unknown net class {name}"));
+            }
+            classes.assign(net_name, name);
         }
     }
     if let Some(patterns) = net.get("netclass_patterns").filter(|v| !v.is_null()) {
@@ -97,7 +131,10 @@ fn settings(input: &Path) -> Result<project::Settings, String> {
             let name = assignment["netclass"].as_str().ok_or("missing net class")?;
             if pattern.contains(['*', '?', '[', ']'])
                 || pattern.is_empty()
-                || classes.assigned_class(pattern).is_some()
+                || board.netlist.find_by_name(pattern).is_none()
+                || classes
+                    .assigned_class(pattern)
+                    .is_some_and(|old| old != name)
             {
                 return Err(format!(
                     "unsupported or ambiguous net pattern {pattern}; open the .kicad_pcb directly to use default rules"
@@ -108,6 +145,19 @@ fn settings(input: &Path) -> Result<project::Settings, String> {
             }
             classes.assign(pattern, name);
         }
+    }
+    // Keep the imported class authoritative even after role inference.
+    // Avoid overwriting e.g. a user-defined Power class with a role profile.
+    for profile in &mut settings.rules.roles.profiles {
+        if profile.class != DEFAULT_CLASS {
+            while classes.get(&profile.class).is_some() {
+                profile.class.insert_str(0, "role:");
+            }
+        }
+    }
+    settings.rules.fine_pitch = Some(false);
+    for pin_net in board.netlist.nets_mut() {
+        pin_net.class = classes.assigned_class(&pin_net.name).map(str::to_owned);
     }
     settings.rules.net_classes = Some(classes);
     Ok(settings)
@@ -125,7 +175,7 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
     let text =
         std::fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
     let mut board = copperweft_io_kicad::read_board(&text)?;
-    let settings = settings(input)?;
+    let settings = settings(input, &mut board)?;
     project::adopt(&mut board);
     save_new(output, || {
         let save = Project {
@@ -136,15 +186,30 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         };
         project::write(output, &save).map_err(|e| e.to_string())?;
         let loaded = project::read(output).map_err(|e| e.to_string())?;
-        if loaded.board != board || loaded.settings != settings {
+        if loaded.settings != settings {
+            return Err("saved settings differ from import".into());
+        }
+        if loaded.board != board {
             return Err("saved board differs from import".into());
         }
         Ok(())
     })?;
-    Ok(
-        json!({"project": output,"net_classes":settings.rules.net_classes.as_ref().map_or(0,|c|c.len()),"filled_zones":board.zones.values().filter(|z|z.filled.as_ref().is_some_and(|p|!p.is_empty())).count(),"components":board.components.len(),"nets":board.netlist.len(),
-        "tracks":board.tracks.len(),"vias":board.vias.len(),"zones":board.zones.len(),"warning":warning()}),
-    )
+    let filled = board
+        .zones
+        .values()
+        .filter(|z| z.filled.as_ref().is_some_and(|p| !p.is_empty()))
+        .count();
+    Ok(json!({
+        "project": output,
+        "net_classes": settings.rules.net_classes.as_ref().map_or(0, |c| c.len()),
+        "filled_zones": filled,
+        "components": board.components.len(),
+        "nets": board.netlist.len(),
+        "tracks": board.tracks.len(),
+        "vias": board.vias.len(),
+        "zones": board.zones.len(),
+        "warning": warning()
+    }))
 }
 
 // Reserve a fresh directory atomically. Only roll back a directory we created.

@@ -282,8 +282,15 @@ fn write_pad(out: &mut String, pad: &Pad) {
         let _ = write!(out, " {}", degrees_text(pad.rotation));
     }
     let _ = write!(out, ") (size {} {})", mm_text(width), mm_text(height));
-    if let Some(drill) = pad.kind.drill() {
-        let _ = write!(out, " (drill {})", mm_text(drill));
+    if pad.kind.drill().is_some() || pad.shape_offset.is_some() {
+        out.push_str(" (drill");
+        if let Some(drill) = pad.kind.drill() {
+            let _ = write!(out, " {}", mm_text(drill));
+        }
+        if let Some(delta) = pad.shape_offset {
+            let _ = write!(out, " (offset {})", flipped(delta));
+        }
+        out.push(')');
     }
     let smd = matches!(pad.kind, PadKind::Smd);
     let side = if !smd {

@@ -1177,17 +1177,19 @@ impl App {
                             shape.clone(),
                             pad.zone_connection.unwrap_or(pad_connection),
                         )
-                        .with_clearance(clearance),
+                        .with_clearance(clearance.max(pad.clearance.unwrap_or(Nm::ZERO))),
                     );
                 } else {
                     obstacles.push(copperweft_zone::Obstacle::new(
                         shape.clone(),
                         away(*pad_net, copperweft_rules::ItemKind::Pad)
-                            .max(pad.clearance.unwrap_or(Nm::ZERO)),
+                            .max(pad.clearance.unwrap_or(Nm::ZERO) + POLYGON_SLACK),
                     ));
                 }
             }
             let mut request = copperweft_zone::FillRequest::new(outline).with_min_width(min_width);
+            request.thermal = zone.thermal;
+            request.remove_islands = zone.remove_islands;
             if let Some(boundary) = &boundary {
                 request = request.within(boundary.clone(), clearance);
             }

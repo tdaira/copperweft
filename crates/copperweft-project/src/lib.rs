@@ -71,7 +71,7 @@ mod digest;
 pub use digest::digest_of;
 
 /// The format version. **A version that cannot be read is never read silently.**
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 /// The extension given to a project directory.
 pub const EXTENSION: &str = "cwft";
@@ -233,7 +233,7 @@ pub enum ProjectError {
         source: serde_json::Error,
     },
     #[error(
-        "the format version is {found}. This build reads {FORMAT_VERSION}. \
+        "the format version is {found}. This build reads 1 through {FORMAT_VERSION}. \
          Reading a file of another version would silently drop settings this build does not know"
     )]
     UnsupportedVersion { found: u32 },
@@ -541,8 +541,16 @@ fn save(
     };
     files.push((KEEPOUTS.into(), to_json(&keepouts)?));
 
+    // Older applications discard local copper offsets and pad rules, and
+    // lose named classes on save. Keep ordinary projects v1-compatible.
+    let needs_v2 = settings.rules.net_classes.is_some()
+        || board.footprints.values().any(|f| {
+            f.pads.iter().any(|p| {
+                p.shape_offset.is_some() || p.clearance.is_some() || p.zone_connection.is_some()
+            })
+        });
     let project = ProjectFile {
-        format_version: FORMAT_VERSION,
+        format_version: if needs_v2 { FORMAT_VERSION } else { 1 },
         outline: board.outline.clone(),
         stackup: board.stackup.clone(),
         origin_mode: board.origin_mode,
@@ -616,7 +624,7 @@ fn to_json<T: Serialize>(value: &T) -> Result<String, ProjectError> {
 /// a file that differs, or that has no record, is refused by name.
 pub fn read(dir: &Path) -> Result<Loaded, ProjectError> {
     let project: ProjectFile = read_json(dir, PROJECT)?;
-    if project.format_version != FORMAT_VERSION {
+    if !(1..=FORMAT_VERSION).contains(&project.format_version) {
         return Err(ProjectError::UnsupportedVersion {
             found: project.format_version,
         });
