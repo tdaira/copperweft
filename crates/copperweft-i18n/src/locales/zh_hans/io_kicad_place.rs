@@ -2,8 +2,8 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
-        "Board only. Default rules and stackup. Drawings, copper text, teardrops, zone fills, sourcing and BOM/placement exclusions are omitted. Refill zones and check connectivity before fabrication.",
-        "仅导入电路板，使用默认规则和叠层。忽略图形、铜层文字、泪滴、覆铜填充、采购信息和物料清单及贴装排除设置。制造前请重新填充并检查连接。",
+        "Board only. A project imports net class dimensions and exact assignments. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Check cached fills and connectivity before fabrication.",
+        "仅导入电路板。项目文件提供网络类尺寸和精确匹配分配，其他规则和叠层使用默认值。省略图形、铜层文字、泪滴、采购信息和物料清单及贴装排除设置。制造前请检查已保存的覆铜和连接。",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",

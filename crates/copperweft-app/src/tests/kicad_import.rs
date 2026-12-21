@@ -323,7 +323,7 @@ fn kicad_board_round_trip() {
     use copperweft_model::{Author, Side};
     let dest = scratch("kicad-board");
     let input = dest.with_extension("kicad_pro");
-    std::fs::write(&input, "{}").unwrap();
+    std::fs::write(&input, r#"{"net_settings":{"classes":[{"name":"Default","clearance":0.21,"via_diameter":0.8,"via_drill":0.4},{"name":"Fast","track_width":0.33}],"netclass_patterns":[{"pattern":"SIG","netclass":"Fast"}]}}"#).unwrap();
     std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
     let run = || {
         crate::cli::call(vec![
@@ -336,6 +336,14 @@ fn kicad_board_round_trip() {
     assert!(run().is_err(), "must not replace an existing project");
     let app = App::open(Some(dest.clone()), false);
     let board = &app.board;
+    let stored = app.rules.stored();
+    let classes = stored.resolve(&board.netlist).unwrap().net_classes;
+    assert_eq!(classes.class_of("SIG"), "Fast");
+    let resolved = classes.resolve("Fast").unwrap();
+    assert_eq!(resolved.clearance.as_nm(), 210_000);
+    assert_eq!(resolved.track_width.as_nm(), 330_000);
+    assert_eq!(resolved.via_diameter.as_nm(), 800_000);
+    assert_eq!(resolved.via_drill.as_nm(), 400_000);
     let (_, part) = board.component_by_reference("U1").unwrap();
     assert_eq!(part.side, Side::Bottom);
     let fp = board.footprint_of(part).unwrap();
@@ -375,7 +383,7 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("20241229", "20260101"),
         ("(pts", "(pts (arc (start 0 0) (mid 1 1) (end 2 0))"),
         ("(property", "(solder_mask_margin 0.2) (property"),
-        ("(size 1 2)", "(size 1 2) (clearance 0.15)"),
+        ("(size 1 2)", "(size 1 2) (clearance -0.15)"),
         ("(via", "(via (padstack (mode custom))"),
         ("(via", "(via (tenting front))"),
         ("(zone", "(zone (net_name \"OTHER\")"),
@@ -384,7 +392,7 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(segment", "(gr_text \"mask\" (layer \"F.Mask\")) (segment"),
         ("(zone", "(zone (keepout)"),
         ("(at 2 3 135)", "(at 2 3 135) (drill 1 (offset 0 0.4))"),
-        ("(at 2 5 135)", "(at 2 5 135) (zone_connect 2)"),
+        ("(at 2 5 135)", "(at 2 5 135) (zone_connect 3)"),
         ("(net 42 \"SIG\"))\n  (pad \"2\"", ")\n  (pad \"2\""),
     ] {
         let bad = PCB.replacen(before, after, 1);
@@ -442,4 +450,86 @@ fn kicad_board_and_library_agree_on_tilted_pads() {
             "{contour:?}"
         );
     }
+}
+
+#[test]
+fn kicad_board_copper_cache_preserves_holes_and_islands() {
+    let text = PCB.replace(
+        "(polygon",
+        r#"
+    (filled_polygon (layer "F.Cu") (pts (xy 1 1) (xy 4 1) (xy 4 4) (xy 1 4)
+     (xy 1 2) (xy 2 2) (xy 2 3) (xy 3 3) (xy 3 2) (xy 2 2) (xy 1 2)))
+    (filled_polygon (layer "F.Cu") (pts (xy 4.5 4) (xy 5 4) (xy 5 5) (xy 4.5 5)))
+    (polygon"#,
+    );
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    let fill = board
+        .zones
+        .values()
+        .next()
+        .unwrap()
+        .filled
+        .as_ref()
+        .unwrap();
+    assert_eq!(fill.len(), 2);
+    assert_eq!(fill.iter().map(|p| p.holes().len()).sum::<usize>(), 1);
+    assert_eq!(
+        fill.iter().map(|p| p.area_2x()).sum::<i128>(),
+        17_000_000_000_000
+    );
+    assert!(
+        copperweft_io_kicad::read_board(&text.replacen(
+            "filled_polygon (layer \"F.Cu\"",
+            "filled_polygon (layer \"B.Cu\"",
+            1
+        ))
+        .is_err()
+    );
+}
+
+#[test]
+fn kicad_board_keeps_drill_anchor_and_mirrors_local_shapes_once() {
+    let text=PCB.replace("(segment",r#"
+    (footprint "offset" (at 10 10) (layer "B.Cu") (clearance 0.25)
+     (property "Reference" "Q1")
+     (pad "1" thru_hole rect (at 0 0 90) (size 2 3) (drill 0.6 (offset 0 0.4)) (layers "*.Cu"))
+     (pad "2" smd custom (at 0 0) (size 0.2 0.2) (layers "B.Cu") (zone_connect 2) (clearance 0.35)
+      (options (anchor rect)) (primitives (gr_poly (pts (xy -1 -1) (xy 1 -1) (xy 1 2) (xy -1 2)) (width 0) (fill yes)))))
+    (segment"#);
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    let (_, part) = board.component_by_reference("Q1").unwrap();
+    let pads = &board.footprint_of(part).unwrap().pads;
+    let transform = part.transform();
+    assert_eq!(transform.apply(pads[0].at), part.at);
+    assert_eq!(
+        pads[0].bounds_in_board(transform).center().x.as_nm(),
+        10_400_000
+    );
+    assert_eq!(pads[0].clearance.unwrap().as_nm(), 250_000);
+    assert_eq!(pads[1].clearance.unwrap().as_nm(), 350_000);
+    assert_eq!(
+        pads[1].zone_connection,
+        Some(copperweft_model::PadConnection::Solid)
+    );
+    assert_eq!(
+        pads[1].bounds_in_board(transform).center().y.as_nm(),
+        -10_500_000
+    );
+}
+
+#[test]
+fn kicad_board_arcs_keep_endpoints_and_net() {
+    let text = PCB
+        .replace("(segment", "(arc (mid 14.5 6.5)")
+        .replace("(gr_line (start 0 0)", "(gr_arc (mid -10 10) (start 0 0)");
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    assert!(board.outline[0].len() > 10);
+    let track = board.tracks.values().next().unwrap();
+    assert!(track.points.len() > 10);
+    assert_eq!(track.points[0].x.as_nm(), 13_000_000);
+    assert_eq!(track.points.last().unwrap().x.as_nm(), 16_000_000);
+    assert_eq!(
+        track.net,
+        Some(board.netlist.find_by_name("SIG").unwrap().0)
+    );
 }

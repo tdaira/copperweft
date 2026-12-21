@@ -60,6 +60,7 @@ pub struct DrcItem {
     /// (`copperweft_rules::RuleSet::role_classes`).
     pub net_role: Option<NetRole>,
     pub hole: Option<Hole>,
+    pub local_clearance: Option<Nm>,
     pub mask_expansion: Option<Nm>,
     pub round_smd: Option<(Nm, copperweft_model::SurfaceFinish)>,
     pub connectivity: ConnectivityOwnership,
@@ -90,6 +91,7 @@ impl DrcItem {
             net_class: None,
             net_role: None,
             hole: None,
+            local_clearance: None,
             mask_expansion: Some(copperweft_model::Pad::DEFAULT_MASK_EXPANSION),
             round_smd: None,
             connectivity: ConnectivityOwnership::Auto,

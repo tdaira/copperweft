@@ -438,13 +438,32 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         .get("solder_paste_margin")
         .and_then(|node| node.length(1));
 
+    if let Some(entry) = node.get("clearance") {
+        pad.clearance = entry.length(1).filter(|v| *v >= Nm::ZERO);
+        if pad.clearance.is_none() {
+            unsupported.push(Unsupported::PadAttribute {
+                pad: name.clone(),
+                attribute: "invalid clearance".into(),
+            });
+        }
+    }
+    if let Some(entry) = node.get("zone_connect") {
+        use copperweft_model::PadConnection;
+        pad.zone_connection = match entry.items().get(1).and_then(Node::word) {
+            Some("0") => Some(PadConnection::None),
+            Some("1") => Some(PadConnection::Thermal),
+            Some("2") => Some(PadConnection::Solid),
+            _ => {
+                unsupported.push(Unsupported::PadZoneConnection {
+                    pad: name.clone(),
+                    setting: entry.to_string(),
+                });
+                None
+            }
+        };
+    }
     // Report what cannot be represented.
-    for key in [
-        "zone_connect",
-        "thermal_width",
-        "thermal_gap",
-        "thermal_bridge_width",
-    ] {
+    for key in ["thermal_width", "thermal_gap", "thermal_bridge_width"] {
         if let Some(found) = node.get(key) {
             unsupported.push(Unsupported::PadZoneConnection {
                 pad: name.clone(),

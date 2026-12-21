@@ -682,22 +682,33 @@ GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
 
 Save your work, then choose **KiCad…** in the toolbar. Pick a KiCad 9
 `.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
-folder. The project file only locates the PCB. From the command line:
+folder. Selecting a project also reads net classes and selected board rules.
+Selecting just the PCB uses Copperweft defaults. For CLI use, run
 
 ```sh
 copperweft-app import-kicad demo.kicad_pro demo.cwft
 copperweft-app do demo.cwft board png demo.png --no-overlays
 ```
 
-This imports a two-layer board with one closed outline (lines, rectangle or
-polygon), embedded footprints, placement, pad nets, straight tracks, through
-vias and simple single-layer zone boundaries. Imported tracks survive
-rerouting. The importer reopens the saved project and compares the board.
-It rejects unsupported geometry such as arcs, slots, offset drills, custom
-pads, keepouts and cutouts.
+The importer accepts two-layer boards in format 20241229 with one closed
+outline. It reads lines, arcs, rectangles and polygon outlines, placement,
+pad nets, tracks, through vias and simple single-layer zones. Arcs become
+polylines. Offset through-hole pads keep the drill anchor and shift the copper.
+Custom pads support a single filled polygon containing the anchor. Slots,
+keepouts, cutouts and unsupported pad primitives stop the import.
 
-**Check before fabrication.** The schematic, project rules, physical stackup,
-board drawings (including copper text), teardrops, sourcing and BOM/placement
-exclusions, and cached zone fills are omitted. Only format 20241229 is accepted.
-Review default rules and stackup, refill zones, compare connectivity with
-the source and run DRC. A successful conversion does not certify the design.
+Saved zone copper is imported separately from its editable boundary. Empty
+zones stay empty. Refill after edits and compare the result with KiCad.
+Imported tracks survive rerouting. The importer reopens the new project and
+compares both board and settings.
+
+Project import reads class clearance, track width, via diameter and drill,
+exact net assignments and board minima for track width and via diameter.
+Use the PCB directly if the project uses unsupported wildcard assignments.
+Pad clearance is a lower bound in DRC and zone filling. A smaller local
+value does not relax board rules.
+
+**Check before fabrication.** The schematic, remaining rules, physical
+stackup, drawings (including copper text), teardrops, sourcing and BOM or
+placement exclusions are omitted. Check that cached copper is current,
+compare connectivity with the source and run DRC.

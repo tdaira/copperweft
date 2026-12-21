@@ -224,6 +224,12 @@ pub struct Pad {
     /// The project explicitly overrides library mask and stencil settings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_openings: bool,
+    /// Local lower bound for copper clearance, in addition to board rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearance: Option<Nm>,
+    /// Connection to a same-net pour, overriding the zone default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone_connection: Option<crate::PadConnection>,
 }
 
 fn is_zero_angle(a: &Angle) -> bool {
@@ -262,6 +268,8 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            clearance: None,
+            zone_connection: None,
         }
     }
 
@@ -278,6 +286,8 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            clearance: None,
+            zone_connection: None,
         }
     }
 

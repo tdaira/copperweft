@@ -318,6 +318,18 @@ fn write_pad(out: &mut String, pad: &Pad) {
         };
         let _ = write!(out, " (roundrect_rratio {ratio})");
     }
+    if let Some(value) = pad.clearance {
+        let _ = write!(out, " (clearance {})", mm_text(value));
+    }
+    if let Some(mode) = pad.zone_connection {
+        use copperweft_model::PadConnection;
+        let code = match mode {
+            PadConnection::None => 0,
+            PadConnection::Thermal => 1,
+            PadConnection::Solid => 2,
+        };
+        let _ = write!(out, " (zone_connect {code})");
+    }
     if let Some(margin) = pad.mask_expansion {
         let _ = write!(out, " (solder_mask_margin {})", mm_text(margin));
     }

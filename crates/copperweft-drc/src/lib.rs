@@ -335,6 +335,11 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
             if same_part {
                 required.value = required.value.min(input.rules.fab.min_clearance);
             }
+            let local = a.local_clearance.max(b.local_clearance).unwrap_or(Nm::ZERO);
+            if local >= required.value && local > Nm::ZERO {
+                required.value = local;
+                required.severity = Severity::Error;
+            }
             // **A recommendation does not replace the requirement.** When the rule that
             // matched only warns (a role's recommended clearance), the pair is still held
             // to what the net classes require, as an error. Without this, copper of two
@@ -346,6 +351,7 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                 if same_part {
                     floor.value = floor.value.min(input.rules.fab.min_clearance);
                 }
+                floor.value = floor.value.max(local);
                 if floor.value < required.value && violates_clearance(shape_a, shape_b, floor.value)
                 {
                     required = floor;
@@ -436,7 +442,14 @@ pub fn max_clearance(input: &DrcInput<'_>) -> Nm {
         .filter_map(|rule| rule.constraint.bounds().and_then(|b| b.min))
         .max()
         .unwrap_or(Nm::ZERO);
+    let local = input
+        .items
+        .iter()
+        .filter_map(|item| item.local_clearance)
+        .max()
+        .unwrap_or(Nm::ZERO);
     from_classes
+        .max(local)
         .max(from_rules)
         .max(input.edge_clearance())
         .max(input.rules.fab.min_clearance)
@@ -1268,6 +1281,23 @@ mod tests {
             violation.source.contains("role:area:ANTENNA_KEEPOUT"),
             "{}",
             violation.source
+        );
+    }
+
+    #[test]
+    fn pad_clearance_extends_the_search_margin() {
+        let mut a = track(1, square("0", "0", "1", "1"), "SIG");
+        a.local_clearance = Some(mm("0.8").unwrap());
+        let b = track(2, square("1.7", "0", "2", "1"), "GND");
+        let items = [a, b];
+        let rules = rules();
+        let input = DrcInput::new(&items, &rules, 2);
+        assert!(max_clearance(&input) >= mm("0.8").unwrap());
+        assert!(
+            check(&input)
+                .violations
+                .iter()
+                .any(|v| v.constraint == "clearance")
         );
     }
 
