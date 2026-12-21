@@ -138,13 +138,22 @@ fn settings(
             let name = assignment["netclass"].as_str().ok_or("missing net class")?;
             // KiCad also tries an anchored regex. Leading + makes that
             // regex invalid, leaving only the literal wildcard matcher.
-            // In /+12V the + can instead repeat the slash.
-            let ambiguous = if let Some(tail) = pattern.strip_prefix("/+") {
-                !literal(tail)
-                    || board
-                        .netlist
-                        .nets()
-                        .any(|n| n.name.starts_with('/') && n.name.trim_start_matches('/') == tail)
+            // A single embedded + can repeat the preceding character.
+            // Check the anchored match without running arbitrary regexes.
+            let ambiguous = if !pattern.starts_with('+')
+                && let Some((head, tail)) = pattern.split_once('+')
+            {
+                !literal(head)
+                    || (!tail.is_empty() && !literal(tail))
+                    || board.netlist.nets().any(|n| {
+                        let Some(extra) =
+                            n.name.strip_prefix(head).and_then(|s| s.strip_suffix(tail))
+                        else {
+                            return false;
+                        };
+                        let repeated = head.chars().next_back();
+                        extra.chars().all(|c| Some(c) == repeated)
+                    })
             } else if pattern.starts_with('+') {
                 pattern.contains(['*', '?', '[', ']', '\\'])
             } else {

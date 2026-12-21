@@ -40,10 +40,9 @@ fn angle(n: &Node) -> Result<Angle> {
         .map_err(|_| "invalid rotation".to_string())
 }
 
-pub(super) fn removes_layers(n: &Node) -> bool {
-    ["remove_unused_layers", "keep_end_layers"]
-        .iter()
-        .any(|key| n.get(key).is_some_and(|v| word(v, 1) != Some("no")))
+pub(super) fn removes_layers(n: &Node, two_layers: bool) -> bool {
+    let enabled = |key| n.get(key).is_some_and(|v| word(v, 1) != Some("no"));
+    enabled("remove_unused_layers") && !(two_layers && enabled("keep_end_layers"))
 }
 
 fn locked(n: &Node) -> bool {
@@ -229,7 +228,7 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             );
         }
     }
-    let read = footprint_from_node(n);
+    let read = footprint_from_node(n, board.stackup.copper_count() == 2);
     if let Some(problem) = read.unsupported.first() {
         return Err(problem.to_string());
     }
@@ -264,7 +263,11 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             return Err(format!("invalid size on pad {}", pad.name));
         }
         match word(source, 2) {
-            Some("thru_hole" | "np_thru_hole") => {
+            Some("np_thru_hole") => {
+                // A mechanical hole has no plated annulus on any layer.
+                length(source, "drill")?;
+            }
+            Some("thru_hole") => {
                 length(source, "drill")?;
                 let layers = field(source, "layers")?
                     .items()
@@ -272,7 +275,10 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
                     .filter_map(Node::word)
                     .filter(|s| s.ends_with(".Cu"))
                     .collect::<BTreeSet<_>>();
-                if layers != BTreeSet::from(["*.Cu"])
+                let outer_only =
+                    board.stackup.copper_count() == 2 && layers == BTreeSet::from(["F&B.Cu"]);
+                if !outer_only
+                    && layers != BTreeSet::from(["*.Cu"])
                     && layers
                         != board
                             .stackup
@@ -517,7 +523,7 @@ pub fn read_board(text: &str) -> Result<Board> {
             }
             Some("via") => {
                 reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
-                if removes_layers(n) {
+                if removes_layers(n, board.stackup.copper_count() == 2) {
                     return Err("unsupported via layer removal".into());
                 }
                 let l = field(n, "layers")?;

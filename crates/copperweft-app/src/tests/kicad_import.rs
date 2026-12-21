@@ -403,7 +403,7 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(via", "(via (padstack (mode custom))"),
         ("(via", "(via (tenting front))"),
         ("(via", "(via (remove_unused_layers yes)"),
-        ("(size 1 2)", "(size 1 2) (keep_end_layers yes)"),
+        ("(size 1 2)", "(size 1 2) (remove_unused_layers yes)"),
         ("(size 1 2)", "(size 1 2) (thermal_bridge_angle 90)"),
         ("(segment", "(target plus (layer F.Cu)) (segment"),
         ("(segment", "(dimension (layer B.Cu)) (segment"),
@@ -598,11 +598,22 @@ fn kicad_board_minimum_width_is_distinct_from_routing_default() {
     std::fs::write(&input, text).unwrap();
     assert!(crate::kicad_board::import(&input, &dest).is_err());
     assert!(!dest.exists());
-    for pattern in ["S.G", "S+G", "(SIG)", "S|G"] {
+    for pattern in ["S.G", "SI+G", "(SIG)", "S|G"] {
         std::fs::write(&input, text.replace("SIG*", pattern)).unwrap();
         assert!(crate::kicad_board::import(&input, &dest).is_err());
     }
-    std::fs::write(&input, text.replace("SIG*", "+12V")).unwrap();
+    std::fs::write(&input, text.replace("SIG*", "/USB_D+")).unwrap();
+    std::fs::write(
+        input.with_extension("kicad_pcb"),
+        PCB.replace("SIG", "/USB_DD"),
+    )
+    .unwrap();
+    assert!(crate::kicad_board::import(&input, &dest).is_err());
+    std::fs::write(
+        input.with_extension("kicad_pcb"),
+        PCB.replace("(net 0", r#"(net 55 "/USB_D+") (net 0"#),
+    )
+    .unwrap();
     crate::kicad_board::import(&input, &dest).unwrap();
     let app = App::open(Some(dest), false);
     let rules = app.rules.board_rules(&app.board);
@@ -748,5 +759,23 @@ fn kicad_board_physical_stackup() {
         ("(layer B.Cu (type copper) (thickness 0.035))", ""),
     ] {
         assert!(board(&spec.replace(a, b)).is_err(), "{a}");
+    }
+}
+
+#[test]
+fn kicad_board_outer_only_holes_and_annular_rings() {
+    use copperweft_io_kicad::read_board;
+    let hole = |board: &str, kind: &str| {
+        board.replace("(pad \"2\"", &format!(r#"(pad "" {kind} circle (at 0 0) (size 3 3) (drill 2) (layers "F&B.Cu" "*.Mask")) (pad "2""#))
+    };
+    let four = multilayer_board(4);
+    read_board(&hole(PCB, "thru_hole")).unwrap();
+    read_board(&hole(&four, "np_thru_hole")).unwrap();
+    assert!(read_board(&hole(&four, "thru_hole")).is_err());
+    for key in ["(via", "(size 1 2)"] {
+        let both = format!("{key} (remove_unused_layers yes) (keep_end_layers yes)");
+        read_board(&PCB.replace(key, &both)).unwrap();
+        assert!(read_board(&four.replace(key, &both)).is_err());
+        read_board(&four.replace(key, &format!("{key} (keep_end_layers yes)"))).unwrap();
     }
 }

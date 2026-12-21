@@ -205,7 +205,7 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
     if !root.is("footprint") && !root.is("module") {
         return Err(KicadError::NotAFootprint);
     }
-    Ok(footprint_from_node(&root))
+    Ok(footprint_from_node(&root, false))
 }
 
 fn zone_connection(
@@ -229,7 +229,7 @@ fn zone_connection(
     }
 }
 
-fn footprint_from_node(root: &Node) -> ReadFootprint {
+fn footprint_from_node(root: &Node, two_layers: bool) -> ReadFootprint {
     let name = root
         .items()
         .get(1)
@@ -252,6 +252,12 @@ fn footprint_from_node(root: &Node) -> ReadFootprint {
     }
     for node in root.all("pad") {
         if let Some(mut pad) = read_pad(node, &mut unsupported) {
+            if board::removes_layers(node, two_layers) {
+                unsupported.push(Unsupported::PadAttribute {
+                    pad: pad.name.clone(),
+                    attribute: "layer removal".into(),
+                });
+            }
             pad.zone_connection = pad.zone_connection.or(local_connection);
             pad.clearance = pad.clearance.or(local_clearance);
             footprint.pads.push(pad);
@@ -503,12 +509,6 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         }
     }
     pad.zone_connection = zone_connection(node, &name, unsupported);
-    if board::removes_layers(node) {
-        unsupported.push(Unsupported::PadAttribute {
-            pad: name.clone(),
-            attribute: "layer removal".into(),
-        });
-    }
     // Report what cannot be represented.
     for key in [
         "thermal_width",
