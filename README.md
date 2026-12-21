@@ -38,6 +38,17 @@ target/release/copperweft-app /tmp/ble/ble.cwft
 
 The pictures on this page are that project.
 
+### With Nix (Linux)
+
+```sh
+nix run github:tdaira/copperweft -- --demo   # build and start the window
+nix build                                    # result/bin/copperweft-app, also usable for `do`, `lib`, `guide`
+nix develop                                  # the pinned toolchain and the libraries the window needs
+nix flake check                              # builds the package and runs the workspace tests
+```
+
+The toolchain comes from `rust-toolchain.toml` (through rust-overlay).
+
 ## The window
 
 ```
