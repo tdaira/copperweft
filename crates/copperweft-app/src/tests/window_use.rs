@@ -2151,4 +2151,10 @@ fn project_replacement_keeps_native_import_and_fits_once() {
     let panned = app.camera;
     window.settle(&mut app);
     assert_eq!(app.camera, panned);
+
+    app.replace_with(App::open(None, true));
+    app.look_at(copperweft_geom::Point::ORIGIN);
+    let located = app.camera;
+    window.settle(&mut app);
+    assert_eq!(app.camera, located);
 }

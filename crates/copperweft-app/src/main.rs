@@ -2333,6 +2333,8 @@ impl App {
 
     /// Moves the centre of the screen to that point (the zoom stays as it is).
     fn look_at(&mut self, at: copperweft_geom::Point) {
+        // An explicit locate request takes precedence over the initial fit.
+        self.fit_on_first_layout = false;
         self.camera = Camera::new(at, self.camera.nm_per_px());
     }
 
