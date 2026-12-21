@@ -464,7 +464,7 @@ impl App {
             .map(|(id, _)| id);
         let surface = matches!(held.kind, copperweft_model::PadKind::Smd)
             .then(|| self.board.stackup.copper_for_side(component.side));
-        Ok((component.transform().apply(held.at), net, surface))
+        Ok((held.copper_center(component.transform()), net, surface))
     }
 
     /// Makes the outline a rectangle of this size. **It stays centred where the

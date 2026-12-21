@@ -38,6 +38,12 @@ fn angle(n: &Node) -> Result<Angle> {
         .map_err(|_| "invalid rotation".to_string())
 }
 
+pub(super) fn removes_layers(n: &Node) -> bool {
+    ["remove_unused_layers", "keep_end_layers"]
+        .iter()
+        .any(|key| n.get(key).is_some_and(|v| word(v, 1) != Some("no")))
+}
+
 fn locked(n: &Node) -> bool {
     n.get("locked").is_some_and(|l| word(l, 1) != Some("no"))
         || n.items().iter().any(|v| v.word() == Some("locked"))
@@ -109,7 +115,8 @@ fn outline(root: &Node) -> Result<Contour> {
         }
         if !item.is("gr_text")
             && l.ends_with(".Cu")
-            && word(item, 0).is_some_and(|s| s.starts_with("gr_"))
+            && word(item, 0)
+                .is_some_and(|s| s.starts_with("gr_") || matches!(s, "dimension" | "target"))
         {
             return Err(format!("unsupported graphic on {l}"));
         }
@@ -190,7 +197,7 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             "solder_paste_margin",
             "solder_paste_ratio",
             "solder_paste_margin_ratio",
-            "zone_connect",
+            "thermal_bridge_angle",
             "thermal_width",
             "thermal_gap",
             "thermal_bridge_width",
@@ -493,6 +500,9 @@ pub fn read_board(text: &str) -> Result<Board> {
             }
             Some("via") => {
                 reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
+                if removes_layers(n) {
+                    return Err("unsupported via layer removal".into());
+                }
                 let l = field(n, "layers")?;
                 if word(n, 1).is_some() || word(l, 1) != Some("F.Cu") || word(l, 2) != Some("B.Cu")
                 {

@@ -599,7 +599,11 @@ pub fn build(
             if !options.furniture {
                 continue;
             }
-            let at = to_screen(placement.apply(pad.at));
+            let at = to_screen(if pad.kind.drill().is_some() {
+                placement.apply(pad.at)
+            } else {
+                pad.copper_center(placement)
+            });
             // **Punch the hole out.** Through-hole and surface-mount components
             // can be told apart at a glance.
             if let Some(drill) = pad.kind.drill() {

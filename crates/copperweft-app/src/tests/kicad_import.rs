@@ -342,6 +342,16 @@ fn kicad_board_round_trip() {
     assert_eq!(signal.class.as_deref(), Some("Power"));
     signal.role = copperweft_model::NetRole::Ground;
     inferred.add(copperweft_model::Net::new("VCC").with_role(copperweft_model::NetRole::Power));
+    let mut toggled = app.rules.clone();
+    for mode in [true, false] {
+        toggled.set_fine_pitch(mode);
+        let classes = toggled.stored().resolve(&inferred).unwrap().net_classes;
+        assert_ne!(classes.class_of("VCC"), "Power");
+        assert_eq!(
+            classes.resolve("Power").unwrap().track_width.as_nm(),
+            330_000
+        );
+    }
     let classes = stored.resolve(&inferred).unwrap().net_classes;
     assert_ne!(classes.class_of("VCC"), "Power");
     assert_eq!(classes.class_of("SIG"), "Power");
@@ -392,6 +402,11 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(size 1 2)", "(size 1 2) (clearance -0.15)"),
         ("(via", "(via (padstack (mode custom))"),
         ("(via", "(via (tenting front))"),
+        ("(via", "(via (remove_unused_layers yes)"),
+        ("(size 1 2)", "(size 1 2) (keep_end_layers yes)"),
+        ("(size 1 2)", "(size 1 2) (thermal_bridge_angle 90)"),
+        ("(segment", "(target plus (layer F.Cu)) (segment"),
+        ("(segment", "(dimension (layer B.Cu)) (segment"),
         ("(zone", "(zone (net_name \"OTHER\")"),
         ("(zone", "(zone (fill yes (smoothing fillet))"),
         ("(zone", "(zone (fill yes (island_removal_mode 2))"),
@@ -507,6 +522,7 @@ fn kicad_board_keeps_drill_anchor_and_mirrors_local_shapes_once() {
     let pads = &board.footprint_of(part).unwrap().pads;
     let transform = part.transform();
     assert_eq!(transform.apply(pads[0].at), part.at);
+    assert_eq!(pads[0].copper_center(transform).x.as_nm(), 10_400_000);
     assert_eq!(
         pads[0].bounds_in_board(transform).center().x.as_nm(),
         10_400_000
@@ -582,7 +598,11 @@ fn kicad_board_minimum_width_is_distinct_from_routing_default() {
     std::fs::write(&input, text).unwrap();
     assert!(crate::kicad_board::import(&input, &dest).is_err());
     assert!(!dest.exists());
-    std::fs::write(&input, text.replace("SIG*", "SIG")).unwrap();
+    for pattern in ["S.G", "S+G", "(SIG)", "S|G"] {
+        std::fs::write(&input, text.replace("SIG*", pattern)).unwrap();
+        assert!(crate::kicad_board::import(&input, &dest).is_err());
+    }
+    std::fs::write(&input, text.replace("SIG*", "+12V")).unwrap();
     crate::kicad_board::import(&input, &dest).unwrap();
     let app = App::open(Some(dest), false);
     let rules = app.rules.board_rules(&app.board);
@@ -639,4 +659,19 @@ fn kicad_board_and_library_preserve_copper_offsets_on_export() {
     let saved = write_footprint(&fp);
     assert!(saved.contains("(drill 0.5 (offset 0 0.4))"));
     assert_eq!(read_footprint(&saved).unwrap().footprint.pads, fp.pads);
+}
+
+#[test]
+fn kicad_board_zone_connection_inherits_unless_overridden() {
+    use copperweft_model::PadConnection;
+    let text = PCB
+        .replace(
+            "(property \"Value\"",
+            "(zone_connect 2) (property \"Value\"",
+        )
+        .replace("(size 1 1)", "(zone_connect 0) (size 1 1)");
+    let b = copperweft_io_kicad::read_board(&text).unwrap();
+    let pads = &b.footprints.values().next().unwrap().pads;
+    assert_eq!(pads[0].zone_connection, Some(PadConnection::Solid));
+    assert_eq!(pads[2].zone_connection, Some(PadConnection::None));
 }

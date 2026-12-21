@@ -525,7 +525,7 @@ impl Grid {
             if let Some(fp) = board.footprint_of(c) {
                 for pad in &fp.pads {
                     if matches!(pad.kind, PadKind::ThroughHole { .. }) {
-                        mark(c.transform().apply(pad.at));
+                        mark(pad.copper_center(c.transform()));
                     }
                 }
             }

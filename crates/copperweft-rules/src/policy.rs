@@ -440,6 +440,17 @@ impl Default for RolePolicy {
 }
 
 impl RolePolicy {
+    /// Reserve existing project class names when creating role profiles.
+    pub fn avoid_class_collisions(&mut self, classes: &crate::NetClasses) {
+        for profile in &mut self.profiles {
+            if profile.class != DEFAULT_CLASS {
+                while classes.get(&profile.class).is_some() {
+                    profile.class.insert_str(0, "role:");
+                }
+            }
+        }
+    }
+
     /// A policy with no rules at all. For building one yourself.
     pub fn empty() -> Self {
         Self {

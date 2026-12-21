@@ -225,7 +225,7 @@ impl Scene {
                     continue;
                 };
                 let placement = component.transform();
-                let at = placement.apply(pad.at);
+                let at = pad.copper_center(placement);
                 let bounds = pad.bounds_in_board(placement);
                 if let Some(root) = pin_island.get(&(component.reference.clone(), pad.name.clone()))
                 {
@@ -1680,7 +1680,7 @@ fn board_copper(
             // a later group without looking at obstacles, so a fanout via placed there
             // would collide with it.
             let bounds = pad.bounds_in_board(placement);
-            let at = placement.apply(pad.at);
+            let at = pad.copper_center(placement);
             let gap = footprint
                 .pads
                 .iter()
@@ -2206,7 +2206,7 @@ impl Surroundings {
         stackup: &copperweft_model::Stackup,
     ) -> Self {
         let placement = component.transform();
-        let at = placement.apply(pad.at);
+        let at = pad.copper_center(placement);
         let bounds = pad.bounds_in_board(placement);
         let others = footprint.pads.iter().filter(|other| other.name != pad.name);
         Self {

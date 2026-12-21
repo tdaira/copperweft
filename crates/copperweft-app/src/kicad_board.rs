@@ -8,6 +8,13 @@ fn warning() -> String {
     tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
 }
 
+fn literal(pattern: &str) -> bool {
+    !pattern.is_empty()
+        && !pattern.contains([
+            '*', '?', '[', ']', '(', ')', '{', '}', '.', '+', '^', '$', '|', '\\',
+        ])
+}
+
 // Only explicit net names are unambiguous across KiCad and Copperweft.
 // Refuse compound patterns rather than treating them as literal net names.
 fn settings(
@@ -129,9 +136,21 @@ fn settings(
                 .as_str()
                 .ok_or("missing net pattern")?;
             let name = assignment["netclass"].as_str().ok_or("missing net class")?;
-            if pattern.contains(['*', '?', '[', ']'])
-                || pattern.is_empty()
-                || board.netlist.find_by_name(pattern).is_none()
+            // KiCad also tries an anchored regex. Leading + makes that
+            // regex invalid, leaving only the literal wildcard matcher.
+            // In /+12V the + can instead repeat the slash.
+            let ambiguous = if let Some(tail) = pattern.strip_prefix("/+") {
+                !literal(tail)
+                    || board
+                        .netlist
+                        .nets()
+                        .any(|n| n.name.starts_with('/') && n.name.trim_start_matches('/') == tail)
+            } else if pattern.starts_with('+') {
+                pattern.contains(['*', '?', '[', ']', '\\'])
+            } else {
+                !literal(pattern)
+            };
+            if ambiguous
                 || classes
                     .assigned_class(pattern)
                     .is_some_and(|old| old != name)
@@ -148,13 +167,7 @@ fn settings(
     }
     // Keep the imported class authoritative even after role inference.
     // Avoid overwriting e.g. a user-defined Power class with a role profile.
-    for profile in &mut settings.rules.roles.profiles {
-        if profile.class != DEFAULT_CLASS {
-            while classes.get(&profile.class).is_some() {
-                profile.class.insert_str(0, "role:");
-            }
-        }
-    }
+    settings.rules.roles.avoid_class_collisions(&classes);
     settings.rules.fine_pitch = Some(false);
     for pin_net in board.netlist.nets_mut() {
         pin_net.class = classes.assigned_class(&pin_net.name).map(str::to_owned);
