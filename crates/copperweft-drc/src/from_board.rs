@@ -281,7 +281,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
         // cut out as antipads are treated as copper and give false shorts.
         let shapes: Vec<Polygon> = match &zone.filled {
             Some(polygons) => polygons.clone(),
-            None => vec![Polygon::new(zone.outline.clone())],
+            None => vec![zone.boundary()],
         };
         for shape in shapes {
             let mut item =

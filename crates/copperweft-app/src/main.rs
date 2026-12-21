@@ -1093,7 +1093,7 @@ impl App {
             // priority is filled** and this one stays clear of its outline. Without
             // this a pour inside a plane would be a short the size of the pour
             let priority = zone.priority;
-            let above: Vec<(copperweft_geom::Contour, Option<copperweft_model::NetId>)> = self
+            let above: Vec<(copperweft_geom::Polygon, Option<copperweft_model::NetId>)> = self
                 .board
                 .zones
                 .iter()
@@ -1103,7 +1103,7 @@ impl App {
                         && other.priority > priority
                         && other.layers.iter().any(|layer| layers.contains(layer))
                 })
-                .map(|(_, other)| (other.outline.clone(), other.net))
+                .map(|(_, other)| (other.boundary(), other.net))
                 .collect();
             let away = |other: Option<copperweft_model::NetId>, kind| {
                 let rule = ruleset
@@ -1121,7 +1121,7 @@ impl App {
             let mut connections: Vec<copperweft_zone::Connection> = Vec::new();
             for (shape, other) in above {
                 obstacles.push(copperweft_zone::Obstacle::new(
-                    copperweft_geom::Polygon::new(shape),
+                    shape,
                     away(other, copperweft_rules::ItemKind::Zone),
                 ));
             }

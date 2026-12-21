@@ -122,6 +122,11 @@ impl Zone {
         self
     }
 
+    /// Editable boundary including all exclusions, independent of the fill cache.
+    pub fn boundary(&self) -> Polygon {
+        Polygon::with_holes(self.outline.clone(), self.holes.iter().cloned())
+    }
+
     pub fn covers(&self, layer: CopperLayer) -> bool {
         self.layers.contains(&layer)
     }

@@ -72,7 +72,10 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
                     emit("mask_bridge", b, Nm::new(100000), layer);
                 }
                 if let (Some(h), Some(k)) = (a.hole, b.hole)
-                    && h.at.distance(k.at) < (h.diameter + k.diameter) / 2 + Nm::new(450000)
+                    && h.tool_path().violates_clearance(
+                        k.tool_path(),
+                        (h.diameter + k.diameter) / 2 + Nm::new(450000),
+                    )
                 {
                     emit("pad_hole_spacing", b, Nm::new(450000), layer);
                 }
@@ -90,9 +93,9 @@ pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut Drc
                 let limit = Nm::new(if hole.plated { 280000 } else { 200000 });
                 if let Some(w) = b.width
                     && b.path.windows(2).any(|p| {
-                        copperweft_geom::Segment::new(p[0], p[1])
-                            .distance_cmp(hole.at, limit + (hole.diameter + w) / 2)
-                            .is_lt()
+                        let track = copperweft_geom::Segment::new(p[0], p[1]);
+                        let radius = limit + (hole.diameter + w) / 2;
+                        track.violates_clearance(hole.tool_path(), radius)
                     })
                 {
                     emit("pad_hole_track", b, limit, layer);

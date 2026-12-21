@@ -1149,9 +1149,9 @@ fn escape(
     let outward = around.outward(at, bounds);
     // **The escape stays inside the board.** On a component near the edge, a tip extended
     // outward would cross the board outline, and nothing can be routed from there.
-    let inside: Option<Polygon> = ctx.board.outline.first().and_then(|outline| {
+    let inside: Option<Polygon> = ctx.board.substrate().and_then(|outline| {
         copperweft_geom::offset(
-            &[Polygon::new(outline.clone())],
+            &[outline],
             Nm::ZERO - (ctx.rules.fab.min_edge_clearance + spec.width / 2 + EDGE_SLACK),
             copperweft_geom::JoinStyle::CLEARANCE,
         )
@@ -1256,9 +1256,9 @@ fn fill_grid(
     // Where a track's centre may be: the board outline shrunk by (distance from the edge +
     // half the width). The grid is a little larger than the outline, so unless this is
     // blocked, tracks go around over the edge.
-    let inside: Option<Polygon> = ctx.board.outline.first().and_then(|outline| {
+    let inside: Option<Polygon> = ctx.board.substrate().and_then(|outline| {
         copperweft_geom::offset(
-            &[Polygon::new(outline.clone())],
+            &[outline],
             Nm::ZERO - (ctx.rules.fab.min_edge_clearance + widest / 2 + EDGE_SLACK),
             copperweft_geom::JoinStyle::CLEARANCE,
         )
@@ -1464,9 +1464,9 @@ fn straighten(
         split.extend(track.points.last().copied());
         track.points = split;
     }
-    let inside: Option<Polygon> = ctx.board.outline.first().and_then(|outline| {
+    let inside: Option<Polygon> = ctx.board.substrate().and_then(|outline| {
         copperweft_geom::offset(
-            &[Polygon::new(outline.clone())],
+            &[outline],
             Nm::ZERO - ctx.rules.fab.min_edge_clearance,
             copperweft_geom::JoinStyle::CLEARANCE,
         )
@@ -1592,7 +1592,7 @@ struct Copper {
 enum Kind {
     /// A pad (bounding box). On the layers where it was handed over as a terminal, the
     /// terminal claims it.
-    Pad(Aabb, Option<Nm>, Option<(Point, Nm)>),
+    Pad(Aabb, Option<Nm>, Option<(copperweft_geom::Segment, Nm)>),
     Track,
     Via(Point, Nm),
     /// A track routed in this run (index into `tracks`). Its shape changes when it is
@@ -1629,7 +1629,7 @@ fn drill_exclusions<'a>(
                 });
                 (pad, hole)
             }
-            Kind::Via(at, d) => (None, Some((at, d))),
+            Kind::Via(at, d) => (None, Some((copperweft_geom::Segment::new(at, at), d))),
             _ => return None,
         };
         let mut area = Aabb::EMPTY;
@@ -1637,17 +1637,18 @@ fn drill_exclusions<'a>(
             area = bounds.inflated(margin);
         }
         if let Some((at, d)) = hole {
-            area = area.union(Aabb::from_point(at).inflated(fab.drill_spacing(d, drill)));
+            area = area.union(at.aabb().inflated(fab.drill_spacing(d, drill)));
         } else if pad.is_none() {
             return None;
         }
         Some((area, move |at| {
-            hole.is_some_and(|(centre, d)| centre.distance(at) < fab.drill_spacing(d, drill))
-                || pad.is_some_and(|(_, margin)| {
-                    item.shapes
-                        .iter()
-                        .any(|shape| copperweft_drc::within_pad_margin(shape, at, margin))
-                })
+            hole.is_some_and(|(centre, d)| {
+                centre.distance_cmp(at, fab.drill_spacing(d, drill)).is_lt()
+            }) || pad.is_some_and(|(_, margin)| {
+                item.shapes
+                    .iter()
+                    .any(|shape| copperweft_drc::within_pad_margin(shape, at, margin))
+            })
         }))
     })
 }
@@ -1729,7 +1730,18 @@ fn board_copper(
                 });
             }
             out.push(Copper {
-                kind: Kind::Pad(bounds, pad.mask_margin(), pad.kind.drill().map(|d| (at, d))),
+                kind: Kind::Pad(
+                    bounds,
+                    pad.mask_margin(),
+                    pad.kind.drill().map(|d| {
+                        let anchor = placement.apply(pad.at);
+                        (
+                            pad.slot_axis(placement)
+                                .unwrap_or_else(|| copperweft_geom::Segment::new(anchor, anchor)),
+                            d,
+                        )
+                    }),
+                ),
                 layers: pad.obstacle_layers(stackup, component.side),
                 shapes: vec![copperweft_geom::Polygon::new(
                     pad.outline_in_board(placement, Nm::new(2_000)),
@@ -1761,6 +1773,16 @@ fn board_copper(
     // Zone fills are not included. **Refilling after vias are added makes the fill avoid
     // the vias** (it is refilled on accepting). Included, a full power plane would not let
     // another net's via be placed anywhere.
+    for cutout in board.outline.iter().skip(1) {
+        for kind in [Kind::NoTrack, Kind::NoVia] {
+            out.push(Copper {
+                kind,
+                layers: all.clone(),
+                shapes: vec![Polygon::new(cutout.clone())],
+                net: None,
+            });
+        }
+    }
     for keepout in board.keepouts.values() {
         let shape = || vec![Polygon::new(keepout.outline.clone())];
         if keepout.rules.forbids_vias() {
@@ -1827,7 +1849,7 @@ fn fanout(
 ) -> Option<(copperweft_model::Track, copperweft_model::Via)> {
     let around = ctx.scene.around.get(&key(at));
     let plane_islands = &ctx.scene.planes;
-    let outline = ctx.board.outline.first();
+    let outline = ctx.board.substrate();
     let (pitch, origin) = (group.pitch, group.origin);
     const STEP: Nm = Nm::new(100_000);
     // **Search beyond the end of the escape lane.** Outside a fine-pitch power pin the
@@ -1883,9 +1905,10 @@ fn fanout(
         })
         .collect();
     let inside_board: Vec<copperweft_geom::Polygon> = outline
+        .as_ref()
         .map(|outline| {
             copperweft_geom::offset(
-                &[copperweft_geom::Polygon::new(outline.clone())],
+                std::slice::from_ref(outline),
                 -(radius + clearance),
                 copperweft_geom::JoinStyle::CLEARANCE,
             )
@@ -2413,7 +2436,7 @@ mod tests {
                 Kind::Pad(
                     Aabb::from_point(origin),
                     Some(Nm::ZERO),
-                    Some((origin, drill)),
+                    Some((copperweft_geom::Segment::new(origin, origin), drill)),
                 ),
             ] {
                 let copper = [Copper {

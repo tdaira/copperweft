@@ -554,6 +554,7 @@ fn save(
             .footprints
             .values()
             .any(|f| f.pads.iter().any(|p| p.slot.is_some()))
+            || board.outline.len() > 1
             || board.zones.values().any(|z| !z.holes.is_empty())
             || board.keepouts.values().any(|k| k.rules.no_pad)
         {

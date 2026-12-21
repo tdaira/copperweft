@@ -161,6 +161,8 @@ pub fn write_drill(
         for hole in file.holes.iter().filter(|h| h.diameter == *diameter) {
             if let Some(end) = hole.end {
                 let _ = writeln!(out, "{}G85{}", coords(hole.at)?, coords(end)?);
+                // Explicitly return to drill mode for the next round hit.
+                out.push_str("G05\n");
             } else {
                 let _ = writeln!(out, "{}", coords(hole.at)?);
             }
@@ -251,7 +253,7 @@ pub fn read_drill(text: &str) -> Result<DrillFile, ExcellonReadError> {
             if trimmed == "M30" {
                 return Ok(file);
             }
-            if matches!(trimmed, "G90" | "M71") {
+            if matches!(trimmed, "G90" | "M71" | "G05") {
                 continue;
             }
         }
@@ -415,7 +417,7 @@ mod tests {
             diameter: Nm::new(800_000),
         });
         let text = write_drill(&file, &ExcellonOptions::default()).unwrap();
-        assert!(text.contains("X1000Y2000G85X3000Y4000"));
+        assert!(text.contains("X1000Y2000G85X3000Y4000\nG05\n"));
         assert_eq!(read_drill(&text).unwrap(), file);
     }
 

@@ -219,7 +219,12 @@ pub fn pick(board: &Board, at: Point, tolerance: Nm, filter: &PickFilter) -> Vec
             if !filter.allows_any(&zone.layers) {
                 continue;
             }
-            if zone.outline.contains_point(at) == Containment::Outside {
+            if zone.outline.contains_point(at) == Containment::Outside
+                || zone
+                    .holes
+                    .iter()
+                    .any(|h| h.contains_point(at) == Containment::Inside)
+            {
                 continue;
             }
             hits.push(Hit {

@@ -741,7 +741,7 @@ minimum. Saved copper reflects KiCad rules, so DRC results can differ.
 
 Projects with copper offsets, local pad rules or stored classes require
 Copperweft project format 2 to prevent older builds from silently dropping
-these fields. Slots, zone cutouts and pad-specific keepouts require
+these fields. Slots, board or zone cutouts and pad-specific keepouts require
 version 3. Existing version 1 and 2 files remain readable.
 
 **Check before fabrication.** Remaining rules,

@@ -42,6 +42,29 @@ pub struct Hole {
     pub plated: bool,
 }
 
+impl Hole {
+    /// A circular drill has zero travel.
+    pub(crate) fn tool_path(self) -> copperweft_geom::Segment {
+        self.axis
+            .unwrap_or_else(|| copperweft_geom::Segment::new(self.at, self.at))
+    }
+
+    /// Minimum separation of the drill paths, before subtracting radii.
+    pub(crate) fn path_distance(self, other: Self) -> Nm {
+        match (self.axis, other.axis) {
+            (None, None) => self.at.distance(other.at),
+            (Some(a), None) => a.distance_to_point(other.at),
+            (None, Some(b)) => b.distance_to_point(self.at),
+            (Some(a), Some(b)) if a.intersects(b) => Nm::ZERO,
+            (Some(a), Some(b)) => a
+                .distance_to_point(b.start)
+                .min(a.distance_to_point(b.end))
+                .min(b.distance_to_point(a.start))
+                .min(b.distance_to_point(a.end)),
+        }
+    }
+}
+
 /// One object that DRC handles.
 ///
 /// Whatever board type it came from, here it is flattened to "layers, copper shape, net, hole".

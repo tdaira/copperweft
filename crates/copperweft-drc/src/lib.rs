@@ -774,19 +774,12 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
             let Some(hole_b) = b.hole else { continue };
 
             // The distance between the edges of the holes
-            let centre_distance = match (hole_a.axis, hole_b.axis) {
-                (None, None) => hole_a.at.distance(hole_b.at),
-                (Some(a), None) => a.distance_to_point(hole_b.at),
-                (None, Some(b)) => b.distance_to_point(hole_a.at),
-                (Some(a), Some(b)) if a.intersects(b) => Nm::ZERO,
-                (Some(a), Some(b)) => a
-                    .distance_to_point(b.start)
-                    .min(a.distance_to_point(b.end))
-                    .min(b.distance_to_point(a.start))
-                    .min(b.distance_to_point(a.end)),
-            };
-            let edge_distance = centre_distance - (hole_a.diameter + hole_b.diameter) / 2;
-            if edge_distance < min_hole_to_hole {
+            let radii = (hole_a.diameter + hole_b.diameter) / 2;
+            if hole_a
+                .tool_path()
+                .violates_clearance(hole_b.tool_path(), radii + min_hole_to_hole)
+            {
+                let edge_distance = hole_a.path_distance(hole_b) - radii;
                 report.push(Violation {
                     constraint: "hole_to_hole",
                     source: format!("fab '{}'", input.rules.fab.name),
@@ -813,7 +806,7 @@ fn check_edge_clearance(input: &DrcInput<'_>, report: &mut DrcReport) {
         return;
     };
     let required = input.edge_clearance();
-    if required.is_zero() || outline.contours.is_empty() {
+    if outline.contours.is_empty() {
         return;
     }
     let extents = outline.extents();
@@ -827,13 +820,32 @@ fn check_edge_clearance(input: &DrcInput<'_>, report: &mut DrcReport) {
             continue;
         }
 
-        let too_close = outline.contours.iter().any(|contour| {
-            contour.edges().any(|edge| {
-                item.shape.iter().any(|poly| {
-                    poly.outer()
-                        .edges()
-                        .any(|copper| copper.violates_clearance(edge, required))
-                })
+        let too_close = outline.contours.iter().enumerate().any(|(i, contour)| {
+            item.shape.iter().any(|poly| {
+                // Neither loop necessarily crosses the other. A trace can
+                // be wholly in a cutout, or a pour can cover a whole cutout.
+                if i > 0
+                    && (poly.outer().points().first().is_some_and(|p| {
+                        contour.contains_point(*p) == copperweft_geom::Containment::Inside
+                    }) || contour.points().first().is_some_and(|p| {
+                        poly.contains_point(*p) == copperweft_geom::Containment::Inside
+                    }))
+                {
+                    return true;
+                }
+                std::iter::once(poly.outer())
+                    .chain(poly.holes())
+                    .any(|ring| {
+                        if !ring.aabb().inflated(required).intersects(contour.aabb()) {
+                            return false;
+                        }
+                        ring.edges().any(|copper| {
+                            contour.edges().any(|edge| {
+                                copper.violates_clearance(edge, required)
+                                    || (i > 0 && required.is_zero() && copper.intersects(edge))
+                            })
+                        })
+                    })
             })
         });
 
@@ -1658,6 +1670,32 @@ mod tests {
         assert!(bridge(b));
     }
     #[test]
+    fn jlc_measures_from_slot_ends() {
+        let mut set = rules();
+        set.fab = copperweft_rules::JlcDensity::Dense.profile();
+        let slot = pad("B", square("-0.9", "-0.5", "0.9", "0.5")).with_hole(Hole {
+            at: p("0", "0"),
+            axis: Some(copperweft_geom::Segment::new(p("-0.4", "0"), p("0.4", "0"))),
+            diameter: mm("0.8").unwrap(),
+            plated: true,
+        });
+        let track = narrow(&[p("1.1", "-1"), p("1.1", "1")], "0.2");
+        let other = pad("C", square("1.1", "-0.3", "1.7", "0.3")).with_hole(Hole {
+            at: p("1.4", "0"),
+            axis: None,
+            diameter: mm("0.4").unwrap(),
+            plated: true,
+        });
+        let items = [slot, track, other];
+        let report = check(&DrcInput::new(&items, &set, 4));
+        for rule in ["pad_hole_track", "pad_hole_spacing"] {
+            assert!(
+                report.violations.iter().any(|v| v.constraint == rule),
+                "{rule}"
+            );
+        }
+    }
+    #[test]
     fn jlc_distinguishes_mask_and_copper_gaps() {
         let mut a = pad("A", square("0", "0", "1", "1"));
         a.mask_expansion = Some(Nm::new(50000));
@@ -1850,6 +1888,27 @@ mod tests {
             "{:?}",
             report.violations
         );
+    }
+
+    #[test]
+    fn copper_wholly_inside_a_cutout_and_copper_covering_it_are_reported() {
+        let outline = BoardOutline::new(vec![
+            square("0", "0", "50", "50").outer().clone(),
+            square("15", "15", "35", "35").outer().clone(),
+        ]);
+        for shape in [
+            square("22", "22", "25", "25"),
+            square("10", "10", "40", "40"),
+        ] {
+            let items = [track(1, shape, "A")];
+            let report = check(&DrcInput::new(&items, &rules(), 4).with_outline(&outline));
+            assert!(
+                report
+                    .violations
+                    .iter()
+                    .any(|v| v.constraint == "edge_clearance")
+            );
+        }
     }
 
     #[test]
