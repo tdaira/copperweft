@@ -9,9 +9,9 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-units = { path = "../copperweft-units", version = "0.5.0" }
-copperweft-geom = { path = "../copperweft-geom", version = "0.5.0" }
-copperweft-model = { path = "../copperweft-model", version = "0.5.0" }
+copperweft-units = { path = "../copperweft-units", version = "0.6.0" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.6.0" }
+copperweft-model = { path = "../copperweft-model", version = "0.6.0" }
 rstar = "0.13"
 thiserror.workspace = true
 
