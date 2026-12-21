@@ -136,6 +136,7 @@ fn main() -> eframe::Result {
             // (see `Drc::background` below).
             app.drc.background = true;
             app.native_dialogs = true;
+            app.fit_on_first_layout = true;
             Ok(Box::new(app))
         }),
     )
@@ -290,6 +291,8 @@ struct App {
     /// Whether to let the person choose with the operating system's file dialog. **Only in the real window.**
     /// Tests and picture output have no screen, so a field inside the window (type a path) stands in.
     native_dialogs: bool,
+    /// Fit once the native layout canvas has its actual size, even if the sheet opens first.
+    fit_on_first_layout: bool,
     /// "New" was pressed, and we are asking whether the unsaved changes may be discarded.
     confirm_new: bool,
     /// The schematic. **It holds only where the symbols are placed**; connections are derived from the netlist.
@@ -1003,6 +1006,7 @@ impl App {
             open_as: None,
             fab_chosen: None,
             native_dialogs: false,
+            fit_on_first_layout: false,
             confirm_new: false,
             schematic: copperweft_model::Schematic::default(),
             sheet: design::SchematicView::default(),
@@ -1788,11 +1792,12 @@ impl App {
         }
     }
 
-    /// Replaces the current board with another one. The window-side setting (whether checks run in the background) carries over.
-    fn replace_with(&mut self, other: Self) {
-        let background = self.drc.background;
+    /// Project replacement keeps the capabilities of the existing window.
+    fn replace_with(&mut self, mut other: Self) {
+        other.drc.background = self.drc.background;
+        other.native_dialogs = self.native_dialogs;
+        other.fit_on_first_layout = self.native_dialogs;
         *self = other;
-        self.drc.background = background;
     }
 
     /// "New". **If there are unsaved changes, first ask whether they may be discarded.**
@@ -2637,6 +2642,10 @@ impl App {
         let rect = response.rect;
         self.canvas_rect = rect;
         self.view = Viewport::new(f64::from(rect.width()), f64::from(rect.height()));
+        if self.fit_on_first_layout && rect.is_positive() {
+            self.fit_on_first_layout = false;
+            self.fit();
+        }
         painter.rect_filled(rect, 0.0, to_egui(self.render.palette.background));
         // How near "near" is, for snapping and for picking, is a distance on the screen
         self.editor.snap_settings().follow(&self.camera);

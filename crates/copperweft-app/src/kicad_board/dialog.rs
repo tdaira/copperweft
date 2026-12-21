@@ -33,7 +33,11 @@ impl App {
         };
         if let Dialog::Running(rx) = &dialog {
             match rx.try_recv() {
-                Ok(p) => dialog = Dialog::Review(Box::new(p), false),
+                Ok(p) => {
+                    dialog = Dialog::Review(Box::new(p), false);
+                    // The report needs a new layout pass after replacing the spinner.
+                    ctx.request_repaint();
+                }
                 Err(TryRecvError::Empty) => {
                     ctx.request_repaint_after(std::time::Duration::from_millis(60))
                 }
@@ -88,6 +92,8 @@ impl App {
             return;
         }
         if import && let Dialog::Review(p, approved) = &dialog {
+            // The native picker blocks this frame after the old project has
+            // already been painted. Redraw on return, even if the mouse is idle.
             let name = p.input.with_extension("cwft");
             if let Some(mut output) = rfd::FileDialog::new()
                 .set_file_name(name.file_name().unwrap_or_default().to_string_lossy())
@@ -99,6 +105,7 @@ impl App {
                 match p.save(&output, *approved) {
                     Ok(_) => {
                         self.replace_with(Self::open(Some(output), false));
+                        ctx.request_repaint();
                         self.status = tr!("Import report saved in kicad-import.json").into();
                         return;
                     }
