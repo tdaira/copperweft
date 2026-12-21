@@ -88,6 +88,7 @@ impl OutputFrame {
         let mut out = drill.clone();
         for hole in &mut out.holes {
             hole.at = self.point(hole.at);
+            hole.end = hole.end.map(|end| self.point(end));
         }
         out
     }
@@ -156,10 +157,12 @@ mod tests {
 
         let mut drill = DrillFile::new(true);
         drill.holes.push(DrillHole {
+            end: Some(p("13", "24")),
             at: p("12", "22"),
             diameter: Nm::new(300_000),
         });
         let moved = frame.drill(&drill);
         assert_eq!(moved.holes[0].at, p("2", "2"));
+        assert_eq!(moved.holes[0].end, Some(p("3", "4")));
     }
 }

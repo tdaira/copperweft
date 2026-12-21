@@ -219,7 +219,7 @@ fn the_tool_imports_only_the_named_kicad_symbols() {
         &slotted,
         r#"(footprint "SLOTTED" (layer "F.Cu")
   (pad "1" smd rect (at -1 0) (size 0.5 0.5) (layers "F.Cu"))
-  (pad "2" thru_hole oval (at 3 0) (size 2 1) (drill oval 1.6 0.8) (layers "*.Cu")))"#,
+  (pad "2" thru_hole oval (at 3 0) (size 2 1) (drill oval 1.6 0) (layers "*.Cu")))"#,
     )
     .expect("it writes");
     let answer = lib(&["import-footprint", &slotted.display().to_string()]).expect("imports");
@@ -777,5 +777,229 @@ fn kicad_board_outer_only_holes_and_annular_rings() {
         read_board(&PCB.replace(key, &both)).unwrap();
         assert!(read_board(&four.replace(key, &both)).is_err());
         read_board(&four.replace(key, &format!("{key} (keep_end_layers yes)"))).unwrap();
+    }
+}
+
+#[test]
+fn kicad_board_slot_cutouts_and_keepouts_round_trip() {
+    let dest = scratch("kicad-slots");
+    let input = dest.with_extension("kicad_pcb");
+    let text=PCB.replace("(segment",r#"
+      (gr_circle (center 7 7) (end 8 7) (layer Edge.Cuts))
+      (gr_rect (start 2 3) (end 3 4) (layer Edge.Cuts))
+      (zone (name "RF") (layers F.Cu B.Cu)
+       (keepout (tracks not_allowed) (vias allowed) (copperpour not_allowed) (pads not_allowed) (footprints allowed))
+       (polygon (pts (xy 2 2) (xy 3 2) (xy 3 3))))
+      (segment"#)
+      .replace(r#"(pad "2" smd circle (at 0 0) (size 1 1) (layers "B.Cu"))"#,
+        r#"(pad "2" thru_hole oval (at 0 0 90) (size 2 1) (drill oval 1.6 0.8) (layers "*.Cu"))"#);
+    std::fs::write(&input, &text).unwrap();
+    let summary = crate::kicad_board::import(&input, &dest).unwrap();
+    assert_eq!(summary["cutouts"], 2);
+    assert_eq!(summary["slots"], 1);
+    let board = copperweft_project::read(&dest).unwrap().board;
+    let area = board.keepouts.values().next().unwrap();
+    assert!(area.rules.no_pad && area.rules.no_track && area.rules.no_zone && !area.rules.no_via);
+    let (_, c) = board.component_by_reference("U1").unwrap();
+    let fp = board.footprint_of(c).unwrap();
+    let axis = fp.pads[2].slot_axis(c.transform()).unwrap();
+    assert_eq!(axis.start.x, axis.end.x);
+    assert_eq!(axis.length().as_nm(), 800_000);
+    assert!(copperweft_io_kicad::write_footprint(fp).contains("(drill oval 1.6 0.8)"));
+    for p in ["0 3", "-4 3", "2 7"] {
+        let invalid = text
+            .replace("(start 2 3)", &format!("(start {p})"))
+            .replace("(end 3 4)", "(end 7 8)");
+        assert!(copperweft_io_kicad::read_board(&invalid).is_err());
+    }
+}
+
+#[test]
+fn kicad_board_partial_vias_and_separate_zone_caches() {
+    use copperweft_model::CopperLayer;
+    let text = multilayer_board(4)
+        .replace("(via ", "(via blind ")
+        .replace(r#"(layers "F.Cu" "B.Cu")"#, "(layers In1.Cu In2.Cu)")
+        .replace(
+            "(layer In2.Cu) (connect_pads",
+            "(layers In1.Cu In2.Cu) (connect_pads",
+        )
+        .replace(
+            "(polygon (pts (xy 1 1)",
+            r#"(filled_polygon (layer In2.Cu) (pts (xy 1 1) (xy 2 1) (xy 2 2)))
+    (polygon (pts (xy 1 1)"#,
+        )
+        .replace(
+            "(xy 1 5))))",
+            "(xy 1 5))) (polygon (pts (xy 3 3) (xy 4 3) (xy 4 4))))",
+        );
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    let via = board.vias.values().next().unwrap();
+    assert_eq!((via.from, via.to), (CopperLayer(1), CopperLayer(2)));
+    assert_eq!(board.zones.len(), 2);
+    for z in board.zones.values() {
+        assert_eq!(z.holes.len(), 1);
+        assert_eq!(
+            z.filled.as_ref().unwrap().is_empty(),
+            z.layers == [CopperLayer(1)]
+        );
+    }
+    let blind = text.replace("(layers In1.Cu In2.Cu) (net", "(layers F.Cu In2.Cu) (net");
+    assert_eq!(
+        copperweft_io_kicad::read_board(&blind)
+            .unwrap()
+            .vias
+            .values()
+            .next()
+            .unwrap()
+            .from,
+        CopperLayer(0)
+    );
+    for bad in [
+        text.replace("via blind", "via micro"),
+        text.replace("via blind", "via"),
+        text.replace("(layer In2.Cu) (pts", "(layer B.Cu) (pts"),
+    ] {
+        assert!(copperweft_io_kicad::read_board(&bad).is_err());
+    }
+}
+
+#[test]
+fn kicad_board_homogeneous_plies_and_rule_floors() {
+    let text=PCB.replace("(net 0",r#"(setup (stackup
+        (layer F.Cu (type copper) (thickness 0.035))
+        (layer "dielectric 1" (type prepreg) (thickness 0.3) (epsilon_r 4.2) addsublayer (thickness 0.42) (epsilon_r 4.2))
+        (layer B.Cu (type copper) (thickness 0.035)))) (net 0"#);
+    let dest = scratch("kicad-plies");
+    let input = dest.with_extension("kicad_pro");
+    std::fs::write(&input,r#"{"board":{"design_settings":{"rules":{"min_hole_to_hole":0.7,"min_copper_edge_clearance":0.01}}}}"#).unwrap();
+    std::fs::write(input.with_extension("kicad_pcb"), &text).unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let loaded = copperweft_project::read(&dest).unwrap();
+    assert_eq!(
+        loaded.board.stackup.dielectrics[0].thickness.as_nm(),
+        720_000
+    );
+    assert_eq!(loaded.settings.rules.fab.min_hole_to_hole.as_nm(), 700_000);
+    assert!(loaded.settings.rules.fab.min_edge_clearance.as_nm() > 10_000);
+    assert!(copperweft_io_kicad::read_board(&text.replacen("4.2", "4.1", 1)).is_err());
+}
+
+#[test]
+fn kicad_board_links_sheet_by_reference_and_pin() {
+    let text = r#"(kicad_sch (version 20250114)
+    (lib_symbols (symbol "Demo:Gate" (symbol "Gate_1_1" (pin passive line (at 1 2 0) (length 1) (name "SIG_IN") (number "1")))))
+    (symbol (lib_id "Demo:Gate") (property "Reference" "U1") (unit 1) (at 10 20 90) (mirror y)))"#;
+    let dest = scratch("kicad-link");
+    let input = dest.with_extension("kicad_sch");
+    std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
+    for bad in [
+        text.replace("U1", "U2"),
+        text.replace("(lib_symbols", "(sheet) (lib_symbols"),
+        text.replace("number \"1\"", "number \"3\""),
+    ] {
+        std::fs::write(&input, bad).unwrap();
+        assert!(crate::kicad_board::import(&input, &dest).is_err());
+        assert!(!dest.exists());
+    }
+    std::fs::write(&input, text).unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let loaded = copperweft_project::read(&dest).unwrap();
+    let instance = loaded.schematic.get("U1").unwrap();
+    let pin = instance.pin_position(&loaded.symbols[0].pins[0]);
+    assert_eq!((pin.x.as_nm(), pin.y.as_nm()), (12_000_000, -19_000_000));
+    assert_eq!(
+        loaded.board.netlist.find_by_name("SIG").unwrap().1.pins[0]
+            .function
+            .as_deref(),
+        Some("SIG_IN")
+    );
+}
+
+#[test]
+fn kicad_board_refill_excludes_board_and_zone_cutouts() {
+    let text = PCB
+        .replace(
+            "(zone",
+            r#"
+        (gr_rect (start 1.5 1.5) (end 2 2) (layer Edge.Cuts))
+        (zone (fill yes (island_removal_mode 1))"#,
+        )
+        .replace(
+            "(xy 1 5))))",
+            "(xy 1 5))) (polygon (pts (xy 3 3) (xy 4 3) (xy 4 4) (xy 3 4))))",
+        );
+    let board = copperweft_io_kicad::read_board(&text).unwrap();
+    let mut app = App::with(board, None, String::new());
+    app.refill_zones();
+    let z = app.board.zones.values().next().unwrap();
+    let contains = |v| {
+        let p = copperweft_geom::Point::new(
+            copperweft_units::Nm::new(v),
+            copperweft_units::Nm::new(-v),
+        );
+        z.filled
+            .as_ref()
+            .unwrap()
+            .iter()
+            .any(|s| s.contains_point(p).is_inside_or_boundary())
+    };
+    assert!(!contains(1_750_000));
+    assert!(!contains(2_100_000));
+    assert!(contains(2_500_000));
+    assert!(!contains(3_500_000));
+}
+
+#[test]
+fn kicad_board_cutout_alone_requires_v3() {
+    let dest = scratch("kicad-cutout");
+    let input = dest.with_extension("kicad_pcb");
+    std::fs::write(
+        &input,
+        PCB.replace(
+            "(segment",
+            "(gr_rect (start 8 8) (end 12 12) (layer Edge.Cuts)) (segment",
+        ),
+    )
+    .unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let project: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dest.join("project.json")).unwrap()).unwrap();
+    assert_eq!(project["format_version"], 3);
+    let app = App::open(Some(dest), false);
+    let (_, c) = app.board.component_by_reference("U1").unwrap();
+    assert_eq!(
+        app.board.substrate().unwrap().contains_point(c.at),
+        copperweft_geom::Containment::Outside
+    );
+    assert!(!app.unplaced_parts().is_empty());
+}
+
+#[test]
+fn kicad_board_priority_preserves_copper_in_openings() {
+    let text=PCB.replace("(zone", r#"(net 43 "GND")
+        (zone (net 43) (layer F.Cu) (priority 1) (connect_pads yes (clearance 0.2)) (min_thickness 0.1)
+          (fill yes (island_removal_mode 1))
+          (polygon (pts (xy 1 1) (xy 5 1) (xy 5 5) (xy 1 5)))
+          (polygon (pts (xy 2 2) (xy 4 2) (xy 4 4) (xy 2 4))))
+        (zone (fill yes (island_removal_mode 1))"#);
+    let mut app = App::with(
+        copperweft_io_kicad::read_board(&text).unwrap(),
+        None,
+        String::new(),
+    );
+    app.refill_zones();
+    for z in app.board.zones.values() {
+        let middle = copperweft_geom::Point::new(
+            copperweft_units::Nm::new(3_000_000),
+            copperweft_units::Nm::new(-3_000_000),
+        );
+        let copper = z
+            .filled
+            .as_ref()
+            .unwrap()
+            .iter()
+            .any(|p| p.contains_point(middle).is_inside_or_boundary());
+        assert_eq!(copper, z.priority == 0);
     }
 }

@@ -35,10 +35,34 @@ impl core::fmt::Display for ItemRef {
 /// The data of a hole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hole {
+    pub axis: Option<copperweft_geom::Segment>,
     pub at: Point,
     pub diameter: Nm,
     /// Whether it is plated. A non-plated hole has no electrical connection.
     pub plated: bool,
+}
+
+impl Hole {
+    /// A circular drill has zero travel.
+    pub(crate) fn tool_path(self) -> copperweft_geom::Segment {
+        self.axis
+            .unwrap_or_else(|| copperweft_geom::Segment::new(self.at, self.at))
+    }
+
+    /// Minimum separation of the drill paths, before subtracting radii.
+    pub(crate) fn path_distance(self, other: Self) -> Nm {
+        match (self.axis, other.axis) {
+            (None, None) => self.at.distance(other.at),
+            (Some(a), None) => a.distance_to_point(other.at),
+            (None, Some(b)) => b.distance_to_point(self.at),
+            (Some(a), Some(b)) if a.intersects(b) => Nm::ZERO,
+            (Some(a), Some(b)) => a
+                .distance_to_point(b.start)
+                .min(a.distance_to_point(b.end))
+                .min(b.distance_to_point(a.start))
+                .min(b.distance_to_point(a.end)),
+        }
+    }
 }
 
 /// One object that DRC handles.
@@ -548,6 +572,7 @@ mod tests {
     #[test]
     fn location_prefers_the_hole_centre() {
         let with_hole = item(1, square("0", "0", "2", "2")).with_hole(Hole {
+            axis: None,
             at: p("1", "1"),
             diameter: mm("0.3").unwrap(),
             plated: true,

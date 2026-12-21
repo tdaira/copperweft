@@ -360,6 +360,7 @@ impl App {
             "min": [area.min().x.to_string(), area.min().y.to_string()],
             "max": [area.max().x.to_string(), area.max().y.to_string()],
             "points": points_json(&zone.outline),
+            "holes":zone.holes.iter().map(points_json).collect::<Vec<_>>(),
             "priority": zone.priority,
             "kind": if shaped { "shaped" } else { "plane" },
             "by": who(&zone.provenance),

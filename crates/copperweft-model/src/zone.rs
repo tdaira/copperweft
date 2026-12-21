@@ -54,6 +54,9 @@ impl Default for ThermalSettings {
 pub struct Zone {
     /// The outline of the area to fill.
     pub outline: Contour,
+    /// Interior loops excluded when refilling.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<Contour>,
     /// The target copper layers. The same shape is often filled on several layers.
     pub layers: Vec<CopperLayer>,
     /// The net it belongs to. `None` means isolated copper.
@@ -95,6 +98,7 @@ impl Zone {
     pub fn new(outline: Contour, layers: Vec<CopperLayer>, clearance: Nm, min_width: Nm) -> Self {
         Self {
             outline,
+            holes: Vec::new(),
             layers,
             net: None,
             clearance,
@@ -116,6 +120,11 @@ impl Zone {
     pub fn with_provenance(mut self, provenance: Provenance) -> Self {
         self.provenance = provenance;
         self
+    }
+
+    /// Editable boundary including all exclusions, independent of the fill cache.
+    pub fn boundary(&self) -> Polygon {
+        Polygon::with_holes(self.outline.clone(), self.holes.iter().cloned())
     }
 
     pub fn covers(&self, layer: CopperLayer) -> bool {
@@ -149,6 +158,8 @@ pub struct KeepoutRules {
     pub no_zone: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub no_component: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_pad: bool,
 }
 
 fn is_false(v: &bool) -> bool {
@@ -163,6 +174,7 @@ impl KeepoutRules {
         no_via: true,
         no_zone: true,
         no_component: true,
+        no_pad: false,
     };
 
     /// Forbids only routing (zones are allowed).
@@ -172,6 +184,7 @@ impl KeepoutRules {
         no_via: true,
         no_zone: false,
         no_component: false,
+        no_pad: false,
     };
 
     pub const fn forbids_tracks(self) -> bool {

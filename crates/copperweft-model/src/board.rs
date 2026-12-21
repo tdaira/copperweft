@@ -66,6 +66,23 @@ pub struct Board {
 }
 
 impl Board {
+    /// Physical area for route clipping, with internal board cutouts.
+    pub fn substrate(&self) -> Option<copperweft_geom::Polygon> {
+        let (outer, holes) = self.outline.split_first()?;
+        Some(copperweft_geom::Polygon::with_holes(
+            outer.clone(),
+            holes.iter().cloned(),
+        ))
+    }
+
+    /// Conservative placement exclusion, consistent with the rectangular placer.
+    pub fn overlaps_cutout(&self, extent: Aabb) -> bool {
+        self.outline
+            .iter()
+            .skip(1)
+            .any(|c| c.aabb().intersects(extent))
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

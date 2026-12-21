@@ -38,7 +38,7 @@
 //! board. [`read_footprint`] returns a list of [`Unsupported`] together with
 //! what it could read.
 //!
-//! What cannot be represented: slot drills (`(drill oval …)`),
+//! What cannot be represented: malformed slot drills (`(drill oval …)`),
 //! custom shapes split into detached islands, per-pad overrides of the zone
 //! connection, and attributes such as `castellated`.
 //!
@@ -58,7 +58,9 @@
 //! being right but pin 1 alone being on the opposite side.
 
 mod board;
+mod schematic;
 pub use board::read_board;
+pub use schematic::read_linked_sheet;
 mod sexpr;
 mod write;
 
@@ -146,7 +148,7 @@ pub fn natural_order(a: &str, b: &str) -> core::cmp::Ordering {
 /// What can be read is read, and what could not be read is returned by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unsupported {
-    /// A slot drill. [`PadKind`] can hold only a round hole.
+    /// A slot drill with invalid dimensions.
     ///
     /// Approximated as a round hole, either the narrow direction gets cut
     /// away or the wide direction is left with slack.
@@ -418,32 +420,32 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
     let mut pad = match kind {
         "thru_hole" | "np_thru_hole" => {
             let drill = node.get("drill");
-            // `(drill oval w h)` is a slot drill. Approximating it as a round hole changes the manufactured board.
-            if let Some(drill) = drill
-                && drill.items().get(1).and_then(Node::word) == Some("oval")
-            {
-                if let (Some(w), Some(h)) = (drill.length(2), drill.length(3)) {
+            let slot = drill.filter(|d| d.items().get(1).and_then(Node::word) == Some("oval"));
+            let mut pad = Pad::smd(name.clone(), form, at);
+            let diameter = if let Some(d) = slot {
+                let w = d.length(2).unwrap_or(Nm::ZERO);
+                let h = d.length(3).unwrap_or(Nm::ZERO);
+                if w <= Nm::ZERO || h <= Nm::ZERO {
                     unsupported.push(Unsupported::SlotDrill {
                         pad: name.clone(),
                         size: (w, h),
                     });
+                    None
+                } else {
+                    pad.slot = (w != h).then_some((w, h));
+                    Some(w.min(h))
                 }
-                // Place it as copper with no hole. **Do not make up a diameter.**
-                Pad::smd(name.clone(), form, at)
             } else {
-                match drill.and_then(|node| node.length(1)) {
-                    // **A hole with no plating does not connect.** Reading a
-                    // mounting hole or a locating hole as a through-hole
-                    // would turn it into copper that connects nets.
-                    Some(drill) if kind == "np_thru_hole" => Pad {
-                        kind: PadKind::NonPlated { drill },
-                        ..Pad::smd(name.clone(), form, at)
-                    },
-                    Some(drill) => Pad::through_hole(name.clone(), form, at, drill),
-                    // A through-hole with no diameter written cannot be read.
-                    None => Pad::smd(name.clone(), form, at),
-                }
+                drill.and_then(|d| d.length(1))
+            };
+            if let Some(drill) = diameter {
+                pad.kind = if kind == "np_thru_hole" {
+                    PadKind::NonPlated { drill }
+                } else {
+                    PadKind::ThroughHole { drill }
+                };
             }
+            pad
         }
         _ => Pad::smd(name.clone(), form, at),
     };
@@ -1464,28 +1466,12 @@ mod tests {
         assert!(bounds.height() >= mmv("1.2"), "{}", bounds.height());
     }
 
-    /// ★ For a slot drill no diameter is made up; it is reported as
-    /// unsupported.
     #[test]
-    fn a_slot_drill_is_reported_instead_of_guessed() {
-        let read = read_footprint(RICH).expect("cannot be read");
-        let pad = read
-            .footprint
-            .pads
-            .iter()
-            .find(|pad| pad.name == "3")
-            .expect("pad 3");
-        assert!(
-            matches!(pad.kind, copperweft_model::PadKind::Smd),
-            "a made-up round hole was drilled: {:?}",
-            pad.kind
-        );
-        let reported = read
-            .unsupported
-            .iter()
-            .find(|item| matches!(item, Unsupported::SlotDrill { .. }))
-            .expect("the slot drill was not reported");
-        assert!(reported.to_string().contains("slot drill"), "{reported}");
+    fn slot_drill_keeps_both_dimensions() {
+        let read = read_footprint(RICH).unwrap();
+        let p = read.footprint.pads.iter().find(|p| p.name == "3").unwrap();
+        assert_eq!(p.kind.drill(), Some(mmv("0.8")));
+        assert_eq!(p.slot, Some((mmv("1.6"), mmv("0.8"))));
     }
 
     /// ★ An arc is counted in the courtyard box.

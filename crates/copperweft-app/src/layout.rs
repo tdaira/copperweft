@@ -1037,7 +1037,8 @@ impl App {
                     .map(|pad| pad.bounds_in_board(placement))
                     .fold(Aabb::EMPTY, Aabb::union);
                 let (min, max) = (extent.min(), extent.max());
-                !(board.contains(min) && board.contains(max))
+                self.board.overlaps_cutout(extent)
+                    || !(board.contains(min) && board.contains(max))
                     || edge.is_some_and(|edge| {
                         [min, max, Point::new(min.x, max.y), Point::new(max.x, min.y)]
                             .into_iter()
@@ -1155,6 +1156,9 @@ impl App {
         let outside: Vec<&str> = boxes
             .iter()
             .filter(|(reference, extent)| {
+                if self.board.overlaps_cutout(*extent) {
+                    return true;
+                }
                 if locked.contains(reference) && board.is_some_and(|b| b.intersects(*extent)) {
                     return false;
                 }

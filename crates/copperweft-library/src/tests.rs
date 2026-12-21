@@ -626,12 +626,12 @@ fn verify_accepts_split_pads_and_ignores_mechanical_ones() {
 fn verify_passes_on_what_the_footprint_reader_could_not_represent() {
     let scratch = Scratch::new("verify-unsupported");
     let mut library = stocked(&scratch);
-    // The model has no slotted holes. The footprint can be imported, but it must be reported that its shape differs from the real thing.
+    // A malformed slot must still be reported.
     let source = scratch.path().join("Slotted.kicad_mod");
     std::fs::write(
         &source,
         r#"(footprint "Slotted" (layer "F.Cu")
-  (pad "1" thru_hole oval (at 0 0) (size 2 3) (drill oval 1 2) (layers "*.Cu" "*.Mask")))"#,
+  (pad "1" thru_hole oval (at 0 0) (size 2 3) (drill oval 0 2) (layers "*.Cu" "*.Mask")))"#,
     )
     .expect("writable");
     assert_eq!(

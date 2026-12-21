@@ -275,6 +275,7 @@ pub(crate) fn place_trials(
         .unwrap_or_default();
     let request = PlaceRequest::new(parts, placements, area)
         .excluding(keepouts)
+        .excluding(board.outline.iter().skip(1).map(|c| c.aabb()))
         .excluding(cut_away);
     let report = copperweft_place::place_best(&request, &options, starts);
 

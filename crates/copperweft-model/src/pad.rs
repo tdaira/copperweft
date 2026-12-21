@@ -200,6 +200,9 @@ pub struct Pad {
     /// The pad name. Matched against `PinRef::pad` in the netlist.
     pub name: String,
     pub kind: PadKind,
+    /// Full oval drill dimensions in pad-local axes. The drill diameter is the tool width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<(Nm, Nm)>,
     pub shape: PadShape,
     /// The position relative to the footprint origin.
     pub at: Point,
@@ -271,6 +274,7 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            slot: None,
             shape_offset: None,
             clearance: None,
             zone_connection: None,
@@ -290,6 +294,7 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            slot: None,
             shape_offset: None,
             clearance: None,
             zone_connection: None,
@@ -307,6 +312,30 @@ impl Pad {
         self.shape_offset.map_or(placement, |point| {
             Transform::translate(point.to_vec()).then(placement)
         })
+    }
+
+    /// Tool travel between semicircle centres, independent of copper offset.
+    pub fn slot_axis(&self, placement: Transform) -> Option<copperweft_geom::Segment> {
+        let (w, h) = self.slot?;
+        let x = (w - w.min(h)) / 2;
+        let y = (h - w.min(h)) / 2;
+        let tr = Transform::placement(self.at, self.rotation, copperweft_geom::Mirror::None)
+            .then(placement);
+        Some(copperweft_geom::Segment::new(
+            tr.apply(Point::new(-x, -y)),
+            tr.apply(Point::new(x, y)),
+        ))
+    }
+
+    pub fn slot_outline(&self, placement: Transform, tolerance: Nm) -> Option<Contour> {
+        let (width, height) = self.slot?;
+        let tr = Transform::placement(self.at, self.rotation, copperweft_geom::Mirror::None)
+            .then(placement);
+        Some(
+            PadShape::Oval { width, height }
+                .outline(tolerance)
+                .transformed(tr),
+        )
     }
 
     /// Electrical anchor with the local copper offset. Drill coordinates remain at `at`.

@@ -38,6 +38,7 @@ fn via_at(id: u64, x: &str, y: &str, land: Nm, drill: Nm) -> DrcItem {
         .with_net(format!("NET{id}"), DEFAULT_CLASS)
         .with_width(land)
         .with_hole(Hole {
+            axis: None,
             at: centre,
             diameter: drill,
             plated: true,

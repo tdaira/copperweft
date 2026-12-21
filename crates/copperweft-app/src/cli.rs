@@ -151,7 +151,9 @@ fn dispatch(args: &mut Vec<String>) -> Outcome {
     match args.first().map(String::as_str) {
         Some("import-kicad") => {
             let [_, input, output] = args.as_slice() else {
-                return fail("import-kicad <file.kicad_pcb|file.kicad_pro> <new.cwft>");
+                return fail(
+                    "import-kicad <file.kicad_pcb|file.kicad_pro|file.kicad_sch> <new.cwft>",
+                );
             };
             crate::kicad_board::import(Path::new(input), Path::new(output)).map_err(|e| vec![e])
         }
@@ -254,7 +256,7 @@ fn lib(root: &Path, args: &[String]) -> Outcome {
             let name = library
                 .import_footprint(&path)
                 .map_err(|why| vec![why.to_string()])?;
-            // What the file has and the model cannot hold (a slot drill, a special pad
+            // What the file has and the model cannot hold (a malformed drill, a special pad
             // attribute …). The shape that was read differs from the file by these.
             let not_read: Vec<String> = library
                 .footprint_reporting(&name)
