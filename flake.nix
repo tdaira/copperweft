@@ -52,6 +52,11 @@
           libxrandr
         ];
 
+      # Used when the system has no fontconfig configuration of its own
+      # (FONTCONFIG_FILE unset and no /etc/fonts), so that the Japanese,
+      # Chinese and Korean window text has a font.
+      fontsConfFor = pkgs: pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-sans ]; };
+
       packageFor =
         pkgs:
         let
@@ -62,10 +67,7 @@
           };
           runtimeLibs = runtimeLibsFor pkgs;
           eglVendors = "${pkgs.mesa}/share/glvnd/egl_vendor.d";
-          # Used when the system has no fontconfig configuration of its own
-          # (FONTCONFIG_FILE unset and no /etc/fonts), so that the Japanese,
-          # Chinese and Korean window text has a font.
-          fontsConf = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-sans ]; };
+          fontsConf = fontsConfFor pkgs;
         in
         rustPlatform.buildRustPackage {
           pname = "copperweft";
@@ -177,6 +179,7 @@
         pkgs:
         let
           runtimeLibs = runtimeLibsFor pkgs;
+          fontsConf = fontsConfFor pkgs;
         in
         {
           default = pkgs.mkShell {
@@ -184,6 +187,8 @@
               (toolchainFor pkgs)
               pkgs.pkg-config
               pkgs.openssl
+              # fc-match, which finds the CJK window fonts, as in the package.
+              pkgs.fontconfig
             ];
             env = {
               OPENSSL_NO_VENDOR = "1";
@@ -192,6 +197,13 @@
             shellHook = ''
               if [ -z "''${__EGL_VENDOR_LIBRARY_DIRS-}" ] && [ ! -d /run/opengl-driver/share/glvnd/egl_vendor.d ]; then
                 export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
+              fi
+              if [ -z "''${FONTCONFIG_FILE-}" ]; then
+                if [ -e /etc/fonts/fonts.conf ]; then
+                  export FONTCONFIG_FILE=/etc/fonts/fonts.conf
+                else
+                  export FONTCONFIG_FILE=${fontsConf}
+                fi
               fi
             '';
           };
