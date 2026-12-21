@@ -35,7 +35,9 @@ impl App {
             match rx.try_recv() {
                 Ok(p) => {
                     dialog = Dialog::Review(Box::new(p), false);
-                    // The report needs a new layout pass after replacing the spinner.
+                    // Measure the report before presenting it. The spinner's
+                    // previous dimensions are too small for the findings.
+                    ctx.request_discard("KiCad report replaces progress indicator");
                     ctx.request_repaint();
                 }
                 Err(TryRecvError::Empty) => {
@@ -105,6 +107,7 @@ impl App {
                 match p.save(&output, *approved) {
                     Ok(_) => {
                         self.replace_with(Self::open(Some(output), false));
+                        ctx.request_discard("KiCad import replaced the open document");
                         ctx.request_repaint();
                         self.status = tr!("Import report saved in kicad-import.json").into();
                         return;
