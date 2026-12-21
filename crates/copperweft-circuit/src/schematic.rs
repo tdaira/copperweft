@@ -40,7 +40,8 @@
 //! Where the result is not to their liking, the person moves things — what
 //! was moved ([`Placed::Human`]) does not move in the next auto-placement.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use copperweft_geom::{Aabb, Point};
 use copperweft_i18n::tr;
@@ -202,6 +203,14 @@ struct End {
 }
 
 impl End {
+    fn obstacle(&self, own: &[&End], strict: bool) -> Option<Aabb> {
+        if own.iter().any(|end| end.pin == self.pin) {
+            strict.then_some(self.shaft)
+        } else {
+            Some(self.zone)
+        }
+    }
+
     fn out(&self) -> Point {
         stepped(self.at, self.direction, STUB)
     }
@@ -243,14 +252,11 @@ impl Router {
         if self.bodies.iter().any(|body| body.intersects(line)) {
             return false;
         }
-        self.ends.iter().all(|end| {
-            let mine = own.iter().any(|own| own.pin == end.pin);
-            !match (mine, strict) {
-                (false, _) => end.zone.intersects(line),
-                (true, true) => end.shaft.intersects(line),
-                (true, false) => false,
-            }
-        })
+        !self
+            .ends
+            .iter()
+            .filter_map(|end| end.obstacle(own, strict))
+            .any(|area| area.intersects(line))
     }
 
     /// A path from `start` around the components and the other pins to one of
@@ -278,6 +284,9 @@ impl Router {
         own: &[&End],
         trunk: &[Point],
     ) -> Option<Vec<Point>> {
+        if goals.is_empty() {
+            return None;
+        }
         const WAYS: [(i8, i8); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
         let grid = STUB / 2;
         let first = WAYS.iter().position(|way| *way == heading)?;
@@ -319,8 +328,23 @@ impl Router {
             Some((xs.binary_search(&at.x).ok()?, ys.binary_search(&at.y).ok()?))
         };
         let goal_at = |at: Point| goals.iter().find(|(goal, _)| *goal == at);
+        // Every step stays inside reach. Resolve pin ownership once per search
+        // and keep only obstacles and wires that a step could possibly hit.
+        let obstacles: Vec<_> = self
+            .bodies
+            .iter()
+            .copied()
+            .chain(self.ends.iter().filter_map(|end| end.obstacle(own, true)))
+            .filter(|area| area.intersects(reach))
+            .collect();
+        let wires: Vec<_> = self
+            .drawn
+            .iter()
+            .copied()
+            .filter(|(area, _, _)| area.intersects(reach))
+            .collect();
         // Whether it is on a wire of another net (a start or a goal here would look connected)
-        let on_wire = |at: Point| self.drawn.iter().any(|(other, _, _)| other.contains(at));
+        let on_wire = |at: Point| wires.iter().any(|(other, _, _)| other.contains(at));
         let trunk_spans: Vec<Aabb> = trunk
             .windows(2)
             .map(|pair| span(pair[0], pair[1]))
@@ -331,7 +355,7 @@ impl Router {
         // Whether one step `from` → `to` can be taken. If so, returns how many other wires it crossed
         let step = |from: Point, to: Point| -> Option<i64> {
             let line = span(from, to);
-            if !self.open(line, own, true) {
+            if obstacles.iter().any(|area| area.intersects(line)) {
                 return None;
             }
             let goal = goal_at(to).is_some();
@@ -343,7 +367,7 @@ impl Router {
                 }
             }
             let mut crossings = 0;
-            for (other, p, q) in &self.drawn {
+            for (other, p, q) in &wires {
                 let Some(shared) = overlap(line, *other) else {
                     continue;
                 };
@@ -364,12 +388,25 @@ impl Router {
         let cross = STUB.as_nm();
         type Node = (usize, usize, usize);
         let (sx, sy) = index_of(start)?;
+        // A* with a lower bound on remaining wire length. The closest point
+        // of the goals' bounding box cannot be farther than any actual goal.
+        let bounds = goals.iter().fold(Aabb::EMPTY, |b, (p, _)| b.extended(*p));
+        let estimate = |p: Point| {
+            p.manhattan_distance(Point::new(
+                p.x.clamp(bounds.min().x, bounds.max().x),
+                p.y.clamp(bounds.min().y, bounds.max().y),
+            ))
+            .as_nm()
+        };
+        // A node includes its incoming direction, so all its possible parents
+        // are at the same point and have the same estimate. Ordering ties by
+        // cost then node preserves Dijkstra's first parent and goal choices.
         let mut best: BTreeMap<Node, (i64, Option<Node>)> = BTreeMap::new();
-        let mut queue: BTreeSet<(i64, Node)> = BTreeSet::new();
+        let mut queue = BinaryHeap::new();
         best.insert((sx, sy, first), (0, None));
-        queue.insert((0, (sx, sy, first)));
+        queue.push(Reverse((estimate(start), 0, (sx, sy, first))));
         let mut found: Option<Node> = None;
-        while let Some((cost, node)) = queue.pop_first() {
+        while let Some(Reverse((_, cost, node))) = queue.pop() {
             if best.get(&node).is_some_and(|(known, _)| *known < cost) {
                 continue;
             }
@@ -416,10 +453,18 @@ impl Router {
                 let next_cost =
                     cost + here.manhattan_distance(to).as_nm() + turned * bend + crossings * cross;
                 let next = (next_x, next_y, next_way);
-                if best.get(&next).is_none_or(|(known, _)| next_cost < *known) {
-                    best.insert(next, (next_cost, Some(node)));
-                    queue.insert((next_cost, next));
+                if best
+                    .get(&next)
+                    .is_some_and(|(known, _)| next_cost >= *known)
+                {
+                    continue;
                 }
+                best.insert(next, (next_cost, Some(node)));
+                queue.push(Reverse((
+                    next_cost.saturating_add(estimate(to)),
+                    next_cost,
+                    next,
+                )));
             }
         }
         let mut points = Vec::new();
@@ -1400,6 +1445,26 @@ mod tests {
     use copperweft_geom::Contour;
     use copperweft_model::{NetPin, PinRole};
     use copperweft_units::mm;
+
+    #[test]
+    fn detour_breaks_equal_cost_goal_ties_by_grid_order() {
+        let mut router = Router {
+            bodies: vec![Aabb::from_point(p("2.54", "0"))],
+            ends: vec![],
+            drawn: vec![],
+        };
+        let start = p("0", "0");
+        let upper = p("5.08", "2.54");
+        let lower = p("5.08", "-2.54");
+        let goals = [(upper, None), (lower, None)];
+        let route = |router: &Router| router.detour(start, (1, 0), &goals, &[], &[]);
+        let path = route(&router).expect("two equally short detours");
+        assert_eq!(path, vec![start, p("1.27", "0"), p("1.27", "-2.54"), lower]);
+        // A wire with both endpoints outside the search area still blocks
+        // a goal on it. Filtering by its endpoints would miss the overlap.
+        router.commit(&[p("-50", "-2.54"), p("50", "-2.54")]);
+        assert_eq!(route(&router).unwrap().last(), Some(&upper));
+    }
 
     fn mmv(text: &str) -> Nm {
         mm(text).expect("literal")
