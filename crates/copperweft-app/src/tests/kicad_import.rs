@@ -342,6 +342,16 @@ fn kicad_board_round_trip() {
     assert_eq!(signal.class.as_deref(), Some("Power"));
     signal.role = copperweft_model::NetRole::Ground;
     inferred.add(copperweft_model::Net::new("VCC").with_role(copperweft_model::NetRole::Power));
+    let mut toggled = app.rules.clone();
+    for mode in [true, false] {
+        toggled.set_fine_pitch(mode);
+        let classes = toggled.stored().resolve(&inferred).unwrap().net_classes;
+        assert_ne!(classes.class_of("VCC"), "Power");
+        assert_eq!(
+            classes.resolve("Power").unwrap().track_width.as_nm(),
+            330_000
+        );
+    }
     let classes = stored.resolve(&inferred).unwrap().net_classes;
     assert_ne!(classes.class_of("VCC"), "Power");
     assert_eq!(classes.class_of("SIG"), "Power");
@@ -392,6 +402,11 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(size 1 2)", "(size 1 2) (clearance -0.15)"),
         ("(via", "(via (padstack (mode custom))"),
         ("(via", "(via (tenting front))"),
+        ("(via", "(via (remove_unused_layers yes)"),
+        ("(size 1 2)", "(size 1 2) (remove_unused_layers yes)"),
+        ("(size 1 2)", "(size 1 2) (thermal_bridge_angle 90)"),
+        ("(segment", "(target plus (layer F.Cu)) (segment"),
+        ("(segment", "(dimension (layer B.Cu)) (segment"),
         ("(zone", "(zone (net_name \"OTHER\")"),
         ("(zone", "(zone (fill yes (smoothing fillet))"),
         ("(zone", "(zone (fill yes (island_removal_mode 2))"),
@@ -507,6 +522,7 @@ fn kicad_board_keeps_drill_anchor_and_mirrors_local_shapes_once() {
     let pads = &board.footprint_of(part).unwrap().pads;
     let transform = part.transform();
     assert_eq!(transform.apply(pads[0].at), part.at);
+    assert_eq!(pads[0].copper_center(transform).x.as_nm(), 10_400_000);
     assert_eq!(
         pads[0].bounds_in_board(transform).center().x.as_nm(),
         10_400_000
@@ -582,7 +598,22 @@ fn kicad_board_minimum_width_is_distinct_from_routing_default() {
     std::fs::write(&input, text).unwrap();
     assert!(crate::kicad_board::import(&input, &dest).is_err());
     assert!(!dest.exists());
-    std::fs::write(&input, text.replace("SIG*", "SIG")).unwrap();
+    for pattern in ["S.G", "SI+G", "(SIG)", "S|G"] {
+        std::fs::write(&input, text.replace("SIG*", pattern)).unwrap();
+        assert!(crate::kicad_board::import(&input, &dest).is_err());
+    }
+    std::fs::write(&input, text.replace("SIG*", "/USB_D+")).unwrap();
+    std::fs::write(
+        input.with_extension("kicad_pcb"),
+        PCB.replace("SIG", "/USB_DD"),
+    )
+    .unwrap();
+    assert!(crate::kicad_board::import(&input, &dest).is_err());
+    std::fs::write(
+        input.with_extension("kicad_pcb"),
+        PCB.replace("(net 0", r#"(net 55 "/USB_D+") (net 0"#),
+    )
+    .unwrap();
     crate::kicad_board::import(&input, &dest).unwrap();
     let app = App::open(Some(dest), false);
     let rules = app.rules.board_rules(&app.board);
@@ -639,4 +670,112 @@ fn kicad_board_and_library_preserve_copper_offsets_on_export() {
     let saved = write_footprint(&fp);
     assert!(saved.contains("(drill 0.5 (offset 0 0.4))"));
     assert_eq!(read_footprint(&saved).unwrap().footprint.pads, fp.pads);
+}
+
+#[test]
+fn kicad_board_zone_connection_inherits_unless_overridden() {
+    use copperweft_model::PadConnection;
+    let text = PCB
+        .replace(
+            "(property \"Value\"",
+            "(zone_connect 2) (property \"Value\"",
+        )
+        .replace("(size 1 1)", "(zone_connect 0) (size 1 1)");
+    let b = copperweft_io_kicad::read_board(&text).unwrap();
+    let pads = &b.footprints.values().next().unwrap().pads;
+    assert_eq!(pads[0].zone_connection, Some(PadConnection::Solid));
+    assert_eq!(pads[2].zone_connection, Some(PadConnection::None));
+}
+
+fn multilayer_board(count: u8) -> String {
+    let inner = (1..count - 1)
+        .map(|i| format!("({} In{i}.Cu power) ", 2 * i + 2))
+        .collect::<String>();
+    PCB.replace("(2 \"B.Cu\"", &format!("{inner}(2 \"B.Cu\""))
+        .replace("(layer \"B.Cu\") (net 42)", "(layer In1.Cu) (net 42)")
+        .replace(
+            "(layer \"F.Cu\") (connect_pads",
+            "(layer In2.Cu) (connect_pads",
+        )
+}
+
+#[test]
+fn kicad_board_inner_layers_and_via_span() {
+    use copperweft_model::CopperLayer;
+    for count in [4, 6, 8, 32] {
+        let b = copperweft_io_kicad::read_board(&multilayer_board(count)).unwrap();
+        assert_eq!(b.stackup.copper_count(), count);
+        assert_eq!(b.tracks.values().next().unwrap().layer, CopperLayer(1));
+        assert_eq!(b.zones.values().next().unwrap().layers, [CopperLayer(2)]);
+        let via = b.vias.values().next().unwrap();
+        assert_eq!((via.from, via.to), (CopperLayer(0), CopperLayer(count - 1)));
+    }
+    let text = multilayer_board(4);
+    for bad in [
+        multilayer_board(5),
+        multilayer_board(34),
+        text.replace("In2.Cu", "In1.Cu"),
+        text.replace("(layer In1.Cu)", "(layer In3.Cu)"),
+        text.replace("(layer \"B.Cu\") (at 10", "(layer In1.Cu) (at 10"),
+        text.replace(
+            "smd circle (at 0 0)",
+            "thru_hole circle (at 0 0) (drill 0.5)",
+        ),
+    ] {
+        assert!(copperweft_io_kicad::read_board(&bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn kicad_board_physical_stackup() {
+    let spec = r#"(setup (stackup
+        (layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
+        (layer F.Cu (type copper) (thickness 0.035))
+        (layer "dielectric 1" (type prepreg) (thickness 0.2) (material FR4) (epsilon_r 4.5) (loss_tangent 0.02))
+        (layer In1.Cu (type copper) (thickness 0.018))
+        (layer "dielectric 2" (type core) (thickness 1.074001))
+        (layer In2.Cu (type copper) (thickness 0.018))
+        (layer "dielectric 3" (type prepreg) (thickness 0.2))
+        (layer B.Cu (type copper) (thickness 0.035))
+        (copper_finish "HAL lead-free")))"#;
+    let board = |s: &str| {
+        copperweft_io_kicad::read_board(
+            &multilayer_board(4).replace("(net 0", &format!("{s} (net 0")),
+        )
+    };
+    let stack = board(spec).unwrap().stackup;
+    assert_eq!(stack.total_thickness().as_nm(), 1_580_001);
+    assert_eq!(stack.finish, copperweft_model::SurfaceFinish::LeadFreeHasl);
+    assert_eq!(stack.dielectrics[0].epsilon_r, 4.5);
+    assert_eq!(stack.dielectrics[0].loss_tangent, Some(0.02));
+    assert_eq!(stack.dielectrics[0].name, "prepreg FR4");
+    for (a, b) in [
+        ("In1.Cu", "In2.Cu"),
+        ("0.018", "0"),
+        ("4.5", "NaN"),
+        ("0.02", "-1"),
+        ("(type core)", "(type prepreg) addsublayer"),
+        ("HAL lead-free", "unknown"),
+        ("(layer B.Cu (type copper) (thickness 0.035))", ""),
+    ] {
+        assert!(board(&spec.replace(a, b)).is_err(), "{a}");
+    }
+}
+
+#[test]
+fn kicad_board_outer_only_holes_and_annular_rings() {
+    use copperweft_io_kicad::read_board;
+    let hole = |board: &str, kind: &str| {
+        board.replace("(pad \"2\"", &format!(r#"(pad "" {kind} circle (at 0 0) (size 3 3) (drill 2) (layers "F&B.Cu" "*.Mask")) (pad "2""#))
+    };
+    let four = multilayer_board(4);
+    read_board(&hole(PCB, "thru_hole")).unwrap();
+    read_board(&hole(&four, "np_thru_hole")).unwrap();
+    assert!(read_board(&hole(&four, "thru_hole")).is_err());
+    for key in ["(via", "(size 1 2)"] {
+        let both = format!("{key} (remove_unused_layers yes) (keep_end_layers yes)");
+        read_board(&PCB.replace(key, &both)).unwrap();
+        assert!(read_board(&four.replace(key, &both)).is_err());
+        read_board(&four.replace(key, &format!("{key} (keep_end_layers yes)"))).unwrap();
+    }
 }

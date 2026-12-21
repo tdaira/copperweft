@@ -309,6 +309,11 @@ impl Pad {
         })
     }
 
+    /// Electrical anchor with the local copper offset. Drill coordinates remain at `at`.
+    pub fn copper_center(&self, placement: Transform) -> Point {
+        self.local_transform().then(placement).apply(Point::ORIGIN)
+    }
+
     /// The outline in board coordinates. `placement` is the footprint's placement transform.
     pub fn outline_in_board(&self, placement: Transform, tolerance: Nm) -> Contour {
         self.shape

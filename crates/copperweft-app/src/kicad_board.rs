@@ -5,7 +5,14 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn warning() -> String {
-    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
+    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
+}
+
+fn literal(pattern: &str) -> bool {
+    !pattern.is_empty()
+        && !pattern.contains([
+            '*', '?', '[', ']', '(', ')', '{', '}', '.', '+', '^', '$', '|', '\\',
+        ])
 }
 
 // Only explicit net names are unambiguous across KiCad and Copperweft.
@@ -129,9 +136,30 @@ fn settings(
                 .as_str()
                 .ok_or("missing net pattern")?;
             let name = assignment["netclass"].as_str().ok_or("missing net class")?;
-            if pattern.contains(['*', '?', '[', ']'])
-                || pattern.is_empty()
-                || board.netlist.find_by_name(pattern).is_none()
+            // KiCad also tries an anchored regex. Leading + makes that
+            // regex invalid, leaving only the literal wildcard matcher.
+            // A single embedded + can repeat the preceding character.
+            // Check the anchored match without running arbitrary regexes.
+            let ambiguous = if !pattern.starts_with('+')
+                && let Some((head, tail)) = pattern.split_once('+')
+            {
+                !literal(head)
+                    || (!tail.is_empty() && !literal(tail))
+                    || board.netlist.nets().any(|n| {
+                        let Some(extra) =
+                            n.name.strip_prefix(head).and_then(|s| s.strip_suffix(tail))
+                        else {
+                            return false;
+                        };
+                        let repeated = head.chars().next_back();
+                        extra.chars().all(|c| Some(c) == repeated)
+                    })
+            } else if pattern.starts_with('+') {
+                pattern.contains(['*', '?', '[', ']', '\\'])
+            } else {
+                !literal(pattern)
+            };
+            if ambiguous
                 || classes
                     .assigned_class(pattern)
                     .is_some_and(|old| old != name)
@@ -148,13 +176,7 @@ fn settings(
     }
     // Keep the imported class authoritative even after role inference.
     // Avoid overwriting e.g. a user-defined Power class with a role profile.
-    for profile in &mut settings.rules.roles.profiles {
-        if profile.class != DEFAULT_CLASS {
-            while classes.get(&profile.class).is_some() {
-                profile.class.insert_str(0, "role:");
-            }
-        }
-    }
+    settings.rules.roles.avoid_class_collisions(&classes);
     settings.rules.fine_pitch = Some(false);
     for pin_net in board.netlist.nets_mut() {
         pin_net.class = classes.assigned_class(&pin_net.name).map(str::to_owned);
@@ -203,6 +225,7 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         "project": output,
         "net_classes": settings.rules.net_classes.as_ref().map_or(0, |c| c.len()),
         "filled_zones": filled,
+        "copper_layers": board.stackup.copper_count(),
         "components": board.components.len(),
         "nets": board.netlist.len(),
         "tracks": board.tracks.len(),

@@ -205,10 +205,31 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
     if !root.is("footprint") && !root.is("module") {
         return Err(KicadError::NotAFootprint);
     }
-    Ok(footprint_from_node(&root))
+    Ok(footprint_from_node(&root, false))
 }
 
-fn footprint_from_node(root: &Node) -> ReadFootprint {
+fn zone_connection(
+    node: &Node,
+    name: &str,
+    unsupported: &mut Vec<Unsupported>,
+) -> Option<copperweft_model::PadConnection> {
+    let entry = node.get("zone_connect")?;
+    use copperweft_model::PadConnection;
+    match entry.items().get(1).and_then(Node::word) {
+        Some("0") => Some(PadConnection::None),
+        Some("1") => Some(PadConnection::Thermal),
+        Some("2") => Some(PadConnection::Solid),
+        _ => {
+            unsupported.push(Unsupported::PadZoneConnection {
+                pad: name.to_string(),
+                setting: entry.to_string(),
+            });
+            None
+        }
+    }
+}
+
+fn footprint_from_node(root: &Node, two_layers: bool) -> ReadFootprint {
     let name = root
         .items()
         .get(1)
@@ -218,6 +239,7 @@ fn footprint_from_node(root: &Node) -> ReadFootprint {
     let mut footprint = Footprint::new(name);
     let mut unsupported = Vec::new();
 
+    let local_connection = zone_connection(root, "*", &mut unsupported);
     let local_clearance = root
         .get("clearance")
         .and_then(|n| n.length(1))
@@ -230,6 +252,13 @@ fn footprint_from_node(root: &Node) -> ReadFootprint {
     }
     for node in root.all("pad") {
         if let Some(mut pad) = read_pad(node, &mut unsupported) {
+            if board::removes_layers(node, two_layers) {
+                unsupported.push(Unsupported::PadAttribute {
+                    pad: pad.name.clone(),
+                    attribute: "layer removal".into(),
+                });
+            }
+            pad.zone_connection = pad.zone_connection.or(local_connection);
             pad.clearance = pad.clearance.or(local_clearance);
             footprint.pads.push(pad);
         }
@@ -479,23 +508,14 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
             });
         }
     }
-    if let Some(entry) = node.get("zone_connect") {
-        use copperweft_model::PadConnection;
-        pad.zone_connection = match entry.items().get(1).and_then(Node::word) {
-            Some("0") => Some(PadConnection::None),
-            Some("1") => Some(PadConnection::Thermal),
-            Some("2") => Some(PadConnection::Solid),
-            _ => {
-                unsupported.push(Unsupported::PadZoneConnection {
-                    pad: name.clone(),
-                    setting: entry.to_string(),
-                });
-                None
-            }
-        };
-    }
+    pad.zone_connection = zone_connection(node, &name, unsupported);
     // Report what cannot be represented.
-    for key in ["thermal_width", "thermal_gap", "thermal_bridge_width"] {
+    for key in [
+        "thermal_width",
+        "thermal_gap",
+        "thermal_bridge_width",
+        "thermal_bridge_angle",
+    ] {
         if let Some(found) = node.get(key) {
             unsupported.push(Unsupported::PadZoneConnection {
                 pad: name.clone(),

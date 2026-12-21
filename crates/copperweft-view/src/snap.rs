@@ -107,7 +107,7 @@ pub fn snap(board: &Board, at: Point, layer: CopperLayer, settings: &SnapSetting
             };
             let placement = component.transform();
             for pad in &footprint.pads {
-                consider(placement.apply(pad.at), SnapKind::PadCenter);
+                consider(pad.copper_center(placement), SnapKind::PadCenter);
             }
         }
     }

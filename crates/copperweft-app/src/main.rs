@@ -475,7 +475,12 @@ impl Rules {
     /// from values set by hand.
     fn set_fine_pitch(&mut self, on: bool) {
         self.fine_pitch = on;
-        self.roles = self.role_baseline();
+        let mut baseline = self.role_baseline();
+        // Keep role names disjoint from imported net classes after a reset.
+        if let Some(classes) = &self.net_classes {
+            baseline.avoid_class_collisions(classes);
+        }
+        self.roles = baseline;
     }
 
     /// The clearance and track width a role's nets get: its own where the
@@ -1413,7 +1418,7 @@ impl App {
             .find(|component| component.reference == pin.reference)?;
         let footprint = self.board.footprints.get(component.footprint)?;
         let pad = footprint.pads.iter().find(|pad| pad.name == pin.pad)?;
-        Some(component.transform().apply(pad.at))
+        Some(pad.copper_center(component.transform()))
     }
 
     /// Imports symbols from a library.

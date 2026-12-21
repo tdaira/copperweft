@@ -525,6 +525,7 @@ impl Grid {
             if let Some(fp) = board.footprint_of(c) {
                 for pad in &fp.pads {
                     if matches!(pad.kind, PadKind::ThroughHole { .. }) {
+                        // Plated barrels follow the drill, even on offset pads.
                         mark(c.transform().apply(pad.at));
                     }
                 }

@@ -128,7 +128,7 @@ impl App {
             };
             let tr = c.transform();
             for p in &fp.pads {
-                let at = tr.apply(p.at);
+                let at = p.copper_center(tr);
                 let rect = p.bounds_in_board(tr);
                 let radius = if let PadShape::Circle { diameter } = p.shape {
                     diameter / 2
