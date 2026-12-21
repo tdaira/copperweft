@@ -680,7 +680,7 @@ GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
 
 ### Importing a KiCad board
 
-Save your work, then choose **KiCad…** in the toolbar. Pick a KiCad 9
+Save your work, then choose **KiCad** in the toolbar. Pick a KiCad 9
 `.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
 folder. Selecting a project also reads net classes and selected board rules.
 Selecting just the PCB uses Copperweft defaults.
