@@ -125,6 +125,13 @@ pub(crate) fn run(mut args: Vec<String>) -> i32 {
     }
     let outcome = dispatch(&mut args);
     let (code, value) = match outcome {
+        Ok(mut value)
+            if value.get("can_import") == Some(&Value::Bool(false))
+                && args.first().is_some_and(|s| s == "import-kicad") =>
+        {
+            value["ok"] = Value::Bool(false);
+            (1, value)
+        }
         Ok(mut value) => {
             if let Some(map) = value.as_object_mut() {
                 map.insert("ok".into(), Value::Bool(true));
@@ -149,14 +156,7 @@ pub(crate) fn call(mut args: Vec<String>) -> Outcome {
 fn dispatch(args: &mut Vec<String>) -> Outcome {
     let library = take_option(args, "--library");
     match args.first().map(String::as_str) {
-        Some("import-kicad") => {
-            let [_, input, output] = args.as_slice() else {
-                return fail(
-                    "import-kicad <file.kicad_pcb|file.kicad_pro|file.kicad_sch> <new.cwft>",
-                );
-            };
-            crate::kicad_board::import(Path::new(input), Path::new(output)).map_err(|e| vec![e])
-        }
+        Some("import-kicad") => crate::kicad_board::command(&args[1..]),
         Some("lib") => {
             let root = library_root(library, None);
             lib(&root, &args[1..])

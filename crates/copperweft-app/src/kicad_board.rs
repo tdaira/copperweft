@@ -1,8 +1,12 @@
 //! File selection and persistence shared by the window and CLI.
 use copperweft_i18n::tr;
 use copperweft_project::{self as project, Project};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
+mod dialog;
+mod preflight;
+pub(super) use dialog::Dialog;
+use preflight::Preview;
 
 fn warning() -> String {
     tr!("Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
@@ -18,17 +22,11 @@ fn literal(pattern: &str) -> bool {
 // Only explicit net names are unambiguous across KiCad and Copperweft.
 // Refuse compound patterns rather than treating them as literal net names.
 fn settings(
-    input: &Path,
+    document: &Value,
     board: &mut copperweft_model::Board,
 ) -> Result<project::Settings, String> {
     use copperweft_rules::{DEFAULT_CLASS, NetClass, NetClasses};
     let mut settings = project::Settings::default();
-    if input.extension().and_then(|v| v.to_str()) != Some("kicad_pro") {
-        return Ok(settings);
-    }
-    let bytes = std::fs::read(input).map_err(|e| e.to_string())?;
-    let document: Value =
-        serde_json::from_slice(&bytes).map_err(|e| format!("invalid project JSON: {e}"))?;
     // Class dimensions select routing defaults. Explicit board minima take
     // precedence in DRC, just as hand-written Copperweft rules do.
     let mut minimum_clearance = copperweft_units::Nm::ZERO;
@@ -210,81 +208,31 @@ fn settings(
     Ok(settings)
 }
 
+#[cfg(test)]
 pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
-    if output.extension().and_then(|e| e.to_str()) != Some("cwft") {
-        return Err("choose a new .cwft directory".into());
-    }
-    let source = match input.extension().and_then(|e| e.to_str()) {
-        Some("kicad_pro" | "kicad_sch") if input.is_file() => input.with_extension("kicad_pcb"),
-        Some("kicad_pcb") => input.to_owned(),
-        _ => return Err("expected an existing .kicad_pcb, .kicad_sch or .kicad_pro file".into()),
+    Preview::read(input).save(output, false)
+}
+
+pub(crate) fn command(args: &[String]) -> Result<Value, Vec<String>> {
+    let (input, output, approve) = match args {
+        [flag, input] if flag == "--check" => (input, None, false),
+        [input, output] if !input.starts_with("--") => (input, Some(output), false),
+        [flag, input, output] if flag == "--allow-loss" => (input, Some(output), true),
+        _ => {
+            return Err(vec![
+                "import-kicad --check <input> | import-kicad [--allow-loss] <input> <new.cwft>"
+                    .into(),
+            ]);
+        }
     };
-    let text =
-        std::fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
-    let mut board = copperweft_io_kicad::read_board(&text)?;
-    let linked = input.extension().is_some_and(|s| s == "kicad_sch");
-    let sibling = input.with_extension("kicad_pro");
-    let settings = settings(
-        if linked && sibling.is_file() {
-            &sibling
-        } else {
-            input
-        },
-        &mut board,
-    )?;
-    let (symbols, schematic) = if linked {
-        let sheet = std::fs::read_to_string(input).map_err(|e| e.to_string())?;
-        let (symbols, schematic) = copperweft_io_kicad::read_linked_sheet(&sheet, &board)?;
-        board.netlist.apply_symbols(|reference| {
-            let instance = schematic.get(reference)?;
-            symbols.iter().find(|s| s.name == instance.symbol)
-        });
-        (symbols, schematic)
+    let preview = Preview::read(Path::new(input));
+    if let Some(output) = output {
+        preview
+            .save(Path::new(output), approve)
+            .map_err(|e| vec![e])
     } else {
-        Default::default()
-    };
-    project::adopt(&mut board);
-    save_new(output, || {
-        let save = Project {
-            board: &board,
-            symbols: &symbols,
-            schematic: &schematic,
-            settings: &settings,
-        };
-        project::write(output, &save).map_err(|e| e.to_string())?;
-        let loaded = project::read(output).map_err(|e| e.to_string())?;
-        if loaded.settings != settings {
-            return Err("saved settings differ from import".into());
-        }
-        if loaded.symbols != symbols || loaded.schematic != schematic {
-            return Err("saved schematic differs from import".into());
-        }
-        if loaded.board != board {
-            return Err("saved board differs from import".into());
-        }
-        Ok(())
-    })?;
-    let filled = board
-        .zones
-        .values()
-        .filter(|z| z.filled.as_ref().is_some_and(|p| !p.is_empty()))
-        .count();
-    Ok(json!({
-        "project": output,
-        "net_classes": settings.rules.net_classes.as_ref().map_or(0, |c| c.len()),
-        "filled_zones": filled,
-        "copper_layers": board.stackup.copper_count(),
-        "components": board.components.len(),
-        "nets": board.netlist.len(),
-        "tracks": board.tracks.len(),
-        "vias": board.vias.len(),
-        "zones": board.zones.len(),
-        "cutouts":board.outline.len().saturating_sub(1),
-        "keepouts":board.keepouts.len(),
-        "schematic_symbols":schematic.symbols.len(),
-        "slots":board.footprints.values().flat_map(|f|&f.pads).filter(|p|p.slot.is_some()).count(),
-        "warning": warning()
-    }))
+        Ok(preview.json())
+    }
 }
 
 // Reserve a fresh directory atomically. Only roll back a directory we created.
@@ -309,39 +257,38 @@ fn failed_save_can_be_retried() {
     assert!(!dir.exists());
 }
 
-impl crate::App {
-    pub(crate) fn ask_import_kicad(&mut self) {
-        let Some(input) = rfd::FileDialog::new()
-            .add_filter("KiCad", &["kicad_pcb", "kicad_pro", "kicad_sch"])
-            .pick_file()
-        else {
-            return;
-        };
-        if rfd::MessageDialog::new()
-            .set_title("KiCad")
-            .set_description(warning())
-            .set_buttons(rfd::MessageButtons::OkCancel)
-            .show()
-            != rfd::MessageDialogResult::Ok
-        {
-            return;
-        }
-        let name = input.with_extension("cwft");
-        let Some(mut output) = rfd::FileDialog::new()
-            .set_file_name(name.file_name().unwrap_or_default().to_string_lossy())
-            .save_file()
-        else {
-            return;
-        };
-        if output.extension().is_none() {
-            output.set_extension("cwft");
-        }
-        match import(&input, &output) {
-            Err(e) => self.status = e,
-            Ok(_) => {
-                self.replace_with(Self::open(Some(output), false));
-                self.status = warning();
-            }
-        }
-    }
+#[test]
+fn kicad_board_dialog_reviews_a_snapshot() {
+    use crate::{App, headless::Window};
+    let dir = std::env::temp_dir().join(format!("cwft-kicad-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("demo.kicad_pcb");
+    std::fs::write(
+        &input,
+        r#"(kicad_pcb (version 20241229)
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
+        (gr_rect (start 0 0) (end 10 10) (layer "Edge.Cuts"))
+        (gr_text "omitted" (layer "F.SilkS")))"#,
+    )
+    .unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(Preview::read(&input)).unwrap();
+    std::fs::write(&input, "invalid").unwrap();
+    let mut app = App::open(None, true);
+    let mut window = Window::new(960., 600.);
+    app.kicad_dialog = Some(Dialog::Running(rx));
+    window.settle(&mut app);
+    assert!(matches!(app.kicad_dialog, Some(Dialog::Review(_, false))));
+    assert!(window.click_text(&mut app, "I accept the listed omissions."));
+    window.settle(&mut app);
+    let Some(Dialog::Review(p, true)) = &app.kicad_dialog else {
+        panic!("approval was not recorded")
+    };
+    let output = dir.join("checked.cwft");
+    assert!(p.save(&output, false).is_err());
+    p.save(&output, true).unwrap();
+    assert!(window.click_text(&mut app, "Cancel"));
+    window.settle(&mut app);
+    assert!(app.kicad_dialog.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
 }

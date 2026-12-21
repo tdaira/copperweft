@@ -59,7 +59,7 @@
 
 mod board;
 mod schematic;
-pub use board::read_board;
+pub use board::{inspect_board, read_board, rejected_graphic_layer};
 pub use schematic::read_linked_sheet;
 mod sexpr;
 mod write;
@@ -75,6 +75,11 @@ use copperweft_model::{
 use copperweft_units::Nm;
 
 pub use sexpr::{Node, parse};
+
+/// Read one complete KiCad document, rejecting trailing data.
+pub fn parse_file(text: &str) -> Result<Node, String> {
+    sexpr::parse_document(text, true)
+}
 pub use write::{write_footprint, write_symbol_library};
 
 /// A real number of mm to Nm. **Use it only for intermediate points** — end
