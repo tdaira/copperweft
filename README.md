@@ -24,6 +24,11 @@ cargo run -p copperweft-app -- myboard.cwft      # open a project, or create one
 cargo run -p copperweft-app                      # an empty board
 ```
 
+On Windows, use the x64 MSVC toolchain and build from the repository root
+so Cargo picks up the static runtime setting. The window uses Direct3D 12
+through wgpu. The manual **Windows UI verification** workflow checks
+the executable and runs the headless window and KiCad import tests.
+
 A project is a folder whose name ends in `.cwft`. A name that does not exist
 yet starts on the schematic page and is created by the first save; `--demo`
 and a start with no argument start on the layout page.

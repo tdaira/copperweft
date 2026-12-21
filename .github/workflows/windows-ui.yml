@@ -1,7 +1,6 @@
 name: Windows UI verification
 on:
-  push:
-    branches: [test/windows-ui]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,10 +14,15 @@ jobs:
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked -p copperweft-app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: copperweft-windows-test
-          path: target/debug/copperweft-app.exe
-          retention-days: 1
+      - name: Check MSVC runtime linkage and run the executable
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $root = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem "$root\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$dumpbin) { throw "dumpbin not found" }
+          $deps = & $dumpbin.FullName /dependents target/debug/copperweft-app.exe
+          if ($LASTEXITCODE -ne 0 -or $deps -match 'VCRUNTIME.*\.dll') { throw "Check MSVC runtime linkage" }
+          & target/debug/copperweft-app.exe --help
       - run: cargo test --locked -p copperweft-app window_use
       - run: cargo test --locked -p copperweft-app kicad_board
