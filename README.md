@@ -690,12 +690,20 @@ copperweft-app import-kicad demo.kicad_pro demo.cwft
 copperweft-app do demo.cwft board png demo.png --no-overlays
 ```
 
-The importer accepts two-layer boards in format 20241229 with one closed
+The importer accepts KiCad 9 boards (20241229) with 2 to 32 copper layers
+(even counts) with one closed
 outline. It reads lines, arcs, rectangles and polygon outlines, placement,
 pad nets, tracks, through vias and simple single-layer zones. Arcs become
 polylines. Offset through-hole pads keep the drill anchor and shift the copper.
 Custom pads support a single filled polygon containing the anchor. Slots,
 keepouts, cutouts and unsupported pad primitives stop the import.
+
+Inner layers follow KiCad’s physical order. The importer reads copper and
+dielectric thicknesses, core or prepreg material, relative permittivity,
+loss tangent and supported surface finishes. Stack thickness excludes
+solder mask. Missing stack data uses standard values for the layer count,
+including HASL for an unspecified finish. Multiple dielectric sublayers per
+gap, blind vias and selective annular ring removal are unsupported.
 
 Saved zone copper is imported separately from its editable boundary. Empty
 zones stay empty. Refill after edits and compare the result with KiCad.
@@ -705,7 +713,8 @@ compares both board and settings.
 Project import reads class clearance, track width, via diameter and drill,
 exact net assignments and board minima for clearance, track width and via
 diameter. The clearance minimum is applied to class values at import.
-Use the PCB directly if the project uses unsupported wildcard assignments.
+Use the PCB directly if the project uses wildcards or ambiguous regular
+expressions. Unused literal assignments are retained.
 Pad clearance is a lower bound in DRC and zone filling. A smaller local
 value does not relax board rules. Same-component pads use the fabrication
 minimum. Saved copper reflects KiCad rules, so DRC results can differ.
@@ -715,7 +724,7 @@ Copperweft project format 2 to prevent older builds from silently dropping
 these fields. This build can still open version 1 and continues to write it
 for boards without these features.
 
-**Check before fabrication.** The schematic, remaining rules, physical
-stackup, drawings (including copper text), teardrops, sourcing and BOM or
+**Check before fabrication.** The schematic, remaining rules,
+drawings (including copper text), teardrops, sourcing and BOM or
 placement exclusions are omitted. Check that cached copper is current,
 compare connectivity with the source and run DRC.

@@ -10,6 +10,8 @@ use copperweft_units::{Angle, Nm};
 
 use super::{Node, footprint_from_node, point_of, property};
 
+mod stackup;
+
 type Result<T> = std::result::Result<T, String>;
 type Nets = BTreeMap<u32, NetId>;
 
@@ -50,11 +52,13 @@ fn locked(n: &Node) -> bool {
 }
 
 fn layer(n: &Node, stack: &Stackup) -> Result<CopperLayer> {
-    match word(field(n, "layer")?, 1) {
-        Some("F.Cu") => Ok(stack.top()),
-        Some("B.Cu") => Ok(stack.bottom()),
-        l => Err(format!("unsupported copper layer {l:?}")),
-    }
+    let name = word(field(n, "layer")?, 1).ok_or("missing copper layer")?;
+    stack
+        .copper
+        .iter()
+        .position(|l| l.name == name)
+        .map(|i| CopperLayer(i as u8))
+        .ok_or_else(|| format!("unsupported copper layer {name}"))
 }
 
 fn number(n: &Node) -> Result<u32> {
@@ -204,7 +208,11 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             "net_tie_pad_groups",
         ],
     )?;
-    let bottom = layer(n, &board.stackup)? == board.stackup.bottom();
+    let side = layer(n, &board.stackup)?;
+    let bottom = side == board.stackup.bottom();
+    if !bottom && side != board.stackup.top() {
+        return Err("footprint on internal layer".into());
+    }
     let rotation = angle(n)?;
     for item in n.items() {
         if item.is("zone")
@@ -257,6 +265,23 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
         match word(source, 2) {
             Some("thru_hole" | "np_thru_hole") => {
                 length(source, "drill")?;
+                let layers = field(source, "layers")?
+                    .items()
+                    .iter()
+                    .filter_map(Node::word)
+                    .filter(|s| s.ends_with(".Cu"))
+                    .collect::<BTreeSet<_>>();
+                if layers != BTreeSet::from(["*.Cu"])
+                    && layers
+                        != board
+                            .stackup
+                            .copper
+                            .iter()
+                            .map(|l| l.name.as_str())
+                            .collect()
+                {
+                    return Err("expected through pad on all copper layers".into());
+                }
             }
             Some("smd" | "connect") => {
                 let layers = field(source, "layers")?
@@ -428,7 +453,7 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
     Ok(zone)
 }
 
-/// Read a two-layer KiCad PCB. Only the physical board is imported.
+/// Read a KiCad PCB. Only the physical board is imported.
 /// Drawing annotations, project rules and schematic are absent.
 pub fn read_board(text: &str) -> Result<Board> {
     let root = super::sexpr::parse_document(text, true)?;
@@ -438,18 +463,9 @@ pub fn read_board(text: &str) -> Result<Board> {
     if word(field(&root, "version")?, 1) != Some("20241229") {
         return Err("expected KiCad 9 board format 20241229".into());
     }
-    let layers = field(&root, "layers")?
-        .items()
-        .iter()
-        .filter_map(|l| word(l, 1))
-        .filter(|l| l.ends_with(".Cu"))
-        .collect::<Vec<_>>();
-    if layers != ["F.Cu", "B.Cu"] {
-        return Err("expected two copper layers".into());
-    }
     let mut board = Board {
         outline: vec![outline(&root)?],
-        stackup: Stackup::standard(2),
+        stackup: stackup::read(&root)?,
         ..Board::new()
     };
     let mut nets = Nets::new();
@@ -504,7 +520,10 @@ pub fn read_board(text: &str) -> Result<Board> {
                     return Err("unsupported via layer removal".into());
                 }
                 let l = field(n, "layers")?;
-                if word(n, 1).is_some() || word(l, 1) != Some("F.Cu") || word(l, 2) != Some("B.Cu")
+                if l.items().len() != 3
+                    || word(n, 1).is_some()
+                    || word(l, 1) != Some("F.Cu")
+                    || word(l, 2) != Some("B.Cu")
                 {
                     return Err("expected a through via".into());
                 }

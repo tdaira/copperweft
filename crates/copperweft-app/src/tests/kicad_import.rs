@@ -675,3 +675,78 @@ fn kicad_board_zone_connection_inherits_unless_overridden() {
     assert_eq!(pads[0].zone_connection, Some(PadConnection::Solid));
     assert_eq!(pads[2].zone_connection, Some(PadConnection::None));
 }
+
+fn multilayer_board(count: u8) -> String {
+    let inner = (1..count - 1)
+        .map(|i| format!("({} In{i}.Cu power) ", 2 * i + 2))
+        .collect::<String>();
+    PCB.replace("(2 \"B.Cu\"", &format!("{inner}(2 \"B.Cu\""))
+        .replace("(layer \"B.Cu\") (net 42)", "(layer In1.Cu) (net 42)")
+        .replace(
+            "(layer \"F.Cu\") (connect_pads",
+            "(layer In2.Cu) (connect_pads",
+        )
+}
+
+#[test]
+fn kicad_board_inner_layers_and_via_span() {
+    use copperweft_model::CopperLayer;
+    for count in [4, 6, 8, 32] {
+        let b = copperweft_io_kicad::read_board(&multilayer_board(count)).unwrap();
+        assert_eq!(b.stackup.copper_count(), count);
+        assert_eq!(b.tracks.values().next().unwrap().layer, CopperLayer(1));
+        assert_eq!(b.zones.values().next().unwrap().layers, [CopperLayer(2)]);
+        let via = b.vias.values().next().unwrap();
+        assert_eq!((via.from, via.to), (CopperLayer(0), CopperLayer(count - 1)));
+    }
+    let text = multilayer_board(4);
+    for bad in [
+        multilayer_board(5),
+        multilayer_board(34),
+        text.replace("In2.Cu", "In1.Cu"),
+        text.replace("(layer In1.Cu)", "(layer In3.Cu)"),
+        text.replace("(layer \"B.Cu\") (at 10", "(layer In1.Cu) (at 10"),
+        text.replace(
+            "smd circle (at 0 0)",
+            "thru_hole circle (at 0 0) (drill 0.5)",
+        ),
+    ] {
+        assert!(copperweft_io_kicad::read_board(&bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn kicad_board_physical_stackup() {
+    let spec = r#"(setup (stackup
+        (layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
+        (layer F.Cu (type copper) (thickness 0.035))
+        (layer "dielectric 1" (type prepreg) (thickness 0.2) (material FR4) (epsilon_r 4.5) (loss_tangent 0.02))
+        (layer In1.Cu (type copper) (thickness 0.018))
+        (layer "dielectric 2" (type core) (thickness 1.074001))
+        (layer In2.Cu (type copper) (thickness 0.018))
+        (layer "dielectric 3" (type prepreg) (thickness 0.2))
+        (layer B.Cu (type copper) (thickness 0.035))
+        (copper_finish "HAL lead-free")))"#;
+    let board = |s: &str| {
+        copperweft_io_kicad::read_board(
+            &multilayer_board(4).replace("(net 0", &format!("{s} (net 0")),
+        )
+    };
+    let stack = board(spec).unwrap().stackup;
+    assert_eq!(stack.total_thickness().as_nm(), 1_580_001);
+    assert_eq!(stack.finish, copperweft_model::SurfaceFinish::LeadFreeHasl);
+    assert_eq!(stack.dielectrics[0].epsilon_r, 4.5);
+    assert_eq!(stack.dielectrics[0].loss_tangent, Some(0.02));
+    assert_eq!(stack.dielectrics[0].name, "prepreg FR4");
+    for (a, b) in [
+        ("In1.Cu", "In2.Cu"),
+        ("0.018", "0"),
+        ("4.5", "NaN"),
+        ("0.02", "-1"),
+        ("core", "prepreg addsublayer"),
+        ("HAL lead-free", "unknown"),
+        ("(layer B.Cu (type copper) (thickness 0.035))", ""),
+    ] {
+        assert!(board(&spec.replace(a, b)).is_err(), "{a}");
+    }
+}

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn warning() -> String {
-    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
+    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
 }
 
 fn literal(pattern: &str) -> bool {
@@ -216,6 +216,7 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         "project": output,
         "net_classes": settings.rules.net_classes.as_ref().map_or(0, |c| c.len()),
         "filled_zones": filled,
+        "copper_layers": board.stackup.copper_count(),
         "components": board.components.len(),
         "nets": board.netlist.len(),
         "tracks": board.tracks.len(),

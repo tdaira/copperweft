@@ -2,8 +2,8 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
-        "Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
-        "基板のみ取り込みます。プロジェクト指定時はネットクラスの寸法、完全一致の割り当て、一部の最小寸法を読み込みます。その他のルールと積層は既定値を使います。図形、銅箔文字、ティアドロップ、調達情報、BOM・実装除外設定は省略します。保存済みのベタは KiCad のルールで生成されています。製造前にクリアランスと接続を確認してください。",
+        "Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "基板のみ取り込みます。プロジェクト指定時はネットクラスの寸法、完全一致の割り当て、一部の最小寸法を読み込みます。その他のルールと未指定の積層情報には既定値を使います。各層の厚さと表面処理を確認してください。図形、銅箔文字、ティアドロップ、調達情報、BOM・実装除外設定は省略します。保存済みのベタは KiCad のルールで生成されています。製造前にクリアランスと接続を確認してください。",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",
