@@ -66,6 +66,7 @@ fn finish(finish: SurfaceFinish) -> Material {
 
 /// A drilled hole, and which faces of the board it opens on.
 struct Hole {
+    slot: Option<Contour>,
     at: Point,
     drill: Nm,
     plated: bool,
@@ -75,7 +76,9 @@ struct Hole {
 
 impl Hole {
     fn contour(&self) -> Contour {
-        circle_contour(self.at, self.drill / 2, ARC_TOLERANCE)
+        self.slot
+            .clone()
+            .unwrap_or_else(|| circle_contour(self.at, self.drill / 2, ARC_TOLERANCE))
     }
 }
 
@@ -209,6 +212,7 @@ fn holes(board: &Board) -> Vec<Hole> {
         .values()
         .filter(|via| via.drill > Nm::ZERO)
         .map(|via| Hole {
+            slot: None,
             at: via.at,
             drill: via.drill,
             plated: true,
@@ -226,6 +230,7 @@ fn holes(board: &Board) -> Vec<Hole> {
                 continue;
             };
             holes.push(Hole {
+                slot: pad.slot_outline(placement, ARC_TOLERANCE),
                 at: placement.apply(pad.at),
                 drill,
                 plated: matches!(pad.kind, PadKind::ThroughHole { .. }),

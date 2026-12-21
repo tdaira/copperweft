@@ -31,6 +31,7 @@ const FORMAT: CoordFormat = CoordFormat::EXCELLON_MM_3_3;
 /// One hole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DrillHole {
+    pub end: Option<Point>,
     pub at: Point,
     pub diameter: Nm,
 }
@@ -158,7 +159,11 @@ pub fn write_drill(
         let tool = index + 1;
         let _ = writeln!(out, "T{tool}");
         for hole in file.holes.iter().filter(|h| h.diameter == *diameter) {
-            let _ = writeln!(out, "{}", coords(hole.at)?);
+            if let Some(end) = hole.end {
+                let _ = writeln!(out, "{}G85{}", coords(hole.at)?, coords(end)?);
+            } else {
+                let _ = writeln!(out, "{}", coords(hole.at)?);
+            }
         }
     }
 
@@ -187,7 +192,7 @@ pub enum ExcellonReadError {
 
 /// Reads back a drill file written by [`write_drill`], to verify our output.
 ///
-/// Anything [`write_drill`] does not write (inch units, slots, another digit layout) is
+/// Anything [`write_drill`] does not write (inch units, routed slots, another digit layout) is
 /// answered with [`ExcellonReadError::Unsupported`], naming the line: read as metric 3.3,
 /// such a file would give holes somewhere else.
 pub fn read_drill(text: &str) -> Result<DrillFile, ExcellonReadError> {
@@ -278,7 +283,11 @@ pub fn read_drill(text: &str) -> Result<DrillFile, ExcellonReadError> {
         if !in_header && trimmed.starts_with('X') {
             let diameter = current.ok_or(ExcellonReadError::NoToolSelected { line })?;
             file.holes.push(DrillHole {
-                at: parse_point(trimmed, line)?,
+                end: trimmed
+                    .split_once("G85")
+                    .map(|(_, p)| parse_point(p, line))
+                    .transpose()?,
+                at: parse_point(trimmed.split_once("G85").map_or(trimmed, |(p, _)| p), line)?,
                 diameter,
             });
             continue;
@@ -336,12 +345,14 @@ mod tests {
         file.layer_span = Some((1, 4));
         for y in ["-6.35", "-3.81", "-1.27", "1.27", "3.81", "6.35"] {
             file.holes.push(DrillHole {
+                end: None,
                 at: p("12.5", y),
                 diameter: mm("1").unwrap(),
             });
         }
         for (x, y) in [("-3.125", "4.5"), ("-6.25", "-8")] {
             file.holes.push(DrillHole {
+                end: None,
                 at: p(x, y),
                 diameter: mm("0.3").unwrap(),
             });
@@ -395,6 +406,20 @@ mod tests {
     }
 
     #[test]
+    fn g85_slot_round_trip() {
+        let mut file = DrillFile::new(true);
+        file.layer_span = Some((1, 4));
+        file.holes.push(DrillHole {
+            at: p("1", "2"),
+            end: Some(p("3", "4")),
+            diameter: Nm::new(800_000),
+        });
+        let text = write_drill(&file, &ExcellonOptions::default()).unwrap();
+        assert!(text.contains("X1000Y2000G85X3000Y4000"));
+        assert_eq!(read_drill(&text).unwrap(), file);
+    }
+
+    #[test]
     fn round_trips_through_read() {
         let file = small_board();
         let text = write_drill(&file, &ExcellonOptions::default()).unwrap();
@@ -425,6 +450,7 @@ mod tests {
     fn plating_is_recorded_in_the_file() {
         let mut npth = DrillFile::new(false);
         npth.holes.push(DrillHole {
+            end: None,
             at: Point::ORIGIN,
             diameter: mm("2.2").unwrap(),
         });
@@ -437,6 +463,7 @@ mod tests {
     fn zero_diameter_is_rejected() {
         let mut file = DrillFile::new(true);
         file.holes.push(DrillHole {
+            end: None,
             at: Point::ORIGIN,
             diameter: Nm::ZERO,
         });

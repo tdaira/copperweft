@@ -532,6 +532,7 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             })
         };
         file.holes.push(DrillHole {
+            end: None,
             at: via.at,
             diameter: via.drill,
         });
@@ -549,7 +550,10 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
                     &mut npth
                 };
                 file.holes.push(DrillHole {
-                    at: placement.apply(pad.at),
+                    end: pad.slot_axis(placement).map(|s| s.end),
+                    at: pad
+                        .slot_axis(placement)
+                        .map_or_else(|| placement.apply(pad.at), |s| s.start),
                     diameter: size,
                 });
             }

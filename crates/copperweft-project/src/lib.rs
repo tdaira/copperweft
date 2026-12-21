@@ -71,7 +71,7 @@ mod digest;
 pub use digest::digest_of;
 
 /// The format version. **A version that cannot be read is never read silently.**
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 /// The extension given to a project directory.
 pub const EXTENSION: &str = "cwft";
@@ -550,7 +550,19 @@ fn save(
             })
         });
     let project = ProjectFile {
-        format_version: if needs_v2 { FORMAT_VERSION } else { 1 },
+        format_version: if board
+            .footprints
+            .values()
+            .any(|f| f.pads.iter().any(|p| p.slot.is_some()))
+            || board.zones.values().any(|z| !z.holes.is_empty())
+            || board.keepouts.values().any(|k| k.rules.no_pad)
+        {
+            FORMAT_VERSION
+        } else if needs_v2 {
+            2
+        } else {
+            1
+        },
         outline: board.outline.clone(),
         stackup: board.stackup.clone(),
         origin_mode: board.origin_mode,

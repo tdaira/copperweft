@@ -284,7 +284,9 @@ fn write_pad(out: &mut String, pad: &Pad) {
     let _ = write!(out, ") (size {} {})", mm_text(width), mm_text(height));
     if pad.kind.drill().is_some() || pad.shape_offset.is_some() {
         out.push_str(" (drill");
-        if let Some(drill) = pad.kind.drill() {
+        if let Some((w, h)) = pad.slot {
+            let _ = write!(out, " oval {} {}", mm_text(w), mm_text(h));
+        } else if let Some(drill) = pad.kind.drill() {
             let _ = write!(out, " {}", mm_text(drill));
         }
         if let Some(delta) = pad.shape_offset {

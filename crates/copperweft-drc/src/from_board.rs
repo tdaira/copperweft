@@ -157,6 +157,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
 
             if let Some(diameter) = pad.kind.drill() {
                 item.hole = Some(crate::Hole {
+                    axis: pad.slot_axis(placement),
                     at: placement.apply(pad.at),
                     diameter,
                     plated: pad.kind.is_connectable(),
@@ -195,7 +196,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
         if rules.forbids_zones() {
             forbids.push(ItemKind::Zone);
         }
-        if rules.no_copper || rules.forbids_components() {
+        if rules.no_copper || rules.no_pad || rules.forbids_components() {
             forbids.push(ItemKind::Pad);
         }
         let name = keepout
@@ -258,6 +259,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
         ]);
         item.width = Some(via.diameter);
         item.hole = Some(crate::Hole {
+            axis: None,
             at: via.at,
             diameter: via.drill,
             plated: true,

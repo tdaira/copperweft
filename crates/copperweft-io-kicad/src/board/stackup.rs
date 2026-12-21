@@ -41,12 +41,38 @@ pub(super) fn read(root: &Node) -> Result<Stackup> {
             continue;
         }
         let kind = word(field(row, "type")?, 1).ok_or("missing layer type")?;
-        if row.items().iter().any(|v| v.word() == Some("addsublayer"))
-            || row.all("thickness").count() != 1
-        {
+        let mut plies = row.items().split(|v| v.word() == Some("addsublayer"));
+        let first = Node::List(plies.next().unwrap_or_default().to_vec());
+        if first.all("thickness").count() != 1 {
             return Err(format!("expected one thickness for {name}"));
         }
-        let thickness = length(row, "thickness")?;
+        let mut thickness = length(&first, "thickness")?;
+        let mut sizes = vec![thickness.to_string()];
+        for ply in plies {
+            let mut rest = vec![Node::Atom("ply".into())];
+            rest.extend_from_slice(ply);
+            let rest = Node::List(rest);
+            // Copperweft has a single permittivity and loss tangent per gap.
+            // Only merge plies of the same material and electrical properties.
+            if kind == "copper"
+                || rest.all("thickness").count() != 1
+                || ["material", "epsilon_r", "loss_tangent"]
+                    .iter()
+                    .any(|k| first.get(k) != rest.get(k))
+            {
+                return Err(format!(
+                    "unsupported mixed or malformed sublayers in {name}"
+                ));
+            }
+            let t = length(&rest, "thickness")?;
+            sizes.push(t.to_string());
+            thickness = copperweft_units::Nm::new(
+                thickness
+                    .as_nm()
+                    .checked_add(t.as_nm())
+                    .ok_or("stackup overflow")?,
+            );
+        }
         let i = pos / 2;
         if pos.is_multiple_of(2) {
             if kind != "copper" || layers.get(i).copied() != Some(name) {
@@ -63,6 +89,9 @@ pub(super) fn read(root: &Node) -> Result<Stackup> {
                 None | Some("") => kind.to_owned(),
                 Some(material) => format!("{kind} {material}"),
             };
+            if sizes.len() > 1 {
+                d.name.push_str(&format!(" ({})", sizes.join(" + ")));
+            }
             if let Some(e) = row.get("epsilon_r") {
                 d.epsilon_r = e
                     .number(1)

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn warning() -> String {
-    tr!("Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
+    tr!("Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.").to_string()
 }
 
 fn literal(pattern: &str) -> bool {
@@ -34,6 +34,31 @@ fn settings(
     let mut minimum_clearance = copperweft_units::Nm::ZERO;
     if let Some(rules) = document.pointer("/board/design_settings/rules") {
         use copperweft_rules::{Bounds, Constraint, Rule, StoredRule};
+        // Retain the manufacturer's floors even if the design is more permissive.
+        let fab = &mut settings.rules.fab;
+        let mut tightened = false;
+        for (key, limit) in [
+            ("min_copper_edge_clearance", &mut fab.min_edge_clearance),
+            ("min_hole_to_hole", &mut fab.min_hole_to_hole),
+            ("min_through_hole_diameter", &mut fab.min_drill),
+            ("min_via_annular_width", &mut fab.min_annular_ring),
+        ] {
+            let Some(raw) = rules.get(key) else {
+                continue;
+            };
+            let v = copperweft_units::mm(&raw.to_string()).map_err(|_| format!("invalid {key}"))?;
+            if v < copperweft_units::Nm::ZERO {
+                return Err(format!("negative {key}"));
+            }
+            if v > *limit {
+                *limit = v;
+                tightened = true;
+            }
+        }
+        if tightened {
+            fab.name.push_str(" + KiCad");
+            fab.jlc_density = None;
+        }
         for key in ["min_track_width", "min_via_diameter", "min_clearance"] {
             let Some(raw) = rules.get(key) else { continue };
             let value =
@@ -190,26 +215,49 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         return Err("choose a new .cwft directory".into());
     }
     let source = match input.extension().and_then(|e| e.to_str()) {
-        Some("kicad_pro") if input.is_file() => input.with_extension("kicad_pcb"),
+        Some("kicad_pro" | "kicad_sch") if input.is_file() => input.with_extension("kicad_pcb"),
         Some("kicad_pcb") => input.to_owned(),
-        _ => return Err("expected an existing .kicad_pcb or .kicad_pro file".into()),
+        _ => return Err("expected an existing .kicad_pcb, .kicad_sch or .kicad_pro file".into()),
     };
     let text =
         std::fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
     let mut board = copperweft_io_kicad::read_board(&text)?;
-    let settings = settings(input, &mut board)?;
+    let linked = input.extension().is_some_and(|s| s == "kicad_sch");
+    let sibling = input.with_extension("kicad_pro");
+    let settings = settings(
+        if linked && sibling.is_file() {
+            &sibling
+        } else {
+            input
+        },
+        &mut board,
+    )?;
+    let (symbols, schematic) = if linked {
+        let sheet = std::fs::read_to_string(input).map_err(|e| e.to_string())?;
+        let (symbols, schematic) = copperweft_io_kicad::read_linked_sheet(&sheet, &board)?;
+        board.netlist.apply_symbols(|reference| {
+            let instance = schematic.get(reference)?;
+            symbols.iter().find(|s| s.name == instance.symbol)
+        });
+        (symbols, schematic)
+    } else {
+        Default::default()
+    };
     project::adopt(&mut board);
     save_new(output, || {
         let save = Project {
             board: &board,
-            symbols: &[],
-            schematic: &Default::default(),
+            symbols: &symbols,
+            schematic: &schematic,
             settings: &settings,
         };
         project::write(output, &save).map_err(|e| e.to_string())?;
         let loaded = project::read(output).map_err(|e| e.to_string())?;
         if loaded.settings != settings {
             return Err("saved settings differ from import".into());
+        }
+        if loaded.symbols != symbols || loaded.schematic != schematic {
+            return Err("saved schematic differs from import".into());
         }
         if loaded.board != board {
             return Err("saved board differs from import".into());
@@ -231,6 +279,10 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         "tracks": board.tracks.len(),
         "vias": board.vias.len(),
         "zones": board.zones.len(),
+        "cutouts":board.outline.len().saturating_sub(1),
+        "keepouts":board.keepouts.len(),
+        "schematic_symbols":schematic.symbols.len(),
+        "slots":board.footprints.values().flat_map(|f|&f.pads).filter(|p|p.slot.is_some()).count(),
         "warning": warning()
     }))
 }
@@ -260,7 +312,7 @@ fn failed_save_can_be_retried() {
 impl crate::App {
     pub(crate) fn ask_import_kicad(&mut self) {
         let Some(input) = rfd::FileDialog::new()
-            .add_filter("KiCad", &["kicad_pcb", "kicad_pro"])
+            .add_filter("KiCad", &["kicad_pcb", "kicad_pro", "kicad_sch"])
             .pick_file()
         else {
             return;

@@ -52,6 +52,10 @@ fn locked(n: &Node) -> bool {
 
 fn layer(n: &Node, stack: &Stackup) -> Result<CopperLayer> {
     let name = word(field(n, "layer")?, 1).ok_or("missing copper layer")?;
+    named_layer(name, stack)
+}
+
+fn named_layer(name: &str, stack: &Stackup) -> Result<CopperLayer> {
     stack
         .copper
         .iter()
@@ -107,7 +111,7 @@ fn polygon(n: &Node) -> Result<Contour> {
 
 // Lines can be in any order and run in either direction. Do not invent a
 // closing edge or silently turn a second, separate board into a cutout.
-fn outline(root: &Node) -> Result<Contour> {
+fn outline(root: &Node) -> Result<Vec<Contour>> {
     let mut lines = Vec::new();
     let mut closed = Vec::new();
     for item in root.items() {
@@ -128,6 +132,18 @@ fn outline(root: &Node) -> Result<Contour> {
             continue;
         }
         match word(item, 0) {
+            Some("gr_circle") => {
+                let center = point(item, "center")?;
+                let radius = center.distance(point(item, "end")?);
+                if radius <= Nm::ZERO {
+                    return Err("invalid circle".into());
+                }
+                closed.push(copperweft_model::circle_contour(
+                    center,
+                    radius,
+                    Nm::new(1000),
+                ));
+            }
             Some("gr_rect") => closed.push(Contour::from_aabb(Aabb::from_corners(
                 point(item, "start")?,
                 point(item, "end")?,
@@ -144,7 +160,7 @@ fn outline(root: &Node) -> Result<Contour> {
             kind => return Err(format!("unsupported Edge.Cuts item {kind:?}")),
         }
     }
-    if let Some((start, mut end)) = lines.pop() {
+    while let Some((start, mut end)) = lines.pop() {
         let mut points = vec![start];
         while start != end {
             if points.contains(&end) {
@@ -160,27 +176,61 @@ fn outline(root: &Node) -> Result<Contour> {
         }
         closed.push(Contour::new(points));
     }
-    if !lines.is_empty()
-        || closed.len() != 1
-        || !closed[0].is_valid()
-        || closed[0].signed_area_2x() == 0
-    {
-        return Err("expected one closed, non-degenerate outline without cutouts".into());
+    closed.sort_by_key(|c| std::cmp::Reverse(c.signed_area_2x().abs()));
+    validate_loops(&closed)?;
+    Ok(closed
+        .into_iter()
+        .enumerate()
+        .map(|(i, c)| {
+            if i == 0 {
+                c.oriented_ccw()
+            } else {
+                c.oriented_ccw().reversed()
+            }
+        })
+        .collect())
+}
+
+// One outer loop followed by strictly contained, disjoint holes.
+// Reject separate boards, touching edges and islands inside a hole.
+fn validate_loops(loops: &[Contour]) -> Result<()> {
+    use copperweft_geom::Containment;
+    if loops.is_empty() {
+        return Err("missing outline".into());
     }
-    let boundary = closed.remove(0);
-    let edges = boundary.edges().collect::<Vec<_>>();
-    for (i, edge) in edges.iter().enumerate() {
-        if edge.start == edge.end
-            || edges
-                .iter()
-                .enumerate()
-                .skip(i + 2)
-                .any(|(j, other)| !(i == 0 && j == edges.len() - 1) && edge.intersects(*other))
-        {
-            return Err("self-intersecting or degenerate outline".into());
+    for (index, boundary) in loops.iter().enumerate() {
+        if !boundary.is_valid() || boundary.signed_area_2x() == 0 {
+            return Err("degenerate outline".into());
+        }
+        for (j, other) in loops[..index].iter().enumerate() {
+            let expected = if j == 0 {
+                Containment::Inside
+            } else {
+                Containment::Outside
+            };
+            if other.contains_point(boundary.points()[0]) != expected
+                || (j != 0 && boundary.contains_point(other.points()[0]) != Containment::Outside)
+                || boundary
+                    .edges()
+                    .any(|e| other.edges().any(|o| o.intersects(e)))
+            {
+                return Err("disjoint outline or overlapping cutouts".into());
+            }
+        }
+        let edges = boundary.edges().collect::<Vec<_>>();
+        for (i, edge) in edges.iter().enumerate() {
+            if edge.start == edge.end
+                || edges
+                    .iter()
+                    .enumerate()
+                    .skip(i + 2)
+                    .any(|(j, other)| !(i == 0 && j == edges.len() - 1) && edge.intersects(*other))
+            {
+                return Err("self-intersecting or degenerate outline".into());
+            }
         }
     }
-    Ok(boundary.oriented_ccw())
+    Ok(())
 }
 
 fn reject(n: &Node, keys: &[&str]) -> Result<()> {
@@ -265,10 +315,14 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
         match word(source, 2) {
             Some("np_thru_hole") => {
                 // A mechanical hole has no plated annulus on any layer.
-                length(source, "drill")?;
+                if pad.kind.drill().is_none_or(|d| d <= Nm::ZERO) {
+                    return Err("invalid drill".into());
+                }
             }
             Some("thru_hole") => {
-                length(source, "drill")?;
+                if pad.kind.drill().is_none_or(|d| d <= Nm::ZERO) {
+                    return Err("invalid drill".into());
+                }
                 let layers = field(source, "layers")?
                     .items()
                     .iter()
@@ -400,34 +454,88 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
     Ok(())
 }
 
-// Filled polygons use doubled edges to connect holes to the outer
-// contour. Resolve these bridges into explicit holes with non-zero union.
-fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
-    if n.get("keepout").is_some() || n.all("polygon").count() != 1 || n.get("layers").is_some() {
-        return Err("unsupported keepout or complex zone".into());
+fn zone_layers(n: &Node, stack: &Stackup) -> Result<Vec<CopperLayer>> {
+    let Some(list) = n.get("layers") else {
+        return Ok(vec![layer(n, stack)?]);
+    };
+    if n.get("layer").is_some() {
+        return Err("ambiguous zone layer".into());
     }
+    let mut layers = BTreeSet::new();
+    for entry in &list.items()[1..] {
+        match entry.word().ok_or("invalid zone layer")? {
+            "*.Cu" => layers.extend(stack.copper_layers()),
+            "F&B.Cu" => layers.extend([stack.top(), stack.bottom()]),
+            name => {
+                layers.insert(named_layer(name, stack)?);
+            }
+        }
+    }
+    if layers.is_empty() {
+        return Err("empty zone layer list".into());
+    }
+    Ok(layers.into_iter().collect())
+}
+
+fn keepout(n: &Node, stack: &Stackup) -> Result<copperweft_model::Keepout> {
+    use copperweft_model::{Keepout, KeepoutRules, KeepoutScope};
+    let spec = field(n, "keepout")?;
+    let forbidden = |key| match word(field(spec, key)?, 1) {
+        Some("allowed") => Ok(false),
+        Some("not_allowed") => Ok(true),
+        _ => Err(format!("invalid keepout {key}")),
+    };
+    let rules = KeepoutRules {
+        no_track: forbidden("tracks")?,
+        no_via: forbidden("vias")?,
+        no_zone: forbidden("copperpour")?,
+        no_pad: forbidden("pads")?,
+        no_component: forbidden("footprints")?,
+        no_copper: false,
+    };
+    if n.all("polygon").count() != 1 || n.get("filled_polygon").is_some() {
+        return Err("unsupported keepout geometry".into());
+    }
+    let area = polygon(field(n, "polygon")?)?;
+    validate_loops(std::slice::from_ref(&area))?;
+    let mut k = Keepout::new(
+        area,
+        KeepoutScope::Layers {
+            layers: zone_layers(n, stack)?,
+        },
+        rules,
+    );
+    k.name = n.get("name").and_then(|v| word(v, 1)).map(str::to_owned);
+    k.provenance.locked = locked(n);
+    Ok(k)
+}
+
+// Split multilayer zones so each layer keeps its own cached copper.
+fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
+    let layers = zone_layers(n, stack)?;
+    let mut by_layer = BTreeMap::<_, Vec<_>>::new();
+    for fill in n.all("filled_polygon") {
+        let l = layer(fill, stack)?;
+        if !layers.contains(&l) {
+            return Err("zone fill on wrong layer".into());
+        }
+        by_layer
+            .entry(l)
+            .or_default()
+            .push(copperweft_geom::Polygon::new(polygon(fill)?));
+    }
+    let mut loops = n.all("polygon").map(polygon).collect::<Result<Vec<_>>>()?;
+    validate_loops(&loops)?;
     let connect = field(n, "connect_pads")?;
     let mut zone = Zone::new(
-        polygon(field(n, "polygon")?)?,
-        vec![layer(n, stack)?],
+        loops.remove(0),
+        vec![],
         field(connect, "clearance")?
             .length(1)
             .ok_or("invalid clearance")?,
         length(n, "min_thickness")?,
     );
-    let mut pieces = Vec::new();
-    for fill in n.all("filled_polygon") {
-        if layer(fill, stack)? != zone.layers[0] {
-            return Err("zone fill on wrong layer".into());
-        }
-        pieces.push(copperweft_geom::Polygon::new(polygon(fill)?));
-    }
-    // An explicit empty fill avoids treating the entire outline as copper.
-    let filled = copperweft_geom::union_all(&pieces);
-    if !pieces.is_empty() && filled.is_empty() {
-        return Err("invalid zone fill".into());
-    }
-    zone.filled = Some(filled);
+    zone.holes = loops;
     zone.net = net(n, nets)?;
     zone.pad_connection = match word(connect, 1) {
         Some("yes") => PadConnection::Solid,
@@ -457,7 +565,20 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
             .ok_or("invalid zone priority")?
     }
     zone.provenance.locked = locked(n);
-    Ok(zone)
+    layers
+        .into_iter()
+        .map(|l| {
+            let mut z = zone.clone();
+            z.layers.push(l);
+            let pieces = by_layer.remove(&l).unwrap_or_default();
+            let filled = copperweft_geom::union_all(&pieces);
+            if !pieces.is_empty() && filled.is_empty() {
+                return Err("invalid zone fill".into());
+            }
+            z.filled = Some(filled);
+            Ok(z)
+        })
+        .collect()
 }
 
 /// Read a KiCad PCB. Only the physical board is imported.
@@ -471,7 +592,7 @@ pub fn read_board(text: &str) -> Result<Board> {
         return Err("expected KiCad 9 board format 20241229".into());
     }
     let mut board = Board {
-        outline: vec![outline(&root)?],
+        outline: outline(&root)?,
         stackup: stackup::read(&root)?,
         ..Board::new()
     };
@@ -527,18 +648,24 @@ pub fn read_board(text: &str) -> Result<Board> {
                     return Err("unsupported via layer removal".into());
                 }
                 let l = field(n, "layers")?;
-                if l.items().len() != 3
-                    || word(n, 1).is_some()
-                    || word(l, 1) != Some("F.Cu")
-                    || word(l, 2) != Some("B.Cu")
-                {
-                    return Err("expected a through via".into());
+                if l.items().len() != 3 {
+                    return Err("expected two via endpoints".into());
                 }
-                let mut via = Via::through(
+                let stack = &board.stackup;
+                let from = named_layer(word(l, 1).ok_or("via start")?, stack)?;
+                let to = named_layer(word(l, 2).ok_or("via end")?, stack)?;
+                let through = from == stack.top() && to == stack.bottom();
+                if from >= to
+                    || !matches!((word(n, 1), through), (None, true) | (Some("blind"), false))
+                {
+                    return Err("invalid or unsupported via span".into());
+                }
+                let mut via = Via::new(
                     point(n, "at")?,
                     length(n, "size")?,
                     length(n, "drill")?,
-                    &board.stackup,
+                    from,
+                    to,
                 );
                 if via.drill >= via.diameter {
                     return Err("invalid via drill".into());
@@ -548,18 +675,24 @@ pub fn read_board(text: &str) -> Result<Board> {
                 board.add_via(via);
             }
             Some("zone") => {
-                let z = zone(n, &board.stackup, &nets)?;
-                if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
-                    && name
-                        != z.net
-                            .and_then(|id| board.netlist.get(id))
-                            .map_or("", |v| v.name.as_str())
-                {
-                    return Err(format!("zone net name mismatch: {name}"));
+                if n.get("keepout").is_some() {
+                    board.keepouts.insert(keepout(n, &board.stackup)?);
+                    continue;
                 }
-                // Teardrops are generated from tracks, not standalone copper.
-                // Keeping these as imported zones would leave stale copper after edits.
-                if !n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
+                // Generated teardrops can contain degenerate geometry. They
+                // are deliberately omitted, so never interpret them as zones.
+                if n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
+                    continue;
+                }
+                for z in zones(n, &board.stackup, &nets)? {
+                    if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
+                        && name
+                            != z.net
+                                .and_then(|id| board.netlist.get(id))
+                                .map_or("", |v| v.name.as_str())
+                    {
+                        return Err(format!("zone net name mismatch: {name}"));
+                    }
                     board.add_zone(z);
                 }
             }

@@ -440,24 +440,21 @@ pub fn build(
     // The face of the board. **Inside or outside is shown as a face** — with a
     // single thin frame, zooming in leaves the frame off screen and there is
     // no telling whether you are over the board.
-    if options.furniture {
-        for contour in &board.outline {
-            if !on_screen(contour.aabb(), seen) {
-                continue;
-            }
-            items.push(Item {
-                shape: Shape::Fill {
-                    triangles: copperweft_geom::triangulate(&copperweft_geom::Polygon::new(
-                        contour.clone(),
-                    ))
+    if options.furniture
+        && let Some((outer, holes)) = board.outline.split_first()
+        && on_screen(outer.aabb(), seen)
+    {
+        let face = copperweft_geom::Polygon::with_holes(outer.clone(), holes.iter().cloned());
+        items.push(Item {
+            shape: Shape::Fill {
+                triangles: copperweft_geom::triangulate(&face)
                     .into_iter()
-                    .map(|triangle| triangle.map(to_screen))
+                    .map(|t| t.map(to_screen))
                     .collect(),
-                },
-                color: options.palette.board,
-                source: None,
-            });
-        }
+            },
+            color: options.palette.board,
+            source: None,
+        });
     }
     if let Some(grid) = options.grid
         && let Some(step) = grid_step(grid, camera.nm_per_px(), 12)
@@ -515,20 +512,18 @@ pub fn build(
                         });
                     }
                 }
-                None => items.push(Item {
-                    shape: Shape::Line {
-                        points: zone
-                            .outline
-                            .points()
-                            .iter()
-                            .copied()
-                            .map(to_screen)
-                            .collect(),
-                        closed: true,
-                    },
-                    color: options.tint(layer, bottom),
-                    source: Some(ObjectRef::Zone(*id)),
-                }),
+                None => {
+                    for c in std::iter::once(&zone.outline).chain(&zone.holes) {
+                        items.push(Item {
+                            shape: Shape::Line {
+                                points: c.points().iter().copied().map(to_screen).collect(),
+                                closed: true,
+                            },
+                            color: options.tint(layer, bottom),
+                            source: Some(ObjectRef::Zone(*id)),
+                        });
+                    }
+                }
             }
         }
     }
@@ -608,9 +603,22 @@ pub fn build(
             // can be told apart at a glance.
             if let Some(drill) = pad.kind.drill() {
                 items.push(Item {
-                    shape: Shape::Disc {
-                        at,
-                        radius_px: width_px(drill) / 2.0,
+                    shape: if let Some(c) =
+                        pad.slot_outline(placement, copperweft_units::Nm::new(1000))
+                    {
+                        Shape::Fill {
+                            triangles: copperweft_geom::triangulate(
+                                &copperweft_geom::Polygon::new(c),
+                            )
+                            .into_iter()
+                            .map(|t| t.map(to_screen))
+                            .collect(),
+                        }
+                    } else {
+                        Shape::Disc {
+                            at,
+                            radius_px: width_px(drill) / 2.0,
+                        }
                     },
                     color: options.palette.hole,
                     source: Some(object),

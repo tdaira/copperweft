@@ -774,7 +774,17 @@ fn check_holes(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRepor
             let Some(hole_b) = b.hole else { continue };
 
             // The distance between the edges of the holes
-            let centre_distance = hole_a.at.distance(hole_b.at);
+            let centre_distance = match (hole_a.axis, hole_b.axis) {
+                (None, None) => hole_a.at.distance(hole_b.at),
+                (Some(a), None) => a.distance_to_point(hole_b.at),
+                (None, Some(b)) => b.distance_to_point(hole_a.at),
+                (Some(a), Some(b)) if a.intersects(b) => Nm::ZERO,
+                (Some(a), Some(b)) => a
+                    .distance_to_point(b.start)
+                    .min(a.distance_to_point(b.end))
+                    .min(b.distance_to_point(a.start))
+                    .min(b.distance_to_point(a.end)),
+            };
             let edge_distance = centre_distance - (hole_a.diameter + hole_b.diameter) / 2;
             if edge_distance < min_hole_to_hole {
                 report.push(Violation {
@@ -1735,6 +1745,7 @@ mod tests {
             .with_net("A", DEFAULT_CLASS)
             .with_width(mm("0.4").unwrap())
             .with_hole(Hole {
+                axis: None,
                 at: p("0.2", "0.2"),
                 diameter: mm("0.3").unwrap(),
                 plated: true,
@@ -1763,6 +1774,7 @@ mod tests {
                 .with_shape(vec![square("0", "0", land, land)])
                 .with_width(mm(land).unwrap())
                 .with_hole(Hole {
+                    axis: None,
                     at: Point::new(mm("0.15").unwrap(), mm("0.15").unwrap()),
                     diameter: mm("0.10").unwrap(),
                     plated: true,
@@ -1793,6 +1805,7 @@ mod tests {
             )
             .with_shape(vec![square("0", "0", "0.4", "0.4")])
             .with_hole(Hole {
+                axis: None,
                 at: Point::new(mm("0.2").unwrap(), mm("0.2").unwrap()),
                 diameter: mm(diameter).unwrap(),
                 plated: true,
@@ -1819,6 +1832,7 @@ mod tests {
                 .with_net("A", DEFAULT_CLASS)
                 .with_width(mm("0.45").unwrap())
                 .with_hole(Hole {
+                    axis: None,
                     at: Point::new(mm(x).unwrap(), mm("0.2").unwrap()),
                     diameter: mm("0.2").unwrap(),
                     plated: true,

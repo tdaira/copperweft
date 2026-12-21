@@ -35,6 +35,7 @@ impl core::fmt::Display for ItemRef {
 /// The data of a hole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hole {
+    pub axis: Option<copperweft_geom::Segment>,
     pub at: Point,
     pub diameter: Nm,
     /// Whether it is plated. A non-plated hole has no electrical connection.
@@ -548,6 +549,7 @@ mod tests {
     #[test]
     fn location_prefers_the_hole_centre() {
         let with_hole = item(1, square("0", "0", "2", "2")).with_hole(Hole {
+            axis: None,
             at: p("1", "1"),
             diameter: mm("0.3").unwrap(),
             plated: true,

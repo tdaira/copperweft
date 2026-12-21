@@ -1193,6 +1193,13 @@ impl App {
                 }
             }
             let mut request = copperweft_zone::FillRequest::new(outline).with_min_width(min_width);
+            request = request.excluding(zone.holes.iter().cloned());
+            for cutout in self.board.outline.iter().skip(1) {
+                obstacles.push(copperweft_zone::Obstacle::new(
+                    copperweft_geom::Polygon::new(cutout.oriented_ccw()),
+                    clearance,
+                ));
+            }
             request.thermal = zone.thermal;
             request.remove_islands = zone.remove_islands;
             if let Some(boundary) = &boundary {

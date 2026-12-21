@@ -683,27 +683,46 @@ GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
 Save your work, then choose **KiCad…** in the toolbar. Pick a KiCad 9
 `.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
 folder. Selecting a project also reads net classes and selected board rules.
-Selecting just the PCB uses Copperweft defaults. For CLI use, run
+Selecting just the PCB uses Copperweft defaults.
+
+To include a flat schematic, select the same-stem `.kicad_sch` (20250114).
+The PCB is required. Its companion project supplies rules when present.
+The importer links embedded symbols by reference and pin number and
+preserves their placement. Gates sharing a reference move together.
+Connections are redrawn from the **PCB netlist**. Check schematic and
+board parity first. Sheet wiring, graphical annotations, power symbols
+and schematic-only items are omitted. Hierarchical sheets are rejected.
+
+For CLI use, run
 
 ```sh
 copperweft-app import-kicad demo.kicad_pro demo.cwft
 copperweft-app do demo.cwft board png demo.png --no-overlays
+copperweft-app import-kicad demo.kicad_sch linked.cwft
+copperweft-app do linked.cwft schematic png sheet.png
 ```
 
 The importer accepts KiCad 9 boards (20241229) with 2 to 32 copper layers
-(even counts) with one closed
-outline. It reads lines, arcs, rectangles and polygon outlines, placement,
-pad nets, tracks, through vias and simple single-layer zones. Arcs become
-polylines. Offset through-hole pads keep the drill anchor and shift the copper.
-Custom pads support a single filled polygon containing the anchor. Slots,
-keepouts, cutouts and unsupported pad primitives stop the import.
+(even counts). One outer contour can contain disjoint cutouts. Lines,
+rectangles, polygons, circles and arcs are supported. Curves are flattened.
+Plated and mechanical oval drills retain the tool diameter and travel
+and export as Excellon G85 slots. Copper offsets leave the drill in place.
+Custom pads support one filled polygon containing the anchor.
+
+Through, blind and buried vias retain their endpoints. Import grants no
+fabrication approval for partial spans. Layer-specific rule areas preserve
+routing, via, pad, pour and component restrictions. Sheet placement rules
+are omitted. Zones with interior holes retain their cutouts. Multilayer
+zones become independently editable zones with separate cached fills.
 
 Inner layers follow KiCad’s physical order. The importer reads copper and
 dielectric thicknesses, core or prepreg material, relative permittivity,
 loss tangent and supported surface finishes. Stack thickness excludes
 solder mask. Missing stack data uses standard values for the layer count,
-including HASL for an unspecified finish. Multiple dielectric sublayers per
-gap, blind vias and selective annular ring removal are unsupported.
+including HASL for an unspecified finish. Identical dielectric materials
+within a gap are combined using their total thickness and the individual
+thicknesses are shown in the name. Mixed sublayers, microvias and selective
+annular ring removal are unsupported.
 
 Saved zone copper is imported separately from its editable boundary. Empty
 zones stay empty. Refill after edits and compare the result with KiCad.
@@ -712,7 +731,8 @@ compares both board and settings.
 
 Project import reads class clearance, track width, via diameter and drill,
 exact net assignments and board minima for clearance, track width and via
-diameter. The clearance minimum is applied to class values at import.
+diameter. Copper-edge, hole spacing, through drill and via annular ring
+minima can increase the fabrication limits. The clearance minimum is applied to class values at import.
 Use the PCB directly if the project uses wildcards or ambiguous regular
 expressions. Unused literal assignments are retained.
 Pad clearance is a lower bound in DRC and zone filling. A smaller local
@@ -721,10 +741,10 @@ minimum. Saved copper reflects KiCad rules, so DRC results can differ.
 
 Projects with copper offsets, local pad rules or stored classes require
 Copperweft project format 2 to prevent older builds from silently dropping
-these fields. This build can still open version 1 and continues to write it
-for boards without these features.
+these fields. Slots, zone cutouts and pad-specific keepouts require
+version 3. Existing version 1 and 2 files remain readable.
 
-**Check before fabrication.** The schematic, remaining rules,
+**Check before fabrication.** Remaining rules,
 drawings (including copper text), teardrops, sourcing and BOM or
 placement exclusions are omitted. Check that cached copper is current,
 compare connectivity with the source and run DRC.
