@@ -59,7 +59,7 @@
 
 mod board;
 mod schematic;
-pub use board::{inspect_board, read_board};
+pub use board::{inspect_board, read_board, rejected_graphic_layer};
 pub use schematic::read_linked_sheet;
 mod sexpr;
 mod write;

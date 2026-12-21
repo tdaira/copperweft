@@ -109,6 +109,16 @@ fn polygon(n: &Node) -> Result<Contour> {
     Ok(c.oriented_ccw())
 }
 
+/// Board graphics whose omission would change fabricated geometry.
+pub fn rejected_graphic_layer(item: &Node) -> Option<&str> {
+    let layer = item.get("layer").and_then(|l| word(l, 1))?;
+    let copper_graphic = !item.is("gr_text")
+        && layer.ends_with(".Cu")
+        && word(item, 0)
+            .is_some_and(|s| s.starts_with("gr_") || matches!(s, "dimension" | "target"));
+    (layer.ends_with(".Mask") || layer.ends_with(".Paste") || copper_graphic).then_some(layer)
+}
+
 // Lines can be in any order and run in either direction. Do not invent a
 // closing edge or silently turn a second, separate board into a cutout.
 fn outline(root: &Node) -> Result<Vec<Contour>> {
@@ -118,16 +128,6 @@ fn outline(root: &Node) -> Result<Vec<Contour>> {
         let Some(l) = item.get("layer").and_then(|l| word(l, 1)) else {
             continue;
         };
-        if l.ends_with(".Mask") || l.ends_with(".Paste") {
-            return Err(format!("unsupported graphic on {l}"));
-        }
-        if !item.is("gr_text")
-            && l.ends_with(".Cu")
-            && word(item, 0)
-                .is_some_and(|s| s.starts_with("gr_") || matches!(s, "dimension" | "target"))
-        {
-            return Err(format!("unsupported graphic on {l}"));
-        }
         if l != "Edge.Cuts" {
             continue;
         }
@@ -609,6 +609,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         Ok(c) => board.outline = c,
         Err(e) => problems.push(("Edge.Cuts".into(), e)),
     }
+    let before_dependencies = problems.len();
     match stackup::read(root) {
         Ok(stack) => board.stackup = stack,
         Err(e) => problems.push(("stackup".into(), e)),
@@ -636,8 +637,21 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
             problems.push((format!("net #{}", i + 1), e));
         }
     }
+    // Layer and net lookups are meaningless if either table failed to load.
+    let tables_ready = problems.len() == before_dependencies;
     let mut references = BTreeSet::new();
     for (i, n) in root.items().iter().enumerate() {
+        if let Some(layer) = rejected_graphic_layer(n) {
+            problems.push((
+                format!("{} #{} {layer}", word(n, 0).unwrap_or("item"), i + 1),
+                format!("unsupported graphic on {layer}"),
+            ));
+            continue;
+        }
+        if n.is("via") && word(n, 1) == Some("micro") {
+            problems.push((format!("via #{}", i + 1), "unsupported microvia".into()));
+            continue;
+        }
         // Report independent unsupported features together, even on the same footprint.
         if n.is("footprint") {
             let before = problems.len();
@@ -656,6 +670,14 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
             if problems.len() != before {
                 continue;
             }
+        }
+        if !tables_ready
+            && matches!(
+                word(n, 0),
+                Some("segment" | "arc" | "footprint" | "via" | "zone")
+            )
+        {
+            continue;
         }
         if let Err(e) = read_item(n, &mut board, &nets, &mut references) {
             let at = property(n, "Reference")
@@ -706,9 +728,6 @@ fn read_item(
             board.add_track(track);
         }
         Some("via") => {
-            if word(n, 1) == Some("micro") {
-                return Err("unsupported microvia".into());
-            }
             reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
             if removes_layers(n, board.stackup.copper_count() == 2) {
                 return Err("unsupported via layer removal".into());

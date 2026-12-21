@@ -1,6 +1,10 @@
 //! German for `copperweft-io-kicad` and `copperweft-place`.
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
+    (
+        "Courtyards converted to bounding boxes",
+        "Bestückungsgrenzen in umschließende Rechtecke umgewandelt",
+    ),
     ("KiCad compatibility check", "KiCad-Kompatibilitätsprüfung"),
     (
         "Resolve errors before importing.",

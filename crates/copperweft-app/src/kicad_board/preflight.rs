@@ -166,6 +166,9 @@ impl Findings {
         for n in root.items() {
             let kind = word(n, 0).unwrap_or("");
             let layer = field(n, "layer").unwrap_or("");
+            if copperweft_io_kicad::rejected_graphic_layer(n).is_some() || n.is("gr_curve") {
+                continue;
+            }
             match kind {
                 "arc" => count(Change, "arc", tr_key!("Arcs converted to polylines"), 1),
                 "gr_circle" | "gr_arc" if layer == "Edge.Cuts" => count(
@@ -202,6 +205,46 @@ impl Findings {
                     }
                 }
                 "footprint" => {
+                    let mut courtyard = false;
+                    for item in n.items() {
+                        let Some(kind) = word(item, 0).filter(|k| k.starts_with("fp_")) else {
+                            continue;
+                        };
+                        let layer = field(item, "layer").unwrap_or("");
+                        if layer == "Edge.Cuts"
+                            || [".Mask", ".Paste", ".Cu"]
+                                .iter()
+                                .any(|suffix| layer.ends_with(suffix))
+                        {
+                            continue;
+                        }
+                        if matches!(
+                            kind,
+                            "fp_line" | "fp_rect" | "fp_poly" | "fp_circle" | "fp_arc"
+                        ) {
+                            if layer.ends_with(".CrtYd") {
+                                courtyard = true;
+                                continue;
+                            }
+                            if layer.ends_with(".SilkS") {
+                                continue;
+                            }
+                        }
+                        count(
+                            Loss,
+                            "footprint_drawing",
+                            tr_key!("Drawings or groups omitted"),
+                            1,
+                        );
+                    }
+                    if courtyard {
+                        count(
+                            Change,
+                            "courtyard",
+                            tr_key!("Courtyards converted to bounding boxes"),
+                            1,
+                        );
+                    }
                     if let Some(attr) = n.get("attr") {
                         for a in attr.items() {
                             match a.word() {
@@ -227,8 +270,14 @@ impl Findings {
                         tr_key!("Custom footprint properties omitted"),
                         n.all("property")
                             .filter(|p| {
-                                !matches!(word(p, 1), Some("Reference" | "Value"))
-                                    && word(p, 2).is_some_and(|s| !s.is_empty())
+                                // The library ID is replaced with a project-local name;
+                                // a nonempty Footprint field is therefore still a loss.
+                                let value = word(p, 2);
+                                match word(p, 1) {
+                                    Some("Reference" | "Value") => false,
+                                    Some("Description") if value == field(n, "descr") => false,
+                                    _ => value.is_some_and(|s| !s.is_empty()),
+                                }
                             })
                             .count(),
                     );
@@ -395,10 +444,30 @@ impl Findings {
             self.error(path, "expected a JSON object for the KiCad project");
             return project::Settings::default();
         }
-        if let Some(rules) = doc
+        for path_key in [
+            "/board",
+            "/board/design_settings",
+            "/board/design_settings/rules",
+        ] {
+            if doc.pointer(path_key).is_some_and(|v| !v.is_object()) {
+                self.error(path, &format!("expected an object at {path_key}"));
+                return project::Settings::default();
+            }
+        }
+        let rules = doc
             .pointer("/board/design_settings/rules")
-            .and_then(Value::as_object)
-        {
+            .and_then(Value::as_object);
+        if rules.is_none_or(|r| r.is_empty()) || doc.get("net_settings").is_none() {
+            self.add(
+                path,
+                Change,
+                "default_rules",
+                tr_key!("Copperweft rule defaults used"),
+                1,
+                "",
+            );
+        }
+        if let Some(rules) = rules {
             for (key, v) in rules {
                 if !matches!(
                     key.as_str(),
@@ -411,6 +480,17 @@ impl Findings {
                         | "min_clearance"
                 ) && !v.is_null()
                 {
+                    if matches!(key.as_str(), "max_error" | "use_height_for_length_calcs") {
+                        self.add(
+                            path,
+                            Change,
+                            "default_setting",
+                            tr_key!("Copperweft rule defaults used"),
+                            1,
+                            key,
+                        );
+                        continue;
+                    }
                     self.add(
                         path,
                         Loss,

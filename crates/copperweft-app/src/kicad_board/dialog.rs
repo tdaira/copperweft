@@ -25,12 +25,12 @@ impl App {
     }
 
     pub(crate) fn show_kicad_dialog(&mut self, ctx: &egui::Context) {
-        let Some(mut dialog) = self.kicad_dialog.take() else {
-            return;
-        };
         if self.locked() {
             return;
         }
+        let Some(mut dialog) = self.kicad_dialog.take() else {
+            return;
+        };
         if let Dialog::Running(rx) = &dialog {
             match rx.try_recv() {
                 Ok(p) => dialog = Dialog::Review(Box::new(p), false),
@@ -150,7 +150,7 @@ fn show_report(ui: &mut egui::Ui, p: &Preview) {
             color,
             egui::RichText::new(format!("{title}  ·  {count}")).strong(),
         );
-        for row in rows() {
+        for (index, row) in rows().enumerate() {
             ui.label(format!(
                 "{} × {}   ·   {}",
                 lookup(&row.message),
@@ -167,12 +167,15 @@ fn show_report(ui: &mut egui::Ui, p: &Preview) {
                         .join("  ·  "),
                 );
                 if row.locations.len() > 5 {
-                    ui.collapsing(
-                        format!("{} (+{})", row.code, row.locations.len() - 5),
-                        |ui| {
-                            ui.label(row.locations[5..].join("  ·  "));
-                        },
-                    );
+                    egui::CollapsingHeader::new(format!(
+                        "{} (+{})",
+                        row.code,
+                        row.locations.len() - 5
+                    ))
+                    .id_salt((row.source.as_str(), row.code, index))
+                    .show(ui, |ui| {
+                        ui.label(row.locations[5..].join("  ·  "));
+                    });
                 }
             }
         }

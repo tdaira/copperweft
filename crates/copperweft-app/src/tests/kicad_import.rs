@@ -1107,3 +1107,58 @@ fn kicad_board_preflight_requires_consent_and_persists_report() {
         report
     );
 }
+
+#[test]
+fn kicad_board_preflight_distinguishes_rejections_from_omissions() {
+    let input = scratch("kicad-preflight-layer").with_extension("kicad_pcb");
+    let check = |text: &str| {
+        std::fs::write(&input, text).unwrap();
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            "--check".into(),
+            input.display().to_string(),
+        ])
+        .unwrap()
+    };
+    let described = PCB.replace(
+        "(property \"Value\"",
+        r#"(descr "chip") (property "Description" "chip") (property "Value""#,
+    );
+    assert_eq!(check(&described)["requires_approval"], false);
+    let result=check(&described.replace("(net 0",r#"(gr_rect (layer "F.Mask")) (gr_text_box (layer "B.Cu")) (gr_line (layer "F.Paste")) (net 0"#));
+    assert_eq!(result["requires_approval"], false);
+    let errors: Vec<_> = result["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["level"] == "error")
+        .collect();
+    assert_eq!(errors.len(), 3);
+    for layer in ["F.Mask", "B.Cu", "F.Paste"] {
+        assert!(
+            errors
+                .iter()
+                .any(|r| r["locations"][0].as_str().unwrap().contains(layer))
+        );
+    }
+    for broken in [
+        PCB.replace(
+            "(net 42 \"SIG\")\n (footprint",
+            "(net 42 \"\")\n (footprint",
+        ),
+        PCB.replace("(2 \"B.Cu\" signal)", "")
+            .replace("(layer \"B.Cu\")", "(layer \"In1.Cu\")"),
+    ] {
+        let report = check(&broken);
+        assert_eq!(
+            report["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r["level"] == "error")
+                .count(),
+            1,
+            "{report}"
+        );
+    }
+}

@@ -1,6 +1,10 @@
 //! Korean for `copperweft-io-kicad` and `copperweft-place`.
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
+    (
+        "Courtyards converted to bounding boxes",
+        "부품 코트야드를 경계 사각형으로 변환",
+    ),
     ("KiCad compatibility check", "KiCad 호환성 검사"),
     (
         "Resolve errors before importing.",

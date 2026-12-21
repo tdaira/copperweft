@@ -256,3 +256,39 @@ fn failed_save_can_be_retried() {
     assert_eq!(result.unwrap_err(), "failed verification");
     assert!(!dir.exists());
 }
+
+#[test]
+fn kicad_board_dialog_reviews_a_snapshot() {
+    use crate::{App, headless::Window};
+    let dir = std::env::temp_dir().join(format!("cwft-kicad-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("demo.kicad_pcb");
+    std::fs::write(
+        &input,
+        r#"(kicad_pcb (version 20241229)
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
+        (gr_rect (start 0 0) (end 10 10) (layer "Edge.Cuts"))
+        (gr_text "omitted" (layer "F.SilkS")))"#,
+    )
+    .unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(Preview::read(&input)).unwrap();
+    std::fs::write(&input, "invalid").unwrap();
+    let mut app = App::open(None, true);
+    let mut window = Window::new(960., 600.);
+    app.kicad_dialog = Some(Dialog::Running(rx));
+    window.settle(&mut app);
+    assert!(matches!(app.kicad_dialog, Some(Dialog::Review(_, false))));
+    assert!(window.click_text(&mut app, "I accept the listed omissions."));
+    window.settle(&mut app);
+    let Some(Dialog::Review(p, true)) = &app.kicad_dialog else {
+        panic!("approval was not recorded")
+    };
+    let output = dir.join("checked.cwft");
+    assert!(p.save(&output, false).is_err());
+    p.save(&output, true).unwrap();
+    assert!(window.click_text(&mut app, "Cancel"));
+    window.settle(&mut app);
+    assert!(app.kicad_dialog.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}

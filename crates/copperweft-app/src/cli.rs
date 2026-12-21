@@ -125,10 +125,11 @@ pub(crate) fn run(mut args: Vec<String>) -> i32 {
     }
     let outcome = dispatch(&mut args);
     let (code, value) = match outcome {
-        Ok(value)
+        Ok(mut value)
             if value.get("can_import") == Some(&Value::Bool(false))
                 && args.first().is_some_and(|s| s == "import-kicad") =>
         {
+            value["ok"] = Value::Bool(false);
             (1, value)
         }
         Ok(mut value) => {
