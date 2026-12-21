@@ -2,6 +2,10 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
+        "Opening the imported project…",
+        "가져온 프로젝트를 여는 중…",
+    ),
+    (
         "Courtyards converted to bounding boxes",
         "부품 코트야드를 경계 사각형으로 변환",
     ),
