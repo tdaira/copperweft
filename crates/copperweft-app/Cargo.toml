@@ -19,7 +19,6 @@ copperweft-view = { path = "../copperweft-view", version = "0.5.0" }
 copperweft-render = { path = "../copperweft-render", version = "0.5.0" }
 copperweft-fab = { path = "../copperweft-fab", version = "0.5.0" }
 copperweft-solid = { path = "../copperweft-solid", version = "0.5.0" }
-eframe = { version = "0.35", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 serde_json = "1.0.151"
 copperweft-drc = { version = "0.5.0", path = "../copperweft-drc" }
 copperweft-rules = { version = "0.5.0", path = "../copperweft-rules" }
@@ -45,3 +44,13 @@ keyring = { version = "3.6.3", features = ["apple-native", "windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust", "vendored"] }
+
+# Windows Server and VMs often expose only OpenGL 1.1. Use Direct3D 12,
+# which also supports the Windows software adapter on machines without a GPU.
+[target.'cfg(target_os = "windows")'.dependencies]
+eframe = { version = "0.35", default-features = false, features = ["default_fonts", "wgpu_no_default_features"] }
+# Keep this feature selection on the same wgpu major as egui-wgpu.
+wgpu = { version = "29", default-features = false, features = ["dx12"] }
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+eframe = { version = "0.35", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }

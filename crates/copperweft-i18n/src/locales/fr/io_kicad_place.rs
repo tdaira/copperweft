@@ -2,6 +2,10 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
+        "Opening the imported project…",
+        "Ouverture du projet importé…",
+    ),
+    (
         "Courtyards converted to bounding boxes",
         "Encombrements convertis en rectangles englobants",
     ),

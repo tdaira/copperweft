@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 pub(crate) enum Dialog {
     Running(Receiver<Preview>),
     Review(Box<Preview>, bool),
+    Opening(std::path::PathBuf, Receiver<Box<App>>),
 }
 
 impl App {
@@ -24,6 +25,21 @@ impl App {
         });
     }
 
+    // Deriving the linked schematic can take seconds for a dense design.
+    // Populate its normal drawing cache without blocking the window thread.
+    pub(super) fn open_import(&mut self, output: std::path::PathBuf) {
+        let (tx, rx) = mpsc::channel();
+        self.kicad_dialog = Some(Dialog::Opening(output.clone(), rx));
+        std::thread::spawn(move || {
+            let mut next = Box::new(Self::open(Some(output), false));
+            if !next.schematic.is_empty() {
+                next.sync_sheet();
+                next.drawing();
+            }
+            let _ = tx.send(next);
+        });
+    }
+
     pub(crate) fn show_kicad_dialog(&mut self, ctx: &egui::Context) {
         if self.locked() {
             return;
@@ -31,9 +47,48 @@ impl App {
         let Some(mut dialog) = self.kicad_dialog.take() else {
             return;
         };
+        if let Dialog::Opening(path, rx) = &dialog {
+            match rx.try_recv() {
+                Ok(next) => {
+                    if next.open_failed {
+                        self.status = next.status;
+                    } else {
+                        self.replace_with(*next);
+                        ctx.request_discard("KiCad import replaced the open document");
+                        self.status = tr!("Import report saved in kicad-import.json").into();
+                    }
+                    ctx.request_repaint();
+                }
+                Err(TryRecvError::Empty) => {
+                    egui::Modal::new("kicad-opening".into()).show(ctx, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(tr!("Opening the imported project…"));
+                        });
+                    });
+                    self.kicad_dialog = Some(dialog);
+                    ctx.request_repaint_after(std::time::Duration::from_millis(60));
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.status = format!(
+                        "{} · {}",
+                        tr!("Saved to {path}", path = path.display()),
+                        tr!("Could not open {path}", path = path.display())
+                    );
+                    ctx.request_repaint();
+                }
+            }
+            return;
+        }
         if let Dialog::Running(rx) = &dialog {
             match rx.try_recv() {
-                Ok(p) => dialog = Dialog::Review(Box::new(p), false),
+                Ok(p) => {
+                    dialog = Dialog::Review(Box::new(p), false);
+                    // Measure the report before presenting it. The spinner's
+                    // previous dimensions are too small for the findings.
+                    ctx.request_discard("KiCad report replaces progress indicator");
+                    ctx.request_repaint();
+                }
                 Err(TryRecvError::Empty) => {
                     ctx.request_repaint_after(std::time::Duration::from_millis(60))
                 }
@@ -48,7 +103,7 @@ impl App {
             ui.set_width((ctx.content_rect().width() - 58.).clamp(190., 680.));
             ui.heading(tr!("KiCad compatibility check"));
             match &mut dialog {
-                Dialog::Running(_) => {
+                Dialog::Running(_) | Dialog::Opening(_, _) => {
                     ui.spinner();
                 }
                 Dialog::Review(preview, approved) => {
@@ -88,6 +143,8 @@ impl App {
             return;
         }
         if import && let Dialog::Review(p, approved) = &dialog {
+            // The native picker blocks this frame after the old project has
+            // already been painted. Redraw on return, even if the mouse is idle.
             let name = p.input.with_extension("cwft");
             if let Some(mut output) = rfd::FileDialog::new()
                 .set_file_name(name.file_name().unwrap_or_default().to_string_lossy())
@@ -98,8 +155,9 @@ impl App {
                 }
                 match p.save(&output, *approved) {
                     Ok(_) => {
-                        self.replace_with(Self::open(Some(output), false));
-                        self.status = tr!("Import report saved in kicad-import.json").into();
+                        self.open_import(output);
+                        ctx.request_discard("KiCad project saved");
+                        ctx.request_repaint();
                         return;
                     }
                     Err(e) => {

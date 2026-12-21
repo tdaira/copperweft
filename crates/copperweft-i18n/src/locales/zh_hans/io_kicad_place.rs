@@ -1,6 +1,7 @@
 //! Simplified Chinese for `copperweft-io-kicad` and `copperweft-place`.
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
+    ("Opening the imported project…", "正在打开导入的项目…"),
     (
         "Courtyards converted to bounding boxes",
         "元件占位区转换为外接矩形",

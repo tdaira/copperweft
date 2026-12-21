@@ -290,5 +290,30 @@ fn kicad_board_dialog_reviews_a_snapshot() {
     assert!(window.click_text(&mut app, "Cancel"));
     window.settle(&mut app);
     assert!(app.kicad_dialog.is_none());
+    app.native_dialogs = true;
+    app.open_import(output.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.kicad_dialog.is_some() {
+        assert!(std::time::Instant::now() < deadline);
+        window.frame(&mut app, Vec::new());
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    window.settle(&mut app);
+    assert_eq!(app.path.as_deref(), Some(output.as_path()));
+    assert!(window.find("KiCad").is_some());
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn kicad_board_interrupted_open_keeps_the_previous_document() {
+    let mut app = crate::App::open(None, true);
+    let count = app.board.components.len();
+    let mut window = crate::headless::Window::new(960., 600.);
+    let (tx, rx) = std::sync::mpsc::channel();
+    drop(tx);
+    app.kicad_dialog = Some(Dialog::Opening("example.cwft".into(), rx));
+    window.settle(&mut app);
+    assert!(app.kicad_dialog.is_none());
+    assert_eq!(app.board.components.len(), count);
+    assert!(app.status.contains("example.cwft"));
 }

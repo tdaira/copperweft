@@ -2135,3 +2135,26 @@ fn ui_rf_radiation() {
     press(&mut w, &mut app, tr!("Pick feed"));
     capture(&w, "66-edit");
 }
+
+#[test]
+fn project_replacement_keeps_native_import_and_fits_once() {
+    let (mut window, mut app) = opened(1080., 700.);
+    app.native_dialogs = true;
+    app.replace_with(App::open(None, true));
+    window.settle(&mut app);
+    assert!(app.native_dialogs);
+    assert!(window.find("KiCad").is_some());
+    let scale = app.camera.nm_per_px();
+    app.fit();
+    assert_eq!(app.camera.nm_per_px(), scale);
+    app.camera = app.camera.panned(40., 30.);
+    let panned = app.camera;
+    window.settle(&mut app);
+    assert_eq!(app.camera, panned);
+
+    app.replace_with(App::open(None, true));
+    app.look_at(copperweft_geom::Point::ORIGIN);
+    let located = app.camera;
+    window.settle(&mut app);
+    assert_eq!(app.camera, located);
+}
