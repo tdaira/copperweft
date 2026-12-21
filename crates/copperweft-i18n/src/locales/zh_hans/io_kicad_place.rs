@@ -2,6 +2,14 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
+        "Board only. Default rules and stackup. Drawings, copper text and zone fills are omitted. Refill zones and check connectivity before fabrication.",
+        "仅导入电路板，使用默认规则和叠层。忽略图形、铜层文字和覆铜填充。制造前请重新填充并检查连接。",
+    ),
+    (
+        "Import a KiCad board into a new project. Save changes first.",
+        "将 KiCad 电路板导入新项目。请先保存更改。",
+    ),
+    (
         "Cannot represent the slot drill {width}×{height} of pad {pad}",
         "无法表示焊盘 {pad} 的槽孔 {width}×{height}",
     ),

@@ -2,6 +2,14 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
+        "Board only. Default rules and stackup. Drawings, copper text and zone fills are omitted. Refill zones and check connectivity before fabrication.",
+        "基板のみ取り込み、設計ルールと積層構成は既定値を使います。図形、銅箔上の文字、ゾーンの塗りつぶしは省略します。製造前にゾーンを再充填し、接続を確認してください。",
+    ),
+    (
+        "Import a KiCad board into a new project. Save changes first.",
+        "KiCad 基板を新規プロジェクトに取り込みます。先に変更を保存してください。",
+    ),
+    (
         "Cannot represent the slot drill {width}×{height} of pad {pad}",
         "パッド {pad} の長穴 {width}×{height} を表せない",
     ),

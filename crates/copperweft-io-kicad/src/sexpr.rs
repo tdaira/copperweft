@@ -81,7 +81,11 @@ pub fn parse(text: &str) -> Result<Node, String> {
     let bytes: Vec<char> = text.chars().collect();
     let mut at = 0usize;
     skip_space(&bytes, &mut at);
-    let node = parse_node(&bytes, &mut at)?;
+    let node = parse_node(&bytes, &mut at, 0)?;
+    skip_space(&bytes, &mut at);
+    if at != bytes.len() {
+        return Err("unexpected data after the closing parenthesis".into());
+    }
     Ok(node)
 }
 
@@ -99,7 +103,10 @@ fn skip_space(bytes: &[char], at: &mut usize) {
     }
 }
 
-fn parse_node(bytes: &[char], at: &mut usize) -> Result<Node, String> {
+fn parse_node(bytes: &[char], at: &mut usize, depth: usize) -> Result<Node, String> {
+    if depth > 128 {
+        return Err("S-expression nesting too deep".into());
+    }
     skip_space(bytes, at);
     if *at >= bytes.len() {
         return Err("the text ends partway through".into());
@@ -117,7 +124,7 @@ fn parse_node(bytes: &[char], at: &mut usize) -> Result<Node, String> {
                     *at += 1;
                     return Ok(Node::List(items));
                 }
-                items.push(parse_node(bytes, at)?);
+                items.push(parse_node(bytes, at, depth + 1)?);
             }
         }
         '"' => {

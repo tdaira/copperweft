@@ -57,6 +57,8 @@
 //! the component mirrored top to bottom — it shows up as the pad positions
 //! being right but pin 1 alone being on the opposite side.
 
+mod board;
+pub use board::read_board;
 mod sexpr;
 mod write;
 
@@ -203,6 +205,10 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
     if !root.is("footprint") && !root.is("module") {
         return Err(KicadError::NotAFootprint);
     }
+    Ok(footprint_from_node(&root))
+}
+
+fn footprint_from_node(root: &Node) -> ReadFootprint {
     let name = root
         .items()
         .get(1)
@@ -225,13 +231,13 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
         .and_then(Node::word)
         .filter(|text| !text.is_empty())
         .map(str::to_owned);
-    footprint.courtyard = courtyard_of(&root);
-    footprint.silkscreen = drawings_on(&root, "SilkS");
+    footprint.courtyard = courtyard_of(root);
+    footprint.silkscreen = drawings_on(root, "SilkS");
     footprint.models = root.all("model").filter_map(read_model).collect();
-    Ok(ReadFootprint {
+    ReadFootprint {
         footprint,
         unsupported,
-    })
+    }
 }
 
 /// One `(model "path" (offset (xyz …)) (scale (xyz …)) (rotate (xyz …)))`.

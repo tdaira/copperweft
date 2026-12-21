@@ -2,6 +2,14 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
+        "Board only. Default rules and stackup. Drawings, copper text and zone fills are omitted. Refill zones and check connectivity before fabrication.",
+        "Somente a placa. Regras e empilhamento padrão. Desenhos, texto em cobre e preenchimentos de zonas são omitidos. Preencha as zonas novamente e verifique as conexões antes da fabricação.",
+    ),
+    (
+        "Import a KiCad board into a new project. Save changes first.",
+        "Importar placa KiCad em um novo projeto. Salve as alterações primeiro.",
+    ),
+    (
         "Cannot represent the slot drill {width}×{height} of pad {pad}",
         "Não é possível representar o furo oblongo {width}×{height} do pad {pad}",
     ),

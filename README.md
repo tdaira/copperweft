@@ -677,3 +677,26 @@ has confirmed how every tool feels in the hand.
 
 Two layers: the libraries are MIT OR Apache-2.0, the application is
 GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
+
+### Importing a KiCad board
+
+Save your work, then choose **KiCad…** in the toolbar. Pick a KiCad 9
+`.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
+folder. The project file only locates the PCB. From the command line:
+
+```sh
+copperweft-app import-kicad demo.kicad_pro demo.cwft
+copperweft-app do demo.cwft board png demo.png --no-overlays
+```
+
+This imports a two-layer board with one closed outline (lines, rectangle or
+polygon), embedded footprints, placement, pad nets, straight tracks, through
+vias and simple single-layer zone boundaries. Imported tracks survive
+rerouting. The importer reopens the saved project and compares the board.
+It rejects unsupported geometry such as arcs, slots, offset drills, custom
+pads, keepouts and cutouts.
+
+**Check before fabrication.** The schematic, project rules, physical stackup,
+board drawings (including copper text) and cached zone fills are omitted.
+Review default rules and stackup, refill zones, compare connectivity with
+the source and run DRC. A successful conversion does not certify the design.
