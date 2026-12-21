@@ -149,6 +149,12 @@ pub(crate) fn call(mut args: Vec<String>) -> Outcome {
 fn dispatch(args: &mut Vec<String>) -> Outcome {
     let library = take_option(args, "--library");
     match args.first().map(String::as_str) {
+        Some("import-kicad") => {
+            let [_, input, output] = args.as_slice() else {
+                return fail("import-kicad <file.kicad_pcb|file.kicad_pro> <new.cwft>");
+            };
+            crate::kicad_board::import(Path::new(input), Path::new(output)).map_err(|e| vec![e])
+        }
         Some("lib") => {
             let root = library_root(library, None);
             lib(&root, &args[1..])

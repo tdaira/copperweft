@@ -58,6 +58,7 @@ mod headless;
 mod icons;
 mod inspector;
 mod keepouts;
+mod kicad_board;
 mod kicad_part;
 mod lang;
 mod layout;
@@ -95,7 +96,7 @@ fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if matches!(
         args.first().map(String::as_str),
-        Some("do" | "lib" | "guide" | "fetch")
+        Some("do" | "lib" | "import-kicad" | "guide" | "fetch")
     ) {
         std::process::exit(cli::run(args));
     }

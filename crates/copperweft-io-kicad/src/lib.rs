@@ -57,6 +57,8 @@
 //! the component mirrored top to bottom — it shows up as the pad positions
 //! being right but pin 1 alone being on the opposite side.
 
+mod board;
+pub use board::read_board;
 mod sexpr;
 mod write;
 
@@ -203,6 +205,10 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
     if !root.is("footprint") && !root.is("module") {
         return Err(KicadError::NotAFootprint);
     }
+    Ok(footprint_from_node(&root))
+}
+
+fn footprint_from_node(root: &Node) -> ReadFootprint {
     let name = root
         .items()
         .get(1)
@@ -225,13 +231,13 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
         .and_then(Node::word)
         .filter(|text| !text.is_empty())
         .map(str::to_owned);
-    footprint.courtyard = courtyard_of(&root);
-    footprint.silkscreen = drawings_on(&root, "SilkS");
+    footprint.courtyard = courtyard_of(root);
+    footprint.silkscreen = drawings_on(root, "SilkS");
     footprint.models = root.all("model").filter_map(read_model).collect();
-    Ok(ReadFootprint {
+    ReadFootprint {
         footprint,
         unsupported,
-    })
+    }
 }
 
 /// One `(model "path" (offset (xyz …)) (scale (xyz …)) (rotate (xyz …)))`.
@@ -456,8 +462,8 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         });
     }
 
-    // **The rotation is upside down as well.** Unless the sign is flipped, a
-    // rectangular pad comes out tilted.
+    // KiCad's RotatePoint maps (1,0) to (cos a,-sin a). Flipping Y
+    // already gives our positive counterclockwise angle.
     // Angles are held in thousandths of a degree, so it is reduced to that
     // before being passed on.
     if let Some(angle) = node.get("at").and_then(|at| at.number(3))
@@ -467,7 +473,7 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
             clippy::cast_possible_truncation,
             reason = "degrees → millidegrees; the only place that rounds"
         )]
-        let mdeg = (-angle * 1_000.0).round() as i32;
+        let mdeg = (angle * 1_000.0).round() as i32;
         pad = pad.with_rotation(copperweft_units::Angle::from_mdeg(mdeg));
     }
     Some(pad)

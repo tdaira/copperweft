@@ -211,6 +211,11 @@ impl App {
             {
                 self.ask_open();
             }
+            if self.native_dialogs && ui.add_enabled(!self.is_modified(), egui::Button::new("KiCad…"))
+                .on_hover_text(tr!("Import a KiCad board into a new project. Save changes first."))
+                .clicked() {
+                self.ask_import_kicad();
+            }
             divider(ui);
             ui.label(egui::RichText::new(self.title()).color(theme::TEXT));
             if self.is_modified() {
