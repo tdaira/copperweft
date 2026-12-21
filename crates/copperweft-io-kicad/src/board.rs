@@ -8,7 +8,7 @@ use copperweft_model::{
 };
 use copperweft_units::{Angle, Nm};
 
-use super::{Node, footprint_from_node, parse, point_of, property};
+use super::{Node, footprint_from_node, point_of, property};
 
 type Result<T> = std::result::Result<T, String>;
 type Nets = BTreeMap<u32, NetId>;
@@ -72,7 +72,11 @@ fn net(n: &Node, nets: &Nets) -> Result<Option<NetId>> {
 }
 
 fn polygon(n: &Node) -> Result<Contour> {
-    let points = field(n, "pts")?
+    let vertices = field(n, "pts")?;
+    if vertices.items().iter().skip(1).any(|v| !v.is("xy")) {
+        return Err("unsupported polygon vertex".into());
+    }
+    let mut points = vertices
         .all("xy")
         .map(|xy| {
             Ok(Point::new(
@@ -81,11 +85,14 @@ fn polygon(n: &Node) -> Result<Contour> {
             ))
         })
         .collect::<Result<Vec<_>>>()?;
+    if points.first() == points.last() {
+        points.pop();
+    }
     let c = Contour::new(points);
     if !c.is_valid() || c.signed_area_2x() == 0 {
         return Err("degenerate polygon".into());
     }
-    Ok(c)
+    Ok(c.oriented_ccw())
 }
 
 // Lines can be in any order and run in either direction. Do not invent a
@@ -97,6 +104,9 @@ fn outline(root: &Node) -> Result<Contour> {
         let Some(l) = item.get("layer").and_then(|l| word(l, 1)) else {
             continue;
         };
+        if l.ends_with(".Mask") || l.ends_with(".Paste") {
+            return Err(format!("unsupported graphic on {l}"));
+        }
         if !item.is("gr_text")
             && l.ends_with(".Cu")
             && word(item, 0).is_some_and(|s| s.starts_with("gr_"))
@@ -139,20 +149,62 @@ fn outline(root: &Node) -> Result<Contour> {
     {
         return Err("expected one closed, non-degenerate outline without cutouts".into());
     }
-    Ok(closed.remove(0))
+    let boundary = closed.remove(0);
+    let edges = boundary.edges().collect::<Vec<_>>();
+    for (i, edge) in edges.iter().enumerate() {
+        if edge.start == edge.end
+            || edges
+                .iter()
+                .enumerate()
+                .skip(i + 2)
+                .any(|(j, other)| !(i == 0 && j == edges.len() - 1) && edge.intersects(*other))
+        {
+            return Err("self-intersecting or degenerate outline".into());
+        }
+    }
+    Ok(boundary.oriented_ccw())
+}
+
+fn reject(n: &Node, keys: &[&str]) -> Result<()> {
+    if let Some(key) = keys.iter().find(|key| n.get(key).is_some()) {
+        return Err(format!(
+            "unsupported {} setting {key}",
+            word(n, 0).unwrap_or("item")
+        ));
+    }
+    Ok(())
 }
 
 fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Result<()> {
+    reject(
+        n,
+        &[
+            "solder_mask_margin",
+            "solder_paste_margin",
+            "solder_paste_ratio",
+            "solder_paste_margin_ratio",
+            "clearance",
+            "zone_connect",
+            "thermal_width",
+            "thermal_gap",
+            "thermal_bridge_width",
+            "net_tie_pad_groups",
+        ],
+    )?;
     let bottom = layer(n, &board.stackup)? == board.stackup.bottom();
     let rotation = angle(n)?;
     for item in n.items() {
         if item.is("zone")
-            || item
-                .get("layer")
-                .and_then(|l| word(l, 1))
-                .is_some_and(|l| l == "Edge.Cuts" || l.ends_with(".Cu"))
+            || item.get("layer").and_then(|l| word(l, 1)).is_some_and(|l| {
+                l == "Edge.Cuts"
+                    || l.ends_with(".Cu")
+                    || l.ends_with(".Mask")
+                    || l.ends_with(".Paste")
+            })
         {
-            return Err("footprint contains a zone, board edge or copper graphic".into());
+            return Err(
+                "footprint contains a zone, board edge or copper/mask/paste graphic".into(),
+            );
         }
     }
     let read = footprint_from_node(n);
@@ -165,6 +217,16 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
     }
     let mut pins = BTreeMap::new();
     for (source, pad) in n.all("pad").zip(&mut fp.pads) {
+        reject(
+            source,
+            &[
+                "clearance",
+                "solder_paste_margin_ratio",
+                "solder_paste_ratio",
+                "zone_layer_connections",
+                "tenting",
+            ],
+        )?;
         if !matches!(
             word(source, 3),
             Some("circle" | "oval" | "rect" | "roundrect")
@@ -175,6 +237,13 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             || source.get("padstack").is_some()
         {
             return Err(format!("unsupported geometry on pad {}", pad.name));
+        }
+        let size = field(source, "size")?;
+        if [1, 2]
+            .iter()
+            .any(|&i| size.length(i).is_none_or(|v| v.as_nm() <= 0))
+        {
+            return Err(format!("invalid size on pad {}", pad.name));
         }
         match word(source, 2) {
             Some("thru_hole" | "np_thru_hole") => {
@@ -265,6 +334,9 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
             .ok_or("invalid clearance")?,
         length(n, "min_thickness")?,
     );
+    // None means solid copper over the entire outline to DRC and export.
+    // Explicitly start empty until the user refills using their chosen rules.
+    zone.filled = Some(Vec::new());
     zone.net = net(n, nets)?;
     zone.pad_connection = match word(connect, 1) {
         Some("yes") => PadConnection::Solid,
@@ -273,8 +345,13 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
         _ => return Err("unsupported zone connection".into()),
     };
     if let Some(fill) = n.get("fill") {
-        if fill.get("mode").is_some() {
-            return Err("unsupported zone fill mode".into());
+        reject(fill, &["mode", "smoothing", "radius"])?;
+        if let Some(mode) = fill.get("island_removal_mode") {
+            zone.remove_islands = match word(mode, 1) {
+                Some("0") => true,
+                Some("1") => false,
+                _ => return Err("unsupported zone island removal mode".into()),
+            }
         }
         if fill.get("thermal_gap").is_some() {
             zone.thermal.gap = length(fill, "thermal_gap")?
@@ -295,9 +372,12 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
 /// Read a two-layer KiCad PCB. Only the physical board is imported.
 /// Zone fills, drawing annotations, project rules and schematic are absent.
 pub fn read_board(text: &str) -> Result<Board> {
-    let root = parse(text)?;
+    let root = super::sexpr::parse_document(text, true)?;
     if !root.is("kicad_pcb") {
         return Err("expected kicad_pcb".into());
+    }
+    if word(field(&root, "version")?, 1) != Some("20241229") {
+        return Err("expected KiCad 9 board format 20241229".into());
     }
     let layers = field(&root, "layers")?
         .items()
@@ -337,7 +417,9 @@ pub fn read_board(text: &str) -> Result<Board> {
             Some("footprint") => {
                 let reference = property(n, "Reference").ok_or("missing footprint reference")?;
                 if !references.insert(reference.clone()) {
-                    return Err(format!("duplicate reference {reference}"));
+                    return Err(format!(
+                        "duplicate reference {reference}; assign unique references in KiCad"
+                    ));
                 }
                 component(&mut board, n, &nets, &reference)
                     .map_err(|e| format!("{reference}: {e}"))?;
@@ -354,6 +436,7 @@ pub fn read_board(text: &str) -> Result<Board> {
                 board.add_track(track);
             }
             Some("via") => {
+                reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
                 let l = field(n, "layers")?;
                 if word(n, 1).is_some() || word(l, 1) != Some("F.Cu") || word(l, 2) != Some("B.Cu")
                 {
@@ -373,7 +456,20 @@ pub fn read_board(text: &str) -> Result<Board> {
                 board.add_via(via);
             }
             Some("zone") => {
-                board.add_zone(zone(n, &board.stackup, &nets)?);
+                let z = zone(n, &board.stackup, &nets)?;
+                if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
+                    && name
+                        != z.net
+                            .and_then(|id| board.netlist.get(id))
+                            .map_or("", |v| v.name.as_str())
+                {
+                    return Err(format!("zone net name mismatch: {name}"));
+                }
+                // Teardrops are generated from tracks, not standalone copper.
+                // Keeping these as imported zones would leave stale copper after edits.
+                if !n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
+                    board.add_zone(z);
+                }
             }
             Some("arc" | "module" | "gr_curve" | "embedded_files") => {
                 return Err(format!("unsupported board item {:?}", word(n, 0)));

@@ -78,12 +78,16 @@ impl Node {
 /// a tree that was read only part of the way would make a part with pieces
 /// missing be treated as a correct one.
 pub fn parse(text: &str) -> Result<Node, String> {
+    parse_document(text, false)
+}
+
+pub(super) fn parse_document(text: &str, strict: bool) -> Result<Node, String> {
     let bytes: Vec<char> = text.chars().collect();
     let mut at = 0usize;
     skip_space(&bytes, &mut at);
     let node = parse_node(&bytes, &mut at, 0)?;
     skip_space(&bytes, &mut at);
-    if at != bytes.len() {
+    if strict && at != bytes.len() {
         return Err("unexpected data after the closing parenthesis".into());
     }
     Ok(node)

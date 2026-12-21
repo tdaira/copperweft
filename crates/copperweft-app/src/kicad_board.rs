@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 fn warning() -> String {
-    tr!("Board only. Default rules and stackup. Drawings, copper text and zone fills are omitted. Refill zones and check connectivity before fabrication.").to_string()
+    tr!("Board only. Default rules and stackup. Drawings, copper text, teardrops, zone fills, sourcing and BOM/placement exclusions are omitted. Refill zones and check connectivity before fabrication.").to_string()
 }
 
 pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
@@ -21,23 +21,46 @@ pub(crate) fn import(input: &Path, output: &Path) -> Result<Value, String> {
         std::fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
     let mut board = copperweft_io_kicad::read_board(&text)?;
     project::adopt(&mut board);
-    // Reserve a fresh directory atomically. Never write into a prior project.
-    std::fs::create_dir(output).map_err(|e| format!("{}: {e}", output.display()))?;
-    let save = Project {
-        board: &board,
-        symbols: &[],
-        schematic: &Default::default(),
-        settings: &Default::default(),
-    };
-    project::write(output, &save).map_err(|e| e.to_string())?;
-    let loaded = project::read(output).map_err(|e| e.to_string())?;
-    if loaded.board != board {
-        return Err("saved board differs from import".into());
-    }
+    save_new(output, || {
+        let save = Project {
+            board: &board,
+            symbols: &[],
+            schematic: &Default::default(),
+            settings: &Default::default(),
+        };
+        project::write(output, &save).map_err(|e| e.to_string())?;
+        let loaded = project::read(output).map_err(|e| e.to_string())?;
+        if loaded.board != board {
+            return Err("saved board differs from import".into());
+        }
+        Ok(())
+    })?;
     Ok(
         json!({"project": output,"components":board.components.len(),"nets":board.netlist.len(),
         "tracks":board.tracks.len(),"vias":board.vias.len(),"zones":board.zones.len(),"warning":warning()}),
     )
+}
+
+// Reserve a fresh directory atomically. Only roll back a directory we created.
+fn save_new(output: &Path, write: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    std::fs::create_dir(output).map_err(|e| format!("{}: {e}", output.display()))?;
+    if let Err(e) = write() {
+        std::fs::remove_dir_all(output)
+            .map_err(|cleanup| format!("{e}; cleanup failed: {cleanup}"))?;
+        return Err(e);
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_save_can_be_retried() {
+    let dir = std::env::temp_dir().join(format!("cwft-kicad-rollback-{}.cwft", std::process::id()));
+    let result = save_new(&dir, || {
+        std::fs::write(dir.join("project.json"), "partial").unwrap();
+        Err("failed verification".into())
+    });
+    assert_eq!(result.unwrap_err(), "failed verification");
+    assert!(!dir.exists());
 }
 
 impl crate::App {

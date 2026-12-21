@@ -697,6 +697,7 @@ It rejects unsupported geometry such as arcs, slots, offset drills, custom
 pads, keepouts and cutouts.
 
 **Check before fabrication.** The schematic, project rules, physical stackup,
-board drawings (including copper text) and cached zone fills are omitted.
+board drawings (including copper text), teardrops, sourcing and BOM/placement
+exclusions, and cached zone fills are omitted. Only format 20241229 is accepted.
 Review default rules and stackup, refill zones, compare connectivity with
 the source and run DRC. A successful conversion does not certify the design.

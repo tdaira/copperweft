@@ -462,8 +462,8 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         });
     }
 
-    // **The rotation is upside down as well.** Unless the sign is flipped, a
-    // rectangular pad comes out tilted.
+    // KiCad's RotatePoint maps (1,0) to (cos a,-sin a). Flipping Y
+    // already gives our positive counterclockwise angle.
     // Angles are held in thousandths of a degree, so it is reduced to that
     // before being passed on.
     if let Some(angle) = node.get("at").and_then(|at| at.number(3))
@@ -473,7 +473,7 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
             clippy::cast_possible_truncation,
             reason = "degrees → millidegrees; the only place that rounds"
         )]
-        let mdeg = (-angle * 1_000.0).round() as i32;
+        let mdeg = (angle * 1_000.0).round() as i32;
         pad = pad.with_rotation(copperweft_units::Angle::from_mdeg(mdeg));
     }
     Some(pad)

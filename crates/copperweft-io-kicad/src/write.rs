@@ -277,13 +277,9 @@ fn write_pad(out: &mut String, pad: &Pad) {
         quoted(&pad.name),
         flipped(pad.at)
     );
-    // **The rotation is upside down as well.** The sign is flipped, as on the reading side.
+    // KiCad and Copperweft both use positive counterclockwise pad angles.
     if pad.rotation.as_mdeg() != 0 {
-        let _ = write!(
-            out,
-            " {}",
-            degrees_text(Angle::from_mdeg(-pad.rotation.as_mdeg()))
-        );
+        let _ = write!(out, " {}", degrees_text(pad.rotation));
     }
     let _ = write!(out, ") (size {} {})", mm_text(width), mm_text(height));
     if let Some(drill) = pad.kind.drill() {

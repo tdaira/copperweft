@@ -359,6 +359,10 @@ fn kicad_board_round_trip() {
     assert_eq!(via.at, track.points[1]);
     assert_eq!(via.drill.as_nm(), 300_000);
     assert_eq!(board.zones.values().next().unwrap().net, Some(id));
+    assert_eq!(
+        board.zones.values().next().unwrap().filled,
+        Some(Vec::new())
+    );
     assert_eq!(board.regenerable_tracks().count(), 0);
 }
 
@@ -368,6 +372,16 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(net 42)", "(net 99)"),
         ("(end 0 20)", "(end 0 19)"),
         ("(segment", "(arc"),
+        ("20241229", "20260101"),
+        ("(pts", "(pts (arc (start 0 0) (mid 1 1) (end 2 0))"),
+        ("(property", "(solder_mask_margin 0.2) (property"),
+        ("(size 1 2)", "(size 1 2) (clearance 0.15)"),
+        ("(via", "(via (padstack (mode custom))"),
+        ("(via", "(via (tenting front))"),
+        ("(zone", "(zone (net_name \"OTHER\")"),
+        ("(zone", "(zone (fill yes (smoothing fillet))"),
+        ("(zone", "(zone (fill yes (island_removal_mode 2))"),
+        ("(segment", "(gr_text \"mask\" (layer \"F.Mask\")) (segment"),
         ("(zone", "(zone (keepout)"),
         ("(at 2 3 135)", "(at 2 3 135) (drill 1 (offset 0 0.4))"),
         ("(at 2 5 135)", "(at 2 5 135) (zone_connect 2)"),
@@ -376,5 +390,56 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         let bad = PCB.replacen(before, after, 1);
         assert_ne!(bad, PCB);
         assert!(copperweft_io_kicad::read_board(&bad).is_err(), "{after}");
+    }
+}
+
+#[test]
+fn kicad_board_outline_and_zone_policy() {
+    use copperweft_io_kicad::read_board;
+    let start = PCB.find("(gr_line").unwrap();
+    let end = PCB.find("(net 0").unwrap();
+    for shape in [
+        r#"(gr_rect (start 0 0) (end 20 20) (layer "Edge.Cuts"))"#,
+        r#"(gr_poly (pts (xy 0 0) (xy 20 0) (xy 20 20) (xy 0 20)) (layer "Edge.Cuts"))"#,
+    ] {
+        let mut text = PCB.replace("(zone", "(zone (fill yes (island_removal_mode 1))");
+        text.replace_range(start..end, shape);
+        let board = read_board(&text).unwrap();
+        assert!(board.outline[0].is_ccw());
+        let zone = board.zones.values().next().unwrap();
+        assert!(zone.outline.is_ccw());
+        assert!(!zone.remove_islands);
+    }
+    let text = PCB.replace("(zone", "(zone (attr (teardrop (type padvia)))");
+    assert!(read_board(&text).unwrap().zones.is_empty());
+}
+
+#[test]
+fn kicad_board_and_library_agree_on_tilted_pads() {
+    use copperweft_io_kicad::{read_board, read_footprint, write_footprint};
+    let fp = r#"(footprint "test" (layer "F.Cu") (at 0 0)
+      (property "Reference" "R1")
+      (pad "1" smd rect (at 0 0 30) (size 4 2) (layers "F.Cu")))"#;
+    let board = read_board(&PCB.replace("(segment", &format!("{fp} (segment"))).unwrap();
+    let (_, part) = board.component_by_reference("R1").unwrap();
+    let pad = &board.footprint_of(part).unwrap().pads[0];
+    let library = read_footprint(fp).unwrap().footprint;
+    assert_eq!(pad.rotation, library.pads[0].rotation);
+    assert!(write_footprint(&library).contains("(at 0 0 30)"));
+    // KiCad RotatePoint on (+/-2, +/-1) mm at 30 degrees, then negate Y.
+    let contour = pad.outline_in_board(part.transform(), copperweft_units::Nm::new(1000));
+    for (x, y) in [
+        (1232051, 1866025),
+        (2232051, 133975),
+        (-1232051, -1866025),
+        (-2232051, -133975),
+    ] {
+        assert!(
+            contour
+                .points()
+                .iter()
+                .any(|p| p.x.as_nm() == x && p.y.as_nm() == y),
+            "{contour:?}"
+        );
     }
 }

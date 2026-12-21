@@ -2,8 +2,8 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
-        "Board only. Default rules and stackup. Drawings, copper text and zone fills are omitted. Refill zones and check connectivity before fabrication.",
-        "기판만 가져오며 기본 규칙과 적층 구조를 사용합니다. 도면, 구리층 텍스트와 영역 채우기는 생략합니다. 제조 전에 영역을 다시 채우고 연결을 확인하세요.",
+        "Board only. Default rules and stackup. Drawings, copper text, teardrops, zone fills, sourcing and BOM/placement exclusions are omitted. Refill zones and check connectivity before fabrication.",
+        "기판만 가져오며 기본 규칙과 적층 구조를 사용합니다. 도면, 구리층 텍스트, 티어드롭, 영역 채우기, 조달 정보 및 BOM/배치 제외 설정는 생략합니다. 제조 전에 영역을 다시 채우고 연결을 확인하세요.",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",
