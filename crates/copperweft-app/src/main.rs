@@ -398,6 +398,7 @@ struct Rules {
     /// Dropping them would delete the exceptions that were in the file at the time of saving.
     /// What cannot be edited from the screen must not be silently thrown away.
     extra: Vec<copperweft_rules::StoredRule>,
+    net_classes: Option<copperweft_rules::NetClasses>,
     /// Pairs of nets that may be joined (net ties). The shorting stub of an inverted-F antenna, for example.
     net_ties: Vec<copperweft_rules::NetTie>,
 }
@@ -423,6 +424,7 @@ impl Default for Rules {
             fine_pitch: false,
             fab: copperweft_rules::FabProfile::default(),
             extra: Vec::new(),
+            net_classes: None,
             net_ties: Vec::new(),
         }
     }
@@ -605,7 +607,7 @@ impl Rules {
             roles: self.roles.clone(),
             rules: self.extra.clone(),
             fine_pitch: Some(self.fine_pitch),
-            net_classes: None,
+            net_classes: self.net_classes.clone(),
             fab: self.fab.clone(),
             net_ties: self.net_ties.clone(),
         }
@@ -643,6 +645,7 @@ impl Rules {
                 .unwrap_or(stored.roles != copperweft_rules::RolePolicy::default()),
             fab: stored.fab.clone(),
             extra: stored.rules.clone(),
+            net_classes: stored.net_classes.clone(),
             net_ties: stored.net_ties.clone(),
         }
     }
@@ -1027,11 +1030,7 @@ impl App {
         // Filling without avoiding them makes the GND zone cover every signal pin.
         let stackup = self.board.stackup.clone();
         let pin_net = self.board.netlist.pin_index();
-        let mut pads: Vec<(
-            Vec<CopperLayer>,
-            copperweft_geom::Polygon,
-            Option<copperweft_model::NetId>,
-        )> = Vec::new();
+        let mut pads = Vec::new();
         for (_, component) in self.board.components.iter() {
             let Some(footprint) = self.board.footprints.get(component.footprint) else {
                 continue;
@@ -1050,7 +1049,7 @@ impl App {
                         pad.name.clone(),
                     ))
                     .copied();
-                pads.push((layers, shape, net));
+                pads.push((layers, shape, net, pad));
             }
         }
         // **The design rules decide the clearance.** Keeping away by the zone's own clearance alone
@@ -1167,24 +1166,30 @@ impl App {
                     ));
                 }
             }
-            for (pad_layers, shape, pad_net) in &pads {
+            for (pad_layers, shape, pad_net, pad) in &pads {
                 // **A pad that is not on that layer does not matter.** A top-side SMD pad does not cut a hole in an inner layer.
                 if !pad_layers.iter().any(|layer| layers.contains(layer)) {
                     continue;
                 }
                 if *pad_net == net && net.is_some() {
                     connections.push(
-                        copperweft_zone::Connection::new(shape.clone(), pad_connection)
-                            .with_clearance(clearance),
+                        copperweft_zone::Connection::new(
+                            shape.clone(),
+                            pad.zone_connection.unwrap_or(pad_connection),
+                        )
+                        .with_clearance(clearance.max(pad.clearance.unwrap_or(Nm::ZERO))),
                     );
                 } else {
                     obstacles.push(copperweft_zone::Obstacle::new(
                         shape.clone(),
-                        away(*pad_net, copperweft_rules::ItemKind::Pad),
+                        away(*pad_net, copperweft_rules::ItemKind::Pad)
+                            .max(pad.clearance.unwrap_or(Nm::ZERO) + POLYGON_SLACK),
                     ));
                 }
             }
             let mut request = copperweft_zone::FillRequest::new(outline).with_min_width(min_width);
+            request.thermal = zone.thermal;
+            request.remove_islands = zone.remove_islands;
             if let Some(boundary) = &boundary {
                 request = request.within(boundary.clone(), clearance);
             }

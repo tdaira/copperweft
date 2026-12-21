@@ -218,8 +218,19 @@ fn footprint_from_node(root: &Node) -> ReadFootprint {
     let mut footprint = Footprint::new(name);
     let mut unsupported = Vec::new();
 
+    let local_clearance = root
+        .get("clearance")
+        .and_then(|n| n.length(1))
+        .filter(|v| *v >= Nm::ZERO);
+    if root.get("clearance").is_some() && local_clearance.is_none() {
+        unsupported.push(Unsupported::PadAttribute {
+            pad: "*".into(),
+            attribute: "invalid footprint clearance".into(),
+        });
+    }
     for node in root.all("pad") {
-        if let Some(pad) = read_pad(node, &mut unsupported) {
+        if let Some(mut pad) = read_pad(node, &mut unsupported) {
+            pad.clearance = pad.clearance.or(local_clearance);
             footprint.pads.push(pad);
         }
     }
@@ -438,13 +449,53 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         .get("solder_paste_margin")
         .and_then(|node| node.length(1));
 
+    // KiCad PAD::ShapePos rotates this offset before adding the pad
+    // position. The hole stays at the unshifted anchor.
+    if let Some(drill) = node.get("drill") {
+        if drill.get("offset").is_some() {
+            pad.shape_offset = point_of(drill, "offset");
+            if pad.shape_offset.is_none() {
+                unsupported.push(Unsupported::PadAttribute {
+                    pad: name.clone(),
+                    attribute: "invalid copper offset".into(),
+                });
+            }
+        }
+        if matches!(kind, "smd" | "connect")
+            && (pad.shape_offset.is_none() || drill.items().iter().skip(1).any(|n| !n.is("offset")))
+        {
+            unsupported.push(Unsupported::PadAttribute {
+                pad: name.clone(),
+                attribute: "unexpected SMD drill".into(),
+            });
+        }
+    }
+    if let Some(entry) = node.get("clearance") {
+        pad.clearance = entry.length(1).filter(|v| *v >= Nm::ZERO);
+        if pad.clearance.is_none() {
+            unsupported.push(Unsupported::PadAttribute {
+                pad: name.clone(),
+                attribute: "invalid clearance".into(),
+            });
+        }
+    }
+    if let Some(entry) = node.get("zone_connect") {
+        use copperweft_model::PadConnection;
+        pad.zone_connection = match entry.items().get(1).and_then(Node::word) {
+            Some("0") => Some(PadConnection::None),
+            Some("1") => Some(PadConnection::Thermal),
+            Some("2") => Some(PadConnection::Solid),
+            _ => {
+                unsupported.push(Unsupported::PadZoneConnection {
+                    pad: name.clone(),
+                    setting: entry.to_string(),
+                });
+                None
+            }
+        };
+    }
     // Report what cannot be represented.
-    for key in [
-        "zone_connect",
-        "thermal_width",
-        "thermal_gap",
-        "thermal_bridge_width",
-    ] {
+    for key in ["thermal_width", "thermal_gap", "thermal_bridge_width"] {
         if let Some(found) = node.get(key) {
             unsupported.push(Unsupported::PadZoneConnection {
                 pad: name.clone(),

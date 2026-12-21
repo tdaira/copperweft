@@ -511,10 +511,7 @@ fn a_newer_format_version_is_refused_instead_of_half_read() {
     let text = std::fs::read_to_string(&path).expect("readable");
     std::fs::write(
         &path,
-        text.replace(
-            &format!("\"format_version\": {FORMAT_VERSION}"),
-            "\"format_version\": 99",
-        ),
+        text.replace("\"format_version\": 1", "\"format_version\": 99"),
     )
     .expect("writable");
 

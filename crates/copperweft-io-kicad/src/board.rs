@@ -122,6 +122,13 @@ fn outline(root: &Node) -> Result<Contour> {
                 point(item, "end")?,
             ))),
             Some("gr_poly") => closed.push(polygon(item)?),
+            Some("gr_arc") => {
+                let points = super::arc_points(item);
+                if points.len() < 2 {
+                    return Err("invalid edge arc".into());
+                }
+                lines.extend(points.windows(2).map(|p| (p[0], p[1])));
+            }
             Some("gr_line") => lines.push((point(item, "start")?, point(item, "end")?)),
             kind => return Err(format!("unsupported Edge.Cuts item {kind:?}")),
         }
@@ -183,7 +190,6 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             "solder_paste_margin",
             "solder_paste_ratio",
             "solder_paste_margin_ratio",
-            "clearance",
             "zone_connect",
             "thermal_width",
             "thermal_gap",
@@ -220,7 +226,6 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
         reject(
             source,
             &[
-                "clearance",
                 "solder_paste_margin_ratio",
                 "solder_paste_ratio",
                 "zone_layer_connections",
@@ -229,11 +234,8 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
         )?;
         if !matches!(
             word(source, 3),
-            Some("circle" | "oval" | "rect" | "roundrect")
-        ) || source
-            .get("drill")
-            .is_some_and(|d| d.get("offset").is_some())
-            || source.get("chamfer").is_some()
+            Some("circle" | "oval" | "rect" | "roundrect" | "custom")
+        ) || source.get("chamfer").is_some()
             || source.get("padstack").is_some()
         {
             return Err(format!("unsupported geometry on pad {}", pad.name));
@@ -262,6 +264,34 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             }
             _ => return Err("unsupported pad type".into()),
         }
+        if word(source, 3) == Some("custom") {
+            // Only one solid, zero-width polygon plus an anchor. Reject
+            // unknown primitives rather than silently simplifying the pad.
+            let options = field(source, "options")?;
+            if !matches!(
+                options.get("clearance").and_then(|n| word(n, 1)),
+                None | Some("outline")
+            ) || !matches!(word(field(options, "anchor")?, 1), Some("circle" | "rect"))
+            {
+                return Err("unsupported custom pad options".into());
+            }
+            let primitives = field(source, "primitives")?;
+            let poly = field(primitives, "gr_poly")?;
+            if primitives.items().len() != 2
+                || poly.get("width").and_then(|v| v.length(1)) != Some(Nm::ZERO)
+                || word(field(poly, "fill")?, 1) != Some("yes")
+            {
+                return Err(format!("unsupported custom pad {}", pad.name));
+            }
+            let drawn = polygon(poly)?;
+            if let copperweft_model::PadShape::Custom { outline } = &pad.shape {
+                if drawn.signed_area_2x() != outline.signed_area_2x().abs() {
+                    return Err("custom anchor extends beyond polygon".into());
+                }
+            } else {
+                return Err("invalid custom pad".into());
+            }
+        }
         // KiCad stores the centre locally but the pad angle in board space.
         // Undo the bottom flip here, since Component::transform applies it.
         pad.rotation = angle(source)? - rotation;
@@ -269,6 +299,18 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             pad.at.y = -pad.at.y;
             pad.rotation = -pad.rotation;
             pad.side = pad.side.flipped();
+            if let Some(offset) = &mut pad.shape_offset {
+                offset.y = -offset.y;
+            }
+            if let copperweft_model::PadShape::Custom { outline } = &mut pad.shape {
+                *outline = outline
+                    .transformed(Transform::placement(
+                        Point::ORIGIN,
+                        Angle::ZERO,
+                        Mirror::AcrossX,
+                    ))
+                    .oriented_ccw();
+            }
         }
         let id = net(source, nets)?;
         if pad.name.is_empty() && id.is_none() {
@@ -319,8 +361,8 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
     Ok(())
 }
 
-// Preserve the editable boundary, never treat KiCad's cached fill as
-// verified Copperweft copper. The caller must tell the user to refill.
+// Filled polygons use doubled edges to connect holes to the outer
+// contour. Resolve these bridges into explicit holes with non-zero union.
 fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
     if n.get("keepout").is_some() || n.all("polygon").count() != 1 || n.get("layers").is_some() {
         return Err("unsupported keepout or complex zone".into());
@@ -334,9 +376,19 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
             .ok_or("invalid clearance")?,
         length(n, "min_thickness")?,
     );
-    // None means solid copper over the entire outline to DRC and export.
-    // Explicitly start empty until the user refills using their chosen rules.
-    zone.filled = Some(Vec::new());
+    let mut pieces = Vec::new();
+    for fill in n.all("filled_polygon") {
+        if layer(fill, stack)? != zone.layers[0] {
+            return Err("zone fill on wrong layer".into());
+        }
+        pieces.push(copperweft_geom::Polygon::new(polygon(fill)?));
+    }
+    // An explicit empty fill avoids treating the entire outline as copper.
+    let filled = copperweft_geom::union_all(&pieces);
+    if !pieces.is_empty() && filled.is_empty() {
+        return Err("invalid zone fill".into());
+    }
+    zone.filled = Some(filled);
     zone.net = net(n, nets)?;
     zone.pad_connection = match word(connect, 1) {
         Some("yes") => PadConnection::Solid,
@@ -370,7 +422,7 @@ fn zone(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Zone> {
 }
 
 /// Read a two-layer KiCad PCB. Only the physical board is imported.
-/// Zone fills, drawing annotations, project rules and schematic are absent.
+/// Drawing annotations, project rules and schematic are absent.
 pub fn read_board(text: &str) -> Result<Board> {
     let root = super::sexpr::parse_document(text, true)?;
     if !root.is("kicad_pcb") {
@@ -424,13 +476,17 @@ pub fn read_board(text: &str) -> Result<Board> {
                 component(&mut board, n, &nets, &reference)
                     .map_err(|e| format!("{reference}: {e}"))?;
             }
-            Some("segment") => {
-                let mut track = Track::segment(
-                    point(n, "start")?,
-                    point(n, "end")?,
-                    length(n, "width")?,
-                    layer(n, &board.stackup)?,
-                );
+            Some("segment" | "arc") => {
+                let points = if n.is("arc") {
+                    let points = super::arc_points(n);
+                    if points.len() < 2 {
+                        return Err("invalid track arc".into());
+                    }
+                    points
+                } else {
+                    vec![point(n, "start")?, point(n, "end")?]
+                };
+                let mut track = Track::new(points, length(n, "width")?, layer(n, &board.stackup)?);
                 track.net = net(n, &nets)?;
                 track.provenance.locked = locked(n);
                 board.add_track(track);
@@ -471,7 +527,7 @@ pub fn read_board(text: &str) -> Result<Board> {
                     board.add_zone(z);
                 }
             }
-            Some("arc" | "module" | "gr_curve" | "embedded_files") => {
+            Some("module" | "gr_curve" | "embedded_files") => {
                 return Err(format!("unsupported board item {:?}", word(n, 0)));
             }
             _ => {}

@@ -152,6 +152,7 @@ pub fn items(board: &Board, netlist: &Netlist, options: &BoardItems) -> Vec<DrcI
             )
             .with_shape(vec![Polygon::new(outline)])
             .with_component(component.reference.clone());
+            item.local_clearance = pad.clearance;
             item.mask_expansion = pad.mask_margin();
 
             if let Some(diameter) = pad.kind.drill() {

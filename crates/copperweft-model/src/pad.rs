@@ -224,6 +224,15 @@ pub struct Pad {
     /// The project explicitly overrides library mask and stencil settings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_openings: bool,
+    /// Copper centre relative to the drill anchor, before pad rotation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape_offset: Option<Point>,
+    /// Local lower bound for copper clearance, in addition to board rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearance: Option<Nm>,
+    /// Connection to a same-net pour, overriding the zone default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone_connection: Option<crate::PadConnection>,
 }
 
 fn is_zero_angle(a: &Angle) -> bool {
@@ -262,6 +271,9 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            shape_offset: None,
+            clearance: None,
+            zone_connection: None,
         }
     }
 
@@ -278,6 +290,9 @@ impl Pad {
             no_mask: false,
             no_paste: false,
             local_openings: false,
+            shape_offset: None,
+            clearance: None,
+            zone_connection: None,
         }
     }
 
@@ -288,7 +303,10 @@ impl Pad {
 
     /// The pad's own transform within the footprint.
     pub fn local_transform(&self) -> Transform {
-        Transform::placement(self.at, self.rotation, copperweft_geom::Mirror::None)
+        let placement = Transform::placement(self.at, self.rotation, copperweft_geom::Mirror::None);
+        self.shape_offset.map_or(placement, |point| {
+            Transform::translate(point.to_vec()).then(placement)
+        })
     }
 
     /// The outline in board coordinates. `placement` is the footprint's placement transform.

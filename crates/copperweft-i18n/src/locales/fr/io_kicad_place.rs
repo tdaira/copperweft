@@ -2,8 +2,8 @@
 
 pub(super) const ENTRIES: crate::locales::Fragment = &[
     (
-        "Board only. Default rules and stackup. Drawings, copper text, teardrops, zone fills, sourcing and BOM/placement exclusions are omitted. Refill zones and check connectivity before fabrication.",
-        "Carte seule. Règles et empilage par défaut. Dessins, textes sur cuivre, gouttes, remplissages de zones, données d’achat et exclusions de nomenclature et de placement omis. Remplissez les zones et vérifiez les connexions avant fabrication.",
+        "Board only. Project files import class dimensions, exact assignments and selected minima. Other rules and stackup use defaults. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "Carte seule. Le projet fournit les dimensions des classes, les affectations exactes et certains minima. Autres règles et empilage par défaut. Dessins, textes sur cuivre, gouttes, achats et exclusions de nomenclature et de placement omis. Les remplissages enregistrés suivent les règles KiCad. Vérifiez les espacements et connexions avant fabrication.",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",
