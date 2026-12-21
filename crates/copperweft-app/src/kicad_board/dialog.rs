@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 pub(crate) enum Dialog {
     Running(Receiver<Preview>),
     Review(Box<Preview>, bool),
-    Opening(Receiver<Box<App>>),
+    Opening(std::path::PathBuf, Receiver<Box<App>>),
 }
 
 impl App {
@@ -29,7 +29,7 @@ impl App {
     // Populate its normal drawing cache without blocking the window thread.
     pub(super) fn open_import(&mut self, output: std::path::PathBuf) {
         let (tx, rx) = mpsc::channel();
-        self.kicad_dialog = Some(Dialog::Opening(rx));
+        self.kicad_dialog = Some(Dialog::Opening(output.clone(), rx));
         std::thread::spawn(move || {
             let mut next = Box::new(Self::open(Some(output), false));
             if !next.schematic.is_empty() {
@@ -47,13 +47,14 @@ impl App {
         let Some(mut dialog) = self.kicad_dialog.take() else {
             return;
         };
-        if let Dialog::Opening(rx) = &dialog {
+        if let Dialog::Opening(path, rx) = &dialog {
             match rx.try_recv() {
                 Ok(next) => {
                     if next.open_failed {
                         self.status = next.status;
                     } else {
                         self.replace_with(*next);
+                        ctx.request_discard("KiCad import replaced the open document");
                         self.status = tr!("Import report saved in kicad-import.json").into();
                     }
                     ctx.request_repaint();
@@ -69,7 +70,12 @@ impl App {
                     ctx.request_repaint_after(std::time::Duration::from_millis(60));
                 }
                 Err(TryRecvError::Disconnected) => {
-                    self.status = tr!("Check interrupted").into();
+                    self.status = format!(
+                        "{} · {}",
+                        tr!("Saved to {path}", path = path.display()),
+                        tr!("Could not open {path}", path = path.display())
+                    );
+                    ctx.request_repaint();
                 }
             }
             return;
@@ -97,7 +103,7 @@ impl App {
             ui.set_width((ctx.content_rect().width() - 58.).clamp(190., 680.));
             ui.heading(tr!("KiCad compatibility check"));
             match &mut dialog {
-                Dialog::Running(_) | Dialog::Opening(_) => {
+                Dialog::Running(_) | Dialog::Opening(_, _) => {
                     ui.spinner();
                 }
                 Dialog::Review(preview, approved) => {

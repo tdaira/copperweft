@@ -303,3 +303,17 @@ fn kicad_board_dialog_reviews_a_snapshot() {
     assert!(window.find("KiCad").is_some());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn kicad_board_interrupted_open_keeps_the_previous_document() {
+    let mut app = crate::App::open(None, true);
+    let count = app.board.components.len();
+    let mut window = crate::headless::Window::new(960., 600.);
+    let (tx, rx) = std::sync::mpsc::channel();
+    drop(tx);
+    app.kicad_dialog = Some(Dialog::Opening("example.cwft".into(), rx));
+    window.settle(&mut app);
+    assert!(app.kicad_dialog.is_none());
+    assert_eq!(app.board.components.len(), count);
+    assert!(app.status.contains("example.cwft"));
+}
