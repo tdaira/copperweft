@@ -627,10 +627,10 @@ impl App {
             ui.disable();
         }
         self.overlays(ui);
-        if self.hint_shown() {
-            // Read the current tool state after processing this frame's input.
-            theme::canvas_hint(&painter, self.canvas_rect, &self.next_step());
-        }
+        // Read the current tool state after processing this frame's input.
+        self.hint_rect = self
+            .hint_shown()
+            .then(|| theme::canvas_hint(&painter, self.canvas_rect, &self.next_step()));
     }
 
     /// Tool settings floated over the board. **Placed on the same surface, right after the canvas is drawn.**

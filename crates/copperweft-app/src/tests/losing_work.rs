@@ -374,6 +374,108 @@ fn the_width_to_draw_with_follows_the_rule_until_set_apart() {
     assert_eq!(app.width_mm, "0.8");
 }
 
+/// The AI, or a tool in a terminal, may change the rules too: the window then reads them again.
+#[test]
+fn the_width_to_draw_with_follows_a_rule_changed_elsewhere() {
+    let dir = std::env::temp_dir().join(format!("cw-width-reload-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("w.cwft");
+    let mut app = App::with(Board::new(), Some(path.clone()), String::new());
+    app.rules.track_width = mmv("0.35");
+    app.save();
+    let mut app = App::open(Some(path.clone()), false);
+    let elsewhere = |width: &str| {
+        let mut other = App::open(Some(path.clone()), false);
+        other.rules.track_width = mmv(width);
+        other.save();
+    };
+
+    elsewhere("0.45");
+    assert!(app.reload(), "{}", app.status);
+    assert_eq!(app.rules.track_width, mmv("0.45"));
+    assert_eq!(app.editor.track_width(), mmv("0.45"));
+    assert_eq!(app.width_mm, "0.45");
+
+    // Set apart by hand: it stays
+    app.editor.set_track_width(mmv("0.8"));
+    app.width_mm = "0.8".into();
+    elsewhere("0.3");
+    assert!(app.reload(), "{}", app.status);
+    assert_eq!(app.rules.track_width, mmv("0.3"));
+    assert_eq!(app.editor.track_width(), mmv("0.8"));
+    assert_eq!(app.width_mm, "0.8");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The hint lies over the canvas, but it is not the board: a press on it places nothing, and a
+/// drag from it selects nothing. Looking around (a right drag) goes on working there.
+#[test]
+fn a_press_on_the_hint_does_not_reach_the_board() {
+    let (mut window, mut app) = opened();
+    app.fit();
+    app.editor.set_tool(Tool::Route);
+    window.settle(&mut app);
+    let idle = |app: &App| matches!(app.editor.state(), copperweft_view::ToolState::Idle);
+    let on = window.find(&app.next_step()).expect("the hint");
+    let above = on - egui::vec2(0.0, 90.0);
+
+    window.click(&mut app, on);
+    window.settle(&mut app);
+    assert!(idle(&app), "a track was started behind the hint");
+    // With a drawing tool, a press that slides counts as one, also when it slides off the hint
+    window.drag(&mut app, on, above);
+    window.settle(&mut app);
+    assert!(idle(&app), "a track was started by a drag from the hint");
+    let tracks = app.board.tracks.len();
+    window.click(&mut app, above);
+    window.settle(&mut app);
+    assert!(!idle(&app), "a press beside the hint starts a track");
+    // Nor does it end the track in progress, or add a corner to it
+    window.click(&mut app, on);
+    window.settle(&mut app);
+    window.key(&mut app, egui::Key::Enter, egui::Modifiers::NONE);
+    assert_eq!(app.board.tracks.len(), tracks);
+
+    app.editor.cancel();
+    app.editor.set_tool(Tool::Select);
+    window.settle(&mut app);
+    let on = window.find(&app.next_step()).expect("the hint");
+    let corner = egui::pos2(app.canvas_rect.left() + 5.0, 140.0);
+    window.drag(&mut app, on, corner);
+    window.settle(&mut app);
+    assert!(app.editor.selection().is_empty(), "a box from the hint");
+
+    // Switched off, there is nothing to press but the board
+    app.layout_hints = false;
+    app.editor.set_tool(Tool::Route);
+    window.settle(&mut app);
+    window.click(&mut app, on);
+    window.settle(&mut app);
+    assert!(!idle(&app), "the place of a hidden hint takes no press");
+}
+
+/// One press of the bin is one step to undo, whatever was selected.
+#[test]
+fn one_undo_brings_back_all_that_one_press_deleted() {
+    let (_, mut app) = opened();
+    let before = app.board.components.len();
+    let zone = zone_on(&mut app, None);
+    let id = part(&app, "R1");
+    app.editor.selection_mut().extend([
+        copperweft_edit::ObjectRef::Component(id),
+        copperweft_edit::ObjectRef::Zone(zone),
+    ]);
+    app.delete_selected();
+    assert!(app.board.components.get(id).is_none() && app.board.zones.get(zone).is_none());
+    app.undo_told();
+    assert_eq!(app.board.components.len(), before);
+    assert!(app.board.component_by_reference("R1").is_some());
+    assert_eq!(app.board.zones.len(), 1, "the zone did not come back");
+    app.redo_told();
+    assert!(app.board.component_by_reference("R1").is_none());
+    assert!(app.board.zones.is_empty());
+}
+
 /// Where the bin is in the tool bar: the icon beside "N selected" whose explanation is about
 /// deleting. **The pointer is left on it.**
 fn bin(window: &mut Window, app: &mut App) -> egui::Pos2 {

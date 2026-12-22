@@ -851,6 +851,17 @@ impl App {
         self.sync_tool_width();
     }
 
+    /// Puts in other rules. **The width of the track to draw follows the default width**, unless
+    /// it was set apart by hand.
+    pub(crate) fn replace_rules(&mut self, rules: crate::Rules) {
+        let follows = rules.track_width != self.rules.track_width
+            && self.editor.track_width() == self.rules.track_width;
+        self.rules = rules;
+        if follows {
+            self.sync_tool_width();
+        }
+    }
+
     /// Makes the width of the track to draw the rules' default width.
     pub(crate) fn sync_tool_width(&mut self) {
         self.width_mm = self

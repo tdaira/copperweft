@@ -296,6 +296,10 @@ struct App {
     layout_hints: bool,
     /// How tall the hint is.
     hint_height: f32,
+    /// Where the hint is on the screen, while it is shown.
+    hint_rect: Option<egui::Rect>,
+    /// The button that is down, or was last, went down on the hint: it edits nothing.
+    press_on_hint: bool,
     /// The name being typed while asking where to save.
     save_as: Option<String>,
     /// The path being typed in the "Open" field. `None` when the field is not shown.
@@ -1031,6 +1035,8 @@ impl App {
             options_rect: None,
             layout_hints: true,
             hint_height: 0.0,
+            hint_rect: None,
+            press_on_hint: false,
             save_as: None,
             open_as: None,
             fab_chosen: None,
@@ -2508,10 +2514,15 @@ impl App {
     fn delete_selected(&mut self) {
         let (held, free) = self.selected_parts();
         let count = self.editor.selection().len() - held.len();
+        let edits = self.editor.edits();
         self.editor.delete_selection(&mut self.board);
         if !free.is_empty() {
             self.editor.selection_mut().extend(free);
             self.editor.delete_components(&mut self.board);
+            // One press is one step to undo
+            if self.editor.edits() == edits + 2 {
+                self.editor.join_last_two();
+            }
         }
         let mut told = Vec::new();
         if count > 0 {
@@ -2843,7 +2854,20 @@ impl App {
         // Picking there tries to grab where there is no component, and nothing happens.
         // **While the AI is working, the board can only be looked at** (panning and zooming get through below)
         let locked = self.locked();
-        if !locked
+        // **Nor does a press that began on the hint edit what is behind it**, wherever it ends.
+        // Panning and zooming get through there as well, which a widget over the hint would stop
+        if let Some(at) = ui.input(|input| {
+            input.events.iter().rev().find_map(|event| match event {
+                egui::Event::PointerButton {
+                    pos, pressed: true, ..
+                } => Some(*pos),
+                _ => None,
+            })
+        }) {
+            self.press_on_hint = self.hint_rect.is_some_and(|hint| hint.contains(at));
+        }
+        let editable = !locked && !self.press_on_hint;
+        if editable
             && response.drag_started_by(egui::PointerButton::Primary)
             && let Some(origin) = ui.input(|input| input.pointer.press_origin())
         {
@@ -2854,7 +2878,7 @@ impl App {
                 self.box_from = Some((at, origin));
             }
         }
-        if !locked
+        if editable
             && response.drag_stopped_by(egui::PointerButton::Primary)
             && let Some(cursor) = response.interact_pointer_pos()
         {
@@ -2942,7 +2966,7 @@ impl App {
         // With the select tool that is what moves components, but while drawing a line or an area,
         // a slight movement of the hand leaves the point unplaced, and "pressing does nothing".
         let drawing = self.editor.tool() != Tool::Select;
-        let pressed = !locked
+        let pressed = editable
             && (response.clicked()
                 || (drawing && response.drag_stopped_by(egui::PointerButton::Primary)));
         if pressed && let Some(cursor) = response.interact_pointer_pos() {
@@ -2975,11 +2999,11 @@ impl App {
                 self.status = why;
             }
         }
-        if !locked && response.double_clicked() {
+        if editable && response.double_clicked() {
             self.editor.finish(&mut self.board);
         }
         // **A right click ends the track in progress at that point.** Separate from a right drag (which moves the screen).
-        if !locked && response.secondary_clicked() {
+        if editable && response.secondary_clicked() {
             self.editor.finish_or_cancel(&mut self.board);
         }
 

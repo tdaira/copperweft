@@ -1058,14 +1058,8 @@ impl App {
                 // When the rules change, the checks are redone. **Never show a stale verdict.**
                 self.invalidate_drc();
             }
-            // The width to draw with follows the rule, unless it was set apart by hand
-            let follows = rules.track_width != self.rules.track_width
-                && self.editor.track_width() == self.rules.track_width;
-            self.rules = rules;
+            self.replace_rules(rules);
             self.rule_text = text;
-            if follows {
-                self.sync_tool_width();
-            }
             theme::hint(
                 ui,
                 tr!(

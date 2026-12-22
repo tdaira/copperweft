@@ -294,8 +294,9 @@ pub(crate) fn canvas_hint_size(
 }
 
 /// What the mouse and the keys do right now, floating at the bottom of a canvas. **The same on
-/// every page.** It is only read, so it is only drawn: a press goes through to the canvas.
-pub(crate) fn canvas_hint(painter: &egui::Painter, canvas: egui::Rect, text: &str) {
+/// every page.** It is only read, so it is only drawn. Returns where it is, for
+/// a canvas on which a press there would do something to what is behind it.
+pub(crate) fn canvas_hint(painter: &egui::Painter, canvas: egui::Rect, text: &str) -> egui::Rect {
     let (galley, size) = canvas_hint_size(painter, canvas, text);
     let face = egui::Rect::from_min_size(
         egui::pos2(
@@ -312,6 +313,7 @@ pub(crate) fn canvas_hint(painter: &egui::Painter, canvas: egui::Rect, text: &st
         egui::StrokeKind::Inside,
     );
     painter.galley(face.min + egui::vec2(12.0, 7.0), galley, TEXT);
+    face
 }
 
 /// Dim explanatory text.

@@ -242,7 +242,7 @@ impl crate::App {
         self.focus_mark = None;
         self.board = fresh.board;
         self.settings = fresh.settings;
-        self.rules = fresh.rules;
+        self.replace_rules(fresh.rules);
         self.rule_text = fresh.rule_text;
         self.fab_text = fresh.fab_text;
         self.role_text = fresh.role_text;
