@@ -120,6 +120,33 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Es gibt nicht gespeicherte Änderungen. Verwerfen und eine neue Platine beginnen?",
     ),
     ("Discard and start", "Verwerfen und beginnen"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "Bauteile im Schaltplan können hier nicht gelöscht werden. Entfernen Sie sie auf der Schaltplanseite: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "Es gibt nicht gespeicherte Änderungen. Vor dem Schließen speichern?",
+    ),
+    ("Save and close", "Speichern und schließen"),
+    ("Discard and close", "Verwerfen und schließen"),
+    (
+        "This cannot be undone.",
+        "Dies kann nicht rückgängig gemacht werden.",
+    ),
+    ("Discard and revert", "Verwerfen und zurücksetzen"),
+    (
+        "{reference} is marked DNP",
+        "{reference} ist als DNP markiert",
+    ),
+    (
+        "{reference} is no longer marked DNP",
+        "{reference} ist nicht mehr als DNP markiert",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "Die Del-Taste löscht keine Bauteile. Verwenden Sie die Löschen-Schaltfläche",
+    ),
     ("Open a project", "Projekt öffnen"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",

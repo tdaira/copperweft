@@ -443,7 +443,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Locked", "Gesperrt"),
     ("Unlock", "Entsperren"),
     ("Unlocked", "Entsperrt"),
-    ("Delete (Del)", "Löschen (Del)"),
+    (
+        "Delete. Components on the schematic are removed on the schematic page",
+        "Löschen. Bauteile im Schaltplan werden auf der Schaltplanseite entfernt",
+    ),
     (
         "X {x}  Y {y} mm · {rotation}° · {side}",
         "X {x}  Y {y} mm · {rotation}° · {side}",

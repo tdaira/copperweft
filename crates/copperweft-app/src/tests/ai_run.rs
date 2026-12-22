@@ -743,13 +743,72 @@ fn astra_preserves_an_unsaved_board() {
     assert!(app.status.contains("Save under a name"));
 }
 
+/// The buttons are to the right of the field, on its level, with a short instruction and a long one.
+#[test]
+fn the_ask_button_is_beside_the_instruction() {
+    for (width, height) in [(1440.0, 900.0), (960.0, 600.0)] {
+        let mut app = App::open(None, false);
+        let mut window = shot::Window::new(width, height);
+        for lines in [1, 3, 30] {
+            app.ai.instruction = vec!["Qq"; lines].join("\n");
+            window.settle(&mut app);
+            let ask = window.find("Ask the AI").expect("the ask button");
+            let revert = window.find("Revert to before asking").expect("revert");
+            // (one `Text` holds the whole instruction; its centre is the field's only when short)
+            // (a few px apart even on one line: the centre is of the ink, and only some have a "p")
+            assert!((ask.y - revert.y).abs() < 4.0, "{ask:?} {revert:?}");
+            assert!(revert.x + 60.0 < app.canvas_rect.right(), "{revert:?}");
+            if lines <= 3 {
+                let text = window.find("Qq").expect("the instruction");
+                assert!(
+                    (ask.y - text.y).abs() < 12.0 && ask.x > text.x,
+                    "{lines} lines: {ask:?} {text:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Pressing "Ask the AI" never does nothing without a word: the reason is beside the button.
+#[test]
+fn why_the_ai_was_not_asked_is_shown_beside_the_button() {
+    let why = "Save under a name first (the AI rewrites the saved project)";
+    let mut app = App::open(None, false);
+    let mut window = shot::Window::new(960.0, 600.0);
+    window.settle(&mut app);
+    // On a board without a name it is said before anything is pressed, with the way out
+    assert!(window.find(why).is_some());
+    app.ai.instruction = "Design a beacon".into();
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    window.settle(&mut app);
+    assert!(!app.ai.is_running());
+    assert!(window.find(why).is_some());
+    if std::env::var_os("CW_SHOT").is_some() {
+        window.save("ai-needs-a-name");
+    }
+    assert!(window.click_text(&mut app, "Save as"));
+    window.settle(&mut app);
+    assert!(app.save_as.is_some(), "it did not ask for a name");
+
+    // With a name, that is gone, and an empty instruction is answered in the same place
+    let project = with_circuit("ai-says-why");
+    let mut app = App::open(Some(project.clone()), false);
+    window.settle(&mut app);
+    assert!(window.find(why).is_none());
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    app.status.clear();
+    window.settle(&mut app);
+    assert!(window.find("Write an instruction for the AI").is_some());
+    let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
+}
+
 #[test]
 fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
     use crate::ai::Provider;
     let mut app = App::open(None, false);
     let mut window = shot::Window::new(1200.0, 800.0);
     window.settle(&mut app);
-    assert!(window.click_text(&mut app, "Claude Code"));
+    assert!(window.click_text(&mut app, "Claude Code · Opus"));
     window.settle(&mut app);
     if std::env::var_os("CW_SHOT").is_some() {
         window.save("provider-picker");
@@ -770,7 +829,7 @@ fn provider_picker_preserves_the_draft_and_selects_the_requested_backend() {
     assert!(window.click_text(&mut app, "GPT-6.3 Astra"));
     window.settle(&mut app);
     assert!(window.find("Local").is_none());
-    assert!(window.click_text(&mut app, "Claude Code"));
+    assert!(window.click_text(&mut app, "Claude Code · Opus"));
     window.settle(&mut app);
     assert_eq!(app.ai.provider, Provider::Editor);
     assert_eq!(app.ai.instruction, draft);

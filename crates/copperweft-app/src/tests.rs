@@ -4942,6 +4942,7 @@ mod example_board;
 mod example_library;
 mod input_files;
 mod kicad_import;
+mod losing_work;
 mod pages;
 mod sheet_editing;
 mod tidy_routing;

@@ -108,6 +108,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "保存していない変更がある。捨てて新しい基板を始める？",
     ),
     ("Discard and start", "捨てて始める"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "回路図にある部品は回路図ページで外す: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "保存していない変更がある。閉じる前に保存する？",
+    ),
+    ("Save and close", "保存して閉じる"),
+    ("Discard and close", "捨てて閉じる"),
+    ("This cannot be undone.", "この操作は取り消せない。"),
+    ("Discard and revert", "捨てて戻す"),
+    ("{reference} is marked DNP", "{reference} を未実装にした"),
+    (
+        "{reference} is no longer marked DNP",
+        "{reference} の未実装を外した",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "Del キーでは部品は消えない。消すボタンを使う",
+    ),
     ("Open a project", "プロジェクトを開く"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",

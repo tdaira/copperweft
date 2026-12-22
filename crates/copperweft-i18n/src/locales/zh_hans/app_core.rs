@@ -105,6 +105,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "有未保存的更改。要丢弃并新建电路板吗？",
     ),
     ("Discard and start", "丢弃并新建"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "原理图中的元件不能在此处删除。请在原理图页面移除: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "有未保存的更改。关闭前要保存吗？",
+    ),
+    ("Save and close", "保存并关闭"),
+    ("Discard and close", "丢弃并关闭"),
+    ("This cannot be undone.", "此操作无法撤销。"),
+    ("Discard and revert", "丢弃并恢复"),
+    ("{reference} is marked DNP", "已将 {reference} 标记为 DNP"),
+    (
+        "{reference} is no longer marked DNP",
+        "已取消 {reference} 的 DNP 标记",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "Del 键不会删除元件。请使用删除按钮",
+    ),
     ("Open a project", "打开项目"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",

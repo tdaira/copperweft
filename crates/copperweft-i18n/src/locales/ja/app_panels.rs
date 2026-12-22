@@ -413,7 +413,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Locked", "ロックした"),
     ("Unlock", "ロックを外す"),
     ("Unlocked", "ロックを外した"),
-    ("Delete (Del)", "消す (Del)"),
+    (
+        "Delete. Components on the schematic are removed on the schematic page",
+        "消す。回路図にある部品は回路図ページで外す",
+    ),
     (
         "X {x}  Y {y} mm · {rotation}° · {side}",
         "X {x}  Y {y} mm ・ {rotation}° ・ {side}",

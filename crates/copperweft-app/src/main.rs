@@ -49,6 +49,7 @@ mod chrome;
 mod circuit;
 mod cli;
 mod compact;
+mod confirm;
 mod dense;
 mod density;
 mod design;
@@ -75,6 +76,7 @@ mod pincheck;
 mod power_form;
 mod procurement;
 mod propose;
+mod quit;
 mod review_panel;
 mod route_progress;
 mod share;
@@ -137,6 +139,8 @@ fn main() -> eframe::Result {
             app.drc.background = true;
             app.native_dialogs = true;
             app.fit_on_first_layout = true;
+            #[cfg(target_os = "macos")]
+            quit::install(std::sync::Arc::clone(&app.quit), cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
     )
@@ -202,10 +206,19 @@ struct App {
     /// **Machine output is held as a proposal.** It is accepted after being looked at (DESIGN.md, "Proposals").
     proposal: Option<Proposal>,
     zone_net: Option<copperweft_model::NetId>,
+    /// The net chosen for the selected zones in the "Selection" tab. **Not [`Self::zone_net`]**:
+    /// it starts from the net the zones have, so that pressing the button changes nothing by surprise.
+    zone_choice: Option<copperweft_model::NetId>,
+    /// The selected zones are on different nets and none has been chosen for them yet.
+    zone_mixed: bool,
+    /// The selected zones, and their nets, that `zone_choice` was taken from.
+    zones_shown: Vec<(copperweft_model::ZoneId, Option<copperweft_model::NetId>)>,
     from_library: Option<String>,
     new_net: String,
     /// The role about to be given to a net.
     role_choice: copperweft_model::NetRole,
+    /// The net, and its role, that `role_choice` was taken from.
+    role_shown: Option<(copperweft_model::NetId, copperweft_model::NetRole)>,
     /// The value and part number to give a component (being typed).
     part_value: String,
     part_maker: String,
@@ -279,8 +292,10 @@ struct App {
     title_shown: String,
     /// The area the tool bar floating over the board occupied in the previous frame.
     options_rect: Option<egui::Rect>,
-    /// Session-only preference for the hint strip on the layout page.
+    /// Session-only preference for the hint on the layout page.
     layout_hints: bool,
+    /// How tall the hint is.
+    hint_height: f32,
     /// The name being typed while asking where to save.
     save_as: Option<String>,
     /// The path being typed in the "Open" field. `None` when the field is not shown.
@@ -295,6 +310,14 @@ struct App {
     fit_on_first_layout: bool,
     /// "New" was pressed, and we are asking whether the unsaved changes may be discarded.
     confirm_new: bool,
+    /// The window was asked to close with unsaved changes, and we are asking what to do ([`confirm`]).
+    confirm_close: bool,
+    /// The person has answered: the window may close.
+    close_allowed: bool,
+    /// "Revert to before asking" was pressed, and we are asking whether to go ahead ([`confirm`]).
+    confirm_revert: bool,
+    /// Whether the system may quit the application ([`quit`]). One for the whole run of the window.
+    quit: std::sync::Arc<quit::Quit>,
     /// The schematic. **It holds only where the symbols are placed**; connections are derived from the netlist.
     schematic: copperweft_model::Schematic,
     /// The state of the schematic page.
@@ -937,7 +960,8 @@ impl App {
         if workflow_known {
             app.workflow = workflow;
         }
-        app.sync_rule_text();
+        // The width to draw with starts from the project's own rule, too
+        app.sync_rule_fields();
         app.settings = settings;
         // **Checks are on from the start.** Routing with them off means neither violations nor
         // unrouted connections are noticed until the end. If it is slow, it can be switched off in the checks tab.
@@ -964,11 +988,15 @@ impl App {
             next_reference: 0,
             proposal: None,
             zone_net: None,
+            zone_choice: None,
+            zone_mixed: false,
+            zones_shown: Vec::new(),
             from_library: None,
             new_net: String::new(),
             tie: [None, None],
             part_value: String::new(),
             role_choice: copperweft_model::NetRole::Unknown,
+            role_shown: None,
             part_maker: String::new(),
             part_dnp: false,
             part_mpn: String::new(),
@@ -1002,12 +1030,17 @@ impl App {
             title_shown: String::new(),
             options_rect: None,
             layout_hints: true,
+            hint_height: 0.0,
             save_as: None,
             open_as: None,
             fab_chosen: None,
             native_dialogs: false,
             fit_on_first_layout: false,
             confirm_new: false,
+            confirm_close: false,
+            close_allowed: false,
+            confirm_revert: false,
+            quit: std::sync::Arc::default(),
             schematic: copperweft_model::Schematic::default(),
             sheet: design::SchematicView::default(),
             // **When started with a board, show the board.** Starting from the schematic is
@@ -1625,7 +1658,14 @@ impl App {
             }
         }
         if area != copperweft_geom::Aabb::EMPTY {
-            self.camera = Camera::fitting(area, self.view);
+            // Room at the bottom for the hint, so that it does not cover the board's edge
+            let mut view = self.view;
+            if self.hint_shown() {
+                // (the board is given some margin anyway)
+                let covered = f64::from(self.hint_height) + 20.0 - 0.04 * view.height;
+                view.height -= 2.0 * covered.max(0.0);
+            }
+            self.camera = Camera::fitting(area, view);
         }
     }
 
@@ -1797,6 +1837,8 @@ impl App {
         other.drc.background = self.drc.background;
         other.native_dialogs = self.native_dialogs;
         other.fit_on_first_layout = self.native_dialogs;
+        // The system goes on asking the one it was given
+        other.quit = std::sync::Arc::clone(&self.quit);
         *self = other;
     }
 
@@ -2408,32 +2450,131 @@ impl App {
         self.place_footprint(id);
     }
 
-    /// Deletes everything selected (components too). **Only from the button.**
-    ///
-    /// The Del key deletes only copper, so that editing tracks does not take components with it
-    /// (`Editor::delete_selection`). The bin is an action that names "delete this", so it deletes components too.
-    fn delete_selected(&mut self) {
-        let parts: Vec<copperweft_edit::ObjectRef> = self
-            .editor
+    /// The selected components: those on the schematic, and the rest.
+    fn selected_parts(
+        &self,
+    ) -> (
+        Vec<copperweft_edit::ObjectRef>,
+        Vec<copperweft_edit::ObjectRef>,
+    ) {
+        self.editor
             .selection()
             .iter()
             .filter(|object| matches!(object, copperweft_edit::ObjectRef::Component(_)))
-            .collect();
-        let count = self.editor.selection().len();
-        self.editor.delete_selection(&mut self.board);
-        if !parts.is_empty() {
-            self.editor.selection_mut().extend(parts);
-            self.editor.delete_components(&mut self.board);
-        }
-        self.status = tr!(
-            "Deleted {count} objects (Ctrl+Z brings them back)",
-            count = count
-        );
+            .partition(|object| self.on_schematic(*object))
     }
 
-    /// Connects the selected zone to the selected net and refills it.
-    fn connect_zone(&mut self) {
-        self.editor.set_zone_net(&mut self.board, self.zone_net);
+    /// Whether this is a component that the schematic has.
+    fn on_schematic(&self, object: copperweft_edit::ObjectRef) -> bool {
+        let copperweft_edit::ObjectRef::Component(id) = object else {
+            return false;
+        };
+        self.board
+            .components
+            .get(id)
+            .is_some_and(|part| self.schematic.get(&part.reference).is_some())
+    }
+
+    /// Whether the delete button has anything to delete.
+    fn can_delete_selected(&self) -> bool {
+        self.editor
+            .selection()
+            .iter()
+            .any(|object| !self.on_schematic(object))
+    }
+
+    /// Why the components `held` were not deleted.
+    fn held_by_schematic(&self, held: &[copperweft_edit::ObjectRef]) -> String {
+        let references: Vec<&str> = held
+            .iter()
+            .filter_map(|object| match object {
+                copperweft_edit::ObjectRef::Component(id) => self.board.components.get(*id),
+                _ => None,
+            })
+            .map(|part| part.reference.as_str())
+            .collect();
+        tr!(
+            "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+            references = references.join(", ")
+        )
+    }
+
+    /// The delete button on the layout page: deletes what is selected, **except the components
+    /// that are on the schematic**.
+    ///
+    /// Deleting one of those here would leave its connections in the circuit without the
+    /// component. It is removed on the schematic page, which takes it out of both. A component
+    /// that only the board has can be deleted nowhere else, so it is deleted here.
+    fn delete_selected(&mut self) {
+        let (held, free) = self.selected_parts();
+        let count = self.editor.selection().len() - held.len();
+        self.editor.delete_selection(&mut self.board);
+        if !free.is_empty() {
+            self.editor.selection_mut().extend(free);
+            self.editor.delete_components(&mut self.board);
+        }
+        let mut told = Vec::new();
+        if count > 0 {
+            told.push(tr!(
+                "Deleted {count} objects (Ctrl+Z brings them back)",
+                count = count
+            ));
+        }
+        if !held.is_empty() {
+            told.push(self.held_by_schematic(&held));
+            self.editor.selection_mut().extend(held);
+        }
+        self.status = told.join(" · ");
+    }
+
+    /// Marks the selected component as fitted or not, **at once**.
+    ///
+    /// A tick that waited for a button to be pressed was lost, without a word, when another
+    /// component was selected. The value and part number being typed are left alone.
+    fn apply_part_dnp(&mut self) {
+        let Some(part) = self.part_shown.and_then(|id| self.board.components.get(id)) else {
+            return;
+        };
+        let reference = part.reference.clone();
+        let value = part.value.clone();
+        let sourcing = part.sourcing.clone().unwrap_or_default();
+        self.editor.set_part_details(
+            &mut self.board,
+            &value,
+            sourcing.mpn.as_deref().unwrap_or_default(),
+            Some((
+                sourcing.manufacturer.as_deref().unwrap_or_default(),
+                self.part_dnp,
+            )),
+        );
+        self.status = if self.part_dnp {
+            tr!("{reference} is marked DNP", reference = reference)
+        } else {
+            tr!("{reference} is no longer marked DNP", reference = reference)
+        };
+    }
+
+    /// The Del key on the layout page: deletes the selected tracks, vias and zones.
+    ///
+    /// **Components stay, and stay selected, and the status says why.** Dropping the selection
+    /// without a word looked as if the key were broken.
+    fn delete_copper(&mut self) {
+        let (held, free) = self.selected_parts();
+        self.editor.delete_selection(&mut self.board);
+        if !held.is_empty() {
+            self.status = self.held_by_schematic(&held);
+        } else if !free.is_empty() {
+            self.status =
+                tr!("The Del key does not delete components. Use the delete button").into();
+        }
+        let selection = self.editor.selection_mut();
+        selection.extend(held);
+        selection.extend(free);
+    }
+
+    /// Connects the selected zones to `net` and refills them.
+    fn connect_zone(&mut self, net: Option<copperweft_model::NetId>) {
+        self.editor.set_zone_net(&mut self.board, net);
         let filled = self.refill_zones();
         self.status = tr!("Refilled {filled} zones", filled = filled);
     }
@@ -2449,13 +2590,17 @@ impl App {
                 copperweft_edit::ObjectRef::Component(id) => Some(id),
                 _ => None,
             });
+        // The DNP tick is never a choice waiting to be applied, so it follows the board on every
+        // frame: undo changes it with the same component still selected
+        if let Some(part) = chosen.and_then(|id| self.board.components.get(id)) {
+            self.part_dnp = part.dnp;
+        }
         if chosen == self.part_shown {
             return;
         }
         self.part_shown = chosen;
         if let Some(part) = chosen.and_then(|id| self.board.components.get(id)) {
             self.part_value = part.value.clone();
-            self.part_dnp = part.dnp;
             self.part_maker = part
                 .sourcing
                 .as_ref()
@@ -2466,6 +2611,39 @@ impl App {
                 .as_ref()
                 .and_then(|sourcing| sourcing.mpn.clone())
                 .unwrap_or_default();
+        }
+    }
+
+    /// Makes the net and role choices start from **what the selected zone or net has now**.
+    ///
+    /// Showing the previous choice instead would connect a zone to another net, or give a net
+    /// another role, at the press of a button. A choice made by hand stays until the selection,
+    /// or what it has, changes.
+    fn sync_net_fields(&mut self) {
+        let zones: Vec<_> = self
+            .editor
+            .selection()
+            .iter()
+            .filter_map(|object| match object {
+                copperweft_edit::ObjectRef::Zone(id) => {
+                    self.board.zones.get(id).map(|zone| (id, zone.net))
+                }
+                _ => None,
+            })
+            .collect();
+        if zones != self.zones_shown {
+            self.zone_choice = zones.first().and_then(|(_, net)| *net);
+            self.zone_mixed = zones.iter().any(|(_, net)| *net != self.zone_choice);
+            self.zones_shown = zones;
+        }
+        let net = self
+            .zone_net
+            .and_then(|id| self.board.netlist.get(id).map(|net| (id, net.role)));
+        if net != self.role_shown {
+            if let Some((_, role)) = net {
+                self.role_choice = role;
+            }
+            self.role_shown = net;
         }
     }
 
@@ -2546,6 +2724,9 @@ impl App {
             }
             // **No editing while the AI is working.** Only the keys for looking get through
             if self.locked() && key != egui::Key::F {
+                if ctrl && key == egui::Key::S {
+                    self.status = tr!("Editing is not possible while the AI is working").into();
+                }
                 continue;
             }
             // **In the 3D preview nothing is edited.** Passing the layout tools' keys would rotate and
@@ -2593,9 +2774,7 @@ impl App {
             match key {
                 egui::Key::Escape => self.editor.cancel(),
                 egui::Key::Enter => self.editor.finish(&mut self.board),
-                egui::Key::Delete | egui::Key::Backspace => {
-                    self.editor.delete_selection(&mut self.board);
-                }
+                egui::Key::Delete | egui::Key::Backspace => self.delete_copper(),
                 egui::Key::Z if ctrl && modifiers.shift => self.redo_told(),
                 egui::Key::Z if ctrl => self.undo_told(),
                 egui::Key::S if ctrl && modifiers.shift => self.ask_save_as(),
@@ -3032,7 +3211,8 @@ impl eframe::App for App {
         // Before looking at input, load what others (the AI) wrote ([`share`])
         self.ai_poll(&ctx);
         self.share_begin(&ctx);
-        if self.review_panel.is_none() && self.kicad_dialog.is_none() {
+        self.guard_close(&ctx);
+        if self.review_panel.is_none() && self.kicad_dialog.is_none() && !self.asking() {
             self.keys(&ctx);
         }
         if !self.locked() {
@@ -3041,6 +3221,7 @@ impl eframe::App for App {
         self.sync_sheet();
         self.refresh_drc_for_frame(&ctx);
         self.sync_part_fields();
+        self.sync_net_fields();
 
         // Show the name and the unsaved mark in the window title. The operating system is told only when it changes.
         let title = format!(
@@ -3109,9 +3290,12 @@ impl eframe::App for App {
         });
         self.save_as_dialog(&ctx);
         self.file_dialogs(&ctx);
+        self.confirm_dialogs(&ctx);
         self.show_review_panel(&ctx);
         self.show_kicad_dialog(&ctx);
         self.share_end();
+        self.quit
+            .note_unsaved(self.is_modified() && !self.close_allowed);
     }
 }
 

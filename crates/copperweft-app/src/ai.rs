@@ -87,7 +87,7 @@ impl Provider {
             Self::Editor if std::env::var_os("COPPERWEFT_AI_COMMAND").is_some() => {
                 "Custom · COPPERWEFT_AI_COMMAND"
             }
-            Self::Editor => "Claude Code",
+            Self::Editor => "Claude Code · Opus",
             Self::Astra => "GPT-6.3 Astra",
         }
     }
@@ -100,6 +100,9 @@ pub(crate) struct AiPanel {
     /// The instruction being written.
     pub(crate) instruction: String,
     running: Option<Run>,
+    /// Why the last press of "Ask the AI" started nothing. Shown beside the button: the bar at the
+    /// bottom of the window is easily missed.
+    notice: Option<String>,
     /// The next instructions, written while the AI was working. Handed over in
     /// order once it is free.
     queue: VecDeque<String>,
@@ -335,6 +338,11 @@ pub(crate) fn brief(
 
 /// The command to start. The request text is passed on standard input.
 ///
+/// The model Claude Code is asked for. **A name for the newest Opus, not one version**: it is the
+/// one recommended for complex, many-step work, and the name moves on by itself when a newer one
+/// comes out. Left out, the model would be whatever the person last chose for something else.
+const CLAUDE_MODEL: &str = "opus";
+
 /// The default is `claude -p` (runs Claude Code once without a window). The only
 /// things allowed are running this tool, reading and writing files, and reading
 /// the web. It is asked for its output as a stream, one event per line, so
@@ -395,6 +403,7 @@ pub(crate) fn command(
                 let mut command = Command::new("claude");
                 command
                     .arg("-p")
+                    .args(["--model", CLAUDE_MODEL])
                     // `stream-json` is refused without `--verbose`
                     .args(["--output-format", "stream-json", "--verbose"])
                     .arg("--append-system-prompt")
@@ -568,6 +577,41 @@ impl App {
         let constraints = serde_json::json!({"fab":fab,"stack":crate::layout::StackSpec::from(&self.board.stackup),"routing":r.stored().default_class,"placement_pad_margin":r.placement_margin()});
         text.push_str(&format!("\nActive manufacturing constraints (data): {constraints}\nRead board rules and respect role overrides. Keep this stack, process, placement margins, routing dimensions and approvals. If the request cannot fit, ask with [NEEDS_INPUT] before relaxing limits or changing process. Verify board check --all before reporting completion.\n"));
     }
+    /// Whether the AI cannot be asked because the project has no name yet. (Astra makes a folder
+    /// of its own for a blank board.)
+    fn ai_needs_a_name(&self) -> bool {
+        self.path.is_none() && (self.ai.provider != Provider::Astra || self.is_modified())
+    }
+
+    /// The "Ask the AI" button. **If nothing was started, the reason stays beside it.**
+    fn ask_ai(&mut self) {
+        let waiting = self.ai.waiting();
+        self.ai_start();
+        let taken = self.ai.is_running() || self.ai.waiting() > waiting;
+        self.ai.notice = (!taken).then(|| self.status.clone());
+    }
+
+    /// Why the AI cannot be asked, or was not, above the instruction field.
+    fn ai_notice(&mut self, ui: &mut egui::Ui) {
+        if self.ai.is_running() {
+            return;
+        }
+        if self.ai_needs_a_name() {
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(
+                    theme::WARN,
+                    tr!("Save under a name first (the AI rewrites the saved project)"),
+                );
+                if ui.button(tr!("Save as")).clicked() {
+                    self.ai.notice = None;
+                    self.ask_save_as();
+                }
+            });
+        } else if let Some(why) = &self.ai.notice {
+            ui.colored_label(theme::WARN, why);
+        }
+    }
+
     /// Runs the AI with the instruction that was written.
     pub(crate) fn ai_start(&mut self) {
         let instruction = self.ai.instruction.trim().to_owned();
@@ -849,6 +893,22 @@ impl App {
         }
     }
 
+    /// The "Revert to before asking" button. **Asks first**: the changes made by hand since are
+    /// lost with the AI's, the result is saved, and undo does not bring them back.
+    fn ask_revert(&mut self) {
+        let can = !self.ai.is_running()
+            && self
+                .path
+                .as_deref()
+                .is_some_and(|project| snapshot_path(project).is_dir());
+        if can {
+            self.confirm_revert = true;
+        } else {
+            // There is nothing to lose: this only says why it cannot be done
+            self.ai_revert();
+        }
+    }
+
     /// Reverts to the backup taken before asking the AI. **Changes the person
     /// made after that are reverted too.**
     pub(crate) fn ai_revert(&mut self) {
@@ -1042,23 +1102,61 @@ impl App {
                         .show(ui, |ui| self.ai_log(ui));
                 });
         }
-        ui.horizontal(|ui| {
+        self.ai_notice(ui);
+        // From the top: a row centred on its tallest possible content pushed the field down and
+        // left the buttons below it
+        ui.horizontal_top(|ui| {
             let send = if running {
                 tr!("Ask again")
             } else {
                 tr!("Ask the AI")
             };
-            let buttons = if running { 120.0 } else { 260.0 };
+            let revert = (!running).then(|| tr!("Revert to before asking"));
+            // The field takes all the width the buttons leave, in whatever language they are
+            let buttons: f32 = std::iter::once(send)
+                .chain(revert)
+                .map(|text| {
+                    let font = egui::TextStyle::Button.resolve(ui.style());
+                    let text = ui
+                        .painter()
+                        .layout_no_wrap(text.to_owned(), font, theme::TEXT);
+                    text.size().x
+                        + 2.0 * ui.spacing().button_padding.x
+                        + ui.spacing().item_spacing.x
+                })
+                .sum();
             // **The next instruction can be written while the AI works.** Editing
             // is locked, but what you want to say can be queued up
-            // **A long instruction scrolls inside the box.** Left to grow with its
-            // text, a pasted page pushed the dock past the window. The minimum
-            // is needed because a scroll area takes no more than the dock has free
-            let tall = ui.text_style_height(&egui::TextStyle::Body) * INSTRUCTION_ROWS
-                + 2.0 * ui.spacing().button_padding.y;
-            let typed = egui::ScrollArea::vertical()
+            let example = match page {
+                Page::Schematic => tr!(
+                    "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)"
+                ),
+                Page::Layout => tr!(
+                    "Instruction for the layout (e.g. move the crystal a little closer to the SoC)"
+                ),
+            };
+            let width = (ui.available_width() - buttons).max(120.0);
+            // **As tall as what is written, up to a limit; beyond it the text scrolls inside the
+            // box.** Left to grow with its text, a pasted page pushed the dock past the window.
+            // Always as tall as the limit, it left the dock mostly empty. The minimum is needed
+            // because a scroll area takes no more than the dock has free
+            let margin = egui::Margin::symmetric(4, 2);
+            let written = if self.ai.instruction.is_empty() {
+                example
+            } else {
+                &self.ai.instruction
+            };
+            let row = ui.text_style_height(&egui::TextStyle::Body);
+            let text = ui.painter().layout(
+                written.to_owned(),
+                egui::TextStyle::Body.resolve(ui.style()),
+                theme::TEXT,
+                width - margin.sum().x,
+            );
+            let tall = text.size().y.clamp(row * 2.0, row * INSTRUCTION_ROWS) + margin.sum().y;
+            let field = egui::ScrollArea::vertical()
                 .id_salt("ai_instruction")
-                .max_width((ui.available_width() - buttons).max(120.0))
+                .max_width(width)
                 .max_height(tall)
                 .min_scrolled_height(tall)
                 .show(ui, |ui| {
@@ -1066,22 +1164,20 @@ impl App {
                         egui::TextEdit::multiline(&mut self.ai.instruction)
                             .desired_rows(2)
                             .desired_width(f32::INFINITY)
-                            .hint_text(match page {
-                                Page::Schematic => tr!(
-                                    "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)"
-                                ),
-                                Page::Layout => tr!(
-                                    "Instruction for the layout (e.g. move the crystal a little closer to the SoC)"
-                                ),
-                            }),
+                            .margin(margin)
+                            .hint_text(example),
                     )
-                })
-                .inner;
-            let by_key = typed.has_focus()
-                && ui.input(|input| {
-                    input.modifiers.command && input.key_pressed(egui::Key::Enter)
                 });
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Max), |ui| {
+            let (typed, beside) = (field.inner, field.inner_rect.height());
+            if typed.changed() {
+                self.ai.notice = None;
+            }
+            let by_key = typed.has_focus()
+                && ui.input(|input| input.modifiers.command && input.key_pressed(egui::Key::Enter));
+            // To the right of the field, level with its middle
+            let room = egui::vec2(ui.available_width(), beside);
+            let level = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(room, level, |ui| {
                 if ui
                     .add(theme::primary(send))
                     .on_hover_text(if running {
@@ -1095,18 +1191,18 @@ impl App {
                     .clicked()
                     || by_key
                 {
-                    self.ai_start();
+                    self.ask_ai();
                 }
-                if !running
+                if let Some(revert) = revert
                     && ui
-                        .button(tr!("Revert to before asking"))
+                        .button(revert)
                         .on_hover_text(tr!(
                             "Revert to the state just before the AI was last asked. Changes you \
                              made by hand after that are reverted too"
                         ))
                         .clicked()
                 {
-                    self.ai_revert();
+                    self.ask_revert();
                 }
             });
         });
@@ -1441,6 +1537,11 @@ mod tests {
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect();
         assert_eq!(args[0], "-p");
+        assert!(
+            args.windows(2)
+                .any(|pair| pair == ["--model", CLAUDE_MODEL]),
+            "{args:?}"
+        );
         assert!(
             args.contains(&"Bash(/bin/copperweft-app:*)".to_owned()),
             "{args:?}"

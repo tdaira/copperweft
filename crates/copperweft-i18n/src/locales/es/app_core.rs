@@ -117,6 +117,30 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Hay cambios sin guardar. ¿Descartarlos y empezar una placa nueva?",
     ),
     ("Discard and start", "Descartar y empezar"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "Los componentes del esquema no se pueden eliminar aquí. Quítelos en la página del esquema: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "Hay cambios sin guardar. ¿Guardarlos antes de cerrar?",
+    ),
+    ("Save and close", "Guardar y cerrar"),
+    ("Discard and close", "Descartar y cerrar"),
+    (
+        "This cannot be undone.",
+        "Esta acción no se puede deshacer.",
+    ),
+    ("Discard and revert", "Descartar y volver"),
+    ("{reference} is marked DNP", "{reference} marcado como DNP"),
+    (
+        "{reference} is no longer marked DNP",
+        "{reference} ya no está marcado como DNP",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "La tecla Del no elimina componentes. Use el botón de eliminar",
+    ),
     ("Open a project", "Abrir un proyecto"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",

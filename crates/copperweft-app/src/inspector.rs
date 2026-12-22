@@ -185,6 +185,38 @@ fn labelled(ui: &mut egui::Ui, label: &str, text: &mut String) -> egui::Response
     .inner
 }
 
+/// A list to choose a net from. Returns whether one was pressed.
+///
+/// `mixed`: what it is for has several nets, so none is shown as the current one.
+fn net_picker(
+    ui: &mut egui::Ui,
+    board: &copperweft_model::Board,
+    chosen: &mut Option<copperweft_model::NetId>,
+    salt: &str,
+    mixed: bool,
+) -> bool {
+    let shown = if mixed {
+        "—".to_owned()
+    } else {
+        chosen
+            .and_then(|id| board.netlist.get(id))
+            .map_or_else(|| tr!("None").to_string(), |net| net.name.clone())
+    };
+    let mut pressed = false;
+    egui::ComboBox::from_id_salt(salt)
+        .width(ui.available_width().min(220.0))
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            pressed |= ui.selectable_value(chosen, None, tr!("None")).clicked();
+            for (id, net) in board.netlist.iter() {
+                pressed |= ui
+                    .selectable_value(chosen, Some(id), net.name.as_str())
+                    .clicked();
+            }
+        });
+    pressed
+}
+
 impl App {
     /// The whole right panel.
     pub(crate) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -494,8 +526,11 @@ impl App {
                     self.editor.set_locked(&mut self.board, false);
                     self.status = tr!("Unlocked").into();
                 }
-                if icons::button(ui, Icon::Trash, 28.0, false, true)
-                    .on_hover_text(tr!("Delete (Del)"))
+                let can_delete = self.can_delete_selected();
+                if icons::button(ui, Icon::Trash, 28.0, false, can_delete)
+                    .on_hover_text(tr!(
+                        "Delete. Components on the schematic are removed on the schematic page"
+                    ))
                     .clicked()
                 {
                     self.delete_selected();
@@ -536,7 +571,12 @@ impl App {
                         if ui.button(tr!("Pad openings")).clicked() {
                             self.open_pads();
                         }
-                        ui.checkbox(&mut self.part_dnp, tr!("DNP (no BOM, placement or paste)"));
+                        if ui
+                            .checkbox(&mut self.part_dnp, tr!("DNP (no BOM, placement or paste)"))
+                            .changed()
+                        {
+                            self.apply_part_dnp();
+                        }
                         enter |= labelled(ui, tr!("Manufacturer"), &mut self.part_maker)
                             .lost_focus()
                             && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -556,9 +596,24 @@ impl App {
 
         if zones > 0 {
             theme::card(ui, tr!("Zone's net"), |ui| {
-                self.net_combo(ui, "zone_net_design");
-                if ui.button(tr!("Connect to this net and refill")).clicked() {
-                    self.connect_zone();
+                if net_picker(
+                    ui,
+                    &self.board,
+                    &mut self.zone_choice,
+                    "zone_net_design",
+                    self.zone_mixed,
+                ) {
+                    self.zone_mixed = false;
+                }
+                // Zones on different nets: nothing to connect to until one is chosen
+                if ui
+                    .add_enabled(
+                        !self.zone_mixed,
+                        egui::Button::new(tr!("Connect to this net and refill")),
+                    )
+                    .clicked()
+                {
+                    self.connect_zone(self.zone_choice);
                 }
             });
         }
@@ -670,27 +725,9 @@ impl App {
         self.stackup_panel(ui);
     }
 
-    /// The field for choosing a net (the selected net is one, shared by all tabs).
+    /// The field for choosing a net (the selected net is one, shared by the "Nets" tab and the zone tool).
     pub(crate) fn net_combo(&mut self, ui: &mut egui::Ui, salt: &str) {
-        let nets: Vec<(copperweft_model::NetId, String)> = self
-            .board
-            .netlist
-            .iter()
-            .map(|(id, net)| (id, net.name.clone()))
-            .collect();
-        egui::ComboBox::from_id_salt(salt)
-            .width(ui.available_width().min(220.0))
-            .selected_text(
-                self.zone_net
-                    .and_then(|id| self.board.netlist.get(id))
-                    .map_or_else(|| tr!("None").to_string(), |net| net.name.clone()),
-            )
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.zone_net, None, tr!("None"));
-                for (id, name) in &nets {
-                    ui.selectable_value(&mut self.zone_net, Some(*id), name);
-                }
-            });
+        net_picker(ui, &self.board, &mut self.zone_net, salt, false);
     }
 
     fn parts_tab(&mut self, ui: &mut egui::Ui) {
@@ -873,6 +910,8 @@ impl App {
             },
         );
 
+        // A net pressed just above shows its own role from the first frame
+        self.sync_net_fields();
         // **The design rules follow from the role.** If the role guessed from the name is wrong, change it.
         //
         // The field is shown whenever a net is selected, not only in the frame a button is pressed.
@@ -939,7 +978,7 @@ impl App {
                     .button(tr!("Connect the selected zone to this net"))
                     .clicked()
                 {
-                    self.connect_zone();
+                    self.connect_zone(self.zone_net);
                 }
             },
         );
@@ -1019,8 +1058,14 @@ impl App {
                 // When the rules change, the checks are redone. **Never show a stale verdict.**
                 self.invalidate_drc();
             }
+            // The width to draw with follows the rule, unless it was set apart by hand
+            let follows = rules.track_width != self.rules.track_width
+                && self.editor.track_width() == self.rules.track_width;
             self.rules = rules;
             self.rule_text = text;
+            if follows {
+                self.sync_tool_width();
+            }
             theme::hint(
                 ui,
                 tr!(

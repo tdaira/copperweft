@@ -132,6 +132,27 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Des modifications ne sont pas enregistrées. Les abandonner et commencer une nouvelle carte\u{a0}?",
     ),
     ("Discard and start", "Abandonner et commencer"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "Les composants du schéma ne peuvent pas être supprimés ici. Retirez-les sur la page du schéma\u{a0}: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "Des modifications ne sont pas enregistrées. Les enregistrer avant de fermer\u{a0}?",
+    ),
+    ("Save and close", "Enregistrer et fermer"),
+    ("Discard and close", "Abandonner et fermer"),
+    ("This cannot be undone.", "Cette action est irréversible."),
+    ("Discard and revert", "Abandonner et revenir"),
+    ("{reference} is marked DNP", "{reference} est marqué DNP"),
+    (
+        "{reference} is no longer marked DNP",
+        "{reference} n'est plus marqué DNP",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "La touche Del ne supprime pas les composants. Utilisez le bouton de suppression",
+    ),
     ("Open a project", "Ouvrir un projet"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",
