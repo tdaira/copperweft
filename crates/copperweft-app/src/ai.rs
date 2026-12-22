@@ -1400,6 +1400,7 @@ mod tests {
     /// instruction, how to run the tools, and "you may go back and forth".
     #[test]
     fn the_brief_names_the_page_the_instruction_and_the_tools() {
+        let app = called(Path::new("/bin/copperweft-app"));
         let text = brief(
             Page::Layout,
             "Make the antenna an inverted F",
@@ -1419,7 +1420,7 @@ mod tests {
         assert!(text.contains("Layout"), "{text}");
         assert!(text.contains("`layout`"), "{text}");
         assert!(text.contains("Make the antenna an inverted F"));
-        assert!(text.contains("/bin/copperweft-app do /work/ble.cwft --library /work/library"));
+        assert!(text.contains(&format!("{app} do /work/ble.cwft --library /work/library")));
         assert!(
             text.contains("you may go back and forth between them"),
             "{text}"
@@ -1434,10 +1435,10 @@ mod tests {
         // What the default command allows is said outright …
         for needle in [
             "## What you can run",
-            "Shell: only `/bin/copperweft-app`",
+            &format!("Shell: only `{app}`"),
             "under `/work` only",
             "List files with Glob, not `ls`",
-            "`/bin/copperweft-app fetch <https URL> <folder>`",
+            &format!("`{app} fetch <https URL> <folder>`"),
         ] {
             assert!(text.contains(needle), "{needle} is missing: {text}");
         }
@@ -1465,12 +1466,14 @@ mod tests {
         }
         // Only the default command has the guide in its system prompt
         assert!(
-            text.contains("`/bin/copperweft-app guide` (the same text is in the system prompt)"),
+            text.contains(&format!(
+                "`{app} guide` (the same text is in the system prompt)"
+            )),
             "{text}"
         );
         assert!(!other.contains("system prompt"), "{other}");
         assert!(
-            other.contains("`/bin/copperweft-app guide` (read it with this command"),
+            other.contains(&format!("`{app} guide` (read it with this command")),
             "{other}"
         );
         assert!(other.contains("/bin/copperweft-app do /work/ble.cwft"));
