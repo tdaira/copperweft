@@ -19,7 +19,8 @@
 //! block (or a few) of roughly the right size and colour, derived from:
 //!
 //! - the **pads**: a two-pad part lies between its pads; a leadless package
-//!   covers them; a leaded one sits between its rows of pads;
+//!   covers them; a leaded one sits between its rows of pads. A hole inside a
+//!   surface-mount pad of the same name is a thermal via, not a pin;
 //! - the **reference designator's letters**: `C` is a ceramic capacitor, `R`
 //!   a resistor, `Y` a crystal, and so on;
 //! - the **footprint's name**: `SOIC`, `QFP`, `SOT` have leads; `TestPad`,
@@ -178,6 +179,17 @@ fn has_leads(name: &str) -> bool {
         .any(|word| name.contains(word))
 }
 
+/// A hole that carries heat (or current) away from a surface-mount pad, such as those under a
+/// QFN: footprints hold them as through-hole pads with the name of the pad they are in. **No pin
+/// goes through it.** Taken for one, it made the package a pin header.
+fn is_thermal_via(hole: &Pad, footprint: &Footprint) -> bool {
+    footprint.pads.iter().any(|pad| {
+        matches!(pad.kind, PadKind::Smd)
+            && pad.name == hole.name
+            && pad.bounds_in_board(Transform::IDENTITY).contains(hole.at)
+    })
+}
+
 /// The body of a component: `thickness` is the board's, which a through-hole
 /// pin has to cross.
 pub fn body(component: &Component, footprint: &Footprint, thickness: f64) -> Body {
@@ -191,6 +203,7 @@ pub fn body(component: &Component, footprint: &Footprint, thickness: f64) -> Bod
         .pads
         .iter()
         .filter(|pad| matches!(pad.kind, PadKind::ThroughHole { .. }))
+        .filter(|pad| !is_thermal_via(pad, footprint))
         .collect();
     if !through.is_empty() {
         return pinned(&through, &name, thickness);
@@ -629,6 +642,35 @@ mod tests {
         let mark = body.mark.unwrap();
         assert!(mark.at[0] < 0.0 && mark.at[1] > 0.0);
         assert_eq!(mark.height, package.to);
+    }
+
+    /// The holes in a QFN's exposed pad are not pins: it is still a package, not a pin header.
+    #[test]
+    fn thermal_vias_under_a_package_are_not_pins() {
+        let via = |x: &str, y: &str| {
+            let land = PadShape::Circle {
+                diameter: length("0.5").unwrap(),
+            };
+            Pad::through_hole("5", land, at(x, y), length("0.2").unwrap())
+        };
+        let plain = [
+            Pad::smd("1", rect("0.8", "0.3"), at("-1.6", "1.2")),
+            Pad::smd("2", rect("0.8", "0.3"), at("-1.6", "-1.2")),
+            Pad::smd("3", rect("0.8", "0.3"), at("1.6", "-1.2")),
+            Pad::smd("4", rect("0.8", "0.3"), at("1.6", "1.2")),
+            Pad::smd("5", rect("2", "2"), at("0", "0")),
+        ];
+        let vias = [via("-0.5", "0.5"), via("0.5", "0.5"), via("0", "-0.5")];
+        let without = Footprint::new("QFN_4x4").with_pads(plain.clone());
+        let with = Footprint::new("QFN_4x4").with_pads(plain.into_iter().chain(vias));
+        let package = body(&part("U1"), &with, 1.6);
+        assert_eq!(package, body(&part("U1"), &without, 1.6));
+        assert!(
+            package
+                .blocks
+                .iter()
+                .all(|block| block.material != GOLD_PIN)
+        );
     }
 
     /// A leaded package sits between its rows of pads, and each pad carries a foot.
