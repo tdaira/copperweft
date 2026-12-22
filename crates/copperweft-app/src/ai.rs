@@ -1476,7 +1476,7 @@ mod tests {
             other.contains(&format!("`{app} guide` (read it with this command")),
             "{other}"
         );
-        assert!(other.contains("/bin/copperweft-app do /work/ble.cwft"));
+        assert!(other.contains(&format!("{app} do /work/ble.cwft")));
         // The page name between the brackets comes from `Page::label` (design.rs)
         assert!(text.contains("- AI ("), "{text}");
         assert!(text.contains("): Built the circuit"), "{text}");
