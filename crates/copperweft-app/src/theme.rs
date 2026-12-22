@@ -277,6 +277,45 @@ pub(crate) fn divider(ui: &mut egui::Ui) {
     ui.add_space(2.0);
 }
 
+/// The text of [`canvas_hint`] laid out, and how much of the canvas it takes.
+pub(crate) fn canvas_hint_size(
+    painter: &egui::Painter,
+    canvas: egui::Rect,
+    text: &str,
+) -> (std::sync::Arc<egui::Galley>, egui::Vec2) {
+    let galley = painter.layout(
+        text.to_owned(),
+        egui::FontId::proportional(12.0),
+        TEXT,
+        (canvas.width() - 60.0).max(120.0),
+    );
+    let size = galley.size() + egui::vec2(24.0, 14.0);
+    (galley, size)
+}
+
+/// What the mouse and the keys do right now, floating at the bottom of a canvas. **The same on
+/// every page.** It is only read, so it is only drawn. Returns where it is, for
+/// a canvas on which a press there would do something to what is behind it.
+pub(crate) fn canvas_hint(painter: &egui::Painter, canvas: egui::Rect, text: &str) -> egui::Rect {
+    let (galley, size) = canvas_hint_size(painter, canvas, text);
+    let face = egui::Rect::from_min_size(
+        egui::pos2(
+            canvas.center().x - size.x / 2.0,
+            canvas.max.y - 12.0 - size.y,
+        ),
+        size,
+    );
+    painter.rect(
+        face,
+        CornerRadius::same(8),
+        RAISED.gamma_multiply(0.94),
+        Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+    painter.galley(face.min + egui::vec2(12.0, 7.0), galley, TEXT);
+    face
+}
+
 /// Dim explanatory text.
 pub(crate) fn hint(ui: &mut egui::Ui, text: impl Into<String>) {
     ui.label(egui::RichText::new(text).size(11.5).color(TEXT_DIM));

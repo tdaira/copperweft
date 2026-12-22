@@ -114,6 +114,30 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "저장하지 않은 변경 사항이 있습니다. 버리고 새 기판을 시작하시겠습니까?",
     ),
     ("Discard and start", "버리고 시작"),
+    (
+        "Components on the schematic cannot be deleted here. Remove them on the schematic page: {references}",
+        "회로도에 있는 부품은 여기서 삭제할 수 없습니다. 회로도 페이지에서 제거하세요: {references}",
+    ),
+    (
+        "There are unsaved changes. Save them before closing?",
+        "저장하지 않은 변경 사항이 있습니다. 닫기 전에 저장하시겠습니까?",
+    ),
+    ("Save and close", "저장하고 닫기"),
+    ("Discard and close", "버리고 닫기"),
+    ("This cannot be undone.", "이 작업은 취소할 수 없습니다."),
+    ("Discard and revert", "버리고 되돌리기"),
+    (
+        "{reference} is marked DNP",
+        "{reference}: DNP로 표시했습니다",
+    ),
+    (
+        "{reference} is no longer marked DNP",
+        "{reference}: DNP 표시를 해제했습니다",
+    ),
+    (
+        "The Del key does not delete components. Use the delete button",
+        "Del 키로는 부품이 삭제되지 않습니다. 삭제 버튼을 사용하세요",
+    ),
     ("Open a project", "프로젝트 열기"),
     (
         "Enter the path to the project folder (.cwft). A relative path starts from where the program was started.",

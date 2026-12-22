@@ -1061,9 +1061,18 @@ fn ui_walk_23_lock_banner() {
 #[test]
 fn ui_walk_23_hints() {
     let (mut w, mut app) = opened(960., 600.);
-    let height = app.canvas_rect.height();
     let hint = app.next_step();
-    assert!(w.find(&hint).unwrap().y > app.canvas_rect.bottom());
+    // Over the bottom of the canvas, as on the other pages, and clear of a board that was fitted
+    app.fit();
+    w.settle(&mut app);
+    let shown = w.find(&hint).unwrap();
+    assert!(shown.y > app.canvas_rect.center().y && shown.y < app.canvas_rect.bottom());
+    let board = app.board.outline[0].aabb();
+    let bottom = app
+        .screen_of(board.min())
+        .y
+        .max(app.screen_of(board.max()).y);
+    assert!(bottom < shown.y - 12., "the hint covers the board");
     let rect = app.canvas_rect;
     for key in [egui::Key::O, egui::Key::R, egui::Key::S] {
         w.key(&mut app, key, egui::Modifiers::NONE);
@@ -1072,13 +1081,13 @@ fn ui_walk_23_hints() {
     }
     capture(&w, "23-hints");
     press(&mut w, &mut app, "Show hints");
-    assert!(app.canvas_rect.height() > height);
+    assert_eq!(app.canvas_rect, rect);
     assert!(w.find(&hint).is_none());
     w.key(&mut app, egui::Key::F, egui::Modifiers::NONE);
     w.settle(&mut app);
     capture(&w, "23-hidden");
     press(&mut w, &mut app, "Show hints");
-    assert_eq!(app.canvas_rect.height(), height);
+    assert!(w.find(&hint).is_some());
 }
 
 #[test]

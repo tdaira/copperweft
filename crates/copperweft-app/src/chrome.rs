@@ -258,6 +258,7 @@ impl App {
                 }
                 if action(ui, Icon::Save, tr!("Save"), false)
                     .on_hover_text(tr!("Save (Ctrl+S). Save somewhere else: Ctrl+Shift+S"))
+                    .on_disabled_hover_text(tr!("Editing is not possible while the AI is working"))
                     .clicked()
                 {
                     self.save();
@@ -610,47 +611,26 @@ impl App {
             }
         });
     }
+    /// Whether the hint is over the layout page's canvas. In a tiny canvas it would only be in the way.
+    pub(crate) fn hint_shown(&self) -> bool {
+        self.layout_hints && self.canvas_rect.width() >= 200. && self.canvas_rect.height() >= 160.
+    }
+
     pub(crate) fn layout_canvas(&mut self, ui: &mut egui::Ui) {
-        // Reserve two lines independently of the tool and live route length.
-        // Fit, picking and drawing all use the same reduced viewport.
-        let mut board = ui.available_rect_before_wrap();
-        let hints = self.layout_hints && board.width() >= 200. && board.height() >= 160.;
-        if hints {
-            board.max.y -= 40.;
+        let canvas = ui.available_rect_before_wrap();
+        let painter = ui.painter().with_clip_rect(canvas);
+        // Known before the board is brought into view, which keeps clear of it
+        let hint = self.next_step();
+        self.hint_height = theme::canvas_hint_size(&painter, canvas, &hint).1.y;
+        self.canvas(ui);
+        if self.locked() {
+            ui.disable();
         }
-        ui.scope_builder(egui::UiBuilder::new().max_rect(board), |ui| {
-            ui.set_clip_rect(ui.clip_rect().intersect(board));
-            self.canvas(ui);
-            if self.locked() {
-                ui.disable();
-            }
-            self.overlays(ui);
-        });
-        if hints {
-            // Read the current tool state after processing this frame's input.
-            let strip =
-                egui::Rect::from_min_size(board.left_bottom(), egui::vec2(board.width(), 40.));
-            ui.painter().rect_filled(strip, 0., theme::RAISED);
-            ui.scope_builder(
-                egui::UiBuilder::new().max_rect(strip.shrink2(egui::vec2(8., 4.))),
-                |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("layout-hints")
-                        .min_scrolled_height(0.)
-                        .max_height(32.)
-                        .show(ui, |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(self.next_step())
-                                        .size(12.)
-                                        .color(theme::TEXT),
-                                )
-                                .wrap(),
-                            );
-                        });
-                },
-            );
-        }
+        self.overlays(ui);
+        // Read the current tool state after processing this frame's input.
+        self.hint_rect = self
+            .hint_shown()
+            .then(|| theme::canvas_hint(&painter, self.canvas_rect, &self.next_step()));
     }
 
     /// Tool settings floated over the board. **Placed on the same surface, right after the canvas is drawn.**
@@ -726,8 +706,11 @@ impl App {
                         self.editor.flip_components(&mut self.board);
                     }
                 }
-                if icons::button(ui, Icon::Trash, 26.0, false, true)
-                    .on_hover_text(tr!("Delete"))
+                let can_delete = self.can_delete_selected();
+                if icons::button(ui, Icon::Trash, 26.0, false, can_delete)
+                    .on_hover_text(tr!(
+                        "Delete. Components on the schematic are removed on the schematic page"
+                    ))
                     .clicked()
                 {
                     self.delete_selected();

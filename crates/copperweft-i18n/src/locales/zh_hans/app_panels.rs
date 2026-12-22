@@ -407,7 +407,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Locked", "已锁定"),
     ("Unlock", "解锁"),
     ("Unlocked", "已解锁"),
-    ("Delete (Del)", "删除 (Del)"),
+    (
+        "Delete. Components on the schematic are removed on the schematic page",
+        "删除。原理图中的元件请在原理图页面移除",
+    ),
     (
         "X {x}  Y {y} mm · {rotation}° · {side}",
         "X {x}  Y {y} mm · {rotation}° · {side}",

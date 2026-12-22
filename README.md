@@ -80,7 +80,7 @@ The pictures on this page are that project.
 
 | Control | What it does |
 |---------|--------------|
-| "New" (Ctrl+N) | Starts an empty board. Asks first if there are unsaved changes |
+| "New" (Ctrl+N) | Starts an empty board. Asks first if there are unsaved changes, as closing the window or quitting does |
 | "Open" (Ctrl+O) | Opens a project: choose its `.cwft` folder in the system's dialog |
 | Project name | The folder's name, or "Untitled board"; "● Unsaved" beside it while there are changes not yet saved |
 | Undo / redo (Ctrl+Z / Ctrl+Shift+Z) | One history for both pages: Ctrl+Z takes back the last step wherever it was made |
@@ -199,8 +199,11 @@ dragged it moves parallel to itself, its neighbours keep their direction, and
 that track becomes yours — the next autoroute run keeps it.
 
 **Deleting.** The Del key deletes the selected tracks, vias and zones, never a
-component. The delete button in the tool bar and in the "Selection" tab removes
-selected components too.
+component: a selected one stays selected, and the status bar says so. The
+delete button in the tool bar and in the "Selection" tab also deletes components
+that only the board has. A component on the schematic cannot be deleted here:
+its connections would stay in the circuit. Remove it on the schematic page,
+which takes it off the board too.
 
 **Zones.** A zone drawn inside a zone of another net becomes an island in it.
 Drawing a zone records its boundary; the copper is filled by "Refill zones" in
@@ -448,9 +451,11 @@ measurements. Results stay in memory and do not change the board.
 
 The bar under the canvas is there on every page.
 
-1. Select Claude Code or GPT-6.3 Astra, write the design instruction and press
+1. Select Claude Code (it is started with the newest Opus, `--model opus`) or
+   GPT-6.3 Astra, write the design instruction and press
    "Ask the AI" (Cmd+Enter on macOS, Ctrl+Enter elsewhere). Both can work on the
-   schematic and layout of the current project. Save any unnamed edits first.
+   schematic and layout of the current project. Save any unnamed edits first:
+   while the project has no name, the bar says so and offers "Save as".
    When Astra starts on a blank untitled board the app creates
    `~/Documents/Copperweft/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
 2. The assistant changes the library, circuit and board with the same commands
@@ -465,7 +470,7 @@ The bar under the canvas is there on every page.
    steps" folds the list down to its newest line.
 4. When it finishes, the lock is released. Fix things by hand or keep asking.
    "Revert to before asking" puts the project back as it was before the last
-   instruction — including anything you changed by hand since.
+   instruction — including anything you changed by hand since, so it asks first.
 
 The guide given to the assistant is [docs/AI_DESIGN.md](docs/AI_DESIGN.md)
 (`copperweft-app guide` prints it). To use something other than `claude`, put

@@ -418,27 +418,10 @@ if !self.view3d.highlighted.is_empty() && ui.button(tr!("Clear highlight")).clic
         );
 
         let painter = ui.painter().with_clip_rect(canvas);
-        let galley = painter.layout(
-            tr!("Drag to turn the board · right-drag to move it · scroll to zoom").to_owned(),
-            egui::FontId::proportional(12.0),
-            theme::TEXT,
-            (canvas.width() - 60.0).max(120.0),
+        theme::canvas_hint(
+            &painter,
+            canvas,
+            tr!("Drag to turn the board · right-drag to move it · scroll to zoom"),
         );
-        let size = galley.size() + egui::vec2(24.0, 14.0);
-        let pill = egui::Rect::from_min_size(
-            egui::pos2(
-                canvas.center().x - size.x / 2.0,
-                canvas.max.y - 14.0 - size.y,
-            ),
-            size,
-        );
-        painter.rect(
-            pill,
-            egui::CornerRadius::same(8),
-            theme::RAISED.gamma_multiply(0.94),
-            egui::Stroke::new(1.0, theme::BORDER),
-            egui::StrokeKind::Inside,
-        );
-        painter.galley(pill.min + egui::vec2(12.0, 7.0), galley, theme::TEXT);
     }
 }

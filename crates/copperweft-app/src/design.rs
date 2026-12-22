@@ -903,19 +903,7 @@ impl App {
                          Del removes · W wires · Right drag pans the view")
             }
         };
-        let galley = painter.layout(
-            hint.to_owned(),
-            egui::FontId::proportional(12.0),
-            theme::TEXT,
-            (rect.width() - 60.0).max(120.0),
-        );
-        let size = galley.size() + egui::vec2(24.0, 14.0);
-        let pill = egui::Rect::from_min_size(
-            egui::pos2(rect.center().x - size.x / 2.0, rect.max.y - size.y - 12.0),
-            size,
-        );
-        painter.rect_filled(pill, 8.0, theme::RAISED);
-        painter.galley(pill.min + egui::vec2(12.0, 7.0), galley, theme::TEXT);
+        theme::canvas_hint(&painter, rect, hint);
     }
 
     /// While the AI is working, shows "locked" over the screen.
@@ -942,7 +930,7 @@ impl App {
             self.canvas_rect.center().x - size.x / 2.0,
             self.canvas_rect.max.y
                 - size.y
-                - if self.workflow.page.is_schematic() || self.view3d.on {
+                - if self.workflow.page.is_schematic() || self.view3d.on || self.hint_shown() {
                     52.
                 } else {
                     14.
