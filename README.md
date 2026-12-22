@@ -495,6 +495,13 @@ counts. The bar is for the current iteration only. Retries and cleanup
 restart it. Progress messages in the adjacent `ai-work` folder are temporary.
 The board on the canvas changes when the command saves its result.
 
+The assistant is a command, not a desktop app: install Claude Code (`claude`) or
+the Codex CLI (`codex`), start it once in a terminal and sign in. Copperweft
+looks for it on `PATH` and then where its installers put it, so it is also found
+on Windows, where Claude Code's installer does not add itself to `PATH`. An
+installation inside WSL is not visible to the Windows program. On Windows the
+assistant runs `copperweft-app` from PowerShell; Git for Windows is not needed.
+
 Astra uses `codex exec` and your local Codex login. On macOS Copperweft prefers
 the CLI bundled with ChatGPT in /Applications. Otherwise it uses `codex` on PATH.
 The app does not pass OPENAI_API_KEY or CODEX_API_KEY to this command. The

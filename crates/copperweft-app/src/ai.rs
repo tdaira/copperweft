@@ -52,6 +52,7 @@ use copperweft_i18n::tr;
 use eframe::egui;
 
 use crate::App;
+use crate::ai_program::{self, called, written};
 use crate::ai_steps::{Did, Listener, Step, Steps};
 use crate::design::{LogEntry, Note, Page};
 use crate::theme;
@@ -258,8 +259,8 @@ pub(crate) fn brief(
              use `ai-work/…`) and, if it is a `.zip`, unpacked there, and the reply lists the files — \
              a reference layout, a datasheet PDF, a manufacturer's footprints. Then Read them. \
              KiCad files (`.kicad_sym`, `.kicad_mod`) are imported by giving their https URL to `lib import-…`\n\n",
-            tool = tool.display(),
-            folder = folder.display(),
+            tool = called(tool),
+            folder = written(folder),
         )
     } else {
         String::new()
@@ -328,10 +329,10 @@ pub(crate) fn brief(
          What the person checks: {check}\n",
         label = page.label(),
         key = page.key(),
-        tool = tool.display(),
-        project = project.display(),
-        library = library.display(),
-        work = folder.join("ai-work").display(),
+        tool = called(tool),
+        project = written(project),
+        library = written(library),
+        work = written(&folder.join("ai-work")),
         check = page.what_to_check(),
     )
 }
@@ -342,6 +343,15 @@ pub(crate) fn brief(
 /// one recommended for complex, many-step work, and the name moves on by itself when a newer one
 /// comes out. Left out, the model would be whatever the person last chose for something else.
 const CLAUDE_MODEL: &str = "opus";
+
+/// Where the guide is put for the AI to be started with: beside its other working files.
+fn guide_path(project: &Path) -> PathBuf {
+    let path = project
+        .with_file_name("ai-work")
+        .join("copperweft-guide.md");
+    // The AI is started in another folder than this program
+    std::path::absolute(&path).unwrap_or(path)
+}
 
 /// The default is `claude -p` (runs Claude Code once without a window). The only
 /// things allowed are running this tool, reading and writing files, and reading
@@ -360,9 +370,9 @@ pub(crate) fn command(
             "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
         );
         let mut cmd = Command::new(if cfg!(target_os = "macos") && bundled.is_file() {
-            bundled
+            bundled.to_path_buf()
         } else {
-            Path::new("codex")
+            ai_program::find("codex")
         });
         // The project may be in Downloads. Only its work area, board and
         // parts library should be writable, never the whole parent directory.
@@ -400,18 +410,20 @@ pub(crate) fn command(
                 command
             }
             _ => {
-                let mut command = Command::new("claude");
+                let mut command = Command::new(ai_program::find("claude"));
                 command
                     .arg("-p")
                     .args(["--model", CLAUDE_MODEL])
                     // `stream-json` is refused without `--verbose`
                     .args(["--output-format", "stream-json", "--verbose"])
-                    .arg("--append-system-prompt")
-                    .arg(GUIDE)
+                    // A file: as an argument the guide is longer than a whole command line
+                    // may be on Windows
+                    .arg("--append-system-prompt-file")
+                    .arg(guide_path(project))
                     .arg("--permission-mode")
                     .arg("acceptEdits")
                     .arg("--allowedTools")
-                    .arg(format!("Bash({}:*)", tool.display()))
+                    .args(ai_program::allow(tool))
                     .args([
                         "Read",
                         "Write",
@@ -429,6 +441,9 @@ pub(crate) fn command(
         && let Some(parent) = project.parent().filter(|parent| parent.is_dir())
     {
         command.current_dir(parent);
+    }
+    if let Some(path) = ai_program::path_with(tool) {
+        command.env("PATH", path);
     }
     command
         .env("COPPERWEFT_PROJECT", project)
@@ -703,7 +718,7 @@ impl App {
                 if astra {
                     std::fs::create_dir_all(&library)
                 } else {
-                    Ok(())
+                    std::fs::write(guide_path(&project), GUIDE)
                 }
             })
         {
@@ -1531,7 +1546,8 @@ mod tests {
             Path::new("/nowhere/library"),
             Path::new("/bin/copperweft-app"),
         );
-        assert_eq!(built.get_program(), "claude");
+        let program = Path::new(built.get_program());
+        assert_eq!(program.file_stem(), Some("claude".as_ref()));
         let args: Vec<String> = built
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -1542,10 +1558,13 @@ mod tests {
                 .any(|pair| pair == ["--model", CLAUDE_MODEL]),
             "{args:?}"
         );
-        assert!(
-            args.contains(&"Bash(/bin/copperweft-app:*)".to_owned()),
-            "{args:?}"
-        );
+        for rule in ai_program::allow(Path::new("/bin/copperweft-app")) {
+            assert!(args.contains(&rule), "{args:?}");
+        }
+        // Windows takes no more than this for a whole command line, and a batch file (npm) a
+        // quarter of it
+        let length: usize = args.iter().map(String::len).sum();
+        assert!(length < 8_000, "{length} characters of arguments");
         assert!(
             !args.contains(&"Bash".to_owned()),
             "plain Bash, which can run anything, is allowed"

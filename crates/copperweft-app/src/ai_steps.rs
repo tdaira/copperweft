@@ -23,6 +23,8 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use crate::ai_program::written;
+
 /// Steps kept for one run. Past this the oldest are dropped: a run that long
 /// is not read from its beginning.
 const MOST_STEPS: usize = 1000;
@@ -84,13 +86,13 @@ impl Listener {
         let mut names = vec![
             // The library is the same in every command: not worth a line
             (format!(" --library {}", library.display()), String::new()),
+            (format!(" --library {}", written(library)), String::new()),
             (tool.display().to_string(), "copperweft-app".to_owned()),
         ];
         if let Some(name) = project.file_name() {
-            names.push((
-                project.display().to_string(),
-                name.to_string_lossy().into_owned(),
-            ));
+            for long in [project.display().to_string(), written(project)] {
+                names.push((long, name.to_string_lossy().into_owned()));
+            }
         }
         if let Some(folder) = project.parent() {
             names.push((format!("{}/", folder.display()), String::new()));
