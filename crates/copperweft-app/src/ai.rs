@@ -250,7 +250,7 @@ pub(crate) fn brief(
              You were started with a fixed set of tools. Nobody is asked for more while you work: \
              anything outside the set is refused, and trying it only costs time.\n\
              - **Shell: only `{tool}`.** No `ls`, `cd`, `mkdir`, `cat`, `curl`, `unzip`, `python` or any other \
-             program, alone or joined to this one with `&&`, `;` or a pipe\n\
+             program, alone or joined to this one with `&&`, `;` or a pipe{one}\n\
              - **Files: Read, Write, Edit, Glob and Grep, under `{folder}` only.** List files with Glob, not `ls`. \
              A folder is made by writing a file in it. The program's own source and examples are outside \
              that folder and cannot be read\n\
@@ -261,6 +261,12 @@ pub(crate) fn brief(
              KiCad files (`.kicad_sym`, `.kicad_mod`) are imported by giving their https URL to `lib import-…`\n\n",
             tool = called(tool),
             folder = written(folder),
+            // PowerShell's chains are refused even when every part of them is allowed
+            one = if cfg!(windows) {
+                ". One command at a time: two of these joined together are refused too"
+            } else {
+                ""
+            },
         )
     } else {
         String::new()
