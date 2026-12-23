@@ -3,7 +3,7 @@ on:
   push:
     branches: [test/release-061]
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   package:
@@ -20,6 +20,8 @@ jobs:
           ref: 8599f8578052e64af4f82d0ad7ed2d1077833d53
           path: src
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with: { path: notes, persist-credentials: false }
       - run: |
           set -eu
           S=$PWD/src
@@ -37,8 +39,7 @@ jobs:
           diff <(unzip -Z1 old/*macOS*.zip | names) <(unzip -Z1 out/*macOS*.zip | names)
           diff <(tar tzf old/*Linux*.tar.gz | names) <(tar tzf out/$L.tar.gz | names)
           (cd out; sha256sum *Windows* *macOS* *Linux* > SHA256SUMS.txt; cat SHA256SUMS.txt; ls -la)
-          for o in windows-2022 ubuntu-24.04 macos-15; do f=$(find in/release-$o -name window.png); [ -z "$f" ] || cp "$f" "window-$o.png"; done
-          gh release upload v0.6.1 out/*
-          mkdir shots; cp window-*.png shots/ || true
+          cp notes/notes.md out/
+          t=$(mktemp -d); tar xzf out/$L.tar.gz -C $t; $t/$L/copperweft-app --help | head -3
       - uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots, retention-days: 1 }
+        with: { name: Copperweft-v0.6.1, path: out, if-no-files-found: error, retention-days: 14 }
