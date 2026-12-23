@@ -45,7 +45,17 @@ impl Window {
 
     /// Runs 1 frame in the same order as the window.
     pub(crate) fn frame(&mut self, app: &mut App, events: Vec<egui::Event>) {
+        self.input_frame(app, events, Vec::new());
+    }
+
+    pub(crate) fn input_frame(
+        &mut self,
+        app: &mut App,
+        events: Vec<egui::Event>,
+        dropped_files: Vec<egui::DroppedFile>,
+    ) {
         let input = egui::RawInput {
+            dropped_files,
             screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), self.size)),
             events,
             time: Some(self.ctx.input(|i| i.time) + 1.0 / 60.0),

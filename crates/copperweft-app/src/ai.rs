@@ -39,6 +39,8 @@
 //!   project can be reverted to the backup taken before asking
 //!   (`<project>.before-ai`)
 
+mod attachments;
+use attachments::Attachment;
 use std::collections::VecDeque;
 use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -106,7 +108,10 @@ pub(crate) struct AiPanel {
     notice: Option<String>,
     /// The next instructions, written while the AI was working. Handed over in
     /// order once it is free.
-    queue: VecDeque<String>,
+    queue: VecDeque<Request>,
+    files: Vec<Attachment>,
+    file_error: Option<String>,
+    pub(crate) dock: Option<egui::Rect>,
     /// For tests: replaces the command to start (program first, then arguments).
     pub(crate) command_override: Option<Vec<String>>,
     /// Whether the log (instructions and replies so far) is open.
@@ -121,6 +126,11 @@ pub(crate) struct AiPanel {
     pub(crate) past_steps_open: bool,
 }
 
+struct Request {
+    instruction: String,
+    files: Vec<Attachment>,
+}
+
 struct Run {
     receiver: mpsc::Receiver<Finished>,
     started: Instant,
@@ -133,6 +143,7 @@ struct Run {
     /// What Claude Code was given to read. Held for as long as the run: it is removed when the
     /// run ends in any way, or the window closes.
     _guide: Option<GuideFile>,
+    _attachments: Option<tempfile::TempDir>,
 }
 
 /// How a run ended. **Said by kind, never read back out of a sentence.**
@@ -678,7 +689,10 @@ impl App {
         }
         if self.ai.is_running() {
             // **More can be asked while it is working.** Handed over in order once it is free
-            self.ai.queue.push_back(instruction);
+            self.ai.queue.push_back(Request {
+                instruction,
+                files: std::mem::take(&mut self.ai.files),
+            });
             self.ai.instruction.clear();
             self.status = tr!(
                 "Will hand it over when the AI is free ({count} waiting)",
@@ -726,6 +740,13 @@ impl App {
             }
             self.status = "Cannot resolve project path".into();
             return;
+        };
+        let staged = match self.ai.stage_files(&project) {
+            Ok(files) => files,
+            Err(why) => {
+                self.status = tr!("Cannot prepare attachments: {why}", why = why);
+                return;
+            }
         };
         // The exchanges so far (this instruction is passed separately)
         let history = self.workflow.log.clone();
@@ -807,6 +828,9 @@ impl App {
                 return;
             }
         };
+        if let Some((_, manifest)) = &staged {
+            text.push_str(manifest);
+        }
         let command = command(
             self.ai.provider,
             network,
@@ -834,8 +858,10 @@ impl App {
             child,
             stopped,
             _guide: guide,
+            _attachments: staged.map(|(dir, _)| dir),
         });
         self.ai.instruction.clear();
+        self.ai.files.clear();
         // What the AI does is listed in the log as it goes: open it, so that
         // something on the screen moves from the first step on
         self.ai.log_open = true;
@@ -893,6 +919,7 @@ impl App {
     pub(crate) fn ai_wait(&mut self) {
         while let Some(run) = self.ai.running.take() {
             let finished = run.receiver.recv().unwrap_or_else(|_| Finished::lost());
+            drop(run._attachments);
             self.ai_finish(run.page, &finished, run.started.elapsed().as_secs());
         }
     }
@@ -928,16 +955,7 @@ impl App {
             )
             .to_owned();
             // A queued instruction predates the question. It cannot answer it.
-            if !self.ai.queue.is_empty() {
-                let draft = std::mem::take(&mut self.ai.instruction);
-                self.ai.instruction = self
-                    .ai
-                    .queue
-                    .drain(..)
-                    .chain(Some(draft).filter(|s| !s.is_empty()))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-            }
+            self.restore_ai_drafts();
             return;
         }
         self.status = if finished.ok() {
@@ -956,10 +974,37 @@ impl App {
         };
         // If instructions were waiting, hand the next one over straight away
         if let Some(next) = self.ai.queue.pop_front() {
-            let typing = std::mem::replace(&mut self.ai.instruction, next);
+            let typing = std::mem::replace(&mut self.ai.instruction, next.instruction);
+            let files = std::mem::replace(&mut self.ai.files, next.files);
             self.ai_start();
-            self.ai.instruction = typing;
+            let pending = Request {
+                instruction: std::mem::replace(&mut self.ai.instruction, typing),
+                files: std::mem::replace(&mut self.ai.files, files),
+            };
+            if !self.ai.is_running() {
+                self.ai.queue.push_front(pending);
+                self.restore_ai_drafts();
+                self.ai.notice = Some(self.status.clone());
+            }
         }
+    }
+
+    fn restore_ai_drafts(&mut self) {
+        if self.ai.queue.is_empty() {
+            return;
+        }
+        let mut lines = Vec::new();
+        let mut files = Vec::new();
+        for request in self.ai.queue.drain(..) {
+            lines.push(request.instruction);
+            files.extend(request.files);
+        }
+        if !self.ai.instruction.is_empty() {
+            lines.push(std::mem::take(&mut self.ai.instruction));
+        }
+        self.ai.instruction = lines.join("\n");
+        files.append(&mut self.ai.files);
+        self.ai.files = files;
     }
 
     /// The "Revert to before asking" button. **Asks first**: the changes made by hand since are
@@ -1172,9 +1217,17 @@ impl App {
                 });
         }
         self.ai_notice(ui);
+        self.ai.attachment_row(ui);
         // From the top: a row centred on its tallest possible content pushed the field down and
         // left the buttons below it
         ui.horizontal_top(|ui| {
+            if ui
+                .button(tr!("Attach files"))
+                .on_hover_text("PDF, PNG, JPEG, CSV, TXT, Markdown, JSON")
+                .clicked()
+            {
+                self.ai.pick_attachments();
+            }
             let send = if running {
                 tr!("Ask again")
             } else {

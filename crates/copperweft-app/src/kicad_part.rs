@@ -467,7 +467,16 @@ impl App {
                 .filter_map(|file| file.path.clone())
                 .collect()
         });
-        self.offer_files(&dropped);
+        if dropped.is_empty() {
+            return;
+        }
+        if let Some(rect) = self.ai.dock
+            && ctx.input(|i| i.pointer.latest_pos().is_some_and(|p| rect.contains(p)))
+        {
+            self.ai.attach(&dropped);
+        } else if !self.locked() {
+            self.offer_files(&dropped);
+        }
     }
 
     /// Puts the dropped files into the fields (the body of [`Self::take_dropped_files`]).

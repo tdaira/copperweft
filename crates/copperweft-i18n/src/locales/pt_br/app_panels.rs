@@ -149,6 +149,20 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Last check · {left} unrouted · {errors} DRC errors",
         "Última verificação · {left} sem rotear · {errors} erros DRC",
     ),
+    ("Attach files", "Anexar arquivos"),
+    (
+        "Files may be sent to the AI provider",
+        "Os arquivos podem ser enviados ao provedor de IA",
+    ),
+    ("Remove attachment", "Remover anexo"),
+    (
+        "Cannot prepare attachments: {why}",
+        "Falha ao preparar anexos: {why}",
+    ),
+    (
+        "Cannot attach (check format, readability and 64 MiB total limit): {files}",
+        "Não foi possível anexar (verifique o formato, a leitura e o limite total de 64 MiB): {files}",
+    ),
     ("Ask the AI", "Pedir à IA"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

@@ -3240,9 +3240,7 @@ impl eframe::App for App {
         if self.review_panel.is_none() && self.kicad_dialog.is_none() && !self.asking() {
             self.keys(&ctx);
         }
-        if !self.locked() {
-            self.take_dropped_files(&ctx);
-        }
+        self.take_dropped_files(&ctx);
         self.sync_sheet();
         self.refresh_drc_for_frame(&ctx);
         self.sync_part_fields();
@@ -3298,10 +3296,11 @@ impl eframe::App for App {
             .show(ui, |ui| self.side_panel(ui));
         // **The conversation with the AI is shown whichever tab is open.** Even while the AI is working,
         // this alone can be pressed (write the next instruction, stop)
-        egui::Panel::bottom("ai_dock")
+        let dock = egui::Panel::bottom("ai_dock")
             .resizable(false)
             .frame(theme::panel(10, 8))
             .show(ui, |ui| self.ai_dock(ui));
+        self.ai.dock = Some(dock.response.rect);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // The schematic and the layout are 2 pages of the same design ([`design`]).
             if self.view3d.on {

@@ -925,3 +925,93 @@ fn a_design_question_pauses_queued_instructions() {
     );
     let _ = std::fs::remove_dir_all(project.parent().unwrap());
 }
+
+#[test]
+fn ai_attachments_drop_remove_send_and_clean_up() {
+    let project = with_circuit("ai-attachments");
+    let parent = project.parent().unwrap();
+    let mut app = App::open(Some(project.clone()), false);
+    let mut window = shot::Window::new(1280.0, 800.0);
+    window.settle(&mut app);
+    let at = window.find("Attach files").unwrap();
+    let source = parent.join("部品 表.CSV");
+    let other = parent.join("notes.md");
+    std::fs::write(&source, "C1,10nF").unwrap();
+    std::fs::write(&other, "remove me").unwrap();
+    let dropped = || {
+        [&source, &other]
+            .into_iter()
+            .map(|path| egui::DroppedFile {
+                path: Some(path.clone()),
+                ..Default::default()
+            })
+            .collect()
+    };
+    let center = app.canvas_rect.center();
+    window.input_frame(&mut app, vec![egui::Event::PointerMoved(center)], dropped());
+    window.settle(&mut app);
+    assert!(window.find("notes.md").is_none());
+    window.input_frame(&mut app, vec![egui::Event::PointerMoved(at)], dropped());
+    window.settle(&mut app);
+    assert!(window.find("Files may be sent").is_some());
+    assert!(window.find("部品 表.CSV").is_some());
+    if std::env::var_os("COPPERWEFT_SHOTS").is_some() {
+        window.save("ai-attachments");
+    }
+    assert!(window.click_text(&mut app, "notes.md"));
+    window.settle(&mut app);
+    assert!(window.find("notes.md").is_none());
+    std::fs::write(&source, "changed").unwrap();
+    app.ai.command_override = Some(vec![
+        "sh".into(),
+        "-c".into(),
+        "cat > brief; cat ai-work/attachments-*/1.csv".into(),
+    ]);
+    app.ai.instruction = "Read BOM".into();
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    app.ai_wait();
+    let brief = std::fs::read_to_string(parent.join("brief")).unwrap();
+    assert!(brief.contains("部品 表.CSV"));
+    assert!(!brief.contains("notes.md"));
+    assert!(!brief.contains(source.to_str().unwrap()));
+    assert_eq!(app.workflow.log.last().unwrap().text, "C1,10nF");
+    assert!(std::fs::read_dir(parent.join("ai-work")).unwrap().all(|e| {
+        !e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("attachments-")
+    }));
+    window.settle(&mut app);
+    assert!(window.find("部品 表.CSV").is_none());
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[test]
+fn ai_attachments_belong_to_one_queued_instruction() {
+    let project = with_circuit("ai-attachments-queue");
+    let parent = project.parent().unwrap();
+    let mut app = App::open(Some(project.clone()), false);
+    app.ai.command_override = Some(fake_ai("cat ai-work/attachments-*/1.txt"));
+    let source = parent.join("value.txt");
+    for text in ["first", "second", "draft"] {
+        std::fs::write(&source, text).unwrap();
+        app.ai.attach(std::slice::from_ref(&source));
+        app.ai.instruction = format!("Read {text}");
+        if text != "draft" {
+            app.ai_start();
+        }
+    }
+    app.ai_wait();
+    assert_eq!(app.ai.instruction, "Read draft");
+    app.ai_start();
+    app.ai_wait();
+    let replies: Vec<_> = app
+        .workflow
+        .log
+        .iter()
+        .filter(|e| e.who == "ai")
+        .map(|e| e.text.as_str())
+        .collect();
+    assert_eq!(replies, ["first", "second", "draft"]);
+    let _ = std::fs::remove_dir_all(parent);
+}

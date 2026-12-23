@@ -137,6 +137,20 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Last check · {left} unrouted · {errors} DRC errors",
         "直近の検査 · 未配線 {left} · DRC エラー {errors}",
     ),
+    ("Attach files", "ファイルを添付"),
+    (
+        "Files may be sent to the AI provider",
+        "添付内容が AI 提供元に送信される場合があります",
+    ),
+    ("Remove attachment", "添付を外す"),
+    (
+        "Cannot prepare attachments: {why}",
+        "添付の準備に失敗しました：{why}",
+    ),
+    (
+        "Cannot attach (check format, readability and 64 MiB total limit): {files}",
+        "添付できません（形式、読み取り権限、合計 64 MiB 以内かを確認）：{files}",
+    ),
     ("Ask the AI", "AI に頼む"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",
