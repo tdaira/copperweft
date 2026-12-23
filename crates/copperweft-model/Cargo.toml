@@ -9,9 +9,9 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-i18n = { version = "0.6.0", path = "../copperweft-i18n" }
-copperweft-units = { path = "../copperweft-units", version = "0.6.0", features = ["serde"] }
-copperweft-geom = { path = "../copperweft-geom", version = "0.6.0", features = ["serde"] }
+copperweft-i18n = { version = "0.6.1", path = "../copperweft-i18n" }
+copperweft-units = { path = "../copperweft-units", version = "0.6.1", features = ["serde"] }
+copperweft-geom = { path = "../copperweft-geom", version = "0.6.1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 thiserror.workspace = true
 
