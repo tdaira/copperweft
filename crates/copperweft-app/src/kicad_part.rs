@@ -457,25 +457,24 @@ impl App {
         }
     }
 
-    /// Puts KiCad files dropped onto the window into the import section.
+    /// Native file drops may have no cursor position, or the one from before the drag.
+    /// KiCad and reference formats are disjoint, even for a mixed drop.
     pub(crate) fn take_dropped_files(&mut self, ctx: &egui::Context) {
-        let dropped: Vec<PathBuf> = ctx.input(|input| {
-            input
-                .raw
-                .dropped_files
-                .iter()
-                .filter_map(|file| file.path.clone())
-                .collect()
+        let (parts, references): (Vec<_>, Vec<_>) = ctx.input_mut(|input| {
+            std::mem::take(&mut input.raw.dropped_files)
+                .into_iter()
+                .filter_map(|file| file.path)
+                .partition(|path| {
+                    let name = path.to_string_lossy();
+                    has_extension(&name, SYMBOL_EXTENSION)
+                        || has_extension(&name, FOOTPRINT_EXTENSION)
+                })
         });
-        if dropped.is_empty() {
-            return;
+        if !self.locked() && !parts.is_empty() {
+            self.offer_files(&parts);
         }
-        if let Some(rect) = self.ai.dock
-            && ctx.input(|i| i.pointer.latest_pos().is_some_and(|p| rect.contains(p)))
-        {
-            self.ai.attach(&dropped);
-        } else if !self.locked() {
-            self.offer_files(&dropped);
+        if !references.is_empty() {
+            self.ai.attach(&references);
         }
     }
 

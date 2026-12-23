@@ -151,6 +151,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Cannot attach (check format, readability and 64 MiB total limit): {files}",
         "添付できません（形式、読み取り権限、合計 64 MiB 以内かを確認）：{files}",
     ),
+    (
+        "Cannot delete temporary attachments in {path}: {why}",
+        "{path} の一時添付ファイルを削除できません：{why}",
+    ),
     ("Ask the AI", "AI に頼む"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

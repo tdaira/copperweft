@@ -163,6 +163,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Cannot attach (check format, readability and 64 MiB total limit): {files}",
         "Anhängen fehlgeschlagen (Format, Lesbarkeit und Gesamtgröße bis 64 MiB prüfen): {files}",
     ),
+    (
+        "Cannot delete temporary attachments in {path}: {why}",
+        "Temporäre Anhänge in {path} konnten nicht gelöscht werden: {why}",
+    ),
     ("Ask the AI", "KI fragen"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

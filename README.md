@@ -472,14 +472,16 @@ The bar under the canvas is there on every page.
    "Revert to before asking" puts the project back as it was before the last
    instruction — including anything you changed by hand since, so it asks first.
 
-Use **Attach files** or drop files on the AI bar to give the next instruction
+Use **Attach files** or drop files into the window to give the next instruction
 reference material. Select a file chip to remove it. PDF, PNG, JPEG, CSV, TXT,
 Markdown and JSON are accepted. The draft and waiting requests share a 64 MiB
 limit. Each selection captures the contents at that moment. Reattach a file
 to use a newer version or refer to it in a later request.
 
 Copperweft puts temporary copies in a unique directory under `ai-work` for
-the running request and removes it when the run ends. The provider may receive
+the running request and removes it when the run ends. After a crash or forced
+quit, check for leftover `attachments-*` directories there before sharing the
+folder. The provider may receive
 file contents. Only attach material you can share. Replies may quote it in the
 saved log. Reading PDFs and images depends on the provider and local tools.
 The assistant is asked to name files it cannot read and ask before relying on

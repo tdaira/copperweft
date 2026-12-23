@@ -111,7 +111,6 @@ pub(crate) struct AiPanel {
     queue: VecDeque<Request>,
     files: Vec<Attachment>,
     file_error: Option<String>,
-    pub(crate) dock: Option<egui::Rect>,
     /// For tests: replaces the command to start (program first, then arguments).
     pub(crate) command_override: Option<Vec<String>>,
     /// Whether the log (instructions and replies so far) is open.
@@ -143,7 +142,7 @@ struct Run {
     /// What Claude Code was given to read. Held for as long as the run: it is removed when the
     /// run ends in any way, or the window closes.
     _guide: Option<GuideFile>,
-    _attachments: Option<tempfile::TempDir>,
+    attachments: Option<tempfile::TempDir>,
 }
 
 /// How a run ended. **Said by kind, never read back out of a sentence.**
@@ -704,7 +703,7 @@ impl App {
         // An empty, untitled board gets its own directory. Never silently
         // relocate somebody's unsaved edits.
         let untitled = astra && self.path.is_none() && !self.is_modified();
-        if untitled {
+        let destination = if untitled {
             let Some(root) = output_root(
                 std::env::var_os("COPPERWEFT_OUTPUT_DIR"),
                 std::env::home_dir(),
@@ -728,16 +727,15 @@ impl App {
                 );
                 return;
             }
-            self.path = Some(folder.join("Design.cwft"));
-        }
-        let Some(project) = self.path.clone() else {
+            Some(folder.join("Design.cwft"))
+        } else {
+            self.path.clone()
+        };
+        let Some(project) = destination else {
             self.status = tr!("Save under a name first (the AI rewrites the saved project)").into();
             return;
         };
         let Ok(project) = std::path::absolute(project) else {
-            if untitled {
-                self.path = None;
-            }
             self.status = "Cannot resolve project path".into();
             return;
         };
@@ -748,6 +746,9 @@ impl App {
                 return;
             }
         };
+        if untitled {
+            self.path = Some(project.clone());
+        }
         // The exchanges so far (this instruction is passed separately)
         let history = self.workflow.log.clone();
         // Record the instruction in the log, then save. The AI sees what was saved
@@ -858,7 +859,7 @@ impl App {
             child,
             stopped,
             _guide: guide,
-            _attachments: staged.map(|(dir, _)| dir),
+            attachments: staged.map(|(dir, _)| dir),
         });
         self.ai.instruction.clear();
         self.ai.files.clear();
@@ -908,10 +909,9 @@ impl App {
             }
             Err(mpsc::TryRecvError::Disconnected) => Finished::lost(),
         };
-        let page = run.page;
-        let seconds = run.started.elapsed().as_secs();
-        self.ai.running = None;
-        self.ai_finish(page, &finished, seconds);
+        if let Some(run) = self.ai.running.take() {
+            self.ai_finish(run, &finished);
+        }
     }
 
     /// Waits until the AI finishes (including every waiting instruction). Used
@@ -919,12 +919,23 @@ impl App {
     pub(crate) fn ai_wait(&mut self) {
         while let Some(run) = self.ai.running.take() {
             let finished = run.receiver.recv().unwrap_or_else(|_| Finished::lost());
-            drop(run._attachments);
-            self.ai_finish(run.page, &finished, run.started.elapsed().as_secs());
+            self.ai_finish(run, &finished);
         }
     }
 
-    fn ai_finish(&mut self, page: Page, finished: &Finished, seconds: u64) {
+    fn ai_finish(&mut self, run: Run, finished: &Finished) {
+        let page = run.page;
+        let seconds = run.started.elapsed().as_secs();
+        if let Some(dir) = run.attachments {
+            let path = dir.path().to_owned();
+            if let Err(why) = dir.close() {
+                self.ai.file_error = Some(tr!(
+                    "Cannot delete temporary attachments in {path}: {why}",
+                    path = path.display(),
+                    why = why
+                ));
+            }
+        }
         let Some(project) = self.path.clone() else {
             return;
         };

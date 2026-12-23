@@ -63,17 +63,16 @@ impl AiPanel {
     }
 
     pub(super) fn attachment_row(&mut self, ui: &mut egui::Ui) {
-        if let Some(error) = &self.file_error {
-            if ui
+        if let Some(error) = &self.file_error
+            && ui
                 .horizontal(|ui| {
                     let dismiss = ui.button("×").clicked();
                     ui.colored_label(theme::WARN, error);
                     dismiss
                 })
                 .inner
-            {
-                self.file_error = None;
-            }
+        {
+            self.file_error = None;
         }
         if self.files.is_empty() {
             return;

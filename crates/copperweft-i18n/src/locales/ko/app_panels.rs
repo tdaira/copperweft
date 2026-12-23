@@ -157,6 +157,10 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Cannot attach (check format, readability and 64 MiB total limit): {files}",
         "첨부할 수 없습니다(형식, 읽기 권한 및 총 64 MiB 제한 확인): {files}",
     ),
+    (
+        "Cannot delete temporary attachments in {path}: {why}",
+        "{path}의 임시 첨부 파일 삭제 실패: {why}",
+    ),
     ("Ask the AI", "AI에게 요청"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

@@ -3296,11 +3296,10 @@ impl eframe::App for App {
             .show(ui, |ui| self.side_panel(ui));
         // **The conversation with the AI is shown whichever tab is open.** Even while the AI is working,
         // this alone can be pressed (write the next instruction, stop)
-        let dock = egui::Panel::bottom("ai_dock")
+        egui::Panel::bottom("ai_dock")
             .resizable(false)
             .frame(theme::panel(10, 8))
             .show(ui, |ui| self.ai_dock(ui));
-        self.ai.dock = Some(dock.response.rect);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // The schematic and the layout are 2 pages of the same design ([`design`]).
             if self.view3d.on {
