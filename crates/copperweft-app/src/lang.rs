@@ -99,6 +99,64 @@ fn read(script: Script) -> Option<(Vec<u8>, u32)> {
     candidates(script)
         .iter()
         .find_map(|(path, index)| Some((std::fs::read(path).ok()?, *index)))
+        .or_else(|| ask_fontconfig(script))
+}
+
+/// The language tag fontconfig uses for a script's coverage.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn fontconfig_lang(script: Script) -> Option<&'static str> {
+    match script {
+        Script::Latin => None,
+        Script::Japanese => Some("ja"),
+        Script::SimplifiedChinese => Some("zh-cn"),
+        Script::Korean => Some("ko"),
+    }
+}
+
+/// **Where the paths above miss, ask fontconfig.** Linux distributions (and
+/// NixOS, Guix, Flatpak runtimes, fonts in the user's home) put CJK fonts in
+/// places no fixed list can cover; fontconfig is the one place that knows, and
+/// `fc-match` asks it the same question the desktop's own programs ask. It is a
+/// program the system already has, as `curl` is, so nothing is added to the
+/// build. Without it, or without a font for the language, this returns `None`
+/// and the window carries on as before.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn ask_fontconfig(script: Script) -> Option<(Vec<u8>, u32)> {
+    let lang = fontconfig_lang(script)?;
+    let output = std::process::Command::new("fc-match")
+        .arg("--format=%{file}\n%{index}\n%{lang}")
+        .arg(format!("sans-serif:lang={lang}"))
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let (path, index) = parse_fc_match(&text, lang)?;
+    Some((std::fs::read(path).ok()?, index))
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn ask_fontconfig(_script: Script) -> Option<(Vec<u8>, u32)> {
+    None
+}
+
+/// Reads what `fc-match --format=%{file}\n%{index}\n%{lang}` printed.
+///
+/// fontconfig always answers with *some* font, the nearest it has, so the
+/// answer is taken only when that font covers `lang`; otherwise a Latin font
+/// would be loaded as the Japanese one and the boxes would stay. The upper 16
+/// bits of fontconfig's index number a named instance of a variable font; the
+/// face in the collection is the lower 16.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn parse_fc_match<'a>(text: &'a str, lang: &str) -> Option<(&'a str, u32)> {
+    let mut lines = text.lines();
+    let path = lines.next().filter(|path| !path.is_empty())?;
+    let index: u32 = lines.next()?.trim().parse().ok()?;
+    let covers = lines.next()?.split('|').any(|tag| tag == lang);
+    covers.then_some((path, index & 0xFFFF))
 }
 
 /// Loads the fonts `lang` needs. **Returns whether its own script was loaded.**
@@ -214,5 +272,32 @@ mod tests {
     #[test]
     fn tests_do_not_read_the_machines_language() {
         assert_eq!(copperweft_i18n::language(), Lang::En);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn fontconfig_answers_are_taken_only_when_they_cover_the_language() {
+        let noto = "/fonts/NotoSansCJK-VF.otf.ttc\n262145\naa|ja|ko|zh-cn\n";
+        // A named instance of a variable font: the face is the lower 16 bits.
+        assert_eq!(
+            parse_fc_match(noto, "ja"),
+            Some(("/fonts/NotoSansCJK-VF.otf.ttc", 1))
+        );
+        assert_eq!(parse_fc_match(noto, "zh-cn").map(|(_, i)| i), Some(1));
+        // fontconfig falls back to a Latin font when it has nothing better.
+        let dejavu = "/fonts/DejaVuSans.ttf\n0\naa|en|fr|ja-jp\n";
+        assert_eq!(parse_fc_match(dejavu, "ja"), None);
+        assert_eq!(parse_fc_match("", "ja"), None);
+        assert_eq!(parse_fc_match("\n0\nja", "ja"), None);
+        assert_eq!(parse_fc_match("/f.ttf\nx\nja", "ja"), None);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn every_cjk_script_has_a_fontconfig_language() {
+        for script in [Script::Japanese, Script::SimplifiedChinese, Script::Korean] {
+            assert!(fontconfig_lang(script).is_some(), "{script:?}");
+        }
+        assert_eq!(fontconfig_lang(Script::Latin), None);
     }
 }
