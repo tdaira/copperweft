@@ -13,7 +13,7 @@ default = []
 serde = ["dep:serde", "copperweft-units/serde"]
 
 [dependencies]
-copperweft-units = { path = "../copperweft-units", version = "0.6.0" }
+copperweft-units = { path = "../copperweft-units", version = "0.6.1" }
 serde = { version = "1", optional = true, features = ["derive"] }
 # A pure Rust port of Clipper2 (BSL-1.0). Its coordinates are native i64, so it connects directly to Nm,
 # and no C++ toolchain is needed. The core of zone fill and clearance inflation.
