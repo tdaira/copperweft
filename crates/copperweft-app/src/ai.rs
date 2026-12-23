@@ -401,8 +401,14 @@ pub(crate) fn command(
                 "--json",
                 "--model",
                 "gpt-6.3-astra",
-                "--add-dir",
-            ])
+            ]);
+        // With the person's settings left out, Codex on Windows has no sandbox chosen: it then
+        // wants every command approved, and refuses them all because nobody can be asked.
+        // This is the one that works without an administrator's setup.
+        if cfg!(windows) {
+            cmd.args(["-c", "windows.sandbox=unelevated"]);
+        }
+        cmd.arg("--add-dir")
             .arg(project)
             .arg("--add-dir")
             .arg(library)
@@ -1618,6 +1624,10 @@ mod tests {
             assert!(args.contains(&std::ffi::OsStr::new(value)));
         }
         assert!(!args.contains(&std::ffi::OsStr::new("/boards")));
+        assert_eq!(
+            args.contains(&std::ffi::OsStr::new("windows.sandbox=unelevated")),
+            cfg!(windows)
+        );
         assert!(astra_network(Some("1".as_ref())));
         assert!(!astra_network(Some("invalid".as_ref())));
         let offline = command(

@@ -511,6 +511,9 @@ datasheet downloads and URL imports. This applies to all shell commands in
 the session. For offline work, launch Copperweft with
 `COPPERWEFT_ASTRA_NETWORK=0` and provide files locally. Leaving the variable
 unset or setting it to `1` enables access. Other values disable it.
+On Windows the session uses Codex's `unelevated` sandbox, which needs no
+administrator. Its network isolation is weaker than on macOS and Linux, so do
+not rely on `COPPERWEFT_ASTRA_NETWORK=0` there to keep a design private.
 The project and its library are added as writable directories. Use a separate
 folder for each design when you want independent libraries and work files.
 The project backup does not include the adjacent library or work files.
