@@ -39,6 +39,7 @@ use copperweft_view::{Camera, Editor, Modifiers, Screen, Tool, Viewport};
 use eframe::egui;
 
 mod ai;
+mod ai_program;
 mod ai_steps;
 mod antenna;
 mod antenna_design;

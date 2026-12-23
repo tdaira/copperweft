@@ -43,7 +43,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -52,6 +52,7 @@ use copperweft_i18n::tr;
 use eframe::egui;
 
 use crate::App;
+use crate::ai_program::{self, called, written};
 use crate::ai_steps::{Did, Listener, Step, Steps};
 use crate::design::{LogEntry, Note, Page};
 use crate::theme;
@@ -129,6 +130,9 @@ struct Run {
     child: Arc<Mutex<Option<Child>>>,
     /// The person stopped it.
     stopped: Arc<AtomicBool>,
+    /// What Claude Code was given to read. Held for as long as the run: it is removed when the
+    /// run ends in any way, or the window closes.
+    _guide: Option<GuideFile>,
 }
 
 /// How a run ended. **Said by kind, never read back out of a sentence.**
@@ -249,7 +253,7 @@ pub(crate) fn brief(
              You were started with a fixed set of tools. Nobody is asked for more while you work: \
              anything outside the set is refused, and trying it only costs time.\n\
              - **Shell: only `{tool}`.** No `ls`, `cd`, `mkdir`, `cat`, `curl`, `unzip`, `python` or any other \
-             program, alone or joined to this one with `&&`, `;` or a pipe\n\
+             program, alone or joined to this one with `&&`, `;` or a pipe{one}\n\
              - **Files: Read, Write, Edit, Glob and Grep, under `{folder}` only.** List files with Glob, not `ls`. \
              A folder is made by writing a file in it. The program's own source and examples are outside \
              that folder and cannot be read\n\
@@ -258,8 +262,14 @@ pub(crate) fn brief(
              use `ai-work/…`) and, if it is a `.zip`, unpacked there, and the reply lists the files — \
              a reference layout, a datasheet PDF, a manufacturer's footprints. Then Read them. \
              KiCad files (`.kicad_sym`, `.kicad_mod`) are imported by giving their https URL to `lib import-…`\n\n",
-            tool = tool.display(),
-            folder = folder.display(),
+            tool = called(tool),
+            folder = written(folder),
+            // PowerShell's chains are refused even when every part of them is allowed
+            one = if cfg!(windows) {
+                ". One command at a time: two of these joined together are refused too"
+            } else {
+                ""
+            },
         )
     } else {
         String::new()
@@ -328,10 +338,10 @@ pub(crate) fn brief(
          What the person checks: {check}\n",
         label = page.label(),
         key = page.key(),
-        tool = tool.display(),
-        project = project.display(),
-        library = library.display(),
-        work = folder.join("ai-work").display(),
+        tool = called(tool),
+        project = written(project),
+        library = written(library),
+        work = written(&folder.join("ai-work")),
         check = page.what_to_check(),
     )
 }
@@ -342,6 +352,39 @@ pub(crate) fn brief(
 /// one recommended for complex, many-step work, and the name moves on by itself when a newer one
 /// comes out. Left out, the model would be whatever the person last chose for something else.
 const CLAUDE_MODEL: &str = "opus";
+
+/// The guide in a file of its own for one run of Claude Code, removed when it is let go.
+///
+/// A new file among the temporary ones: beside the project it would take the place of whatever
+/// has the same name there.
+struct GuideFile(PathBuf);
+
+impl GuideFile {
+    fn new() -> std::io::Result<Self> {
+        static COUNT: AtomicU64 = AtomicU64::new(0);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        // The AI is started in another folder than this program
+        let path = std::path::absolute(std::env::temp_dir().join(format!(
+            "copperweft-guide-{}-{now}-{}.md",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        )))?;
+        // Never a file (or a link) that is already there
+        let mut file = std::fs::File::create_new(&path)?;
+        let guide = Self(path);
+        file.write_all(GUIDE.as_bytes())?;
+        Ok(guide)
+    }
+}
+
+impl Drop for GuideFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
 
 /// The default is `claude -p` (runs Claude Code once without a window). The only
 /// things allowed are running this tool, reading and writing files, and reading
@@ -354,15 +397,16 @@ pub(crate) fn command(
     project: &Path,
     library: &Path,
     tool: &Path,
+    guide: Option<&Path>,
 ) -> Command {
     let mut command = if provider == Provider::Astra {
         let bundled = Path::new(
             "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
         );
         let mut cmd = Command::new(if cfg!(target_os = "macos") && bundled.is_file() {
-            bundled
+            bundled.to_path_buf()
         } else {
-            Path::new("codex")
+            ai_program::find("codex")
         });
         // The project may be in Downloads. Only its work area, board and
         // parts library should be writable, never the whole parent directory.
@@ -385,8 +429,14 @@ pub(crate) fn command(
                 "--json",
                 "--model",
                 "gpt-6.3-astra",
-                "--add-dir",
-            ])
+            ]);
+        // With the person's settings left out, Codex on Windows has no sandbox chosen: it then
+        // wants every command approved, and refuses them all because nobody can be asked.
+        // This is the one that works without an administrator's setup.
+        if cfg!(windows) {
+            cmd.args(["-c", "windows.sandbox=unelevated"]);
+        }
+        cmd.arg("--add-dir")
             .arg(project)
             .arg("--add-dir")
             .arg(library)
@@ -400,18 +450,22 @@ pub(crate) fn command(
                 command
             }
             _ => {
-                let mut command = Command::new("claude");
+                let mut command = Command::new(ai_program::find("claude"));
                 command
                     .arg("-p")
                     .args(["--model", CLAUDE_MODEL])
                     // `stream-json` is refused without `--verbose`
-                    .args(["--output-format", "stream-json", "--verbose"])
-                    .arg("--append-system-prompt")
-                    .arg(GUIDE)
+                    .args(["--output-format", "stream-json", "--verbose"]);
+                if let Some(guide) = guide {
+                    // A file: as an argument the guide is longer than a whole command line
+                    // may be on Windows
+                    command.arg("--append-system-prompt-file").arg(guide);
+                }
+                command
                     .arg("--permission-mode")
                     .arg("acceptEdits")
                     .arg("--allowedTools")
-                    .arg(format!("Bash({}:*)", tool.display()))
+                    .args(ai_program::allow(tool))
                     .args([
                         "Read",
                         "Write",
@@ -429,6 +483,9 @@ pub(crate) fn command(
         && let Some(parent) = project.parent().filter(|parent| parent.is_dir())
     {
         command.current_dir(parent);
+    }
+    if let Some(path) = ai_program::path_with(tool) {
+        command.env("PATH", path);
     }
     command
         .env("COPPERWEFT_PROJECT", project)
@@ -740,6 +797,16 @@ impl App {
                  board check. Use --all for detailed diagnostics as needed. Report results and remaining work in the user's language.\n",
             );
         }
+        let guide = match (!astra && custom.is_none())
+            .then(GuideFile::new)
+            .transpose()
+        {
+            Ok(guide) => guide,
+            Err(why) => {
+                self.status = why.to_string();
+                return;
+            }
+        };
         let command = command(
             self.ai.provider,
             network,
@@ -747,6 +814,7 @@ impl App {
             &project,
             &library,
             &tool,
+            guide.as_ref().map(|guide| guide.0.as_path()),
         );
         let (sender, receiver) = mpsc::channel();
         let child = Arc::new(Mutex::new(None));
@@ -765,6 +833,7 @@ impl App {
             page,
             child,
             stopped,
+            _guide: guide,
         });
         self.ai.instruction.clear();
         // What the AI does is listed in the log as it goes: open it, so that
@@ -1379,6 +1448,7 @@ mod tests {
     /// instruction, how to run the tools, and "you may go back and forth".
     #[test]
     fn the_brief_names_the_page_the_instruction_and_the_tools() {
+        let app = called(Path::new("/bin/copperweft-app"));
         let text = brief(
             Page::Layout,
             "Make the antenna an inverted F",
@@ -1398,7 +1468,7 @@ mod tests {
         assert!(text.contains("Layout"), "{text}");
         assert!(text.contains("`layout`"), "{text}");
         assert!(text.contains("Make the antenna an inverted F"));
-        assert!(text.contains("/bin/copperweft-app do /work/ble.cwft --library /work/library"));
+        assert!(text.contains(&format!("{app} do /work/ble.cwft --library /work/library")));
         assert!(
             text.contains("you may go back and forth between them"),
             "{text}"
@@ -1413,10 +1483,10 @@ mod tests {
         // What the default command allows is said outright …
         for needle in [
             "## What you can run",
-            "Shell: only `/bin/copperweft-app`",
+            &format!("Shell: only `{app}`"),
             "under `/work` only",
             "List files with Glob, not `ls`",
-            "`/bin/copperweft-app fetch <https URL> <folder>`",
+            &format!("`{app} fetch <https URL> <folder>`"),
         ] {
             assert!(text.contains(needle), "{needle} is missing: {text}");
         }
@@ -1444,15 +1514,17 @@ mod tests {
         }
         // Only the default command has the guide in its system prompt
         assert!(
-            text.contains("`/bin/copperweft-app guide` (the same text is in the system prompt)"),
+            text.contains(&format!(
+                "`{app} guide` (the same text is in the system prompt)"
+            )),
             "{text}"
         );
         assert!(!other.contains("system prompt"), "{other}");
         assert!(
-            other.contains("`/bin/copperweft-app guide` (read it with this command"),
+            other.contains(&format!("`{app} guide` (read it with this command")),
             "{other}"
         );
-        assert!(other.contains("/bin/copperweft-app do /work/ble.cwft"));
+        assert!(other.contains(&format!("{app} do /work/ble.cwft")));
         // The page name between the brackets comes from `Page::label` (design.rs)
         assert!(text.contains("- AI ("), "{text}");
         assert!(text.contains("): Built the circuit"), "{text}");
@@ -1530,8 +1602,10 @@ mod tests {
             Path::new("/nowhere/ble.cwft"),
             Path::new("/nowhere/library"),
             Path::new("/bin/copperweft-app"),
+            Some(Path::new("/tmp/guide.md")),
         );
-        assert_eq!(built.get_program(), "claude");
+        let program = Path::new(built.get_program());
+        assert_eq!(program.file_stem(), Some("claude".as_ref()));
         let args: Vec<String> = built
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -1543,14 +1617,40 @@ mod tests {
             "{args:?}"
         );
         assert!(
-            args.contains(&"Bash(/bin/copperweft-app:*)".to_owned()),
+            args.windows(2)
+                .any(|pair| pair == ["--append-system-prompt-file", "/tmp/guide.md"]),
             "{args:?}"
         );
+        for rule in ai_program::allow(Path::new("/bin/copperweft-app")) {
+            assert!(args.contains(&rule), "{args:?}");
+        }
+        // Windows takes no more than this for a whole command line, and a batch file (npm) a
+        // quarter of it
+        let length: usize = args.iter().map(String::len).sum();
+        assert!(length < 8_000, "{length} characters of arguments");
         assert!(
             !args.contains(&"Bash".to_owned()),
             "plain Bash, which can run anything, is allowed"
         );
     }
+
+    /// Each run has a guide of its own, and none is left behind.
+    #[test]
+    fn the_guide_of_a_run_is_a_new_file_that_goes_with_it() {
+        let (one, two) = (GuideFile::new().unwrap(), GuideFile::new().unwrap());
+        let paths = [one.0.clone(), two.0.clone()];
+        assert_ne!(paths[0], paths[1]);
+        for path in &paths {
+            assert!(path.is_absolute());
+            assert_eq!(std::fs::read_to_string(path).unwrap(), GUIDE);
+        }
+        drop(one);
+        assert!(!paths[0].exists());
+        assert!(paths[1].exists(), "the guide of another run was removed");
+        drop(two);
+        assert!(!paths[1].exists());
+    }
+
     #[test]
     fn untitled_projects_use_the_home_directory_or_the_override() {
         let home = PathBuf::from("/home/designer");
@@ -1576,6 +1676,7 @@ mod tests {
             project,
             library,
             Path::new("/bin/copperweft-app"),
+            None,
         );
         assert_eq!(cmd.get_current_dir(), Some(Path::new("/boards/ai-work")));
         let args: Vec<_> = cmd.get_args().collect();
@@ -1590,6 +1691,10 @@ mod tests {
             assert!(args.contains(&std::ffi::OsStr::new(value)));
         }
         assert!(!args.contains(&std::ffi::OsStr::new("/boards")));
+        assert_eq!(
+            args.contains(&std::ffi::OsStr::new("windows.sandbox=unelevated")),
+            cfg!(windows)
+        );
         assert!(astra_network(Some("1".as_ref())));
         assert!(!astra_network(Some("invalid".as_ref())));
         let offline = command(
@@ -1599,6 +1704,7 @@ mod tests {
             project,
             library,
             Path::new("tool"),
+            None,
         );
         assert!(
             offline

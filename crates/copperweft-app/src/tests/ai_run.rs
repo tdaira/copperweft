@@ -602,6 +602,27 @@ fn the_ai_is_told_what_was_said_before() {
     let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
 }
 
+/// ★ The guide is not written among the person's files, whatever is there already.
+#[test]
+fn asking_the_ai_leaves_the_files_beside_the_project_alone() {
+    let project = with_circuit("ai-notes");
+    let notes = project
+        .with_file_name("ai-work")
+        .join("copperweft-guide.md");
+    std::fs::create_dir_all(notes.parent().expect("the folder")).expect("make it");
+    std::fs::write(&notes, "local notes").expect("write it");
+    let mut app = App::open(Some(project.clone()), false);
+    app.ai.command_override = Some(fake_ai("echo done"));
+    app.ai.instruction = "Please review the circuit".to_owned();
+    app.ai_start();
+    app.ai_wait();
+    assert_eq!(
+        std::fs::read_to_string(&notes).expect("the notes"),
+        "local notes"
+    );
+    let _ = std::fs::remove_dir_all(project.parent().expect("the parent"));
+}
+
 /// One event of `claude`'s stream: the AI saying something.
 fn stream_said(text: &str) -> String {
     format!(r#"{{"type":"assistant","message":{{"content":[{{"type":"text","text":"{text}"}}]}}}}"#)
