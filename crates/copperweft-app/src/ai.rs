@@ -43,7 +43,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -130,6 +130,9 @@ struct Run {
     child: Arc<Mutex<Option<Child>>>,
     /// The person stopped it.
     stopped: Arc<AtomicBool>,
+    /// What Claude Code was given to read. Held for as long as the run: it is removed when the
+    /// run ends in any way, or the window closes.
+    _guide: Option<GuideFile>,
 }
 
 /// How a run ended. **Said by kind, never read back out of a sentence.**
@@ -350,13 +353,37 @@ pub(crate) fn brief(
 /// comes out. Left out, the model would be whatever the person last chose for something else.
 const CLAUDE_MODEL: &str = "opus";
 
-/// Where the guide is put for the AI to be started with: beside its other working files.
-fn guide_path(project: &Path) -> PathBuf {
-    let path = project
-        .with_file_name("ai-work")
-        .join("copperweft-guide.md");
-    // The AI is started in another folder than this program
-    std::path::absolute(&path).unwrap_or(path)
+/// The guide in a file of its own for one run of Claude Code, removed when it is let go.
+///
+/// A new file among the temporary ones: beside the project it would take the place of whatever
+/// has the same name there.
+struct GuideFile(PathBuf);
+
+impl GuideFile {
+    fn new() -> std::io::Result<Self> {
+        static COUNT: AtomicU64 = AtomicU64::new(0);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        // The AI is started in another folder than this program
+        let path = std::path::absolute(std::env::temp_dir().join(format!(
+            "copperweft-guide-{}-{now}-{}.md",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        )))?;
+        // Never a file (or a link) that is already there
+        let mut file = std::fs::File::create_new(&path)?;
+        let guide = Self(path);
+        file.write_all(GUIDE.as_bytes())?;
+        Ok(guide)
+    }
+}
+
+impl Drop for GuideFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 /// The default is `claude -p` (runs Claude Code once without a window). The only
@@ -370,6 +397,7 @@ pub(crate) fn command(
     project: &Path,
     library: &Path,
     tool: &Path,
+    guide: Option<&Path>,
 ) -> Command {
     let mut command = if provider == Provider::Astra {
         let bundled = Path::new(
@@ -427,11 +455,13 @@ pub(crate) fn command(
                     .arg("-p")
                     .args(["--model", CLAUDE_MODEL])
                     // `stream-json` is refused without `--verbose`
-                    .args(["--output-format", "stream-json", "--verbose"])
+                    .args(["--output-format", "stream-json", "--verbose"]);
+                if let Some(guide) = guide {
                     // A file: as an argument the guide is longer than a whole command line
                     // may be on Windows
-                    .arg("--append-system-prompt-file")
-                    .arg(guide_path(project))
+                    command.arg("--append-system-prompt-file").arg(guide);
+                }
+                command
                     .arg("--permission-mode")
                     .arg("acceptEdits")
                     .arg("--allowedTools")
@@ -730,7 +760,7 @@ impl App {
                 if astra {
                     std::fs::create_dir_all(&library)
                 } else {
-                    std::fs::write(guide_path(&project), GUIDE)
+                    Ok(())
                 }
             })
         {
@@ -767,6 +797,16 @@ impl App {
                  board check. Use --all for detailed diagnostics as needed. Report results and remaining work in the user's language.\n",
             );
         }
+        let guide = match (!astra && custom.is_none())
+            .then(GuideFile::new)
+            .transpose()
+        {
+            Ok(guide) => guide,
+            Err(why) => {
+                self.status = why.to_string();
+                return;
+            }
+        };
         let command = command(
             self.ai.provider,
             network,
@@ -774,6 +814,7 @@ impl App {
             &project,
             &library,
             &tool,
+            guide.as_ref().map(|guide| guide.0.as_path()),
         );
         let (sender, receiver) = mpsc::channel();
         let child = Arc::new(Mutex::new(None));
@@ -792,6 +833,7 @@ impl App {
             page,
             child,
             stopped,
+            _guide: guide,
         });
         self.ai.instruction.clear();
         // What the AI does is listed in the log as it goes: open it, so that
@@ -1560,6 +1602,7 @@ mod tests {
             Path::new("/nowhere/ble.cwft"),
             Path::new("/nowhere/library"),
             Path::new("/bin/copperweft-app"),
+            Some(Path::new("/tmp/guide.md")),
         );
         let program = Path::new(built.get_program());
         assert_eq!(program.file_stem(), Some("claude".as_ref()));
@@ -1571,6 +1614,11 @@ mod tests {
         assert!(
             args.windows(2)
                 .any(|pair| pair == ["--model", CLAUDE_MODEL]),
+            "{args:?}"
+        );
+        assert!(
+            args.windows(2)
+                .any(|pair| pair == ["--append-system-prompt-file", "/tmp/guide.md"]),
             "{args:?}"
         );
         for rule in ai_program::allow(Path::new("/bin/copperweft-app")) {
@@ -1585,6 +1633,24 @@ mod tests {
             "plain Bash, which can run anything, is allowed"
         );
     }
+
+    /// Each run has a guide of its own, and none is left behind.
+    #[test]
+    fn the_guide_of_a_run_is_a_new_file_that_goes_with_it() {
+        let (one, two) = (GuideFile::new().unwrap(), GuideFile::new().unwrap());
+        let paths = [one.0.clone(), two.0.clone()];
+        assert_ne!(paths[0], paths[1]);
+        for path in &paths {
+            assert!(path.is_absolute());
+            assert_eq!(std::fs::read_to_string(path).unwrap(), GUIDE);
+        }
+        drop(one);
+        assert!(!paths[0].exists());
+        assert!(paths[1].exists(), "the guide of another run was removed");
+        drop(two);
+        assert!(!paths[1].exists());
+    }
+
     #[test]
     fn untitled_projects_use_the_home_directory_or_the_override() {
         let home = PathBuf::from("/home/designer");
@@ -1610,6 +1676,7 @@ mod tests {
             project,
             library,
             Path::new("/bin/copperweft-app"),
+            None,
         );
         assert_eq!(cmd.get_current_dir(), Some(Path::new("/boards/ai-work")));
         let args: Vec<_> = cmd.get_args().collect();
@@ -1637,6 +1704,7 @@ mod tests {
             project,
             library,
             Path::new("tool"),
+            None,
         );
         assert!(
             offline

@@ -31,7 +31,7 @@ pub(crate) fn find(name: &str) -> PathBuf {
 fn find_in(name: &str, folders: &[PathBuf], windows: bool) -> Option<PathBuf> {
     folders.iter().find_map(|folder| {
         if !windows {
-            return Some(folder.join(name)).filter(|file| file.is_file());
+            return Some(folder.join(name)).filter(|file| can_run(file));
         }
         let program = folder.join(format!("{name}.exe"));
         if program.is_file() {
@@ -44,6 +44,18 @@ fn find_in(name: &str, folders: &[PathBuf], windows: bool) -> Option<PathBuf> {
             .is_file()
             .then(|| behind_npm(name, folder).unwrap_or(batch))
     })
+}
+
+/// A file that can be started. One that cannot does not hide the next one, as in a shell.
+fn can_run(file: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(file)
+            .is_ok_and(|about| about.is_file() && about.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    file.is_file()
 }
 
 /// The program that the batch file `name` of npm in `folder` ends up starting.
@@ -87,10 +99,15 @@ pub(crate) fn written(path: &Path) -> String {
 }
 
 fn written_on_windows(path: &str) -> String {
-    let path = path
-        .strip_prefix(r"\\?\")
-        .unwrap_or(path)
-        .replace('\\', "/");
+    // The long form of a path: `\\?\C:\…`, and `\\?\UNC\server\share\…` for `\\server\share\…`
+    let path = match path.strip_prefix(r"\\?\") {
+        Some(long) => match long.get(..4) {
+            Some(unc) if unc.eq_ignore_ascii_case(r"UNC\") => format!(r"\\{}", &long[4..]),
+            _ => long.to_owned(),
+        },
+        None => path.to_owned(),
+    }
+    .replace('\\', "/");
     if path.contains(char::is_whitespace) {
         format!("\"{path}\"")
     } else {
@@ -147,7 +164,13 @@ mod tests {
             for file in files {
                 let file = root.join(file);
                 std::fs::create_dir_all(file.parent().expect("a folder")).expect("make it");
-                std::fs::write(file, "").expect("write it");
+                std::fs::write(&file, "").expect("write it");
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
+                        .expect("make it a program");
+                }
             }
             Self(root)
         }
@@ -173,6 +196,24 @@ mod tests {
         );
         assert_eq!(find_in("codex", &folders, false), None);
         assert_eq!(find_in("codex", &folders, true), None);
+    }
+
+    /// As in a shell: a file nobody may run is passed over.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_run_does_not_hide_the_program() {
+        use std::os::unix::fs::PermissionsExt;
+        let files = Files::new("mode", &["one/claude", "two/claude"]);
+        let folders = ["one", "two"].map(|folder| files.0.join(folder));
+        std::fs::set_permissions(
+            folders[0].join("claude"),
+            std::fs::Permissions::from_mode(0o644),
+        )
+        .expect("change it");
+        assert_eq!(
+            find_in("claude", &folders, false),
+            Some(folders[1].join("claude"))
+        );
     }
 
     /// Stopping a batch file leaves what it started at work, so the program itself is started.
@@ -205,5 +246,13 @@ mod tests {
             written_on_windows(r"\\?\C:\Users\A B\ble.cwft"),
             "\"C:/Users/A B/ble.cwft\""
         );
+        // A shared folder, in its short and its long form
+        for path in [
+            r"\\server\share\board.cwft",
+            r"\\?\UNC\server\share\board.cwft",
+            r"\\?\unc\server\share\board.cwft",
+        ] {
+            assert_eq!(written_on_windows(path), "//server/share/board.cwft");
+        }
     }
 }
