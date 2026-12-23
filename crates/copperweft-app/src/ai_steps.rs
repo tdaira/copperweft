@@ -95,7 +95,14 @@ impl Listener {
             }
         }
         if let Some(folder) = project.parent() {
-            names.push((format!("{}/", folder.display()), String::new()));
+            // On Windows both kinds of slash turn up, one per tool
+            let folder = folder.display().to_string();
+            for long in [folder.replace('\\', "/"), folder.clone()] {
+                names.push((format!("{long}/"), String::new()));
+            }
+            if cfg!(windows) {
+                names.push((format!("{folder}\\"), String::new()));
+            }
         }
         // An empty pattern would match between every two characters
         names.retain(|(long, _)| !long.trim().is_empty() && long != "/");
@@ -223,7 +230,7 @@ impl Listener {
             Some("tool_use") => {
                 let name = part.get("name").and_then(Value::as_str).unwrap_or("?");
                 let (did, text) = match name {
-                    "Bash" => (Did::Ran, field("command")),
+                    "Bash" | "PowerShell" => (Did::Ran, field("command")),
                     "Read" => (Did::Read, field("file_path")),
                     "Write" | "Edit" | "NotebookEdit" => (Did::Wrote, field("file_path")),
                     "WebSearch" => (Did::Searched, field("query")),
@@ -353,6 +360,44 @@ mod tests {
             ]
         );
         assert_eq!(listener.report(), "Moved Y1 0.5 mm closer to U1.");
+    }
+
+    /// On Windows the commands run in PowerShell; they are shown like Bash's, and the project's
+    /// folder is left out of a path whichever way its slashes go.
+    #[test]
+    fn a_powershell_command_is_shown_as_a_command() {
+        let (steps, mut listener) = listener();
+        listener.hear(r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"PowerShell","input":{"command":"copperweft-app do /work/ble.cwft --library /work/library status"}}]}}"#);
+        assert_eq!(
+            heard(&steps),
+            [(Did::Ran, "copperweft-app do ble.cwft status".to_owned())]
+        );
+        #[cfg(windows)]
+        {
+            let steps = Steps::default();
+            let mut listener = Listener::new(
+                steps.clone(),
+                Path::new(r"C:\my boards\led.cwft"),
+                Path::new(r"C:\my boards\library"),
+                Path::new(r"C:\bin\copperweft-app.exe"),
+            );
+            for line in [
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"C:\\my boards\\ai-work\\a.json"}}]}}"#,
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b","name":"PowerShell","input":{"command":"copperweft-app do \"C:/my boards/led.cwft\" --library \"C:/my boards/library\" circuit apply \"C:/my boards/ai-work/a.json\""}}]}}"#,
+            ] {
+                listener.hear(line);
+            }
+            assert_eq!(
+                heard(&steps),
+                [
+                    (Did::Read, r"ai-work\a.json".to_owned()),
+                    (
+                        Did::Ran,
+                        r#"copperweft-app do led.cwft circuit apply "ai-work/a.json""#.to_owned()
+                    ),
+                ]
+            );
+        }
     }
 
     /// A stream that was cut short (the AI was stopped) reports the last
