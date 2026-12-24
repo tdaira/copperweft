@@ -798,6 +798,25 @@ fn filtering_footprints_does_not_filter_placed_parts() {
 #[test]
 fn ui_walk_21_tabs() {
     let (mut w, mut app) = opened(960., 600.);
+    // Compare line boxes: the "y" in Layout descends below the other labels.
+    let line_center = |label: &str| {
+        w.shapes
+            .iter()
+            .find_map(|item| {
+                if let egui::Shape::Text(text) = &item.shape
+                    && text.galley.text() == label
+                {
+                    Some(text.pos.y + text.galley.rect.center().y)
+                } else {
+                    None
+                }
+            })
+            .expect("page bar label")
+    };
+    let hints = line_center("Show hints");
+    for tab in ["Schematic", "Layout", "3D"] {
+        assert!((line_center(tab) - hints).abs() <= 0.5, "{tab}");
+    }
     let rules = w.find("Rules").unwrap();
     let checks = w.find("Checks").unwrap();
     w.key(&mut app, egui::Key::Num4, egui::Modifiers::NONE);

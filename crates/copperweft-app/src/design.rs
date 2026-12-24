@@ -438,7 +438,7 @@ impl App {
     /// what can be seen turns the bar into reading matter and buries what is needed). The AI's state and the stop button
     /// are always shown in the bar below the canvas ([`App::ai_dock`]).
     pub(crate) fn page_bar(&mut self, ui: &mut egui::Ui) {
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Max), |ui| {
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let current = self.workflow.page;
             for page in Page::ALL {

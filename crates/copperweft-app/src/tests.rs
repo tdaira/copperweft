@@ -2935,18 +2935,28 @@ mod painting {
     /// With a font that lacks the glyphs it neither panics nor warns, it only shows a
     /// row of boxes, so it goes unnoticed.
     ///
-    /// When the glyphs could be loaded, check that **Japanese is set wider than Latin text**.
-    /// With only boxes it does not come out at full width.
+    /// Check glyph coverage as well as the full-width layout.
     #[test]
     fn japanese_labels_are_laid_out_with_real_glyphs() {
-        let ctx = egui::Context::default();
-        if !crate::lang::install_fonts(&ctx, copperweft_i18n::Lang::Ja) {
-            // This machine has no Japanese font. There is no way to check, so pass.
-            return;
+        for ctx in crate::lang::japanese_test_contexts() {
+            check_japanese_labels(&ctx);
         }
+    }
+
+    fn check_japanese_labels(ctx: &egui::Context) {
         let _ = ctx.run_ui(egui::RawInput::default(), |_| {});
         let font = egui::FontId::proportional(14.0);
-        for label in ["配線", "部品", "ネット", "ベタ", "設計ルール"] {
+        for label in [
+            "配線",
+            "部品",
+            "ネット",
+            "ベタ",
+            "設計ルール",
+            "回路図",
+            "アートワーク",
+            "操作ヒントを表示",
+        ] {
+            crate::lang::assert_japanese_glyphs(ctx, label);
             let width = ctx.fonts_mut(|fonts| {
                 fonts
                     .layout_no_wrap(label.to_string(), font.clone(), egui::Color32::WHITE)
