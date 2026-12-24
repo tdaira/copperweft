@@ -741,6 +741,10 @@ such as default stackups and flattened curves are informational.
 Copperweft DRC errors and unrouted connections are listed separately.
 This does not run KiCad or establish electrical equivalence.
 
+When viewing a schematic with at least 40 symbols at less than 3 pixels
+per millimetre, the overview prioritises highlighted nets, block titles
+and references. Zoom in to see pin details, values and overlapping labels.
+
 Use `--check` for a JSON preview without writing files. It exits with
 status 1 on blocking errors. If parsing fails, dependent checks may be
 unavailable. Detection covers known limitations. Review the saved

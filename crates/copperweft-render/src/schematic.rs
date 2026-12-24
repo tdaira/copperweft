@@ -170,6 +170,9 @@ pub fn build<'a>(
     let to = |at: Point| camera.to_screen(at, view);
     let scale = crate::symbol::px_per_mm(camera, view);
     let sizes = TextSizes::at(camera, view);
+    // At overview scale the minimum font is wider than a typical IC pin pitch.
+    // Keep electrical geometry and hit testing intact. Reveal details on zoom.
+    let overview = scale < 3.0 && schematic.symbols.len() >= 40;
     let net_color = |net: &str, normal: Color| {
         if style.highlight_net == Some(net) {
             palette.highlight
@@ -188,8 +191,11 @@ pub fn build<'a>(
         let corner = to(Point::new(frame.min().x, frame.max().y));
         out.labels.push(SymbolLabel {
             text: title,
-            at: Screen::new(corner.x + sizes.name * 0.4, corner.y - sizes.name * 0.7),
-            size_px: sizes.name,
+            at: Screen::new(
+                corner.x + sizes.name * 0.4,
+                corner.y - if overview { 7.0 } else { sizes.name * 0.7 },
+            ),
+            size_px: if overview { 10.0 } else { sizes.name },
             align: LabelAlign::Left,
             color: palette.block_title,
         });
@@ -203,7 +209,11 @@ pub fn build<'a>(
             shape: Shape::Stroke {
                 points: wire.points.iter().map(|at| to(*at)).collect(),
                 // when zoomed in, it thickens up to the same thickness as the symbol lines
-                width_px: sizes.line.max(1.4) + if highlighted { 1.2 } else { 0.0 },
+                width_px: if overview && !highlighted {
+                    1.0
+                } else {
+                    sizes.line.max(1.4) + if highlighted { 1.2 } else { 0.0 }
+                },
             },
             color: net_color(&wire.net, palette.wire),
             source: None,
@@ -225,12 +235,20 @@ pub fn build<'a>(
         if selected {
             selection_boxes.push(bounds);
         }
+        let first_label = out.labels.len();
         push_instance(&mut out, instance, symbol, &to, palette, sizes, selected);
+        if overview && !selected {
+            out.labels.truncate(first_label);
+        }
         push_reference(
             &mut out,
             instance,
             symbol,
-            value_of(&instance.reference),
+            if overview && !selected {
+                None
+            } else {
+                value_of(&instance.reference)
+            },
             &to,
             palette,
             sizes,
@@ -261,7 +279,7 @@ pub fn build<'a>(
     }
 
     // The × of unconnected pins
-    let arm = (scale * 0.6).clamp(3.0, 8.0);
+    let arm = (scale * 0.6).clamp(if overview { 1.25 } else { 3.0 }, 8.0);
     for mark in &drawing.unconnected {
         let at = to(mark.at);
         for sign in [1.0, -1.0] {
@@ -276,7 +294,11 @@ pub fn build<'a>(
         }
     }
 
-    drop_stacked_labels(&mut out.labels);
+    if overview {
+        overview_labels(&mut out.labels, style);
+    } else {
+        drop_stacked_labels(&mut out.labels);
+    }
 
     // Selection frames are nearest of all
     for bounds in selection_boxes {
@@ -287,6 +309,56 @@ pub fn build<'a>(
         ));
     }
     out
+}
+
+// Keep selected nets, sheet titles and references ahead of ordinary net names.
+// Never move a label away from the pin it belongs to.
+fn overview_labels(labels: &mut Vec<SymbolLabel>, style: &SchematicStyle<'_>) {
+    let palette = &style.palette;
+    labels.sort_by_key(|l| {
+        if l.color == palette.highlight
+            || (l.color == palette.reference && style.selected.contains(&l.text))
+        {
+            0
+        } else if l.color == palette.block_title {
+            1
+        } else if l.color == palette.reference {
+            2
+        } else {
+            3
+        }
+    });
+    let mut occupied: Vec<(f64, f64, f64, f64)> = Vec::new();
+    labels.retain_mut(|label| {
+        label.size_px = label.size_px.max(if label.color == palette.highlight {
+            10.0
+        } else {
+            7.0
+        });
+        let width = label
+            .text
+            .chars()
+            .map(|c| if c.is_ascii() { 0.65 } else { 1.0 })
+            .sum::<f64>()
+            * label.size_px;
+        let left = label.at.x
+            - match label.align {
+                LabelAlign::Left => 0.,
+                LabelAlign::Center => width / 2.,
+                LabelAlign::Right => width,
+            };
+        let top = label.at.y - label.size_px / 2.;
+        let right = left + width;
+        let bottom = top + label.size_px;
+        if occupied
+            .iter()
+            .any(|&(x, y, r, b)| left < r && right > x && top < b && bottom > y)
+        {
+            return false;
+        }
+        occupied.push((left - 1., top - 1., right + 1., bottom + 1.));
+        true
+    });
 }
 
 /// If the same text is stacked at the same place, keeps only one.
@@ -578,6 +650,29 @@ mod tests {
     use copperweft_model::{Net, NetPin, NetRole, Netlist, PinRef, SymbolPin};
     use copperweft_units::{Angle, mm};
 
+    #[test]
+    fn overview_reserves_space_for_the_highlighted_net() {
+        let style = SchematicStyle::default();
+        let label = |text: &str, x, color| SymbolLabel {
+            text: text.into(),
+            at: Screen::new(x, 20.),
+            align: LabelAlign::Right,
+            size_px: 4.5,
+            color,
+        };
+        let mut labels = vec![
+            label("R12", 32., style.palette.reference),
+            label("CLK", 36., style.palette.highlight),
+            label("DATA", 150., style.palette.label),
+        ];
+        overview_labels(&mut labels, &style);
+        assert_eq!(
+            labels.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
+            ["CLK", "DATA"]
+        );
+        assert_eq!(labels[0].at.x, 36.);
+    }
+
     fn mmv(text: &str) -> Nm {
         mm(text).expect("literal")
     }
@@ -722,6 +817,42 @@ mod tests {
 
     fn colours(scene: &SchematicScene) -> Vec<Color> {
         scene.scene.items.iter().map(|item| item.color).collect()
+    }
+
+    #[test]
+    fn overview_keeps_wires_and_restores_detail_on_zoom() {
+        let mut f = Fixture::new();
+        for i in 0..40 {
+            f.schematic
+                .symbols
+                .push(SymbolInstance::new(format!("X{i}"), "R", p("900", "900")));
+        }
+        let center = f.centre_of("R1");
+        let render = |nm_per_px| {
+            build(
+                &f.schematic,
+                &f.drawing,
+                |name| f.symbol(name),
+                |_| Some("330".into()),
+                &Camera::new(center, nm_per_px),
+                view(),
+                &SchematicStyle::default(),
+            )
+        };
+        let overview = render(500_000);
+        let zoom = render(100_000);
+        assert!(!overview.labels.iter().any(|l| l.text == "330"));
+        assert!(zoom.labels.iter().any(|l| l.text == "330"));
+        let wires = |scene: &SchematicScene| {
+            scene
+                .scene
+                .items
+                .iter()
+                .filter(|i| i.color == SchematicPalette::default().wire)
+                .count()
+        };
+        assert!(wires(&overview) > 0);
+        assert_eq!(wires(&overview), wires(&zoom));
     }
 
     #[test]
