@@ -455,7 +455,7 @@ The bar under the canvas is there on every page.
    GPT-6.3 Astra, write the design instruction and press
    "Ask the AI" (Cmd+Enter on macOS, Ctrl+Enter elsewhere). Both can work on the
    schematic and layout of the current project. Save any unnamed edits first:
-   while the project has no name, the bar says so and offers "Save as".
+   if a name is required, pressing "Ask the AI" opens a dialog offering "Save as".
    When Astra starts on a blank untitled board the app creates
    `~/Documents/Copperweft/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
 2. The assistant changes the library, circuit and board with the same commands
@@ -471,6 +471,21 @@ The bar under the canvas is there on every page.
 4. When it finishes, the lock is released. Fix things by hand or keep asking.
    "Revert to before asking" puts the project back as it was before the last
    instruction — including anything you changed by hand since, so it asks first.
+
+Click the file icon beside the instruction (**Attach files**) or drop files into the window to give the next instruction
+reference material. Select a file chip to remove it. PDF, PNG, JPEG, CSV, TXT,
+Markdown and JSON are accepted. The draft and waiting requests share a 64 MiB
+limit. Each selection captures the contents at that moment. Reattach a file
+to use a newer version or refer to it in a later request.
+
+Copperweft puts temporary copies in a unique directory under `ai-work` for
+the running request and removes it when the run ends. After a crash or forced
+quit, check for leftover `attachments-*` directories there before sharing the
+folder. The provider may receive
+file contents. Only attach material you can share. Replies may quote it in the
+saved log. Reading PDFs and images depends on the provider and local tools.
+The assistant is asked to name files it cannot read and ask before relying on
+missing information.
 
 The guide given to the assistant is [docs/AI_DESIGN.md](docs/AI_DESIGN.md)
 (`copperweft-app guide` prints it). To use something other than `claude`, put

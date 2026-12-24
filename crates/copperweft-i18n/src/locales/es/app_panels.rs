@@ -149,6 +149,20 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Last check · {left} unrouted · {errors} DRC errors",
         "Última revisión · {left} sin enrutar · {errors} errores DRC",
     ),
+    ("Attach files", "Adjuntar archivos"),
+    ("Remove attachment", "Quitar adjunto"),
+    (
+        "Cannot prepare attachments: {why}",
+        "No se pudieron preparar los adjuntos: {why}",
+    ),
+    (
+        "Cannot attach (check format, readability and 64 MiB total limit): {files}",
+        "No se pudo adjuntar (comprueba el formato, la lectura y el límite total de 64 MiB): {files}",
+    ),
+    (
+        "Cannot delete temporary attachments in {path}: {why}",
+        "No se pueden eliminar los adjuntos temporales de {path}: {why}",
+    ),
     ("Ask the AI", "Pedir a la IA"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

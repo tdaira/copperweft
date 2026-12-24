@@ -39,6 +39,8 @@
 //!   project can be reverted to the backup taken before asking
 //!   (`<project>.before-ai`)
 
+mod attachments;
+use attachments::Attachment;
 use std::collections::VecDeque;
 use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -104,9 +106,12 @@ pub(crate) struct AiPanel {
     /// Why the last press of "Ask the AI" started nothing. Shown beside the button: the bar at the
     /// bottom of the window is easily missed.
     notice: Option<String>,
+    pub(crate) prompt_save: bool,
     /// The next instructions, written while the AI was working. Handed over in
     /// order once it is free.
-    queue: VecDeque<String>,
+    queue: VecDeque<Request>,
+    files: Vec<Attachment>,
+    file_error: Option<String>,
     /// For tests: replaces the command to start (program first, then arguments).
     pub(crate) command_override: Option<Vec<String>>,
     /// Whether the log (instructions and replies so far) is open.
@@ -121,6 +126,11 @@ pub(crate) struct AiPanel {
     pub(crate) past_steps_open: bool,
 }
 
+struct Request {
+    instruction: String,
+    files: Vec<Attachment>,
+}
+
 struct Run {
     receiver: mpsc::Receiver<Finished>,
     started: Instant,
@@ -133,6 +143,7 @@ struct Run {
     /// What Claude Code was given to read. Held for as long as the run: it is removed when the
     /// run ends in any way, or the window closes.
     _guide: Option<GuideFile>,
+    attachments: Option<tempfile::TempDir>,
 }
 
 /// How a run ended. **Said by kind, never read back out of a sentence.**
@@ -640,33 +651,17 @@ impl App {
         self.path.is_none() && (self.ai.provider != Provider::Astra || self.is_modified())
     }
 
-    /// The "Ask the AI" button. **If nothing was started, the reason stays beside it.**
+    /// Explain the save requirement only when the person tries to send.
     fn ask_ai(&mut self) {
+        if self.ai_needs_a_name() {
+            self.ai.notice = None;
+            self.ai.prompt_save = true;
+            return;
+        }
         let waiting = self.ai.waiting();
         self.ai_start();
         let taken = self.ai.is_running() || self.ai.waiting() > waiting;
         self.ai.notice = (!taken).then(|| self.status.clone());
-    }
-
-    /// Why the AI cannot be asked, or was not, above the instruction field.
-    fn ai_notice(&mut self, ui: &mut egui::Ui) {
-        if self.ai.is_running() {
-            return;
-        }
-        if self.ai_needs_a_name() {
-            ui.horizontal_wrapped(|ui| {
-                ui.colored_label(
-                    theme::WARN,
-                    tr!("Save under a name first (the AI rewrites the saved project)"),
-                );
-                if ui.button(tr!("Save as")).clicked() {
-                    self.ai.notice = None;
-                    self.ask_save_as();
-                }
-            });
-        } else if let Some(why) = &self.ai.notice {
-            ui.colored_label(theme::WARN, why);
-        }
     }
 
     /// Runs the AI with the instruction that was written.
@@ -678,7 +673,10 @@ impl App {
         }
         if self.ai.is_running() {
             // **More can be asked while it is working.** Handed over in order once it is free
-            self.ai.queue.push_back(instruction);
+            self.ai.queue.push_back(Request {
+                instruction,
+                files: std::mem::take(&mut self.ai.files),
+            });
             self.ai.instruction.clear();
             self.status = tr!(
                 "Will hand it over when the AI is free ({count} waiting)",
@@ -690,7 +688,7 @@ impl App {
         // An empty, untitled board gets its own directory. Never silently
         // relocate somebody's unsaved edits.
         let untitled = astra && self.path.is_none() && !self.is_modified();
-        if untitled {
+        let destination = if untitled {
             let Some(root) = output_root(
                 std::env::var_os("COPPERWEFT_OUTPUT_DIR"),
                 std::env::home_dir(),
@@ -714,19 +712,28 @@ impl App {
                 );
                 return;
             }
-            self.path = Some(folder.join("Design.cwft"));
-        }
-        let Some(project) = self.path.clone() else {
+            Some(folder.join("Design.cwft"))
+        } else {
+            self.path.clone()
+        };
+        let Some(project) = destination else {
             self.status = tr!("Save under a name first (the AI rewrites the saved project)").into();
             return;
         };
         let Ok(project) = std::path::absolute(project) else {
-            if untitled {
-                self.path = None;
-            }
             self.status = "Cannot resolve project path".into();
             return;
         };
+        let staged = match self.ai.stage_files(&project) {
+            Ok(files) => files,
+            Err(why) => {
+                self.status = tr!("Cannot prepare attachments: {why}", why = why);
+                return;
+            }
+        };
+        if untitled {
+            self.path = Some(project.clone());
+        }
         // The exchanges so far (this instruction is passed separately)
         let history = self.workflow.log.clone();
         // Record the instruction in the log, then save. The AI sees what was saved
@@ -807,6 +814,9 @@ impl App {
                 return;
             }
         };
+        if let Some((_, manifest)) = &staged {
+            text.push_str(manifest);
+        }
         let command = command(
             self.ai.provider,
             network,
@@ -834,8 +844,10 @@ impl App {
             child,
             stopped,
             _guide: guide,
+            attachments: staged.map(|(dir, _)| dir),
         });
         self.ai.instruction.clear();
+        self.ai.files.clear();
         // What the AI does is listed in the log as it goes: open it, so that
         // something on the screen moves from the first step on
         self.ai.log_open = true;
@@ -882,10 +894,9 @@ impl App {
             }
             Err(mpsc::TryRecvError::Disconnected) => Finished::lost(),
         };
-        let page = run.page;
-        let seconds = run.started.elapsed().as_secs();
-        self.ai.running = None;
-        self.ai_finish(page, &finished, seconds);
+        if let Some(run) = self.ai.running.take() {
+            self.ai_finish(run, &finished);
+        }
     }
 
     /// Waits until the AI finishes (including every waiting instruction). Used
@@ -893,11 +904,23 @@ impl App {
     pub(crate) fn ai_wait(&mut self) {
         while let Some(run) = self.ai.running.take() {
             let finished = run.receiver.recv().unwrap_or_else(|_| Finished::lost());
-            self.ai_finish(run.page, &finished, run.started.elapsed().as_secs());
+            self.ai_finish(run, &finished);
         }
     }
 
-    fn ai_finish(&mut self, page: Page, finished: &Finished, seconds: u64) {
+    fn ai_finish(&mut self, run: Run, finished: &Finished) {
+        let page = run.page;
+        let seconds = run.started.elapsed().as_secs();
+        if let Some(dir) = run.attachments {
+            let path = dir.path().to_owned();
+            if let Err(why) = dir.close() {
+                self.ai.file_error = Some(tr!(
+                    "Cannot delete temporary attachments in {path}: {why}",
+                    path = path.display(),
+                    why = why
+                ));
+            }
+        }
         let Some(project) = self.path.clone() else {
             return;
         };
@@ -928,16 +951,7 @@ impl App {
             )
             .to_owned();
             // A queued instruction predates the question. It cannot answer it.
-            if !self.ai.queue.is_empty() {
-                let draft = std::mem::take(&mut self.ai.instruction);
-                self.ai.instruction = self
-                    .ai
-                    .queue
-                    .drain(..)
-                    .chain(Some(draft).filter(|s| !s.is_empty()))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-            }
+            self.restore_ai_drafts();
             return;
         }
         self.status = if finished.ok() {
@@ -956,10 +970,37 @@ impl App {
         };
         // If instructions were waiting, hand the next one over straight away
         if let Some(next) = self.ai.queue.pop_front() {
-            let typing = std::mem::replace(&mut self.ai.instruction, next);
+            let typing = std::mem::replace(&mut self.ai.instruction, next.instruction);
+            let files = std::mem::replace(&mut self.ai.files, next.files);
             self.ai_start();
-            self.ai.instruction = typing;
+            let pending = Request {
+                instruction: std::mem::replace(&mut self.ai.instruction, typing),
+                files: std::mem::replace(&mut self.ai.files, files),
+            };
+            if !self.ai.is_running() {
+                self.ai.queue.push_front(pending);
+                self.restore_ai_drafts();
+                self.ai.notice = Some(self.status.clone());
+            }
         }
+    }
+
+    fn restore_ai_drafts(&mut self) {
+        if self.ai.queue.is_empty() {
+            return;
+        }
+        let mut lines = Vec::new();
+        let mut files = Vec::new();
+        for request in self.ai.queue.drain(..) {
+            lines.push(request.instruction);
+            files.extend(request.files);
+        }
+        if !self.ai.instruction.is_empty() {
+            lines.push(std::mem::take(&mut self.ai.instruction));
+        }
+        self.ai.instruction = lines.join("\n");
+        files.append(&mut self.ai.files);
+        self.ai.files = files;
     }
 
     /// The "Revert to before asking" button. **Asks first**: the changes made by hand since are
@@ -1171,10 +1212,24 @@ impl App {
                         .show(ui, |ui| self.ai_log(ui));
                 });
         }
-        self.ai_notice(ui);
+        if !running && let Some(why) = &self.ai.notice {
+            ui.colored_label(theme::WARN, why);
+        }
+        self.ai.attachment_row(ui);
         // From the top: a row centred on its tallest possible content pushed the field down and
         // left the buttons below it
         ui.horizontal_top(|ui| {
+            let attach = crate::icons::button(ui, crate::icons::Icon::File, 34.0, false, true);
+            let label = tr!("Attach files");
+            attach.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
+            });
+            if attach
+                .on_hover_text(format!("{label}\nPDF, PNG, JPEG, CSV, TXT, Markdown, JSON"))
+                .clicked()
+            {
+                self.ai.pick_attachments();
+            }
             let send = if running {
                 tr!("Ask again")
             } else {

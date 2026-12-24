@@ -3240,9 +3240,7 @@ impl eframe::App for App {
         if self.review_panel.is_none() && self.kicad_dialog.is_none() && !self.asking() {
             self.keys(&ctx);
         }
-        if !self.locked() {
-            self.take_dropped_files(&ctx);
-        }
+        self.take_dropped_files(&ctx);
         self.sync_sheet();
         self.refresh_drc_for_frame(&ctx);
         self.sync_part_fields();

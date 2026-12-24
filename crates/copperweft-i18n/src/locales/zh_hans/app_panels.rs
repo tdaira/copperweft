@@ -137,6 +137,17 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Last check · {left} unrouted · {errors} DRC errors",
         "上次检查 · {left} 处未布线 · {errors} 个 DRC 错误",
     ),
+    ("Attach files", "添加附件"),
+    ("Remove attachment", "移除附件"),
+    ("Cannot prepare attachments: {why}", "无法准备附件：{why}"),
+    (
+        "Cannot attach (check format, readability and 64 MiB total limit): {files}",
+        "无法添加附件（请检查格式、读取权限和总计 64 MiB 的限制）：{files}",
+    ),
+    (
+        "Cannot delete temporary attachments in {path}: {why}",
+        "无法删除 {path} 中的临时附件：{why}",
+    ),
     ("Ask the AI", "请求 AI"),
     (
         "Instruction for the schematic (e.g. make the pull-up on the flash CS# 100k)",

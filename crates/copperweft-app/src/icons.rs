@@ -18,6 +18,7 @@ pub(crate) enum Icon {
     Keepout,
     Undo,
     Redo,
+    File,
     Save,
     Export,
     Fit,
@@ -131,6 +132,12 @@ pub(crate) fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Colo
             path.push((6.0, 12.5));
             open(&flip(path));
             open(&flip(vec![(6.2, 3.2), (3.4, 6.0), (6.2, 8.8)]));
+        }
+        Icon::File => {
+            closed(&[(3., 1.5), (9., 1.5), (13., 5.5), (13., 14.5), (3., 14.5)]);
+            open(&[(9., 1.5), (9., 5.5), (13., 5.5)]);
+            open(&[(5.5, 8.5), (10.5, 8.5)]);
+            open(&[(5.5, 11.), (9., 11.)]);
         }
         Icon::Save => {
             closed(&[

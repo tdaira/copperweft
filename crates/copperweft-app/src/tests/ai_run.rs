@@ -797,9 +797,23 @@ fn why_the_ai_was_not_asked_is_shown_beside_the_button() {
     let mut app = App::open(None, false);
     let mut window = shot::Window::new(960.0, 600.0);
     window.settle(&mut app);
-    // On a board without a name it is said before anything is pressed, with the way out
-    assert!(window.find(why).is_some());
+    assert!(window.find(why).is_none());
+    assert!(window.find("Save as").is_none());
     app.ai.instruction = "Design a beacon".into();
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("notes.txt");
+    std::fs::write(&file, "Draft").unwrap();
+    app.ai.attach(&[file]);
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    window.settle(&mut app);
+    assert!(app.asking());
+    assert!(window.click_text(&mut app, "Cancel"));
+    window.settle(&mut app);
+    assert!(!app.asking());
+    assert!(window.find(why).is_none());
+    assert_eq!(app.ai.instruction, "Design a beacon");
+    assert!(window.find("notes.txt").is_some());
     assert!(window.click_text(&mut app, "Ask the AI"));
     window.settle(&mut app);
     assert!(!app.ai.is_running());
@@ -924,4 +938,116 @@ fn a_design_question_pauses_queued_instructions() {
         "[NEEDS_INPUT] May I enlarge the board?"
     );
     let _ = std::fs::remove_dir_all(project.parent().unwrap());
+}
+
+#[test]
+fn ai_attachments_drop_remove_send_and_clean_up() {
+    let project = with_circuit("ai-attachments");
+    let parent = project.parent().unwrap();
+    let mut app = App::open(Some(project.clone()), false);
+    let mut window = shot::Window::new(1280.0, 800.0);
+    window.settle(&mut app);
+    assert!(window.find("Attach files").is_none());
+    let source = parent.join("部品 表.CSV");
+    let other = parent.join("notes.md");
+    std::fs::write(&source, "C1,10nF").unwrap();
+    std::fs::write(&other, "remove me").unwrap();
+    let footprint = parent.join("test.kicad_mod");
+    let dropped = {
+        [&source, &other, &footprint]
+            .into_iter()
+            .map(|path| egui::DroppedFile {
+                path: Some(path.clone()),
+                ..Default::default()
+            })
+            .collect()
+    };
+    window.input_frame(&mut app, vec![egui::Event::PointerGone], dropped);
+    window.settle(&mut app);
+    assert_eq!(
+        app.sheet.kicad.footprint_source,
+        footprint.to_string_lossy()
+    );
+    assert!(window.find("Cannot attach").is_none());
+    assert!(window.find("Files may be sent").is_none());
+    assert!(window.find("部品 表.CSV").is_some());
+    if std::env::var_os("COPPERWEFT_SHOTS").is_some() {
+        window.save("ai-attachments");
+    }
+    assert!(window.click_text(&mut app, "notes.md"));
+    window.settle(&mut app);
+    assert!(window.find("notes.md").is_none());
+    std::fs::write(&source, "changed").unwrap();
+    app.ai.command_override = Some(vec![
+        "sh".into(),
+        "-c".into(),
+        "cat > brief; cat ai-work/attachments-*/1.csv".into(),
+    ]);
+    app.ai.instruction = "Read BOM".into();
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    app.ai_wait();
+    let brief = std::fs::read_to_string(parent.join("brief")).unwrap();
+    assert!(brief.contains("部品 表.CSV"));
+    assert!(!brief.contains("notes.md"));
+    assert!(!brief.contains(source.to_str().unwrap()));
+    assert_eq!(app.workflow.log.last().unwrap().text, "C1,10nF");
+    assert!(std::fs::read_dir(parent.join("ai-work")).unwrap().all(|e| {
+        !e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("attachments-")
+    }));
+    window.settle(&mut app);
+    assert!(window.find("部品 表.CSV").is_none());
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[test]
+fn ai_attachments_belong_to_one_queued_instruction() {
+    let project = with_circuit("ai-attachments-queue");
+    let parent = project.parent().unwrap();
+    let mut app = App::open(Some(project.clone()), false);
+    app.ai.command_override = Some(fake_ai("cat ai-work/attachments-*/1.txt"));
+    let source = parent.join("value.txt");
+    for text in ["first", "second", "draft"] {
+        std::fs::write(&source, text).unwrap();
+        app.ai.attach(std::slice::from_ref(&source));
+        app.ai.instruction = format!("Read {text}");
+        if text != "draft" {
+            app.ai_start();
+        }
+    }
+    app.ai_wait();
+    assert_eq!(app.ai.instruction, "Read draft");
+    app.ai_start();
+    app.ai_wait();
+    let replies: Vec<_> = app
+        .workflow
+        .log
+        .iter()
+        .filter(|e| e.who == "ai")
+        .map(|e| e.text.as_str())
+        .collect();
+    assert_eq!(replies, ["first", "second", "draft"]);
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+#[test]
+fn ai_attachments_staging_failure_preserves_the_draft() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("not-yet-saved.cwft");
+    let mut app = App::open(Some(project.clone()), false);
+    let file = dir.path().join("note.txt");
+    std::fs::write(&file, "specification").unwrap();
+    std::fs::write(dir.path().join("ai-work"), "occupied").unwrap();
+    app.ai.attach(&[file]);
+    app.ai.instruction = "Review this".into();
+    app.ai_start();
+    assert!(!app.ai.is_running());
+    assert!(!project.exists());
+    assert!(app.status.contains("Cannot prepare attachments"));
+    assert_eq!(app.ai.instruction, "Review this");
+    let mut window = shot::Window::new(1280.0, 800.0);
+    window.settle(&mut app);
+    assert!(window.find("note.txt").is_some());
 }
