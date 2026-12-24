@@ -169,7 +169,7 @@ pub fn check(input: &DrcInput<'_>) -> DrcReport {
     if input.rules.fab.jlc_density.is_some() {
         jlc::check(input, &index, &mut report);
     }
-    check_clearance(input, &index, &mut report);
+    check_clearance(input, &index, &mut report, None);
     check_dimensions(input, &mut report);
     check_holes(input, &index, &mut report);
     check_edge_clearance(input, &mut report);
@@ -186,6 +186,41 @@ pub fn check(input: &DrcInput<'_>) -> DrcReport {
             .then(a.message.cmp(&b.message))
     });
     report
+}
+
+/// Re-evaluate only the dimensional constraints used for import comparisons.
+/// This deliberately returns counts, never a report usable for fabrication.
+pub fn comparison_error_counts(
+    input: &DrcInput<'_>,
+    constraints: &[&str],
+    clearance: Option<ClearanceComparison>,
+) -> std::collections::BTreeMap<&'static str, usize> {
+    let mut report = DrcReport::default();
+    if clearance.is_some() {
+        check_clearance(
+            input,
+            &SpatialIndex::build(input.items),
+            &mut report,
+            clearance,
+        );
+    }
+    if constraints.contains(&"annular_width") {
+        check_dimensions(input, &mut report);
+    }
+    if constraints.contains(&"hole_to_hole") || constraints.contains(&"hole_size") {
+        check_holes(input, &SpatialIndex::build(input.items), &mut report);
+    }
+    if constraints.contains(&"edge_clearance") {
+        check_edge_clearance(input, &mut report);
+    }
+    let mut counts = std::collections::BTreeMap::new();
+    for v in report
+        .errors()
+        .filter(|v| constraints.contains(&v.constraint))
+    {
+        *counts.entry(v.constraint).or_default() += 1;
+    }
+    counts
 }
 
 /// The connectivity check alone: the "unconnected" errors of `items`.
@@ -262,10 +297,47 @@ fn check_keepouts(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRe
     }
 }
 
-/// Whether copper of different nets is too close.
-fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcReport) {
+/// Recheck copper gaps with a source editor's tolerance and separate mechanical
+/// hole clearance. This never changes the production DRC or export gates.
+#[derive(Debug, Clone, Copy)]
+pub struct ClearanceComparison {
+    pub tolerance: Nm,
+    pub hole_gap: Option<Nm>,
+    pub board_minimum: Nm,
+}
+
+impl ClearanceComparison {
+    fn limit(self, a: &DrcItem, b: &DrcItem, copper: Nm) -> Nm {
+        let bare = |item: &DrcItem| {
+            item.hole.is_some_and(|h| {
+                !h.plated
+                    && h.axis.is_none()
+                    && item.shape.len() == 1
+                    && item.shape[0]
+                        .outer()
+                        .points()
+                        .iter()
+                        .all(|p| p.distance(h.at) <= h.diameter / 2 + Nm::new(1))
+            })
+        };
+        let gap = if bare(a) || bare(b) {
+            self.hole_gap.unwrap_or(copper)
+        } else {
+            copper
+        };
+        // Preserve contact/overlap even when no positive clearance is required.
+        (gap - self.tolerance).max(Nm::new(1))
+    }
+}
+
+fn check_clearance(
+    input: &DrcInput<'_>,
+    index: &SpatialIndex,
+    report: &mut DrcReport,
+    comparison: Option<ClearanceComparison>,
+) {
     // The margin used to narrow the index search. Estimates the largest clearance the rules can return.
-    let margin = max_clearance(input);
+    let margin = max_clearance(input).max(comparison.and_then(|c| c.hole_gap).unwrap_or(Nm::ZERO));
 
     for (i, a) in input.items.iter().enumerate() {
         if !a.kind.is_copper() {
@@ -328,7 +400,8 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
             // **Between pads of the same component, the component's shape decides the gap.**
             // The person routing cannot change it, so measure against the fabrication
             // minimum, not the net class clearance.
-            let same_part = a.kind == ItemKind::Pad
+            let same_part = comparison.is_none()
+                && a.kind == ItemKind::Pad
                 && b.kind == ItemKind::Pad
                 && a.component.is_some()
                 && a.component == b.component;
@@ -365,6 +438,20 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                     required = floor;
                 }
             }
+            if let Some(c) = comparison {
+                // Local KiCad clearances replace that item's class value,
+                // with the board minimum still binding both sides of the gap.
+                if a.local_clearance.is_some() || b.local_clearance.is_some() {
+                    let gap = |item: &DrcItem| {
+                        item.local_clearance.unwrap_or_else(|| {
+                            let ctx = item.context();
+                            input.rules.class_clearance_between(&ctx, &ctx).value
+                        })
+                    };
+                    required.value = gap(a).max(gap(b)).max(c.board_minimum);
+                }
+                required.value = c.limit(a, b, required.value);
+            }
             if violates_clearance(shape_a, shape_b, required.value) {
                 report.push(Violation {
                     constraint: "clearance",
@@ -388,6 +475,9 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
             // class or a rule may ask for less than the fabrication minimum (nothing
             // rewrites what a person set), so the minimum is checked by itself, under
             // its own name. A pair already reported as an error above is not said twice.
+            if comparison.is_some() {
+                continue;
+            }
             let limit = input.rules.fab.min_clearance;
             if (required.value < limit || required.severity != Severity::Error)
                 && violates_clearance(shape_a, shape_b, limit)
@@ -1182,6 +1272,85 @@ mod tests {
             .with_shape(vec![shape])
             .with_net(net, DEFAULT_CLASS)
             .with_width(mm("0.15").unwrap())
+    }
+
+    #[test]
+    fn project_gap_comparison_preserves_strict_checks_and_shorts() {
+        let rules = rules();
+        for (start, expected) in [("1.1295", 0), ("1.129499", 1), ("1", 1)] {
+            let items = [
+                track(1, square("0", "0", "1", "1"), "A"),
+                track(2, square(start, "0", "2", "1"), "B"),
+            ];
+            let input = DrcInput::new(&items, &rules, 2);
+            let counts = comparison_error_counts(
+                &input,
+                &["clearance"],
+                Some(ClearanceComparison {
+                    tolerance: Nm::new(500),
+                    hole_gap: None,
+                    board_minimum: Nm::ZERO,
+                }),
+            );
+            assert_eq!(
+                counts.get("clearance").copied().unwrap_or_default(),
+                expected
+            );
+            assert_eq!(check(&input).errors().count(), 1);
+        }
+    }
+
+    #[test]
+    fn project_local_gaps_override_classes_but_not_board_minima() {
+        let rules = rules();
+        let mut a = track(1, square("0", "0", "1", "1"), "A");
+        let mut b = track(2, square("1.12", "0", "2", "1"), "B");
+        for item in [&mut a, &mut b] {
+            item.kind = ItemKind::Pad;
+            item.local_clearance = Some(mm("0.1").unwrap());
+        }
+        let items = [a, b];
+        let input = DrcInput::new(&items, &rules, 2);
+        for (minimum, n) in [("0.11", 0), ("0.125", 1)] {
+            let counts = comparison_error_counts(
+                &input,
+                &["clearance"],
+                Some(ClearanceComparison {
+                    tolerance: Nm::new(500),
+                    hole_gap: None,
+                    board_minimum: mm(minimum).unwrap(),
+                }),
+            );
+            assert_eq!(counts.get("clearance").copied().unwrap_or_default(), n);
+        }
+        assert_eq!(check(&input).errors().count(), 1);
+    }
+
+    #[test]
+    fn bare_hole_gap_does_not_relax_a_plated_pad() {
+        let mut pad = track(1, square("-0.1", "-0.1", "0.1", "0.1"), "A");
+        pad.kind = ItemKind::Pad;
+        pad.hole = Some(Hole {
+            axis: None,
+            at: p("0", "0"),
+            diameter: mm("0.3").unwrap(),
+            plated: false,
+        });
+        let other = track(2, square("0.2", "0", "1", "1"), "B");
+        let compare = ClearanceComparison {
+            tolerance: Nm::new(500),
+            hole_gap: Some(mm("0.02").unwrap()),
+            board_minimum: Nm::ZERO,
+        };
+        assert_eq!(
+            compare.limit(&pad, &other, mm("0.2").unwrap()).as_nm(),
+            19500
+        );
+        pad.hole.as_mut().unwrap().plated = true;
+        assert_eq!(
+            compare.limit(&pad, &other, mm("0.2").unwrap()).as_nm(),
+            199500
+        );
     }
 
     #[test]

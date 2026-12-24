@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::path::Path;
 mod dialog;
 mod preflight;
+mod thermal;
 pub(super) use dialog::Dialog;
 use preflight::Preview;
 
@@ -19,34 +20,102 @@ fn literal(pattern: &str) -> bool {
         ])
 }
 
+#[derive(Default)]
+struct ProjectLimits {
+    differences: Vec<LimitDifference>,
+    hole_gap: Option<copperweft_units::Nm>,
+    min_spokes: usize,
+    unavailable: Vec<&'static str>,
+    non_errors: std::collections::BTreeSet<String>,
+    clearance: copperweft_units::Nm,
+    track_width: copperweft_units::Nm,
+    via_diameter: copperweft_units::Nm,
+}
+struct LimitDifference {
+    constraint: &'static str,
+    project: copperweft_units::Nm,
+    fabrication: copperweft_units::Nm,
+    field: fn(&mut copperweft_rules::FabProfile) -> &mut copperweft_units::Nm,
+}
+
 // Only explicit net names are unambiguous across KiCad and Copperweft.
 // Refuse compound patterns rather than treating them as literal net names.
 fn settings(
     document: &Value,
     board: &mut copperweft_model::Board,
+    limits: &mut ProjectLimits,
 ) -> Result<project::Settings, String> {
     use copperweft_rules::{DEFAULT_CLASS, NetClass, NetClasses};
     let mut settings = project::Settings::default();
     // Class dimensions select routing defaults. Explicit board minima take
     // precedence in DRC, just as hand-written Copperweft rules do.
+    if let Some(severities) = document
+        .pointer("/board/design_settings/rule_severities")
+        .and_then(Value::as_object)
+    {
+        for (key, value) in severities {
+            if matches!(value.as_str(), Some("warning" | "ignore")) {
+                limits.non_errors.insert(key.clone());
+            }
+        }
+    }
     let mut minimum_clearance = copperweft_units::Nm::ZERO;
     if let Some(rules) = document.pointer("/board/design_settings/rules") {
         use copperweft_rules::{Bounds, Constraint, Rule, StoredRule};
         // Retain the manufacturer's floors even if the design is more permissive.
+        if let Some(raw) = rules.get("min_resolved_spokes") {
+            // Accept integer-valued JSON floats as well as integers.
+            if let Some(n) = raw
+                .as_f64()
+                .filter(|n| n.fract() == 0.0 && (0.0..=255.0).contains(n))
+            {
+                limits.min_spokes = format!("{n:.0}").parse().unwrap_or_default();
+            } else {
+                limits.unavailable.push("min_resolved_spokes");
+            }
+        }
+        if let Some(raw) = rules.get("min_hole_clearance") {
+            limits.hole_gap = copperweft_units::mm(&raw.to_string())
+                .ok()
+                .filter(|g| g.as_nm() >= 0);
+            if limits.hole_gap.is_none() {
+                limits.unavailable.push("min_hole_clearance");
+            }
+        }
+        let differences = &mut limits.differences;
         let fab = &mut settings.rules.fab;
         let mut tightened = false;
-        for (key, limit) in [
-            ("min_copper_edge_clearance", &mut fab.min_edge_clearance),
-            ("min_hole_to_hole", &mut fab.min_hole_to_hole),
-            ("min_through_hole_diameter", &mut fab.min_drill),
-            ("min_via_annular_width", &mut fab.min_annular_ring),
-        ] {
+        type Limit = fn(&mut copperweft_rules::FabProfile) -> &mut copperweft_units::Nm;
+        let fields: [(&str, &str, Limit); 4] = [
+            ("min_copper_edge_clearance", "edge_clearance", |f| {
+                &mut f.min_edge_clearance
+            }),
+            ("min_hole_to_hole", "hole_to_hole", |f| {
+                &mut f.min_hole_to_hole
+            }),
+            ("min_through_hole_diameter", "hole_size", |f| {
+                &mut f.min_drill
+            }),
+            ("min_via_annular_width", "annular_width", |f| {
+                &mut f.min_annular_ring
+            }),
+        ];
+        for (key, constraint, field) in fields {
+            let limit = field(fab);
             let Some(raw) = rules.get(key) else {
                 continue;
             };
             let v = copperweft_units::mm(&raw.to_string()).map_err(|_| format!("invalid {key}"))?;
             if v < copperweft_units::Nm::ZERO {
                 return Err(format!("negative {key}"));
+            }
+            if v < *limit {
+                differences.push(LimitDifference {
+                    constraint,
+                    project: v,
+                    fabrication: *limit,
+                    field,
+                });
             }
             if v > *limit {
                 *limit = v;
@@ -69,12 +138,15 @@ fn settings(
             }
             if key == "min_clearance" {
                 minimum_clearance = value;
+                limits.clearance = value;
                 continue;
             }
             let bounds = Bounds::min(value);
             let constraint = if key == "min_track_width" {
+                limits.track_width = value;
                 Constraint::TrackWidth(bounds)
             } else {
+                limits.via_diameter = value;
                 Constraint::ViaDiameter(bounds)
             };
             settings.rules.rules.push(StoredRule::from_rule(&Rule::new(
