@@ -9,13 +9,13 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-copperweft-i18n = { version = "0.6.1", path = "../copperweft-i18n" }
-copperweft-geom = { path = "../copperweft-geom", version = "0.6.1", features = ["serde"] }
-copperweft-model = { path = "../copperweft-model", version = "0.6.1" }
+copperweft-i18n = { version = "0.7.0", path = "../copperweft-i18n" }
+copperweft-geom = { path = "../copperweft-geom", version = "0.7.0", features = ["serde"] }
+copperweft-model = { path = "../copperweft-model", version = "0.7.0" }
 # To save the check settings (ErcOptions). **The settings are a person's decisions, so they must not be lost.**
-copperweft-circuit = { path = "../copperweft-circuit", version = "0.6.1" }
-copperweft-rules = { path = "../copperweft-rules", version = "0.6.1" }
-copperweft-units = { path = "../copperweft-units", version = "0.6.1", features = ["serde"] }
+copperweft-circuit = { path = "../copperweft-circuit", version = "0.7.0" }
+copperweft-rules = { path = "../copperweft-rules", version = "0.7.0" }
+copperweft-units = { path = "../copperweft-units", version = "0.7.0", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror.workspace = true
