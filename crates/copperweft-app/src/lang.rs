@@ -200,6 +200,14 @@ fn parse_fc_match<'a>(text: &'a str, lang: &str) -> Option<(&'a str, u32)> {
 /// fonts; then Latin letters and digits still show, which is better than the
 /// window not opening.
 pub(crate) fn install_fonts(ctx: &egui::Context, lang: Lang) -> bool {
+    install_fonts_from(ctx, lang, read)
+}
+
+fn install_fonts_from(
+    ctx: &egui::Context,
+    lang: Lang,
+    read: impl Fn(Script) -> Option<(Vec<u8>, u32)>,
+) -> bool {
     let own = lang.script();
     let mut fonts = egui::FontDefinitions::default();
     let mut own_loaded = own == Script::Latin;
@@ -249,17 +257,47 @@ pub(crate) fn install_fonts(ctx: &egui::Context, lang: Lang) -> bool {
     own_loaded
 }
 
+/// Always exercise the real font installation path without system CJK fonts.
+/// Where available, also check the face the user would see on this machine.
+#[cfg(test)]
+pub(crate) fn japanese_test_contexts() -> impl Iterator<Item = egui::Context> {
+    let fixture = egui::Context::default();
+    let bytes = include_bytes!("../tests/fonts/JapaneseTest.otf");
+    assert!(install_fonts_from(&fixture, Lang::Ja, |script| {
+        (script == Script::Japanese).then(|| (bytes.to_vec(), 0))
+    }));
+    let system = egui::Context::default();
+    std::iter::once(fixture).chain(install_fonts(&system, Lang::Ja).then_some(system))
+}
+
+/// Check the chosen face directly. A fallback font can hide missing glyphs.
+#[cfg(test)]
+pub(crate) fn assert_japanese_glyphs(ctx: &egui::Context, label: &str) {
+    use skrifa::MetadataProvider as _;
+    ctx.fonts(|fonts| {
+        let defs = fonts.definitions();
+        let first = &defs.families[&egui::FontFamily::Proportional][0];
+        let data = &defs.font_data[first];
+        let expected = japanese_offset(&data.font, data.index).expect("Japanese font metrics");
+        assert_eq!(data.tweak.y_offset_factor, expected);
+        let face = skrifa::FontRef::from_index(&data.font, data.index).unwrap();
+        let cmap = face.charmap();
+        for ch in label.chars() {
+            assert!(cmap.map(ch).is_some(), "missing {ch:?} in {label}");
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn japanese_button_ink_is_centred_at_both_display_scales() {
-        for scale in [1.0, 2.0] {
-            let ctx = egui::Context::default();
-            if !install_fonts(&ctx, Lang::Ja) {
-                return; // No Japanese font on this machine.
-            }
+        for (scale, ctx) in [1.0, 2.0]
+            .into_iter()
+            .flat_map(|scale| japanese_test_contexts().map(move |ctx| (scale, ctx)))
+        {
             crate::theme::apply(&ctx);
             ctx.set_pixels_per_point(scale);
             let mut buttons = Vec::new();
@@ -269,6 +307,7 @@ mod tests {
                 buttons.push(("頼む前へ戻す", ui.button("頼む前へ戻す").rect));
             });
             for (label, rect) in buttons {
+                assert_japanese_glyphs(&ctx, label);
                 let ink = frame
                     .shapes
                     .iter()

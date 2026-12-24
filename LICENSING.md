@@ -30,9 +30,13 @@ or depends on the GPL layer.
 
 ## Third-party components
 
-Nothing from a third party is copied into this repository: the example
-circuits, their part libraries, the icons and the silkscreen lettering were all
+The example circuits, their part libraries, the icons and the silkscreen lettering were all
 made here and are under the licences above.
+
+The [Japanese UI test font](crates/copperweft-app/tests/fonts/README.md) is a
+subset of Noto Sans CJK JP Regular, © 2014–2021 Adobe, licensed under the
+[SIL Open Font License 1.1](crates/copperweft-app/tests/fonts/OFL.txt).
+It is embedded only in the test binary.
 
 What a build links in from crates.io:
 
