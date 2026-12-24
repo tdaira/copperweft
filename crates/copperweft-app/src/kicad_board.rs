@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::path::Path;
 mod dialog;
 mod preflight;
+mod thermal;
 pub(super) use dialog::Dialog;
 use preflight::Preview;
 
@@ -19,11 +20,27 @@ fn literal(pattern: &str) -> bool {
         ])
 }
 
+#[derive(Default)]
+struct ProjectLimits {
+    differences: Vec<LimitDifference>,
+    hole_gap: Option<copperweft_units::Nm>,
+    min_spokes: usize,
+    track_width: copperweft_units::Nm,
+    via_diameter: copperweft_units::Nm,
+}
+struct LimitDifference {
+    constraint: &'static str,
+    project: copperweft_units::Nm,
+    fabrication: copperweft_units::Nm,
+    field: fn(&mut copperweft_rules::FabProfile) -> &mut copperweft_units::Nm,
+}
+
 // Only explicit net names are unambiguous across KiCad and Copperweft.
 // Refuse compound patterns rather than treating them as literal net names.
 fn settings(
     document: &Value,
     board: &mut copperweft_model::Board,
+    limits: &mut ProjectLimits,
 ) -> Result<project::Settings, String> {
     use copperweft_rules::{DEFAULT_CLASS, NetClass, NetClasses};
     let mut settings = project::Settings::default();
@@ -33,20 +50,54 @@ fn settings(
     if let Some(rules) = document.pointer("/board/design_settings/rules") {
         use copperweft_rules::{Bounds, Constraint, Rule, StoredRule};
         // Retain the manufacturer's floors even if the design is more permissive.
+        if let Some(raw) = rules.get("min_resolved_spokes") {
+            limits.min_spokes = raw
+                .as_u64()
+                .and_then(|v| usize::try_from(v).ok())
+                .ok_or("invalid min_resolved_spokes")?;
+        }
+        if let Some(raw) = rules.get("min_hole_clearance") {
+            let gap =
+                copperweft_units::mm(&raw.to_string()).map_err(|_| "invalid min_hole_clearance")?;
+            if gap.as_nm() < 0 {
+                return Err("negative min_hole_clearance".into());
+            }
+            limits.hole_gap = Some(gap);
+        }
+        let differences = &mut limits.differences;
         let fab = &mut settings.rules.fab;
         let mut tightened = false;
-        for (key, limit) in [
-            ("min_copper_edge_clearance", &mut fab.min_edge_clearance),
-            ("min_hole_to_hole", &mut fab.min_hole_to_hole),
-            ("min_through_hole_diameter", &mut fab.min_drill),
-            ("min_via_annular_width", &mut fab.min_annular_ring),
-        ] {
+        type Limit = fn(&mut copperweft_rules::FabProfile) -> &mut copperweft_units::Nm;
+        let fields: [(&str, &str, Limit); 4] = [
+            ("min_copper_edge_clearance", "edge_clearance", |f| {
+                &mut f.min_edge_clearance
+            }),
+            ("min_hole_to_hole", "hole_to_hole", |f| {
+                &mut f.min_hole_to_hole
+            }),
+            ("min_through_hole_diameter", "hole_size", |f| {
+                &mut f.min_drill
+            }),
+            ("min_via_annular_width", "annular_width", |f| {
+                &mut f.min_annular_ring
+            }),
+        ];
+        for (key, constraint, field) in fields {
+            let limit = field(fab);
             let Some(raw) = rules.get(key) else {
                 continue;
             };
             let v = copperweft_units::mm(&raw.to_string()).map_err(|_| format!("invalid {key}"))?;
             if v < copperweft_units::Nm::ZERO {
                 return Err(format!("negative {key}"));
+            }
+            if v < *limit {
+                differences.push(LimitDifference {
+                    constraint,
+                    project: v,
+                    fabrication: *limit,
+                    field,
+                });
             }
             if v > *limit {
                 *limit = v;
@@ -73,8 +124,10 @@ fn settings(
             }
             let bounds = Bounds::min(value);
             let constraint = if key == "min_track_width" {
+                limits.track_width = value;
                 Constraint::TrackWidth(bounds)
             } else {
+                limits.via_diameter = value;
                 Constraint::ViaDiameter(bounds)
             };
             settings.rules.rules.push(StoredRule::from_rule(&Rule::new(

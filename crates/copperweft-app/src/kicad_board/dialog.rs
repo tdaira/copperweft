@@ -188,6 +188,39 @@ fn show_report(ui: &mut egui::Ui, p: &Preview) {
             ),
         );
     }
+    if let Some(errors) = s["project_drc_errors"].as_u64() {
+        ui.label(format!(
+            "Project rules (estimate) · {errors}    Copperweft DRC · {}    Unrouted · {}",
+            s["drc_errors"], s["unrouted"]
+        ));
+        if let Some(rows) = s["starved_thermal"].as_array() {
+            for row in rows {
+                ui.colored_label(
+                    theme::WARN,
+                    format!(
+                        "starved_thermal · {} · {} / {}",
+                        row["pad"].as_str().unwrap_or_default(),
+                        row["spokes"],
+                        row["minimum"]
+                    ),
+                );
+            }
+        }
+    }
+    if let Some(rows) = s["limit_comparison"].as_array() {
+        for row in rows {
+            ui.colored_label(
+                theme::WARN,
+                format!(
+                    "{}   ·   KiCad {} → Copperweft {}   ·   +{}",
+                    row["constraint"].as_str().unwrap_or_default(),
+                    row["project_limit"].as_str().unwrap_or_default(),
+                    row["fabrication_limit"].as_str().unwrap_or_default(),
+                    row["fabrication_only"]
+                ),
+            );
+        }
+    }
     for (level, color, title) in [
         (Level::Error, theme::DANGER, tr!("Blocking errors")),
         (Level::Loss, theme::WARN, tr!("Omitted data")),

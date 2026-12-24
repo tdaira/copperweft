@@ -739,7 +739,25 @@ Review the preflight before saving. An error blocks import. Omissions
 require explicit approval in the window or with `--allow-loss`. Changes
 such as default stackups and flattened curves are informational.
 Copperweft DRC errors and unrouted connections are listed separately.
-This does not run KiCad or establish electrical equivalence.
+
+When a project file is loaded, `summary.project_drc_errors` and
+`summary.project_errors_by_rule` estimate the supported project checks on
+the imported geometry. Compare with the errors in `violations` from
+`kicad-cli pcb drc --all-track-errors --format json`. Compare
+`unconnected_items` separately with `summary.unrouted`. KiCad normally
+reports only a subset of violations on a track.
+
+The estimate uses explicit track and via minima, a 500 nm copper clearance
+tolerance and separate clearance for bare round non-plated holes. It
+counts partial thermal connections on cached fills by counting crossings
+of pad outlines. This cannot distinguish all isolated spokes, solid pads
+and missing reliefs. The estimate excludes factory-specific via process
+checks. For a stricter fabrication minimum, `summary.limit_comparison`
+shows the effects on hole spacing, drill diameter, via annular ring and
+copper-to-edge distance. `summary.drc_errors`, board markers, saved rules
+and export gates retain the full Copperweft checks. Import does not run
+KiCad or establish electrical equivalence. Review omitted project rules
+and check the original and refilled boards before fabrication.
 
 Use `--check` for a JSON preview without writing files. It exits with
 status 1 on blocking errors. If parsing fails, dependent checks may be

@@ -169,7 +169,7 @@ pub fn check(input: &DrcInput<'_>) -> DrcReport {
     if input.rules.fab.jlc_density.is_some() {
         jlc::check(input, &index, &mut report);
     }
-    check_clearance(input, &index, &mut report);
+    check_clearance(input, &index, &mut report, None);
     check_dimensions(input, &mut report);
     check_holes(input, &index, &mut report);
     check_edge_clearance(input, &mut report);
@@ -186,6 +186,41 @@ pub fn check(input: &DrcInput<'_>) -> DrcReport {
             .then(a.message.cmp(&b.message))
     });
     report
+}
+
+/// Re-evaluate only the dimensional constraints used for import comparisons.
+/// This deliberately returns counts, never a report usable for fabrication.
+pub fn comparison_error_counts(
+    input: &DrcInput<'_>,
+    constraints: &[&str],
+    clearance: Option<ClearanceComparison>,
+) -> std::collections::BTreeMap<&'static str, usize> {
+    let mut report = DrcReport::default();
+    if clearance.is_some() {
+        check_clearance(
+            input,
+            &SpatialIndex::build(input.items),
+            &mut report,
+            clearance,
+        );
+    }
+    if constraints.contains(&"annular_width") {
+        check_dimensions(input, &mut report);
+    }
+    if constraints.contains(&"hole_to_hole") || constraints.contains(&"hole_size") {
+        check_holes(input, &SpatialIndex::build(input.items), &mut report);
+    }
+    if constraints.contains(&"edge_clearance") {
+        check_edge_clearance(input, &mut report);
+    }
+    let mut counts = std::collections::BTreeMap::new();
+    for v in report
+        .errors()
+        .filter(|v| constraints.contains(&v.constraint))
+    {
+        *counts.entry(v.constraint).or_default() += 1;
+    }
+    counts
 }
 
 /// The connectivity check alone: the "unconnected" errors of `items`.
@@ -262,10 +297,46 @@ fn check_keepouts(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcRe
     }
 }
 
-/// Whether copper of different nets is too close.
-fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcReport) {
+/// Recheck copper gaps with a source editor's tolerance and separate mechanical
+/// hole clearance. This never changes the production DRC or export gates.
+#[derive(Debug, Clone, Copy)]
+pub struct ClearanceComparison {
+    pub tolerance: Nm,
+    pub hole_gap: Option<Nm>,
+}
+
+impl ClearanceComparison {
+    fn limit(self, a: &DrcItem, b: &DrcItem, copper: Nm) -> Nm {
+        let bare = |item: &DrcItem| {
+            item.hole.is_some_and(|h| {
+                !h.plated
+                    && h.axis.is_none()
+                    && item.shape.len() == 1
+                    && item.shape[0]
+                        .outer()
+                        .points()
+                        .iter()
+                        .all(|p| p.distance(h.at) <= h.diameter / 2 + Nm::new(1))
+            })
+        };
+        let gap = if bare(a) || bare(b) {
+            self.hole_gap.unwrap_or(copper)
+        } else {
+            copper
+        };
+        // Preserve contact/overlap even when no positive clearance is required.
+        (gap - self.tolerance).max(Nm::new(1))
+    }
+}
+
+fn check_clearance(
+    input: &DrcInput<'_>,
+    index: &SpatialIndex,
+    report: &mut DrcReport,
+    comparison: Option<ClearanceComparison>,
+) {
     // The margin used to narrow the index search. Estimates the largest clearance the rules can return.
-    let margin = max_clearance(input);
+    let margin = max_clearance(input).max(comparison.and_then(|c| c.hole_gap).unwrap_or(Nm::ZERO));
 
     for (i, a) in input.items.iter().enumerate() {
         if !a.kind.is_copper() {
@@ -364,6 +435,9 @@ fn check_clearance(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcR
                 {
                     required = floor;
                 }
+            }
+            if let Some(c) = comparison {
+                required.value = c.limit(a, b, required.value);
             }
             if violates_clearance(shape_a, shape_b, required.value) {
                 report.push(Violation {
@@ -1182,6 +1256,31 @@ mod tests {
             .with_shape(vec![shape])
             .with_net(net, DEFAULT_CLASS)
             .with_width(mm("0.15").unwrap())
+    }
+
+    #[test]
+    fn project_gap_comparison_preserves_strict_checks_and_shorts() {
+        let rules = rules();
+        for (start, expected) in [("1.1295", 0), ("1.129499", 1), ("1", 1)] {
+            let items = [
+                track(1, square("0", "0", "1", "1"), "A"),
+                track(2, square(start, "0", "2", "1"), "B"),
+            ];
+            let input = DrcInput::new(&items, &rules, 2);
+            let counts = comparison_error_counts(
+                &input,
+                &["clearance"],
+                Some(ClearanceComparison {
+                    tolerance: Nm::new(500),
+                    hole_gap: None,
+                }),
+            );
+            assert_eq!(
+                counts.get("clearance").copied().unwrap_or_default(),
+                expected
+            );
+            assert_eq!(check(&input).errors().count(), 1);
+        }
     }
 
     #[test]

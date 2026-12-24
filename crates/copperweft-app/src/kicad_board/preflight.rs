@@ -437,6 +437,7 @@ impl Findings {
         path: &Path,
         requested: bool,
         board: Option<&mut Board>,
+        differences: &mut super::ProjectLimits,
     ) -> project::Settings {
         let Some(text) = self.file(path, requested) else {
             self.add(
@@ -543,7 +544,7 @@ impl Findings {
                 }
             }
         }
-        match settings(&doc, board.unwrap_or(&mut Board::new())) {
+        match settings(&doc, board.unwrap_or(&mut Board::new()), differences) {
             Ok(v) => v,
             Err(e) => {
                 self.error(path, &e);
@@ -557,6 +558,108 @@ fn word(n: &Node, i: usize) -> Option<&str> {
 }
 fn field<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
     word(n.get(key)?, 1)
+}
+
+/// Only the comparison uses the less restrictive project minima. The saved
+/// project, error count, board markers and export checks use the full profile.
+fn compare_limits(
+    board: &Board,
+    settings: &project::Settings,
+    items: &[copperweft_drc::DrcItem],
+    report: &copperweft_drc::DrcReport,
+    limits: &super::ProjectLimits,
+    summary: &mut Value,
+) {
+    let differences = &limits.differences;
+    let mut by_rule = std::collections::BTreeMap::new();
+    for v in report.errors() {
+        match v.constraint {
+            // Connectivity has its own list in KiCad. Open via process checks
+            // belong to the factory profile, and class sizes are routing defaults.
+            "unconnected" | "via_to_mask" | "via_in_pad" | "fab_clearance" | "fab_track_width" => {
+                continue;
+            }
+            "track_width" | "via_diameter" => continue,
+            key => *by_rule.entry(key).or_insert(0usize) += 1,
+        }
+    }
+
+    // Check explicit minima directly, even where the manufacturing check
+    // reported a narrower factory constraint or allowed a neck-down.
+    by_rule.insert(
+        "track_width",
+        board
+            .tracks
+            .values()
+            .filter(|t| t.width < limits.track_width)
+            .count(),
+    );
+    by_rule.insert(
+        "via_diameter",
+        board
+            .vias
+            .values()
+            .filter(|v| v.diameter < limits.via_diameter)
+            .count(),
+    );
+    let count = |key: &str| report.errors().filter(|v| v.constraint == key).count();
+    let affected: Vec<_> = differences
+        .iter()
+        .filter(|d| count(d.constraint) > 0)
+        .collect();
+
+    let mut rules = crate::Rules::from_stored(&settings.rules).board_rules(board);
+    for d in &affected {
+        // At zero edge clearance KiCad still rejects copper touching Edge.Cuts.
+        *(d.field)(&mut rules.fab) = if d.constraint == "edge_clearance" && d.project.is_zero() {
+            copperweft_units::Nm::new(1)
+        } else {
+            d.project
+        };
+    }
+    let outline = copperweft_drc::BoardOutline::new(board.outline.clone());
+    let input = copperweft_drc::DrcInput::new(items, &rules, board.stackup.copper_count())
+        .with_outline(&outline);
+    let mut keys: Vec<_> = affected.iter().map(|d| d.constraint).collect();
+    // KiCad 10 reports a 501 nm shortfall but accepts 500 nm.
+    let clearance = (count("clearance") > 0 || limits.hole_gap.is_some_and(|v| v.as_nm() > 0))
+        .then_some(copperweft_drc::ClearanceComparison {
+            tolerance: copperweft_units::Nm::new(500),
+            hole_gap: limits.hole_gap,
+        });
+    if clearance.is_some() {
+        keys.push("clearance");
+    }
+    let counts = copperweft_drc::comparison_error_counts(&input, &keys, clearance);
+    for key in keys {
+        by_rule.insert(key, counts.get(key).copied().unwrap_or(0));
+    }
+    let starved = super::thermal::starved(board, items, limits.min_spokes);
+    if !starved.is_empty() {
+        by_rule.insert("starved_thermal", starved.len());
+        summary["starved_thermal"] = Value::Array(starved);
+    }
+    by_rule.retain(|_, v| *v > 0);
+    summary["project_drc_errors"] = json!(by_rule.values().sum::<usize>());
+    summary["project_errors_by_rule"] = json!(by_rule);
+    let rows: Vec<_> = affected
+        .into_iter()
+        .map(|d| {
+            let total = count(d.constraint);
+            let project = counts.get(d.constraint).copied().unwrap_or(0);
+            json!({
+                "constraint": d.constraint,
+                "project_limit": d.project,
+                "fabrication_limit": d.fabrication,
+                "at_project_limit": project,
+                "at_fabrication_limit": total,
+                "fabrication_only": total.saturating_sub(project)
+            })
+        })
+        .collect();
+    if !rows.is_empty() {
+        summary["limit_comparison"] = Value::Array(rows);
+    }
 }
 
 struct Candidate {
@@ -581,6 +684,7 @@ impl Preview {
         let mut summary = json!({});
         if matches!(extension, Some("kicad_pcb" | "kicad_pro" | "kicad_sch")) {
             let mut board = issues.board(&input.with_extension("kicad_pcb"));
+            let mut differences = super::ProjectLimits::default();
             let pro = input.with_extension("kicad_pro");
             let settings = if extension == Some("kicad_pcb") {
                 if pro.exists() {
@@ -603,7 +707,12 @@ impl Preview {
                 );
                 project::Settings::default()
             } else {
-                issues.project(&pro, extension == Some("kicad_pro"), board.as_mut())
+                issues.project(
+                    &pro,
+                    extension == Some("kicad_pro"),
+                    board.as_mut(),
+                    &mut differences,
+                )
             };
             issues.custom_rules(&input.with_extension("kicad_dru"));
             let (symbols, schematic) = issues
@@ -639,6 +748,16 @@ impl Preview {
                             v.constraint,
                             1,
                             &v.location.to_string(),
+                        );
+                    }
+                    if extension != Some("kicad_pcb") && pro.is_file() {
+                        compare_limits(
+                            &board,
+                            &settings,
+                            &items,
+                            &report,
+                            &differences,
+                            &mut summary,
                         );
                     }
                     let unrouted = copperweft_drc::ratsnest(&items).len();

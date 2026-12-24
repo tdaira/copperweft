@@ -1380,3 +1380,74 @@ fn kicad_10_reused_child_sheets_follow_instance_paths() {
         2
     );
 }
+
+#[test]
+fn kicad_limits_explain_extra_errors_without_weakening_fabrication_checks() {
+    let dest = scratch("kicad-limit-comparison");
+    let path = dest.with_extension("kicad_pro");
+    let pcb = PCB.replace("(size 0.6) (drill 0.3)", "(size 0.5) (drill 0.3)");
+    std::fs::write(path.with_extension("kicad_pcb"), pcb).unwrap();
+    let check = |minimum: &str| {
+        std::fs::write(
+            &path,
+            r#"{"board":{"design_settings":{"rules":{"min_via_annular_width":LIMIT}}}}"#
+                .replace("LIMIT", minimum),
+        )
+        .unwrap();
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            "--check".into(),
+            path.display().to_string(),
+        ])
+        .unwrap()
+    };
+    let loose = check("0.05");
+    let row = &loose["summary"]["limit_comparison"][0];
+    assert_eq!(row["constraint"], "annular_width");
+    assert_eq!(row["fabrication_only"], 1);
+    assert_eq!(row["at_project_limit"], 0);
+    assert_eq!(loose["kicad_drc_compared"], false);
+    let strict = check("0.11");
+    assert_eq!(
+        strict["summary"]["limit_comparison"][0]["fabrication_only"],
+        0
+    );
+    assert_eq!(
+        strict["summary"]["drc_errors"],
+        loose["summary"]["drc_errors"]
+    );
+    crate::kicad_board::import(&path, &dest).unwrap();
+    let loaded = copperweft_project::read(&dest).unwrap();
+    assert_eq!(loaded.settings.rules.fab.min_annular_ring.as_nm(), 125_000);
+}
+
+#[test]
+fn kicad_cached_thermal_counts_spokes_across_islands() {
+    let path = scratch("kicad-thermal").with_extension("kicad_pro");
+    std::fs::write(
+        &path,
+        r#"{"board":{"design_settings":{"rules":{"min_resolved_spokes":2}}}}"#,
+    )
+    .unwrap();
+    let check = |extra: &str| {
+        let text=PCB.replace("(zone (net 42)",r#"(footprint "test" (layer "F.Cu") (at 3 3)
+        (property "Reference" "J1") (pad "1" smd rect (at 0 0) (size 2 2) (layers "F.Cu") (net 42 "SIG")))
+        (zone (net 42)"#).replace("connect_pads yes","connect_pads").replace("(polygon",&format!(r#"
+        (filled_polygon (layer "F.Cu") (pts (xy 1 2.8) (xy 2.5 2.8) (xy 2.5 3.2) (xy 1 3.2)))
+        {extra} (polygon"#));
+        std::fs::write(path.with_extension("kicad_pcb"), text).unwrap();
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            "--check".into(),
+            path.display().to_string(),
+        ])
+        .unwrap()
+    };
+    let one = check("");
+    assert_eq!(one["summary"]["starved_thermal"][0]["pad"], "J1.1", "{one}");
+    let two = check(
+        r#"(filled_polygon (layer "F.Cu") (pts (xy 3.5 2.8) (xy 5 2.8) (xy 5 3.2) (xy 3.5 3.2)))"#,
+    );
+    assert_eq!(two["can_import"], true);
+    assert!(two["summary"]["starved_thermal"].is_null());
+}
