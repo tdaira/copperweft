@@ -16,6 +16,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "报告已保存到 kicad-import.json",
     ),
     (
+        "Project rules (estimate) {errors} · Copperweft DRC {total} · Unrouted {open}",
+        "项目规则（估算）{errors} · Copperweft DRC {total} · 未布线 {open}",
+    ),
+    ("Project estimate unavailable", "无法估算项目规则"),
+    (
         "Components {parts} · Nets {nets} · Tracks {tracks} · Vias {vias}",
         "元件 {parts} · 网络 {nets} · 走线 {tracks} · 过孔 {vias}",
     ),

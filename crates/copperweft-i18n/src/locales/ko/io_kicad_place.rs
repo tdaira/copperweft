@@ -25,6 +25,11 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "kicad-import.json에 보고서 저장됨",
     ),
     (
+        "Project rules (estimate) {errors} · Copperweft DRC {total} · Unrouted {open}",
+        "프로젝트 규칙(추정) {errors} · Copperweft DRC {total} · 미배선 {open}",
+    ),
+    ("Project estimate unavailable", "프로젝트 추정 결과 없음"),
+    (
         "Components {parts} · Nets {nets} · Tracks {tracks} · Vias {vias}",
         "부품 {parts} · 네트 {nets} · 배선 {tracks} · 비아 {vias}",
     ),

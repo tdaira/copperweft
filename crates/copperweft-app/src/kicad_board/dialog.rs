@@ -188,10 +188,26 @@ fn show_report(ui: &mut egui::Ui, p: &Preview) {
             ),
         );
     }
+    if let Some(fields) = s["project_estimate_unavailable"].as_array() {
+        ui.colored_label(
+            theme::WARN,
+            format!(
+                "{} · {}",
+                tr!("Project estimate unavailable"),
+                fields
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+    }
     if let Some(errors) = s["project_drc_errors"].as_u64() {
-        ui.label(format!(
-            "Project rules (estimate) · {errors}    Copperweft DRC · {}    Unrouted · {}",
-            s["drc_errors"], s["unrouted"]
+        ui.label(tr!(
+            "Project rules (estimate) {errors} · Copperweft DRC {total} · Unrouted {open}",
+            errors = errors,
+            total = s["drc_errors"],
+            open = s["unrouted"]
         ));
         if let Some(rows) = s["starved_thermal"].as_array() {
             for row in rows {

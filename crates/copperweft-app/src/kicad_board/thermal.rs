@@ -9,7 +9,7 @@ pub(super) fn starved(board: &Board, items: &[DrcItem], minimum: usize) -> Vec<V
         return found;
     }
     for (id, zone) in board.zones.iter() {
-        if zone.pad_connection != PadConnection::Thermal || zone.filled.is_none() {
+        if zone.filled.is_none() {
             continue;
         }
         let islands: Vec<_> = items
@@ -20,6 +20,9 @@ pub(super) fn starved(board: &Board, items: &[DrcItem], minimum: usize) -> Vec<V
             .iter()
             .filter(|p| matches!(p.reference, ItemRef::Pad { .. }))
         {
+            if pad.zone_connection.unwrap_or(zone.pad_connection) != PadConnection::Thermal {
+                continue;
+            }
             let mut actual = 0;
             let bounds = pad.aabb();
             for island in &islands {
@@ -53,7 +56,31 @@ pub(super) fn starved(board: &Board, items: &[DrcItem], minimum: usize) -> Vec<V
                 }
             }
             // Zero crossings also describes a solid pad, or one outside the fill.
-            if actual > 0 && actual < minimum {
+            if actual == 0 || actual >= minimum {
+                continue;
+            }
+            // KiCad multi-layer zones are split by the importer. A trace
+            // on the other face cannot supply a missing thermal spoke.
+            let inside = |at| {
+                pad.shape
+                    .iter()
+                    .any(|s| s.contains_point(at) == copperweft_geom::Containment::Inside)
+            };
+            for track in items.iter().filter(|t| {
+                matches!(t.reference, ItemRef::Track(_))
+                    && t.same_net_as(pad)
+                    && zone
+                        .layers
+                        .iter()
+                        .any(|&l| t.on_layer(l) && pad.on_layer(l))
+            }) {
+                if let [start, .., end] = track.path.as_slice()
+                    && inside(*start) != inside(*end)
+                {
+                    actual += 1;
+                }
+            }
+            if actual < minimum {
                 found.push(json!({"zone":id.raw(),"pad":pad.reference.to_string(),"at":pad.location().to_string(),"spokes":actual,"minimum":minimum}));
             }
         }

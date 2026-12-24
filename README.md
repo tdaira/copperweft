@@ -750,7 +750,9 @@ reports only a subset of violations on a track.
 The estimate uses explicit track and via minima, a 500 nm copper clearance
 tolerance and separate clearance for bare round non-plated holes. It
 counts partial thermal connections on cached fills by counting crossings
-of pad outlines. This cannot distinguish all isolated spokes, solid pads
+of pad outlines and same-layer track exits. Explicit warning and ignore
+severities are filtered for mapped rules. Individual DRC exclusions and
+custom rules are not evaluated. This cannot distinguish all isolated spokes, solid pads
 and missing reliefs. The estimate excludes factory-specific via process
 checks. For a stricter fabrication minimum, `summary.limit_comparison`
 shows the effects on hole spacing, drill diameter, via annular ring and

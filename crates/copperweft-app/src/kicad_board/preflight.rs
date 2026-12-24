@@ -570,6 +570,10 @@ fn compare_limits(
     limits: &super::ProjectLimits,
     summary: &mut Value,
 ) {
+    if !limits.unavailable.is_empty() {
+        summary["project_estimate_unavailable"] = json!(limits.unavailable);
+        return;
+    }
     let differences = &limits.differences;
     let mut by_rule = std::collections::BTreeMap::new();
     for v in report.errors() {
@@ -622,11 +626,13 @@ fn compare_limits(
         .with_outline(&outline);
     let mut keys: Vec<_> = affected.iter().map(|d| d.constraint).collect();
     // KiCad 10 reports a 501 nm shortfall but accepts 500 nm.
-    let clearance = (count("clearance") > 0 || limits.hole_gap.is_some_and(|v| v.as_nm() > 0))
-        .then_some(copperweft_drc::ClearanceComparison {
+    let clearance = (!board.components.is_empty() || count("clearance") > 0).then_some(
+        copperweft_drc::ClearanceComparison {
             tolerance: copperweft_units::Nm::new(500),
             hole_gap: limits.hole_gap,
-        });
+            board_minimum: limits.clearance,
+        },
+    );
     if clearance.is_some() {
         keys.push("clearance");
     }
@@ -639,7 +645,15 @@ fn compare_limits(
         by_rule.insert("starved_thermal", starved.len());
         summary["starved_thermal"] = Value::Array(starved);
     }
-    by_rule.retain(|_, v| *v > 0);
+    by_rule.retain(|key, v| {
+        let severity_key = match *key {
+            "edge_clearance" => "copper_edge_clearance",
+            "hole_size" => "drill_out_of_range",
+            "keepout" | "disallow" => "items_not_allowed",
+            other => other,
+        };
+        *v > 0 && !limits.non_errors.contains(severity_key)
+    });
     summary["project_drc_errors"] = json!(by_rule.values().sum::<usize>());
     summary["project_errors_by_rule"] = json!(by_rule);
     let rows: Vec<_> = affected

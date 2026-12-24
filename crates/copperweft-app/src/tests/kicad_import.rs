@@ -1426,11 +1426,11 @@ fn kicad_cached_thermal_counts_spokes_across_islands() {
     let path = scratch("kicad-thermal").with_extension("kicad_pro");
     std::fs::write(
         &path,
-        r#"{"board":{"design_settings":{"rules":{"min_resolved_spokes":2}}}}"#,
+        r#"{"board":{"design_settings":{"rules":{"min_resolved_spokes":2.0}}}}"#,
     )
     .unwrap();
-    let check = |extra: &str| {
-        let text=PCB.replace("(zone (net 42)",r#"(footprint "test" (layer "F.Cu") (at 3 3)
+    let check = |extra: &str, track: &str| {
+        let text=PCB.replace("(zone (net 42)",&format!("{track} (zone (net 42)")).replace("(zone (net 42)",r#"(footprint "test" (layer "F.Cu") (at 3 3)
         (property "Reference" "J1") (pad "1" smd rect (at 0 0) (size 2 2) (layers "F.Cu") (net 42 "SIG")))
         (zone (net 42)"#).replace("connect_pads yes","connect_pads").replace("(polygon",&format!(r#"
         (filled_polygon (layer "F.Cu") (pts (xy 1 2.8) (xy 2.5 2.8) (xy 2.5 3.2) (xy 1 3.2)))
@@ -1443,11 +1443,58 @@ fn kicad_cached_thermal_counts_spokes_across_islands() {
         ])
         .unwrap()
     };
-    let one = check("");
+    let one = check("", "");
     assert_eq!(one["summary"]["starved_thermal"][0]["pad"], "J1.1", "{one}");
+    let connected = check(
+        "",
+        r#"(segment (start 3 3)(end 5 3)(width 0.2)(layer "F.Cu")(net 42))"#,
+    );
+    assert_eq!(connected["can_import"], true);
+    assert!(connected["summary"]["starved_thermal"].is_null());
     let two = check(
         r#"(filled_polygon (layer "F.Cu") (pts (xy 3.5 2.8) (xy 5 2.8) (xy 5 3.2) (xy 3.5 3.2)))"#,
+        "",
     );
     assert_eq!(two["can_import"], true);
     assert!(two["summary"]["starved_thermal"].is_null());
+}
+
+#[test]
+fn kicad_estimate_honours_severities_and_does_not_block_import() {
+    let path = scratch("kicad-rule-severity").with_extension("kicad_pro");
+    std::fs::write(path.with_extension("kicad_pcb"), PCB).unwrap();
+    let check = |severity: &str, hole: &str| {
+        let doc = serde_json::json!({"board":{"design_settings":{
+            "rules":{"min_through_hole_diameter":0.4,"min_track_width":0.21,"min_via_diameter":0.61,
+                "min_hole_clearance":serde_json::from_str::<serde_json::Value>(hole).unwrap()},
+            "rule_severities":{"drill_out_of_range":severity,"track_width":severity}}}});
+        std::fs::write(&path, doc.to_string()).unwrap();
+        crate::cli::call(vec![
+            "import-kicad".into(),
+            "--check".into(),
+            path.display().to_string(),
+        ])
+        .unwrap()
+    };
+    let strict = check("error", "0");
+    let rules = &strict["summary"]["project_errors_by_rule"];
+    assert_eq!(rules["hole_size"], 1, "{strict}");
+    assert_eq!(rules["track_width"], 1);
+    assert_eq!(rules["via_diameter"], 1);
+    for severity in ["ignore", "warning"] {
+        let relaxed = check(severity, "0");
+        assert!(relaxed["summary"]["project_errors_by_rule"]["hole_size"].is_null());
+        assert!(relaxed["summary"]["project_errors_by_rule"]["track_width"].is_null());
+        assert_eq!(
+            relaxed["summary"]["drc_errors"],
+            strict["summary"]["drc_errors"]
+        );
+    }
+    let invalid = check("error", "-1");
+    assert_eq!(invalid["can_import"], true);
+    assert!(invalid["summary"]["project_drc_errors"].is_null());
+    assert_eq!(
+        invalid["summary"]["project_estimate_unavailable"][0],
+        "min_hole_clearance"
+    );
 }

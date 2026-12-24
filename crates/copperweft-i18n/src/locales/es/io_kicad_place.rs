@@ -25,6 +25,14 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Informe guardado en kicad-import.json",
     ),
     (
+        "Project rules (estimate) {errors} · Copperweft DRC {total} · Unrouted {open}",
+        "Reglas del proyecto (estimación) {errors} · Copperweft DRC {total} · Sin enrutar {open}",
+    ),
+    (
+        "Project estimate unavailable",
+        "Estimación del proyecto no disponible",
+    ),
+    (
         "Components {parts} · Nets {nets} · Tracks {tracks} · Vias {vias}",
         "Componentes {parts} · Redes {nets} · Pistas {tracks} · Vías {vias}",
     ),
