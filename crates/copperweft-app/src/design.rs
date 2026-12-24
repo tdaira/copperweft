@@ -253,6 +253,7 @@ pub(crate) struct WorkLeft {
 /// The state of the schematic page.
 #[derive(Debug)]
 pub(crate) struct SchematicView {
+    pub(crate) full_detail: bool,
     pub(crate) camera: Camera,
     /// Not fitted to the whole yet (just opened, or just rebuilt).
     pub(crate) fit_pending: bool,
@@ -302,6 +303,7 @@ impl Default for SchematicView {
     fn default() -> Self {
         Self {
             camera: Camera::default(),
+            full_detail: false,
             fit_pending: true,
             focus: None,
             selected: Vec::new(),
@@ -817,6 +819,7 @@ impl App {
             palette: copperweft_render::SchematicPalette::default(),
             selected: &self.sheet.selected,
             highlight_net: self.sheet.net.as_deref(),
+            full_detail: self.sheet.full_detail,
         };
         let built = copperweft_render::schematic::build(
             &self.schematic,

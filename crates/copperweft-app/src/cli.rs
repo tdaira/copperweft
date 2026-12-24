@@ -483,15 +483,17 @@ fn design(project: &Path, library_root: &Path, args: &[String]) -> Outcome {
         }
         ["schematic", "png", out, rest @ ..] => {
             let mut app = open(project)?;
+            app.sheet.full_detail = true;
             for pair in rest.chunks(2) {
                 match pair {
+                    ["--detail", "overview"] => app.sheet.full_detail = false,
                     ["--net", net] => app.sheet.net = Some((*net).to_owned()),
                     ["--block", block] => app.sheet.focus = Some((*block).to_owned()),
                     ["--tab", tab] => show_tab(&mut app, tab)?,
                     ["--select", reference] => app.sheet.selected = vec![(*reference).to_owned()],
                     _ => {
                         return fail(
-                            "schematic png <out.png> [--net name] [--block block or reference designator] \
+                            "schematic png <out.png> [--detail overview] [--net name] [--block block or reference designator] \
                              [--tab right-hand tab] [--select reference designator]",
                         );
                     }

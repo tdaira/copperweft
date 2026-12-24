@@ -136,6 +136,12 @@ fab. Nothing is edited there.
 
 ## The schematic page
 
+Below 3 pixels per millimetre on sheets with at least 40 symbols, the
+overview prioritises highlighted nets, selected references and block titles.
+Zoom in to see pin details, values and overlapping labels. PNG captures
+keep full detail by default. Use `schematic png <out> --detail overview`
+to apply the same zoom-dependent filtering as the interactive viewer.
+
 ![The schematic page](docs/images/schematic.png)
 
 The circuit is edited here: which parts there are, and which pins are joined.
@@ -740,10 +746,6 @@ require explicit approval in the window or with `--allow-loss`. Changes
 such as default stackups and flattened curves are informational.
 Copperweft DRC errors and unrouted connections are listed separately.
 This does not run KiCad or establish electrical equivalence.
-
-When viewing a schematic with at least 40 symbols at less than 3 pixels
-per millimetre, the overview prioritises highlighted nets, block titles
-and references. Zoom in to see pin details, values and overlapping labels.
 
 Use `--check` for a JSON preview without writing files. It exits with
 status 1 on blocking errors. If parsing fails, dependent checks may be

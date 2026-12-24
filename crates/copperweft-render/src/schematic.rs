@@ -93,6 +93,8 @@ impl Default for SchematicPalette {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct SchematicStyle<'a> {
     pub palette: SchematicPalette,
+    /// Preserve all detail for static captures.
+    pub full_detail: bool,
     /// The reference designators of the selected components.
     pub selected: &'a [String],
     /// The name of the net to highlight.
@@ -172,7 +174,8 @@ pub fn build<'a>(
     let sizes = TextSizes::at(camera, view);
     // At overview scale the minimum font is wider than a typical IC pin pitch.
     // Keep electrical geometry and hit testing intact. Reveal details on zoom.
-    let overview = scale < 3.0 && schematic.symbols.len() >= 40;
+    let mut priorities = Vec::new();
+    let overview = !style.full_detail && scale < 3.0 && schematic.symbols.len() >= 40;
     let net_color = |net: &str, normal: Color| {
         if style.highlight_net == Some(net) {
             palette.highlight
@@ -201,6 +204,9 @@ pub fn build<'a>(
         });
     }
 
+    if overview {
+        priorities.resize(out.labels.len(), Priority::Title);
+    }
     // Wires. **Drawn before the components** — so that the pin dots do not
     // hide the ends of the wires.
     for wire in &drawing.wires {
@@ -237,14 +243,14 @@ pub fn build<'a>(
         }
         let first_label = out.labels.len();
         push_instance(&mut out, instance, symbol, &to, palette, sizes, selected);
-        if overview && !selected {
+        if overview {
             out.labels.truncate(first_label);
         }
         push_reference(
             &mut out,
             instance,
             symbol,
-            if overview && !selected {
+            if overview {
                 None
             } else {
                 value_of(&instance.reference)
@@ -253,6 +259,16 @@ pub fn build<'a>(
             palette,
             sizes,
         );
+        if overview {
+            priorities.resize(
+                out.labels.len(),
+                if selected {
+                    Priority::Selected
+                } else {
+                    Priority::Reference
+                },
+            );
+        }
     }
 
     // Junctions. **A crossing with no dot is not connected**, so they are drawn
@@ -276,10 +292,20 @@ pub fn build<'a>(
 
     for label in &drawing.labels {
         push_net_label(&mut out, label, &to, palette, style, scale, sizes);
+        if overview {
+            priorities.resize(
+                out.labels.len(),
+                if style.highlight_net == Some(label.net.as_str()) {
+                    Priority::Highlight
+                } else {
+                    Priority::Net
+                },
+            );
+        }
     }
 
     // The × of unconnected pins
-    let arm = (scale * 0.6).clamp(if overview { 1.25 } else { 3.0 }, 8.0);
+    let arm = (scale * 0.6).clamp(3.0, 8.0);
     for mark in &drawing.unconnected {
         let at = to(mark.at);
         for sign in [1.0, -1.0] {
@@ -295,7 +321,7 @@ pub fn build<'a>(
     }
 
     if overview {
-        overview_labels(&mut out.labels, style);
+        overview_labels(&mut out.labels, priorities);
     } else {
         drop_stacked_labels(&mut out.labels);
     }
@@ -313,24 +339,22 @@ pub fn build<'a>(
 
 // Keep selected nets, sheet titles and references ahead of ordinary net names.
 // Never move a label away from the pin it belongs to.
-fn overview_labels(labels: &mut Vec<SymbolLabel>, style: &SchematicStyle<'_>) {
-    let palette = &style.palette;
-    labels.sort_by_key(|l| {
-        if l.color == palette.highlight
-            || (l.color == palette.reference && style.selected.contains(&l.text))
-        {
-            0
-        } else if l.color == palette.block_title {
-            1
-        } else if l.color == palette.reference {
-            2
-        } else {
-            3
-        }
-    });
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Priority {
+    Highlight,
+    Selected,
+    Title,
+    Reference,
+    Net,
+}
+
+fn overview_labels(labels: &mut Vec<SymbolLabel>, priorities: Vec<Priority>) {
+    assert_eq!(labels.len(), priorities.len());
+    let mut ranked: Vec<_> = priorities.into_iter().zip(labels.drain(..)).collect();
+    ranked.sort_by_key(|(rank, _)| *rank);
     let mut occupied: Vec<(f64, f64, f64, f64)> = Vec::new();
-    labels.retain_mut(|label| {
-        label.size_px = label.size_px.max(if label.color == palette.highlight {
+    for (rank, mut label) in ranked {
+        label.size_px = label.size_px.max(if rank == Priority::Highlight {
             10.0
         } else {
             7.0
@@ -354,11 +378,11 @@ fn overview_labels(labels: &mut Vec<SymbolLabel>, style: &SchematicStyle<'_>) {
             .iter()
             .any(|&(x, y, r, b)| left < r && right > x && top < b && bottom > y)
         {
-            return false;
+            continue;
         }
         occupied.push((left - 1., top - 1., right + 1., bottom + 1.));
-        true
-    });
+        labels.push(label);
+    }
 }
 
 /// If the same text is stacked at the same place, keeps only one.
@@ -665,7 +689,10 @@ mod tests {
             label("CLK", 36., style.palette.highlight),
             label("DATA", 150., style.palette.label),
         ];
-        overview_labels(&mut labels, &style);
+        overview_labels(
+            &mut labels,
+            vec![Priority::Reference, Priority::Highlight, Priority::Net],
+        );
         assert_eq!(
             labels.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
             ["CLK", "DATA"]
@@ -828,7 +855,7 @@ mod tests {
                 .push(SymbolInstance::new(format!("X{i}"), "R", p("900", "900")));
         }
         let center = f.centre_of("R1");
-        let render = |nm_per_px| {
+        let render = |nm_per_px, full_detail| {
             build(
                 &f.schematic,
                 &f.drawing,
@@ -836,11 +863,17 @@ mod tests {
                 |_| Some("330".into()),
                 &Camera::new(center, nm_per_px),
                 view(),
-                &SchematicStyle::default(),
+                &SchematicStyle {
+                    full_detail,
+                    selected: &["R1".into()],
+                    ..Default::default()
+                },
             )
         };
-        let overview = render(500_000);
-        let zoom = render(100_000);
+        let overview = render(500_000, false);
+        assert!(overview.labels.iter().any(|l| l.text == "R1"));
+        assert!(render(500_000, true).labels.iter().any(|l| l.text == "330"));
+        let zoom = render(100_000, false);
         assert!(!overview.labels.iter().any(|l| l.text == "330"));
         assert!(zoom.labels.iter().any(|l| l.text == "330"));
         let wires = |scene: &SchematicScene| {
