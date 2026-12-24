@@ -12,8 +12,37 @@ use eframe::egui;
 /// e.g. `COPPERWEFT_LANG=ja`.
 pub(crate) const OVERRIDE: &str = "COPPERWEFT_LANG";
 
-/// How far the Japanese font's glyphs are lowered (as a fraction of the text size).
-const JAPANESE_DROP: f32 = 0.12;
+/// Centre the ink within the line height epaint allocates. Japanese fonts differ
+/// in how much leading they put below the baseline. Measure once per face, in
+/// ems, so different sizes and mixed Japanese/Latin labels share a baseline.
+fn japanese_offset(bytes: &[u8], index: u32) -> Option<f32> {
+    use skrifa::{
+        FontRef, MetadataProvider as _,
+        instance::{LocationRef, Size},
+    };
+    let face = FontRef::from_index(bytes, index).ok()?;
+    let size = Size::unscaled();
+    let location = LocationRef::default();
+    let metrics = face.metrics(size, location);
+    let glyphs = face.glyph_metrics(size, location);
+    let cmap = face.charmap();
+    // Sample full-height characters instead of adjusting individual strings.
+    let mut sum = 0.0;
+    let mut count = 0.0;
+    for ch in "日国回路図基板設定操作".chars() {
+        if let Some(bounds) = cmap.map(ch).and_then(|id| glyphs.bounds(id)) {
+            sum += (bounds.y_min + bounds.y_max) * 0.5;
+            count += 1.0;
+        }
+    }
+    if count == 0.0 || metrics.units_per_em == 0 {
+        return None;
+    }
+    // Font coordinates increase upwards. A positive egui offset moves ink down.
+    let line_center = (metrics.ascent + metrics.descent - metrics.leading) * 0.5;
+    let offset = (sum / count - line_center) / f32::from(metrics.units_per_em);
+    Some(offset)
+}
 
 /// The language to start in.
 pub(crate) fn startup() -> Lang {
@@ -180,19 +209,10 @@ pub(crate) fn install_fonts(ctx: &egui::Context, lang: Lang) -> bool {
             continue;
         };
         let name = format!("{script:?}");
-        // **Lower the Japanese glyphs a little.** In Japanese fonts such as
-        // Hiragino the glyph face sits high in the line. Left as it is, only the
-        // space below the text in buttons and fields is wide (measured on an
-        // enlargement, the space below was nearly 2 for every 1 above). The
-        // other scripts' fonts have not been measured, so they are left alone.
-        let tweak = if script == Script::Japanese {
-            egui::FontTweak {
-                y_offset_factor: JAPANESE_DROP,
-                ..egui::FontTweak::default()
-            }
-        } else {
-            egui::FontTweak::default()
-        };
+        let mut tweak = egui::FontTweak::default();
+        if script == Script::Japanese {
+            tweak.y_offset_factor = japanese_offset(&bytes, index).unwrap_or_default();
+        }
         fonts.font_data.insert(
             name.clone(),
             std::sync::Arc::new(egui::FontData {
@@ -232,6 +252,45 @@ pub(crate) fn install_fonts(ctx: &egui::Context, lang: Lang) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn japanese_button_ink_is_centred_at_both_display_scales() {
+        for scale in [1.0, 2.0] {
+            let ctx = egui::Context::default();
+            if !install_fonts(&ctx, Lang::Ja) {
+                return; // No Japanese font on this machine.
+            }
+            crate::theme::apply(&ctx);
+            ctx.set_pixels_per_point(scale);
+            let mut buttons = Vec::new();
+            let frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+                buttons.clear();
+                buttons.push(("AI に頼む", ui.add(crate::theme::primary("AI に頼む")).rect));
+                buttons.push(("頼む前へ戻す", ui.button("頼む前へ戻す").rect));
+            });
+            for (label, rect) in buttons {
+                let ink = frame
+                    .shapes
+                    .iter()
+                    .find_map(|item| {
+                        if let egui::Shape::Text(text) = &item.shape
+                            && text.galley.text() == label
+                        {
+                            Some(text.visual_bounding_rect())
+                        } else {
+                            None
+                        }
+                    })
+                    .expect("button label");
+                // Allow rasterization to round the baseline and the glyph edges.
+                let delta = (ink.center().y - rect.center().y).abs();
+                assert!(
+                    delta <= 1.5 / scale,
+                    "{label} at {scale}x: {ink:?} in {rect:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_operating_systems_first_language_we_have_is_used() {

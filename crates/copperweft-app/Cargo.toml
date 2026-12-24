@@ -32,6 +32,8 @@ copperweft-library = { version = "0.6.1", path = "../copperweft-library" }
 serde = { version = "1", features = ["derive"] }
 rfd = "0.17.2"
 tempfile = "3.27"
+# Read the same font metrics as epaint.
+skrifa = "0.42"
 sys-locale = "0.3.2"
 keyring = "3.6.3"
 # Unpacking `.zip` (`fetch`). Already in the tree: the picture formats use it.
