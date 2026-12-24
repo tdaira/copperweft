@@ -933,7 +933,7 @@ fn ai_attachments_drop_remove_send_and_clean_up() {
     let mut app = App::open(Some(project.clone()), false);
     let mut window = shot::Window::new(1280.0, 800.0);
     window.settle(&mut app);
-    assert!(window.find("Attach files").is_some());
+    assert!(window.find("Attach files").is_none());
     let source = parent.join("部品 表.CSV");
     let other = parent.join("notes.md");
     std::fs::write(&source, "C1,10nF").unwrap();

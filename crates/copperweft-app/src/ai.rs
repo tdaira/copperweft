@@ -1232,9 +1232,13 @@ impl App {
         // From the top: a row centred on its tallest possible content pushed the field down and
         // left the buttons below it
         ui.horizontal_top(|ui| {
-            if ui
-                .button(tr!("Attach files"))
-                .on_hover_text("PDF, PNG, JPEG, CSV, TXT, Markdown, JSON")
+            let attach = crate::icons::button(ui, crate::icons::Icon::File, 34.0, false, true);
+            let label = tr!("Attach files");
+            attach.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
+            });
+            if attach
+                .on_hover_text(format!("{label}\nPDF, PNG, JPEG, CSV, TXT, Markdown, JSON"))
                 .clicked()
             {
                 self.ai.pick_attachments();
