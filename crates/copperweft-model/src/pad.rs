@@ -218,6 +218,9 @@ pub struct Pad {
     /// How much the paste stencil opening is expanded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paste_expansion: Option<Nm>,
+    /// Relative stencil allowance per edge, in millionths of each local dimension.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paste_ratio_ppm: Option<i32>,
     /// Covered copper, with no opening in the solder mask.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_mask: bool,
@@ -271,6 +274,7 @@ impl Pad {
             side: Side::Top,
             mask_expansion: None,
             paste_expansion: None,
+            paste_ratio_ppm: None,
             no_mask: false,
             no_paste: false,
             local_openings: false,
@@ -291,6 +295,7 @@ impl Pad {
             side: Side::Top,
             mask_expansion: None,
             paste_expansion: None,
+            paste_ratio_ppm: None,
             no_mask: false,
             no_paste: false,
             local_openings: false,
@@ -346,6 +351,55 @@ impl Pad {
     /// The outline in board coordinates. `placement` is the footprint's placement transform.
     pub fn outline_in_board(&self, placement: Transform, tolerance: Nm) -> Contour {
         self.shape
+            .outline(tolerance)
+            .transformed(self.local_transform().then(placement))
+    }
+
+    /// Apply the KiCad stencil ratio separately on each local axis before placement.
+    pub fn paste_outline(&self, placement: Transform, tolerance: Nm) -> Contour {
+        let Some(ratio) = self.paste_ratio_ppm else {
+            return self.outline_in_board(placement, tolerance);
+        };
+        let scale = |v: Nm| {
+            let delta = i128::from(v.as_nm()) * i128::from(ratio);
+            let rounded = (delta + delta.signum() * 500_000) / 1_000_000;
+            Nm::new(
+                i64::try_from(i128::from(v.as_nm()) + 2 * rounded)
+                    .expect("stencil dimension in range"),
+            )
+        };
+        let shape = match self.shape {
+            PadShape::Rect { width, height } => PadShape::Rect {
+                width: scale(width),
+                height: scale(height),
+            },
+            PadShape::Oval { width, height } => PadShape::Oval {
+                width: scale(width),
+                height: scale(height),
+            },
+            PadShape::RoundRect {
+                width,
+                height,
+                radius,
+            } => PadShape::RoundRect {
+                width: scale(width),
+                height: scale(height),
+                radius: scale(radius),
+            },
+            PadShape::Circle { diameter } => PadShape::Circle {
+                diameter: scale(diameter),
+            },
+            PadShape::Custom { ref outline } => PadShape::Custom {
+                outline: Contour::new(
+                    outline
+                        .points()
+                        .iter()
+                        .map(|p| Point::new(scale(p.x), scale(p.y)))
+                        .collect::<Vec<_>>(),
+                ),
+            },
+        };
+        shape
             .outline(tolerance)
             .transformed(self.local_transform().then(placement))
     }

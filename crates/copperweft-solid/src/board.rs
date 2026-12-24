@@ -293,6 +293,13 @@ fn openings(board: &Board, side: Side, options: &ExportOptions) -> Vec<Polygon> 
             continue;
         };
         let placement = component.transform();
+        open.extend(
+            footprint
+                .openings
+                .iter()
+                .filter(|o| !o.paste && (o.side == component.side) == (side == Side::Top))
+                .map(|o| o.polygon.transformed(placement)),
+        );
         for pad in &footprint.pads {
             let here = match pad.kind {
                 PadKind::ThroughHole { .. } => true,

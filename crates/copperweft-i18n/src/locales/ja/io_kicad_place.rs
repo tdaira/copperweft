@@ -72,8 +72,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Hierarchical sheets omitted", "階層シートの省略"),
     (
-        "Hierarchical sheets require board-only import",
-        "階層回路図は未対応です。基板のみ取り込むには .kicad_pcb または .kicad_pro を選んでください。",
+        "Hierarchical sheets flattened into one sheet. Child drawings and wiring omitted",
+        "階層を 1 枚の回路図にまとめ、子シートの図形と配線経路を省略します。",
     ),
     (
         "Power or schematic-only symbols omitted",
@@ -103,8 +103,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Unrouted connections", "未配線の接続"),
     (
-        "Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
-        "単一シートの回路図を同名の基板に関連付けるには .kicad_sch を選びます。接続は基板を基準にし、シート別の配置規則は省略します。プロジェクト指定時はネットクラスの寸法、完全一致の割り当て、一部の最小寸法を読み込みます。その他のルールと未指定の積層情報には既定値を使います。各層の厚さと表面処理を確認してください。図形、銅箔文字、ティアドロップ、調達情報、BOM・実装除外設定は省略します。保存済みのベタは KiCad のルールで生成されています。製造前にクリアランスと接続を確認してください。",
+        "Select .kicad_sch to link a schematic to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "回路図を同名の基板に関連付けるには .kicad_sch を選びます。接続は基板を基準にし、シート別の配置規則は省略します。プロジェクト指定時はネットクラスの寸法、完全一致の割り当て、一部の最小寸法を読み込みます。その他のルールと未指定の積層情報には既定値を使います。各層の厚さと表面処理を確認してください。図形、銅箔文字、ティアドロップ、調達情報、BOM・実装除外設定は省略します。保存済みのベタは KiCad のルールで生成されています。製造前にクリアランスと接続を確認してください。",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",

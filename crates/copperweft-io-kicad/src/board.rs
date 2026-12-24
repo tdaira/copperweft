@@ -3,17 +3,22 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use copperweft_geom::{Aabb, Contour, Mirror, Point, Transform};
 use copperweft_model::{
-    Board, Component, CopperLayer, Net, NetId, NetPin, PadConnection, PinRef, Side, Stackup, Track,
-    Via, Zone,
+    Board, Component, CopperLayer, Net, NetId, NetPin, Netlist, PadConnection, PinRef, Side,
+    Stackup, Track, Via, Zone,
 };
 use copperweft_units::{Angle, Nm};
 
 use super::{Node, footprint_from_node, point_of, property};
 
+mod graphics;
 mod stackup;
 
 type Result<T> = std::result::Result<T, String>;
-type Nets = BTreeMap<u32, NetId>;
+
+enum Nets {
+    Codes(BTreeMap<u32, NetId>),
+    Names(BTreeMap<String, NetId>),
+}
 
 fn word(n: &Node, i: usize) -> Option<&str> {
     n.items().get(i)?.word()
@@ -71,17 +76,41 @@ fn number(n: &Node) -> Result<u32> {
         .ok_or_else(|| "invalid net code".into())
 }
 
-fn net(n: &Node, nets: &Nets) -> Result<Option<NetId>> {
-    let Some(entry) = n.get("net") else {
-        return Ok(None);
-    };
-    match number(entry)? {
-        0 => Ok(None),
-        id => nets
-            .get(&id)
-            .copied()
-            .map(Some)
-            .ok_or_else(|| format!("unknown net {id}")),
+impl Nets {
+    fn resolve(&mut self, n: &Node, list: &mut Netlist) -> Result<Option<NetId>> {
+        let mut entries = n.all("net");
+        let Some(entry) = entries.next() else {
+            return Ok(None);
+        };
+        if entries.next().is_some() {
+            return Err("duplicate net reference".into());
+        }
+        match self {
+            Self::Codes(codes) => match number(entry)? {
+                0 => Ok(None),
+                id => codes
+                    .get(&id)
+                    .copied()
+                    .map(Some)
+                    .ok_or_else(|| format!("unknown net {id}")),
+            },
+            // KiCad 10 has no net table. Intern names on first use, including
+            // nets that only appear on tracks, vias or zones.
+            Self::Names(names) => {
+                let [_, Node::Text(name)] = entry.items() else {
+                    return Err("expected a quoted KiCad 10 net name".into());
+                };
+                if name.is_empty() {
+                    return Ok(None);
+                }
+                if let Some(&id) = names.get(name) {
+                    return Ok(Some(id));
+                }
+                let id = list.add(Net::new(name));
+                names.insert(name.clone(), id);
+                Ok(Some(id))
+            }
+        }
     }
 }
 
@@ -114,8 +143,9 @@ pub fn rejected_graphic_layer(item: &Node) -> Option<&str> {
     let layer = item.get("layer").and_then(|l| word(l, 1))?;
     let copper_graphic = !item.is("gr_text")
         && layer.ends_with(".Cu")
-        && word(item, 0)
-            .is_some_and(|s| s.starts_with("gr_") || matches!(s, "dimension" | "target"));
+        && word(item, 0).is_some_and(|s| {
+            s.starts_with("gr_") || matches!(s, "dimension" | "target" | "barcode")
+        });
     (layer.ends_with(".Mask") || layer.ends_with(".Paste") || copper_graphic).then_some(layer)
 }
 
@@ -144,10 +174,15 @@ fn outline(root: &Node) -> Result<Vec<Contour>> {
                     Nm::new(1000),
                 ));
             }
-            Some("gr_rect") => closed.push(Contour::from_aabb(Aabb::from_corners(
-                point(item, "start")?,
-                point(item, "end")?,
-            ))),
+            Some("gr_rect") => {
+                if item.all("radius").any(|r| r.length(1) != Some(Nm::ZERO)) {
+                    return Err("unsupported rounded Edge.Cuts rectangle".into());
+                }
+                closed.push(Contour::from_aabb(Aabb::from_corners(
+                    point(item, "start")?,
+                    point(item, "end")?,
+                )));
+            }
             Some("gr_poly") => closed.push(polygon(item)?),
             Some("gr_arc") => {
                 let points = super::arc_points(item);
@@ -243,14 +278,46 @@ fn reject(n: &Node, keys: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Result<()> {
+// KiCad 10 writes disabled protection settings even on ordinary vias.
+fn check_hole_settings(n: &Node) -> Result<()> {
     reject(
         n,
         &[
-            "solder_mask_margin",
-            "solder_paste_margin",
-            "solder_paste_ratio",
-            "solder_paste_margin_ratio",
+            "backdrill",
+            "tertiary_drill",
+            "front_post_machining",
+            "back_post_machining",
+        ],
+    )?;
+    for key in ["covering", "plugging", "filling", "capping"] {
+        for setting in n.all(key) {
+            let disabled = |node: &Node| matches!(word(node, 1), Some("no" | "none"));
+            let sides = &setting.items()[1..];
+            let sides_disabled = !sides.is_empty()
+                && sides
+                    .iter()
+                    .all(|side| (side.is("front") || side.is("back")) && disabled(side));
+            if !disabled(setting) && !sides_disabled {
+                return Err(format!(
+                    "unsupported {} setting {key}",
+                    word(n, 0).unwrap_or("item")
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn component(
+    board: &mut Board,
+    setup: Option<&Node>,
+    n: &Node,
+    nets: &mut Nets,
+    reference: &str,
+) -> Result<()> {
+    reject(
+        n,
+        &[
             "thermal_bridge_angle",
             "thermal_width",
             "thermal_gap",
@@ -264,39 +331,28 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
         return Err("footprint on internal layer".into());
     }
     let rotation = angle(n)?;
-    for item in n.items() {
-        if item.is("zone")
-            || item.get("layer").and_then(|l| word(l, 1)).is_some_and(|l| {
-                l == "Edge.Cuts"
-                    || l.ends_with(".Cu")
-                    || l.ends_with(".Mask")
-                    || l.ends_with(".Paste")
-            })
-        {
-            return Err(
-                "footprint contains a zone, board edge or copper/mask/paste graphic".into(),
-            );
-        }
+    if n.items().iter().any(|item| {
+        item.is("zone") || item.get("layer").and_then(|l| word(l, 1)) == Some("Edge.Cuts")
+    }) {
+        return Err("footprint contains a zone or board edge".into());
     }
-    let read = footprint_from_node(n, board.stackup.copper_count() == 2);
+    let read = footprint_from_node(n, board.stackup.copper_count() == 2, true);
     if let Some(problem) = read.unsupported.first() {
         return Err(problem.to_string());
     }
     let mut fp = read.footprint;
-    if fp.pads.len() != n.all("pad").count() {
+    if fp.pads.len() != n.all("pad").filter(|p| super::has_copper(p)).count() {
         return Err("unreadable pad".into());
     }
     let mut pins = BTreeMap::new();
-    for (source, pad) in n.all("pad").zip(&mut fp.pads) {
-        reject(
-            source,
-            &[
-                "solder_paste_margin_ratio",
-                "solder_paste_ratio",
-                "zone_layer_connections",
-                "tenting",
-            ],
-        )?;
+    for (source, pad) in n
+        .all("pad")
+        .filter(|p| super::has_copper(p))
+        .zip(&mut fp.pads)
+    {
+        graphics::margins(setup, n, source, pad)?;
+        check_hole_settings(source)?;
+        reject(source, &["zone_layer_connections", "tenting"])?;
         if !matches!(
             word(source, 3),
             Some("circle" | "oval" | "rect" | "roundrect" | "custom")
@@ -405,7 +461,7 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
                     .oriented_ccw();
             }
         }
-        let id = net(source, nets)?;
+        let id = nets.resolve(source, &mut board.netlist)?;
         if pad.name.is_empty() && id.is_none() {
             continue;
         }
@@ -437,6 +493,7 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
             *c = c.transformed(flip)
         }
     }
+    graphics::import(n, &mut fp, bottom, rotation)?;
     // Never use an external library ID as a filename. Two instances of
     // the same footprint may have different local edits.
     fp.name = format!("kicad-{}", board.footprints.len() + 1);
@@ -511,7 +568,7 @@ fn keepout(n: &Node, stack: &Stackup) -> Result<copperweft_model::Keepout> {
 }
 
 // Split multilayer zones so each layer keeps its own cached copper.
-fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
+fn zones(n: &Node, stack: &Stackup, net: Option<NetId>) -> Result<Vec<Zone>> {
     let layers = zone_layers(n, stack)?;
     let mut by_layer = BTreeMap::<_, Vec<_>>::new();
     for fill in n.all("filled_polygon") {
@@ -536,7 +593,7 @@ fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
         length(n, "min_thickness")?,
     );
     zone.holes = loops;
-    zone.net = net(n, nets)?;
+    zone.net = net;
     zone.pad_connection = match word(connect, 1) {
         Some("yes") => PadConnection::Solid,
         Some("no") => PadConnection::None,
@@ -597,27 +654,41 @@ pub fn read_board(text: &str) -> Result<Board> {
 /// Run the actual converter across independent items. Never expose the
 /// partially constructed board if any item failed.
 pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, String)>> {
-    if !root.is("kicad_pcb") || root.get("version").and_then(|n| word(n, 1)) != Some("20241229") {
-        return Err(vec![(
-            "version".into(),
-            "expected KiCad 9 board format 20241229".into(),
-        )]);
-    }
+    let mut nets = match (
+        root.is("kicad_pcb"),
+        root.get("version").and_then(|n| word(n, 1)),
+    ) {
+        (true, Some("20241229")) => Nets::Codes(BTreeMap::new()),
+        (true, Some("20260206")) => Nets::Names(BTreeMap::new()),
+        _ => {
+            return Err(vec![(
+                "version".into(),
+                "expected KiCad 9 (20241229) or 10 (20260206) board format".into(),
+            )]);
+        }
+    };
     let mut problems = Vec::new();
     let mut board = Board::new();
     match outline(root) {
         Ok(c) => board.outline = c,
         Err(e) => problems.push(("Edge.Cuts".into(), e)),
     }
+    if let Some(setup) = root.get("setup")
+        && let Err(e) = check_hole_settings(setup)
+    {
+        problems.push(("setup".into(), e));
+    }
     let before_dependencies = problems.len();
     match stackup::read(root) {
         Ok(stack) => board.stackup = stack,
         Err(e) => problems.push(("stackup".into(), e)),
     }
-    let mut nets = Nets::new();
     let mut names = BTreeSet::new();
     for (i, entry) in root.all("net").enumerate() {
         if let Err(e) = (|| -> Result<()> {
+            let Nets::Codes(codes) = &mut nets else {
+                return Err("unexpected net table in KiCad 10 board".into());
+            };
             let code = number(entry)?;
             let name = word(entry, 2).ok_or("missing net name")?;
             if code == 0 && name.is_empty() {
@@ -626,7 +697,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
             if code == 0
                 || name.is_empty()
                 || !names.insert(name)
-                || nets
+                || codes
                     .insert(code, board.netlist.add(Net::new(name)))
                     .is_some()
             {
@@ -640,6 +711,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
     // Layer and net lookups are meaningless if either table failed to load.
     let tables_ready = problems.len() == before_dependencies;
     let mut references = BTreeSet::new();
+    let setup = root.get("setup");
     for (i, n) in root.items().iter().enumerate() {
         if let Some(layer) = rejected_graphic_layer(n) {
             problems.push((
@@ -679,7 +751,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         {
             continue;
         }
-        if let Err(e) = read_item(n, &mut board, &nets, &mut references) {
+        if let Err(e) = read_item(n, setup, &mut board, &mut nets, &mut references) {
             let at = property(n, "Reference")
                 .or_else(|| n.get("at").map(|v| v.to_string()))
                 .unwrap_or_else(|| format!("#{}", i + 1));
@@ -698,8 +770,9 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
 
 fn read_item(
     n: &Node,
+    setup: Option<&Node>,
     board: &mut Board,
-    nets: &Nets,
+    nets: &mut Nets,
     references: &mut BTreeSet<String>,
 ) -> Result<()> {
     match word(n, 0) {
@@ -710,7 +783,7 @@ fn read_item(
                     "duplicate reference {reference}; assign unique references in KiCad"
                 ));
             }
-            component(board, n, nets, &reference)?;
+            component(board, setup, n, nets, &reference)?;
         }
         Some("segment" | "arc") => {
             let points = if n.is("arc") {
@@ -723,11 +796,12 @@ fn read_item(
                 vec![point(n, "start")?, point(n, "end")?]
             };
             let mut track = Track::new(points, length(n, "width")?, layer(n, &board.stackup)?);
-            track.net = net(n, nets)?;
+            track.net = nets.resolve(n, &mut board.netlist)?;
             track.provenance.locked = locked(n);
             board.add_track(track);
         }
         Some("via") => {
+            check_hole_settings(n)?;
             reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
             if removes_layers(n, board.stackup.copper_count() == 2) {
                 return Err("unsupported via layer removal".into());
@@ -740,8 +814,13 @@ fn read_item(
             let from = named_layer(word(l, 1).ok_or("via start")?, stack)?;
             let to = named_layer(word(l, 2).ok_or("via end")?, stack)?;
             let through = from == stack.top() && to == stack.bottom();
-            if from >= to || !matches!((word(n, 1), through), (None, true) | (Some("blind"), false))
-            {
+            let valid_span = match word(n, 1) {
+                None => through,
+                Some("blind") => !through,
+                Some("buried") => from != stack.top() && to != stack.bottom(),
+                _ => false,
+            };
+            if from >= to || !valid_span {
                 return Err("invalid or unsupported via span".into());
             }
             let mut via = Via::new(
@@ -754,7 +833,7 @@ fn read_item(
             if via.drill >= via.diameter {
                 return Err("invalid via drill".into());
             }
-            via.net = net(n, nets)?;
+            via.net = nets.resolve(n, &mut board.netlist)?;
             via.provenance.locked = locked(n);
             board.add_via(via);
         }
@@ -768,7 +847,8 @@ fn read_item(
             if n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
                 return Ok(());
             }
-            for z in zones(n, &board.stackup, nets)? {
+            let net = nets.resolve(n, &mut board.netlist)?;
+            for z in zones(n, &board.stackup, net)? {
                 if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
                     && name
                         != z.net

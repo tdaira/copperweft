@@ -65,6 +65,15 @@ impl core::fmt::Display for FootprintRef {
     }
 }
 
+/// A mask or stencil opening independent of the electrical pads.
+/// Coordinates and the face are local to the footprint.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Opening {
+    pub side: Side,
+    pub paste: bool,
+    pub polygon: copperweft_geom::Polygon,
+}
+
 /// The outline definition of a part. It holds pads and a courtyard.
 ///
 /// The `Package` column of a BOM (`C_0402_1005Metric` and the like) corresponds to this name.
@@ -72,6 +81,8 @@ impl core::fmt::Display for FootprintRef {
 pub struct Footprint {
     pub name: String,
     pub pads: Vec<Pad>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openings: Vec<Opening>,
     /// The courtyard (the area where components must not interfere with each other). A hard constraint for auto-placement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub courtyard: Option<Contour>,
@@ -156,6 +167,7 @@ impl Footprint {
             pads: Vec::new(),
             courtyard: None,
             silkscreen: Vec::new(),
+            openings: Vec::new(),
             description: None,
             origin: None,
             models: Vec::new(),

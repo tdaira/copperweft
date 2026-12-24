@@ -717,18 +717,23 @@ GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
 
 ### Importing a KiCad board
 
-Save your work, then choose **KiCad** in the toolbar. Pick a KiCad 9
+Save your work, then choose **KiCad** in the toolbar. Pick a KiCad 9 or 10
 `.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
 folder. Selecting a project also reads net classes and selected board rules.
 Selecting just the PCB uses Copperweft defaults.
 
-To include a flat schematic, select the same-stem `.kicad_sch` (20250114).
+To include a schematic, select the same-stem `.kicad_sch`
+(20250114 or 20260306).
 The PCB is required. Its companion project supplies rules when present.
 The importer links embedded symbols by reference and pin number and
 preserves their placement. Gates sharing a reference move together.
 Connections are redrawn from the **PCB netlist**. Check schematic and
 board parity first. Sheet wiring, graphical annotations, power symbols
-and schematic-only items are omitted. Hierarchical sheets are rejected.
+and schematic-only items are omitted. Hierarchical sheets are flattened
+into named blocks. The importer uses the instance path to distinguish
+repeated child sheets. Keep child files inside the project directory.
+Import supports up to 256 sheet instances, 32 levels and 64 MiB of child
+sheet data.
 
 Review the preflight before saving. An error blocks import. Omissions
 require explicit approval in the window or with `--allow-loss`. Changes
@@ -750,9 +755,9 @@ copperweft-app import-kicad --allow-loss demo.kicad_sch linked.cwft
 copperweft-app do linked.cwft schematic png sheet.png
 ```
 
-The importer accepts KiCad 9 boards (20241229) with 2 to 32 copper layers
-(even counts). One outer contour can contain disjoint cutouts. Lines,
-rectangles, polygons, circles and arcs are supported. Curves are flattened.
+The importer accepts KiCad 9 (20241229) and KiCad 10 (20260206) boards
+with 2 to 32 copper layers (even counts). One outer contour can contain disjoint
+cutouts. Lines, rectangles, polygons, circles and arcs are supported. Curves are flattened.
 Plated and mechanical oval drills retain the tool diameter and travel
 and export as Excellon G85 slots. Copper offsets leave the drill in place.
 Custom pads support one filled polygon containing the anchor.
@@ -770,7 +775,18 @@ solder mask. Missing stack data uses standard values for the layer count,
 including HASL for an unspecified finish. Identical dielectric materials
 within a gap are combined using their total thickness and the individual
 thicknesses are shown in the name. Mixed sublayers, microvias and selective
-annular ring removal are unsupported.
+annular ring removal are unsupported. Import also rejects rounded Edge.Cuts
+rectangles, backdrilling, tertiary drilling, post-machining, and active
+covering, plugging, filling or capping settings. Use separate lines and
+arcs for rounded board corners. Stacked pin ranges are unsupported.
+
+Footprint copper drawings are imported as unnumbered copper pads.
+Mask and stencil drawings and individual stencil windows move with the
+footprint. Lines, arcs, circles, rectangles and polygons are supported on
+the front and back. Fabrication text, complex window shapes and unsupported
+strokes block import. Pad margins take precedence over footprint and
+board defaults. Relative paste margins are applied separately to the
+local width and height.
 
 Saved zone copper is imported separately from its editable boundary. Empty
 zones stay empty. Refill after edits and compare the result with KiCad.
@@ -790,7 +806,8 @@ minimum. Saved copper reflects KiCad rules, so DRC results can differ.
 Projects with copper offsets, local pad rules or stored classes require
 Copperweft project format 2 to prevent older builds from silently dropping
 these fields. Slots, board or zone cutouts and pad-specific keepouts require
-version 3. Existing version 1 and 2 files remain readable.
+version 3. Independent mask or paste openings and relative paste margins
+require version 4. Existing versions 1 through 3 remain readable.
 
 **Check before fabrication.** Remaining rules,
 drawings (including copper text), teardrops, sourcing and BOM or

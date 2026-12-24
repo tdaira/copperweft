@@ -78,8 +78,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Folhas hierárquicas omitidas",
     ),
     (
-        "Hierarchical sheets require board-only import",
-        "Com folhas hierárquicas importe apenas a placa.",
+        "Hierarchical sheets flattened into one sheet. Child drawings and wiring omitted",
+        "As folhas são agrupadas. Desenhos e trajetos das folhas secundárias são omitidos.",
     ),
     (
         "Power or schematic-only symbols omitted",
@@ -112,8 +112,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Unrouted connections", "Conexões não roteadas"),
     (
-        "Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
-        "Escolha .kicad_sch para vincular uma folha sem hierarquia à placa correspondente. As conexões vêm da placa. Regras de posicionamento por folha são omitidas. O projeto fornece dimensões de classes, atribuições exatas e alguns mínimos. As demais regras e os dados ausentes do empilhamento usam valores padrão. Confira as espessuras e o acabamento. Desenhos, texto em cobre, gotas, compras e exclusões de BOM e montagem são omitidos. Os preenchimentos salvos usam regras do KiCad. Confira as folgas e conexões antes da fabricação.",
+        "Select .kicad_sch to link a schematic to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "Escolha .kicad_sch para vincular um esquema à placa correspondente. As conexões vêm da placa. Regras de posicionamento por folha são omitidas. O projeto fornece dimensões de classes, atribuições exatas e alguns mínimos. As demais regras e os dados ausentes do empilhamento usam valores padrão. Confira as espessuras e o acabamento. Desenhos, texto em cobre, gotas, compras e exclusões de BOM e montagem são omitidos. Os preenchimentos salvos usam regras do KiCad. Confira as folgas e conexões antes da fabricação.",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",

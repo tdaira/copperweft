@@ -71,7 +71,7 @@ mod digest;
 pub use digest::digest_of;
 
 /// The format version. **A version that cannot be read is never read silently.**
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 /// The extension given to a project directory.
 pub const EXTENSION: &str = "cwft";
@@ -549,8 +549,15 @@ fn save(
                 p.shape_offset.is_some() || p.clearance.is_some() || p.zone_connection.is_some()
             })
         });
+    // Older readers would silently drop independent openings or stencil ratios.
+    let needs_v4 = board
+        .footprints
+        .values()
+        .any(|f| !f.openings.is_empty() || f.pads.iter().any(|p| p.paste_ratio_ppm.is_some()));
     let project = ProjectFile {
-        format_version: if board
+        format_version: if needs_v4 {
+            FORMAT_VERSION
+        } else if board
             .footprints
             .values()
             .any(|f| f.pads.iter().any(|p| p.slot.is_some()))
@@ -558,7 +565,7 @@ fn save(
             || board.zones.values().any(|z| !z.holes.is_empty())
             || board.keepouts.values().any(|k| k.rules.no_pad)
         {
-            FORMAT_VERSION
+            3
         } else if needs_v2 {
             2
         } else {

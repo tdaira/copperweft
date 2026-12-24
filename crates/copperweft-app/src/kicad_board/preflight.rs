@@ -180,7 +180,7 @@ impl Findings {
                 "gr_text" if layer.ends_with(".Cu") => {
                     count(Loss, "copper_text", tr_key!("Copper text omitted"), 1)
                 }
-                "dimension" | "target" | "image" | "group" => {
+                "dimension" | "target" | "barcode" | "image" | "group" => {
                     count(Loss, "drawing", tr_key!("Drawings or groups omitted"), 1)
                 }
                 k if k.starts_with("gr_") && layer != "Edge.Cuts" => {
@@ -207,10 +207,22 @@ impl Findings {
                 "footprint" => {
                     let mut courtyard = false;
                     for item in n.items() {
-                        let Some(kind) = word(item, 0).filter(|k| k.starts_with("fp_")) else {
+                        let Some(kind) =
+                            word(item, 0).filter(|k| k.starts_with("fp_") || *k == "barcode")
+                        else {
                             continue;
                         };
                         let layer = field(item, "layer").unwrap_or("");
+                        if item.get("layers").is_some_and(|ls| {
+                            ls.items().len() > 1
+                                && ls.items()[1..].iter().all(|v| {
+                                    v.word().is_some_and(|l| {
+                                        [".Cu", ".Mask", ".Paste"].iter().any(|s| l.ends_with(s))
+                                    })
+                                })
+                        }) {
+                            continue;
+                        }
                         if layer == "Edge.Cuts"
                             || [".Mask", ".Paste", ".Cu"]
                                 .iter()
@@ -340,9 +352,9 @@ impl Findings {
         if sheets > 0 {
             self.add(
                 path,
-                Error,
+                Loss,
                 "hierarchy",
-                tr_key!("Hierarchical sheets require board-only import"),
+                tr_key!("Hierarchical sheets flattened into one sheet. Child drawings and wiring omitted"),
                 sheets,
                 "",
             );
@@ -392,19 +404,23 @@ impl Findings {
             wire_count,
             "",
         );
-        if sheets > 0 {
-            return None;
-        }
-        match read_linked_sheet(&text, board?) {
+        let grouped = root
+            .all("symbol")
+            .filter(|s| field(s, "unit").is_some_and(|u| u != "1"))
+            .count();
+        let result = if sheets > 0 {
+            copperweft_io_kicad::read_hierarchy(path, root, board?)
+        } else {
+            read_linked_sheet(&text, board?)
+        };
+        match result {
             Ok((symbols, sheet)) => {
                 self.add(
                     path,
                     Change,
                     "grouped_units",
                     tr_key!("Multiple units grouped by reference"),
-                    root.all("symbol")
-                        .filter(|s| field(s, "unit").is_some_and(|u| u != "1"))
-                        .count(),
+                    grouped,
                     "",
                 );
                 Some((symbols, sheet))

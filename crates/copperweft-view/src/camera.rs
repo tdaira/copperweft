@@ -76,8 +76,8 @@ pub struct Camera {
 
 /// Fully zoomed in. Going finer than 1 px = 1 nm is pointless.
 const CLOSEST: i64 = 1;
-/// Fully zoomed out. At 1 px = 1 mm, 1000 px shows 1 m.
-const FARTHEST: i64 = 1_000_000;
+/// Leave room to fit multiple schematic pages on a small display.
+const FARTHEST: i64 = 10_000_000;
 
 impl Default for Camera {
     fn default() -> Self {
