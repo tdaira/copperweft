@@ -318,6 +318,59 @@ const PCB: &str = r#"(kicad_pcb (version 20241229)
   (polygon (pts (xy 1 1) (xy 5 1) (xy 5 5) (xy 1 5))))
 )"#;
 
+// Saved with KiCad 10.0.5 from the small board and sheet used in this module.
+#[test]
+fn kicad_10_saved_board_and_sheet() {
+    use copperweft_io_kicad::{read_board, read_linked_sheet};
+    use copperweft_model::CopperLayer;
+    let pcb = include_str!("fixtures/kicad10/demo.kicad_pcb");
+    let sch = include_str!("fixtures/kicad10/demo.kicad_sch");
+    let board = read_board(pcb).unwrap();
+    let (sig, _) = board.netlist.find_by_name("SIG").unwrap();
+    assert_eq!(board.vias.len(), 2);
+    assert!(
+        board
+            .vias
+            .values()
+            .any(|v| (v.from, v.to, v.net) == (CopperLayer(1), CopperLayer(2), Some(sig)))
+    );
+    assert_eq!(board.zones.values().next().unwrap().net, Some(sig));
+    read_linked_sheet(sch, &board).unwrap();
+    let alternate = sch
+        .replace("Gate_1_1", "Gate_1_2")
+        .replace("body_style 1", "body_style 2");
+    read_linked_sheet(&alternate, &board).unwrap();
+    let stacked = sch.replace(r#"(number "1""#, r#"(number "[1-4]""#);
+    assert!(
+        read_linked_sheet(&stacked, &board)
+            .unwrap_err()
+            .contains("stacked")
+    );
+    for (before, after) in [
+        ("(via buried", "(via buried (backdrill (size 1))"),
+        ("(via buried", "(via buried (capping yes)"),
+        (
+            "(pad \"1\" smd rect",
+            "(pad \"1\" smd rect (front_post_machining (size 1))",
+        ),
+        ("(setup", "(setup (plugging (front yes))"),
+        ("(via buried", "(barcode (layer F.Cu)) (via buried"),
+        (
+            "(via buried",
+            "(gr_rect (start 3 3) (end 5 5) (radius 0.2) (layer Edge.Cuts)) (via buried",
+        ),
+        (
+            "(layers \"In1.Cu\" \"In2.Cu\")",
+            "(layers \"F.Cu\" \"In2.Cu\")",
+        ),
+    ] {
+        assert!(
+            read_board(&pcb.replacen(before, after, 1)).is_err(),
+            "{after}"
+        );
+    }
+}
+
 fn pcb10() -> String {
     PCB.replace("20241229", "20260206")
         .replace(r#"(net 0 "") (net 42 "SIG")"#, "")

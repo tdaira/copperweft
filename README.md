@@ -771,7 +771,11 @@ solder mask. Missing stack data uses standard values for the layer count,
 including HASL for an unspecified finish. Identical dielectric materials
 within a gap are combined using their total thickness and the individual
 thicknesses are shown in the name. Mixed sublayers, microvias and selective
-annular ring removal are unsupported.
+annular ring removal are unsupported. Import also rejects rounded Edge.Cuts
+rectangles, backdrilling, tertiary drilling, post-machining, and active
+covering, plugging, filling or capping settings. Use separate lines and
+arcs for rounded board corners. Flat sheets with stacked pin ranges are
+unsupported.
 
 Saved zone copper is imported separately from its editable boundary. Empty
 zones stay empty. Refill after edits and compare the result with KiCad.

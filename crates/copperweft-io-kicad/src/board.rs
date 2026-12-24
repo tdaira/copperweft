@@ -142,8 +142,9 @@ pub fn rejected_graphic_layer(item: &Node) -> Option<&str> {
     let layer = item.get("layer").and_then(|l| word(l, 1))?;
     let copper_graphic = !item.is("gr_text")
         && layer.ends_with(".Cu")
-        && word(item, 0)
-            .is_some_and(|s| s.starts_with("gr_") || matches!(s, "dimension" | "target"));
+        && word(item, 0).is_some_and(|s| {
+            s.starts_with("gr_") || matches!(s, "dimension" | "target" | "barcode")
+        });
     (layer.ends_with(".Mask") || layer.ends_with(".Paste") || copper_graphic).then_some(layer)
 }
 
@@ -172,10 +173,15 @@ fn outline(root: &Node) -> Result<Vec<Contour>> {
                     Nm::new(1000),
                 ));
             }
-            Some("gr_rect") => closed.push(Contour::from_aabb(Aabb::from_corners(
-                point(item, "start")?,
-                point(item, "end")?,
-            ))),
+            Some("gr_rect") => {
+                if item.all("radius").any(|r| r.length(1) != Some(Nm::ZERO)) {
+                    return Err("unsupported rounded Edge.Cuts rectangle".into());
+                }
+                closed.push(Contour::from_aabb(Aabb::from_corners(
+                    point(item, "start")?,
+                    point(item, "end")?,
+                )));
+            }
             Some("gr_poly") => closed.push(polygon(item)?),
             Some("gr_arc") => {
                 let points = super::arc_points(item);
@@ -271,6 +277,36 @@ fn reject(n: &Node, keys: &[&str]) -> Result<()> {
     Ok(())
 }
 
+// KiCad 10 writes disabled protection settings even on ordinary vias.
+fn check_hole_settings(n: &Node) -> Result<()> {
+    reject(
+        n,
+        &[
+            "backdrill",
+            "tertiary_drill",
+            "front_post_machining",
+            "back_post_machining",
+        ],
+    )?;
+    for key in ["covering", "plugging", "filling", "capping"] {
+        for setting in n.all(key) {
+            let disabled = |node: &Node| matches!(word(node, 1), Some("no" | "none"));
+            let sides = &setting.items()[1..];
+            let sides_disabled = !sides.is_empty()
+                && sides
+                    .iter()
+                    .all(|side| (side.is("front") || side.is("back")) && disabled(side));
+            if !disabled(setting) && !sides_disabled {
+                return Err(format!(
+                    "unsupported {} setting {key}",
+                    word(n, 0).unwrap_or("item")
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> Result<()> {
     reject(
         n,
@@ -316,6 +352,7 @@ fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> R
     }
     let mut pins = BTreeMap::new();
     for (source, pad) in n.all("pad").zip(&mut fp.pads) {
+        check_hole_settings(source)?;
         reject(
             source,
             &[
@@ -644,6 +681,11 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         Ok(c) => board.outline = c,
         Err(e) => problems.push(("Edge.Cuts".into(), e)),
     }
+    if let Some(setup) = root.get("setup")
+        && let Err(e) = check_hole_settings(setup)
+    {
+        problems.push(("setup".into(), e));
+    }
     let before_dependencies = problems.len();
     match stackup::read(root) {
         Ok(stack) => board.stackup = stack,
@@ -765,6 +807,7 @@ fn read_item(
             board.add_track(track);
         }
         Some("via") => {
+            check_hole_settings(n)?;
             reject(n, &["padstack", "tenting", "zone_layer_connections"])?;
             if removes_layers(n, board.stackup.copper_count() == 2) {
                 return Err("unsupported via layer removal".into());
@@ -777,8 +820,13 @@ fn read_item(
             let from = named_layer(word(l, 1).ok_or("via start")?, stack)?;
             let to = named_layer(word(l, 2).ok_or("via end")?, stack)?;
             let through = from == stack.top() && to == stack.bottom();
-            if from >= to || !matches!((word(n, 1), through), (None, true) | (Some("blind"), false))
-            {
+            let valid_span = match word(n, 1) {
+                None => through,
+                Some("blind") => !through,
+                Some("buried") => from != stack.top() && to != stack.bottom(),
+                _ => false,
+            };
+            if from >= to || !valid_span {
                 return Err("invalid or unsupported via span".into());
             }
             let mut via = Via::new(

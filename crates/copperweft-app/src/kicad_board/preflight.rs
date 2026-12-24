@@ -180,7 +180,7 @@ impl Findings {
                 "gr_text" if layer.ends_with(".Cu") => {
                     count(Loss, "copper_text", tr_key!("Copper text omitted"), 1)
                 }
-                "dimension" | "target" | "image" | "group" => {
+                "dimension" | "target" | "barcode" | "image" | "group" => {
                     count(Loss, "drawing", tr_key!("Drawings or groups omitted"), 1)
                 }
                 k if k.starts_with("gr_") && layer != "Edge.Cuts" => {
@@ -207,7 +207,9 @@ impl Findings {
                 "footprint" => {
                     let mut courtyard = false;
                     for item in n.items() {
-                        let Some(kind) = word(item, 0).filter(|k| k.starts_with("fp_")) else {
+                        let Some(kind) =
+                            word(item, 0).filter(|k| k.starts_with("fp_") || *k == "barcode")
+                        else {
                             continue;
                         };
                         let layer = field(item, "layer").unwrap_or("");

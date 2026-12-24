@@ -68,6 +68,13 @@ fn unit_symbol(lib: &Node, unit: u32, style: u32) -> Result<Symbol, String> {
     {
         return Err("unreadable symbol pin".into());
     }
+    if symbol
+        .pins
+        .iter()
+        .any(|p| p.number.starts_with('[') && p.number.ends_with(']'))
+    {
+        return Err("unsupported stacked schematic pin range".into());
+    }
     Ok(symbol)
 }
 
@@ -167,7 +174,8 @@ pub fn read_linked_sheet(text: &str, board: &Board) -> Result<(Vec<Symbol>, Sche
             if unit == 0 || !units.insert(unit) {
                 return Err(format!("duplicate or invalid unit of {reference}"));
             }
-            let style = value(n, "convert")
+            let style = value(n, "body_style")
+                .or_else(|| value(n, "convert"))
                 .unwrap_or("1")
                 .parse::<u32>()
                 .map_err(|_| "invalid symbol style")?;
