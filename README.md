@@ -717,12 +717,13 @@ GPL-3.0-or-later. See [LICENSING.md](LICENSING.md).
 
 ### Importing a KiCad board
 
-Save your work, then choose **KiCad** in the toolbar. Pick a KiCad 9
+Save your work, then choose **KiCad** in the toolbar. Pick a KiCad 9 or 10
 `.kicad_pcb` or its same-stem `.kicad_pro`, and choose a **new** `.cwft`
 folder. Selecting a project also reads net classes and selected board rules.
 Selecting just the PCB uses Copperweft defaults.
 
-To include a flat schematic, select the same-stem `.kicad_sch` (20250114).
+To include a flat schematic, select the same-stem `.kicad_sch`
+(20250114 or 20260306).
 The PCB is required. Its companion project supplies rules when present.
 The importer links embedded symbols by reference and pin number and
 preserves their placement. Gates sharing a reference move together.
@@ -750,9 +751,9 @@ copperweft-app import-kicad --allow-loss demo.kicad_sch linked.cwft
 copperweft-app do linked.cwft schematic png sheet.png
 ```
 
-The importer accepts KiCad 9 boards (20241229) with 2 to 32 copper layers
-(even counts). One outer contour can contain disjoint cutouts. Lines,
-rectangles, polygons, circles and arcs are supported. Curves are flattened.
+The importer accepts KiCad 9 (20241229) and KiCad 10 (20260206) boards
+with 2 to 32 copper layers (even counts). One outer contour can contain disjoint
+cutouts. Lines, rectangles, polygons, circles and arcs are supported. Curves are flattened.
 Plated and mechanical oval drills retain the tool diameter and travel
 and export as Excellon G85 slots. Copper offsets leave the drill in place.
 Custom pads support one filled polygon containing the anchor.

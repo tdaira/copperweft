@@ -105,8 +105,8 @@ fn append_gate(symbol: &mut Symbol, mut part: Symbol, pose: &SymbolInstance) {
 /// Import symbol definitions and placements for a matching physical board.
 pub fn read_linked_sheet(text: &str, board: &Board) -> Result<(Vec<Symbol>, Schematic), String> {
     let root = super::sexpr::parse_document(text, true)?;
-    if !root.is("kicad_sch") || value(&root, "version") != Some("20250114") {
-        return Err("expected KiCad 9 schematic format 20250114".into());
+    if !root.is("kicad_sch") || !matches!(value(&root, "version"), Some("20250114" | "20260306")) {
+        return Err("expected KiCad 9 (20250114) or 10 (20260306) schematic format".into());
     }
     if root.get("sheet").is_some() {
         return Err(

@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use copperweft_geom::{Aabb, Contour, Mirror, Point, Transform};
 use copperweft_model::{
-    Board, Component, CopperLayer, Net, NetId, NetPin, PadConnection, PinRef, Side, Stackup, Track,
-    Via, Zone,
+    Board, Component, CopperLayer, Net, NetId, NetPin, Netlist, PadConnection, PinRef, Side,
+    Stackup, Track, Via, Zone,
 };
 use copperweft_units::{Angle, Nm};
 
@@ -13,7 +13,11 @@ use super::{Node, footprint_from_node, point_of, property};
 mod stackup;
 
 type Result<T> = std::result::Result<T, String>;
-type Nets = BTreeMap<u32, NetId>;
+
+enum Nets {
+    Codes(BTreeMap<u32, NetId>),
+    Names(BTreeMap<String, NetId>),
+}
 
 fn word(n: &Node, i: usize) -> Option<&str> {
     n.items().get(i)?.word()
@@ -71,17 +75,41 @@ fn number(n: &Node) -> Result<u32> {
         .ok_or_else(|| "invalid net code".into())
 }
 
-fn net(n: &Node, nets: &Nets) -> Result<Option<NetId>> {
-    let Some(entry) = n.get("net") else {
-        return Ok(None);
-    };
-    match number(entry)? {
-        0 => Ok(None),
-        id => nets
-            .get(&id)
-            .copied()
-            .map(Some)
-            .ok_or_else(|| format!("unknown net {id}")),
+impl Nets {
+    fn resolve(&mut self, n: &Node, list: &mut Netlist) -> Result<Option<NetId>> {
+        let mut entries = n.all("net");
+        let Some(entry) = entries.next() else {
+            return Ok(None);
+        };
+        if entries.next().is_some() {
+            return Err("duplicate net reference".into());
+        }
+        match self {
+            Self::Codes(codes) => match number(entry)? {
+                0 => Ok(None),
+                id => codes
+                    .get(&id)
+                    .copied()
+                    .map(Some)
+                    .ok_or_else(|| format!("unknown net {id}")),
+            },
+            // KiCad 10 has no net table. Intern names on first use, including
+            // nets that only appear on tracks, vias or zones.
+            Self::Names(names) => {
+                let [_, Node::Text(name)] = entry.items() else {
+                    return Err("expected a quoted KiCad 10 net name".into());
+                };
+                if name.is_empty() {
+                    return Ok(None);
+                }
+                if let Some(&id) = names.get(name) {
+                    return Ok(Some(id));
+                }
+                let id = list.add(Net::new(name));
+                names.insert(name.clone(), id);
+                Ok(Some(id))
+            }
+        }
     }
 }
 
@@ -243,7 +271,7 @@ fn reject(n: &Node, keys: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Result<()> {
+fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> Result<()> {
     reject(
         n,
         &[
@@ -405,7 +433,7 @@ fn component(board: &mut Board, n: &Node, nets: &Nets, reference: &str) -> Resul
                     .oriented_ccw();
             }
         }
-        let id = net(source, nets)?;
+        let id = nets.resolve(source, &mut board.netlist)?;
         if pad.name.is_empty() && id.is_none() {
             continue;
         }
@@ -511,7 +539,7 @@ fn keepout(n: &Node, stack: &Stackup) -> Result<copperweft_model::Keepout> {
 }
 
 // Split multilayer zones so each layer keeps its own cached copper.
-fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
+fn zones(n: &Node, stack: &Stackup, net: Option<NetId>) -> Result<Vec<Zone>> {
     let layers = zone_layers(n, stack)?;
     let mut by_layer = BTreeMap::<_, Vec<_>>::new();
     for fill in n.all("filled_polygon") {
@@ -536,7 +564,7 @@ fn zones(n: &Node, stack: &Stackup, nets: &Nets) -> Result<Vec<Zone>> {
         length(n, "min_thickness")?,
     );
     zone.holes = loops;
-    zone.net = net(n, nets)?;
+    zone.net = net;
     zone.pad_connection = match word(connect, 1) {
         Some("yes") => PadConnection::Solid,
         Some("no") => PadConnection::None,
@@ -597,12 +625,19 @@ pub fn read_board(text: &str) -> Result<Board> {
 /// Run the actual converter across independent items. Never expose the
 /// partially constructed board if any item failed.
 pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, String)>> {
-    if !root.is("kicad_pcb") || root.get("version").and_then(|n| word(n, 1)) != Some("20241229") {
-        return Err(vec![(
-            "version".into(),
-            "expected KiCad 9 board format 20241229".into(),
-        )]);
-    }
+    let mut nets = match (
+        root.is("kicad_pcb"),
+        root.get("version").and_then(|n| word(n, 1)),
+    ) {
+        (true, Some("20241229")) => Nets::Codes(BTreeMap::new()),
+        (true, Some("20260206")) => Nets::Names(BTreeMap::new()),
+        _ => {
+            return Err(vec![(
+                "version".into(),
+                "expected KiCad 9 (20241229) or 10 (20260206) board format".into(),
+            )]);
+        }
+    };
     let mut problems = Vec::new();
     let mut board = Board::new();
     match outline(root) {
@@ -614,10 +649,12 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         Ok(stack) => board.stackup = stack,
         Err(e) => problems.push(("stackup".into(), e)),
     }
-    let mut nets = Nets::new();
     let mut names = BTreeSet::new();
     for (i, entry) in root.all("net").enumerate() {
         if let Err(e) = (|| -> Result<()> {
+            let Nets::Codes(codes) = &mut nets else {
+                return Err("unexpected net table in KiCad 10 board".into());
+            };
             let code = number(entry)?;
             let name = word(entry, 2).ok_or("missing net name")?;
             if code == 0 && name.is_empty() {
@@ -626,7 +663,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
             if code == 0
                 || name.is_empty()
                 || !names.insert(name)
-                || nets
+                || codes
                     .insert(code, board.netlist.add(Net::new(name)))
                     .is_some()
             {
@@ -679,7 +716,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         {
             continue;
         }
-        if let Err(e) = read_item(n, &mut board, &nets, &mut references) {
+        if let Err(e) = read_item(n, &mut board, &mut nets, &mut references) {
             let at = property(n, "Reference")
                 .or_else(|| n.get("at").map(|v| v.to_string()))
                 .unwrap_or_else(|| format!("#{}", i + 1));
@@ -699,7 +736,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
 fn read_item(
     n: &Node,
     board: &mut Board,
-    nets: &Nets,
+    nets: &mut Nets,
     references: &mut BTreeSet<String>,
 ) -> Result<()> {
     match word(n, 0) {
@@ -723,7 +760,7 @@ fn read_item(
                 vec![point(n, "start")?, point(n, "end")?]
             };
             let mut track = Track::new(points, length(n, "width")?, layer(n, &board.stackup)?);
-            track.net = net(n, nets)?;
+            track.net = nets.resolve(n, &mut board.netlist)?;
             track.provenance.locked = locked(n);
             board.add_track(track);
         }
@@ -754,7 +791,7 @@ fn read_item(
             if via.drill >= via.diameter {
                 return Err("invalid via drill".into());
             }
-            via.net = net(n, nets)?;
+            via.net = nets.resolve(n, &mut board.netlist)?;
             via.provenance.locked = locked(n);
             board.add_via(via);
         }
@@ -768,7 +805,8 @@ fn read_item(
             if n.get("attr").is_some_and(|a| a.get("teardrop").is_some()) {
                 return Ok(());
             }
-            for z in zones(n, &board.stackup, nets)? {
+            let net = nets.resolve(n, &mut board.netlist)?;
+            for z in zones(n, &board.stackup, net)? {
                 if let Some(name) = n.get("net_name").and_then(|v| word(v, 1))
                     && name
                         != z.net

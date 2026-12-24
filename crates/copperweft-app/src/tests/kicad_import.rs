@@ -318,13 +318,50 @@ const PCB: &str = r#"(kicad_pcb (version 20241229)
   (polygon (pts (xy 1 1) (xy 5 1) (xy 5 5) (xy 1 5))))
 )"#;
 
+fn pcb10() -> String {
+    PCB.replace("20241229", "20260206")
+        .replace(r#"(net 0 "") (net 42 "SIG")"#, "")
+        .replace(r#"(net 42 "SIG")"#, r#"(net "SIG")"#)
+        .replace("(net 42)", r#"(net "SIG")"#)
+}
+
+#[test]
+fn kicad_10_resolves_names_without_a_net_table() {
+    use copperweft_io_kicad::read_board;
+    let text = pcb10()
+        .replace("SIG", "0")
+        .replace(r#"(net "0") (locked yes)"#, r#"(net "") (locked yes)"#)
+        .replace(r#"(zone (net "0")"#, r#"(zone (net "/A (B)+")"#);
+    let board = read_board(&text).unwrap();
+    let (id, net) = board.netlist.find_by_name("0").unwrap();
+    assert_eq!(net.pins.len(), 1);
+    assert_eq!(board.vias.values().next().unwrap().net, Some(id));
+    assert_eq!(board.tracks.values().next().unwrap().net, None);
+    let (zone_id, _) = board.netlist.find_by_name("/A (B)+").unwrap();
+    assert_ne!(id, zone_id);
+    assert_eq!(board.zones.values().next().unwrap().net, Some(zone_id));
+    for bad in [
+        r#"(net 42)"#,
+        r#"(net 42 "SIG")"#,
+        r#"(net "SIG") (net "X")"#,
+    ] {
+        assert!(read_board(&pcb10().replacen(r#"(net "SIG")"#, bad, 1)).is_err());
+    }
+    assert!(read_board(&PCB.replace("20241229", "20260206")).is_err());
+}
+
 #[test]
 fn kicad_board_round_trip() {
+    check_board_round_trip(PCB, "kicad-board");
+    check_board_round_trip(&pcb10(), "kicad-board-10");
+}
+
+fn check_board_round_trip(pcb: &str, label: &str) {
     use copperweft_model::{Author, Side};
-    let dest = scratch("kicad-board");
+    let dest = scratch(label);
     let input = dest.with_extension("kicad_pro");
     std::fs::write(&input, r#"{"net_settings":{"classes":[{"name":"Default","clearance":0.21,"via_diameter":0.8,"via_drill":0.4},{"name":"Power","track_width":0.33}],"netclass_patterns":[{"pattern":"SIG","netclass":"Power"}]}}"#).unwrap();
-    std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
+    std::fs::write(input.with_extension("kicad_pcb"), pcb).unwrap();
     let run = || {
         crate::cli::call(vec![
             "import-kicad".into(),
@@ -890,10 +927,20 @@ fn kicad_board_links_sheet_by_reference_and_pin() {
     let text = r#"(kicad_sch (version 20250114)
     (lib_symbols (symbol "Demo:Gate" (symbol "Gate_1_1" (pin passive line (at 1 2 0) (length 1) (name "SIG_IN") (number "1")))))
     (symbol (lib_id "Demo:Gate") (property "Reference" "U1") (unit 1) (at 10 20 90) (mirror y)))"#;
-    let dest = scratch("kicad-link");
+    check_sheet_link(text, PCB, "kicad-link");
+    check_sheet_link(
+        &text.replace("20250114", "20260306"),
+        &pcb10(),
+        "kicad-link-10",
+    );
+}
+
+fn check_sheet_link(text: &str, pcb: &str, label: &str) {
+    let dest = scratch(label);
     let input = dest.with_extension("kicad_sch");
-    std::fs::write(input.with_extension("kicad_pcb"), PCB).unwrap();
+    std::fs::write(input.with_extension("kicad_pcb"), pcb).unwrap();
     for bad in [
+        text.replace("(version 20", "(version 21"),
         text.replace("U1", "U2"),
         text.replace("(lib_symbols", "(sheet) (lib_symbols"),
         text.replace("number \"1\"", "number \"3\""),
