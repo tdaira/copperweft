@@ -138,10 +138,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "上次检查 · {left} 处未布线 · {errors} 个 DRC 错误",
     ),
     ("Attach files", "添加附件"),
-    (
-        "Files may be sent to the AI provider",
-        "文件可能会发送给 AI 提供商",
-    ),
     ("Remove attachment", "移除附件"),
     ("Cannot prepare attachments: {why}", "无法准备附件：{why}"),
     (

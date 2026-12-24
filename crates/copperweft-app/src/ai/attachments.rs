@@ -82,7 +82,6 @@ impl AiPanel {
             .id_salt("ai_files")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.colored_label(theme::WARN, tr!("Files may be sent to the AI provider"));
                     for (i, file) in self.files.iter().enumerate() {
                         if ui
                             .button(format!("{}  ×", file.name))

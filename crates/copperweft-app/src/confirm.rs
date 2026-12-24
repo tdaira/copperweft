@@ -1,7 +1,7 @@
 //! The questions asked before work is lost: closing the window with unsaved changes, and going back
 //! to before the AI was asked.
 //!
-//! Both stand in front of everything else (a modal), and the editing keys do nothing meanwhile.
+//! The dialogs stand in front of everything else (a modal), and the editing keys do nothing meanwhile.
 //! Esc, or a press outside, is always the answer that loses nothing.
 
 use copperweft_i18n::tr;
@@ -15,7 +15,7 @@ const WIDTH: f32 = 400.0;
 impl App {
     /// Whether one of the questions is on screen.
     pub(crate) fn asking(&self) -> bool {
-        self.confirm_close || self.confirm_revert
+        self.confirm_close || self.confirm_revert || self.ai.prompt_save
     }
 
     /// The window is about to close, or the application to quit ([`crate::quit`]). **With
@@ -40,9 +40,30 @@ impl App {
     pub(crate) fn confirm_dialogs(&mut self, ctx: &egui::Context) {
         if self.confirm_close {
             self.close_question(ctx);
-        }
-        if self.confirm_revert {
+        } else if self.confirm_revert {
             self.revert_question(ctx);
+        } else if self.ai.prompt_save {
+            self.ai_save_question(ctx);
+        }
+    }
+
+    fn ai_save_question(&mut self, ctx: &egui::Context) {
+        let (mut save, mut cancel) = (false, false);
+        let shown = egui::Modal::new("save-before-ai".into()).show(ctx, |ui| {
+            ui.set_max_width(WIDTH);
+            ui.label(tr!(
+                "Save under a name first (the AI rewrites the saved project)"
+            ));
+            ui.horizontal_wrapped(|ui| {
+                save = ui.add(theme::primary(tr!("Save as"))).clicked();
+                cancel = ui.button(tr!("Cancel")).clicked();
+            });
+        });
+        if save || cancel || shown.should_close() {
+            self.ai.prompt_save = false;
+        }
+        if save {
+            self.ask_save_as();
         }
     }
 

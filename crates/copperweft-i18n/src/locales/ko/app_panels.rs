@@ -144,10 +144,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "최근 검사 · 미배선 {left} · DRC 오류 {errors}",
     ),
     ("Attach files", "파일 첨부"),
-    (
-        "Files may be sent to the AI provider",
-        "파일이 AI 제공업체에 전송될 수 있습니다",
-    ),
     ("Remove attachment", "첨부 삭제"),
     (
         "Cannot prepare attachments: {why}",

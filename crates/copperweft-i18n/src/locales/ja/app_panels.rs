@@ -138,10 +138,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "直近の検査 · 未配線 {left} · DRC エラー {errors}",
     ),
     ("Attach files", "ファイルを添付"),
-    (
-        "Files may be sent to the AI provider",
-        "添付内容が AI 提供元に送信される場合があります",
-    ),
     ("Remove attachment", "添付を外す"),
     (
         "Cannot prepare attachments: {why}",

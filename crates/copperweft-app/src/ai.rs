@@ -106,6 +106,7 @@ pub(crate) struct AiPanel {
     /// Why the last press of "Ask the AI" started nothing. Shown beside the button: the bar at the
     /// bottom of the window is easily missed.
     notice: Option<String>,
+    pub(crate) prompt_save: bool,
     /// The next instructions, written while the AI was working. Handed over in
     /// order once it is free.
     queue: VecDeque<Request>,
@@ -650,33 +651,17 @@ impl App {
         self.path.is_none() && (self.ai.provider != Provider::Astra || self.is_modified())
     }
 
-    /// The "Ask the AI" button. **If nothing was started, the reason stays beside it.**
+    /// Explain the save requirement only when the person tries to send.
     fn ask_ai(&mut self) {
+        if self.ai_needs_a_name() {
+            self.ai.notice = None;
+            self.ai.prompt_save = true;
+            return;
+        }
         let waiting = self.ai.waiting();
         self.ai_start();
         let taken = self.ai.is_running() || self.ai.waiting() > waiting;
         self.ai.notice = (!taken).then(|| self.status.clone());
-    }
-
-    /// Why the AI cannot be asked, or was not, above the instruction field.
-    fn ai_notice(&mut self, ui: &mut egui::Ui) {
-        if self.ai.is_running() {
-            return;
-        }
-        if self.ai_needs_a_name() {
-            ui.horizontal_wrapped(|ui| {
-                ui.colored_label(
-                    theme::WARN,
-                    tr!("Save under a name first (the AI rewrites the saved project)"),
-                );
-                if ui.button(tr!("Save as")).clicked() {
-                    self.ai.notice = None;
-                    self.ask_save_as();
-                }
-            });
-        } else if let Some(why) = &self.ai.notice {
-            ui.colored_label(theme::WARN, why);
-        }
     }
 
     /// Runs the AI with the instruction that was written.
@@ -1227,7 +1212,9 @@ impl App {
                         .show(ui, |ui| self.ai_log(ui));
                 });
         }
-        self.ai_notice(ui);
+        if !running && let Some(why) = &self.ai.notice {
+            ui.colored_label(theme::WARN, why);
+        }
         self.ai.attachment_row(ui);
         // From the top: a row centred on its tallest possible content pushed the field down and
         // left the buttons below it

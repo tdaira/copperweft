@@ -797,9 +797,23 @@ fn why_the_ai_was_not_asked_is_shown_beside_the_button() {
     let mut app = App::open(None, false);
     let mut window = shot::Window::new(960.0, 600.0);
     window.settle(&mut app);
-    // On a board without a name it is said before anything is pressed, with the way out
-    assert!(window.find(why).is_some());
+    assert!(window.find(why).is_none());
+    assert!(window.find("Save as").is_none());
     app.ai.instruction = "Design a beacon".into();
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("notes.txt");
+    std::fs::write(&file, "Draft").unwrap();
+    app.ai.attach(&[file]);
+    window.settle(&mut app);
+    assert!(window.click_text(&mut app, "Ask the AI"));
+    window.settle(&mut app);
+    assert!(app.asking());
+    assert!(window.click_text(&mut app, "Cancel"));
+    window.settle(&mut app);
+    assert!(!app.asking());
+    assert!(window.find(why).is_none());
+    assert_eq!(app.ai.instruction, "Design a beacon");
+    assert!(window.find("notes.txt").is_some());
     assert!(window.click_text(&mut app, "Ask the AI"));
     window.settle(&mut app);
     assert!(!app.ai.is_running());
@@ -955,7 +969,7 @@ fn ai_attachments_drop_remove_send_and_clean_up() {
         footprint.to_string_lossy()
     );
     assert!(window.find("Cannot attach").is_none());
-    assert!(window.find("Files may be sent").is_some());
+    assert!(window.find("Files may be sent").is_none());
     assert!(window.find("部品 表.CSV").is_some());
     if std::env::var_os("COPPERWEFT_SHOTS").is_some() {
         window.save("ai-attachments");

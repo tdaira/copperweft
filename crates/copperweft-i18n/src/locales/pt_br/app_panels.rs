@@ -150,10 +150,6 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Última verificação · {left} sem rotear · {errors} erros DRC",
     ),
     ("Attach files", "Anexar arquivos"),
-    (
-        "Files may be sent to the AI provider",
-        "Os arquivos podem ser enviados ao provedor de IA",
-    ),
     ("Remove attachment", "Remover anexo"),
     (
         "Cannot prepare attachments: {why}",

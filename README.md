@@ -455,7 +455,7 @@ The bar under the canvas is there on every page.
    GPT-6.3 Astra, write the design instruction and press
    "Ask the AI" (Cmd+Enter on macOS, Ctrl+Enter elsewhere). Both can work on the
    schematic and layout of the current project. Save any unnamed edits first:
-   while the project has no name, the bar says so and offers "Save as".
+   if a name is required, pressing "Ask the AI" opens a dialog offering "Save as".
    When Astra starts on a blank untitled board the app creates
    `~/Documents/Copperweft/design-<id>/Design.cwft` (override the root with `COPPERWEFT_OUTPUT_DIR`).
 2. The assistant changes the library, circuit and board with the same commands
