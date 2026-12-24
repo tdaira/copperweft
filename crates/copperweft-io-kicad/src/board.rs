@@ -10,6 +10,7 @@ use copperweft_units::{Angle, Nm};
 
 use super::{Node, footprint_from_node, point_of, property};
 
+mod graphics;
 mod stackup;
 
 type Result<T> = std::result::Result<T, String>;
@@ -307,14 +308,16 @@ fn check_hole_settings(n: &Node) -> Result<()> {
     Ok(())
 }
 
-fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> Result<()> {
+fn component(
+    board: &mut Board,
+    setup: Option<&Node>,
+    n: &Node,
+    nets: &mut Nets,
+    reference: &str,
+) -> Result<()> {
     reject(
         n,
         &[
-            "solder_mask_margin",
-            "solder_paste_margin",
-            "solder_paste_ratio",
-            "solder_paste_margin_ratio",
             "thermal_bridge_angle",
             "thermal_width",
             "thermal_gap",
@@ -328,40 +331,28 @@ fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> R
         return Err("footprint on internal layer".into());
     }
     let rotation = angle(n)?;
-    for item in n.items() {
-        if item.is("zone")
-            || item.get("layer").and_then(|l| word(l, 1)).is_some_and(|l| {
-                l == "Edge.Cuts"
-                    || l.ends_with(".Cu")
-                    || l.ends_with(".Mask")
-                    || l.ends_with(".Paste")
-            })
-        {
-            return Err(
-                "footprint contains a zone, board edge or copper/mask/paste graphic".into(),
-            );
-        }
+    if n.items().iter().any(|item| {
+        item.is("zone") || item.get("layer").and_then(|l| word(l, 1)) == Some("Edge.Cuts")
+    }) {
+        return Err("footprint contains a zone or board edge".into());
     }
-    let read = footprint_from_node(n, board.stackup.copper_count() == 2);
+    let read = footprint_from_node(n, board.stackup.copper_count() == 2, true);
     if let Some(problem) = read.unsupported.first() {
         return Err(problem.to_string());
     }
     let mut fp = read.footprint;
-    if fp.pads.len() != n.all("pad").count() {
+    if fp.pads.len() != n.all("pad").filter(|p| super::has_copper(p)).count() {
         return Err("unreadable pad".into());
     }
     let mut pins = BTreeMap::new();
-    for (source, pad) in n.all("pad").zip(&mut fp.pads) {
+    for (source, pad) in n
+        .all("pad")
+        .filter(|p| super::has_copper(p))
+        .zip(&mut fp.pads)
+    {
+        graphics::margins(setup, n, source, pad)?;
         check_hole_settings(source)?;
-        reject(
-            source,
-            &[
-                "solder_paste_margin_ratio",
-                "solder_paste_ratio",
-                "zone_layer_connections",
-                "tenting",
-            ],
-        )?;
+        reject(source, &["zone_layer_connections", "tenting"])?;
         if !matches!(
             word(source, 3),
             Some("circle" | "oval" | "rect" | "roundrect" | "custom")
@@ -502,6 +493,7 @@ fn component(board: &mut Board, n: &Node, nets: &mut Nets, reference: &str) -> R
             *c = c.transformed(flip)
         }
     }
+    graphics::import(n, &mut fp, bottom, rotation)?;
     // Never use an external library ID as a filename. Two instances of
     // the same footprint may have different local edits.
     fp.name = format!("kicad-{}", board.footprints.len() + 1);
@@ -719,6 +711,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
     // Layer and net lookups are meaningless if either table failed to load.
     let tables_ready = problems.len() == before_dependencies;
     let mut references = BTreeSet::new();
+    let setup = root.get("setup");
     for (i, n) in root.items().iter().enumerate() {
         if let Some(layer) = rejected_graphic_layer(n) {
             problems.push((
@@ -758,7 +751,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
         {
             continue;
         }
-        if let Err(e) = read_item(n, &mut board, &mut nets, &mut references) {
+        if let Err(e) = read_item(n, setup, &mut board, &mut nets, &mut references) {
             let at = property(n, "Reference")
                 .or_else(|| n.get("at").map(|v| v.to_string()))
                 .unwrap_or_else(|| format!("#{}", i + 1));
@@ -777,6 +770,7 @@ pub fn inspect_board(root: &Node) -> std::result::Result<Board, Vec<(String, Str
 
 fn read_item(
     n: &Node,
+    setup: Option<&Node>,
     board: &mut Board,
     nets: &mut Nets,
     references: &mut BTreeSet<String>,
@@ -789,7 +783,7 @@ fn read_item(
                     "duplicate reference {reference}; assign unique references in KiCad"
                 ));
             }
-            component(board, n, nets, &reference)?;
+            component(board, setup, n, nets, &reference)?;
         }
         Some("segment" | "arc") => {
             let points = if n.is("arc") {

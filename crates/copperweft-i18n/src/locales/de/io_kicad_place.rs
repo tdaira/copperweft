@@ -75,8 +75,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Hierarchical sheets omitted", "Hierarchieblätter entfallen"),
     (
-        "Hierarchical sheets require board-only import",
-        "Bei Hierarchien nur Platinenimport möglich",
+        "Hierarchical sheets flattened into one sheet. Child drawings and wiring omitted",
+        "Die Blätter werden zusammengeführt. Zeichnungen und Leitungsverläufe der Unterblätter entfallen.",
     ),
     (
         "Power or schematic-only symbols omitted",
@@ -103,8 +103,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Unrouted connections", "Ungeroutete Verbindungen"),
     (
-        "Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
-        "Mit .kicad_sch wird ein einzelnes Blatt mit der passenden Platine verknüpft. Verbindungen stammen von der Platine. Blattbezogene Platzierungsregeln entfallen. Projektdateien liefern Netzklassenmaße, exakte Zuordnungen und einige Mindestwerte. Sonstige Regeln und fehlende Lagenangaben verwenden Standardwerte. Schichtdicken und Oberfläche prüfen. Zeichnungen, Kupfertext, Teardrops, Beschaffungsdaten und Ausschlüsse aus Stückliste und Bestückung entfallen. Gespeicherte Füllungen folgen KiCad-Regeln. Vor Fertigung Abstände und Verbindungen prüfen.",
+        "Select .kicad_sch to link a schematic to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "Mit .kicad_sch wird ein Schaltplan mit der passenden Platine verknüpft. Verbindungen stammen von der Platine. Blattbezogene Platzierungsregeln entfallen. Projektdateien liefern Netzklassenmaße, exakte Zuordnungen und einige Mindestwerte. Sonstige Regeln und fehlende Lagenangaben verwenden Standardwerte. Schichtdicken und Oberfläche prüfen. Zeichnungen, Kupfertext, Teardrops, Beschaffungsdaten und Ausschlüsse aus Stückliste und Bestückung entfallen. Gespeicherte Füllungen folgen KiCad-Regeln. Vor Fertigung Abstände und Verbindungen prüfen.",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",

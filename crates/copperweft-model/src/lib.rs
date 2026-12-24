@@ -84,7 +84,7 @@ mod zone;
 
 pub use board::{Board, OriginMode};
 pub use footprint::{
-    Component, ComponentId, Footprint, FootprintId, FootprintRef, ModelRef, Sourcing,
+    Component, ComponentId, Footprint, FootprintId, FootprintRef, ModelRef, Opening, Sourcing,
 };
 pub use id::{Id, Store};
 pub use net::{Net, NetId, NetPin, Netlist, NetlistError, PinRef};

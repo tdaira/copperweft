@@ -167,6 +167,19 @@ fn legend(
         }
         for (_, c) in board.components.iter() {
             if let Some(fp) = board.footprints.get(c.footprint) {
+                for opening in &fp.openings {
+                    if !opening.paste
+                        && (opening.side == c.side) == (side == copperweft_model::Side::Top)
+                    {
+                        obstacles.push(
+                            opening
+                                .polygon
+                                .transformed(c.transform())
+                                .aabb()
+                                .inflated(gap),
+                        );
+                    }
+                }
                 for pad in &fp.pads {
                     if pad.kind.drill().is_some()
                         || (!pad.no_mask
@@ -435,6 +448,21 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
             continue;
         };
         let placement = component.transform();
+        for opening in &footprint.openings {
+            if opening.paste && component.dnp {
+                continue;
+            }
+            let layer = match (opening.paste, opening.side == component.side) {
+                (true, true) => &mut paste_top,
+                (true, false) => &mut paste_bottom,
+                (false, true) => &mut mask_top,
+                (false, false) => &mut mask_bottom,
+            };
+            layer.push(Primitive::Region {
+                polygon: opening.polygon.transformed(placement),
+                polarity: Polarity::Dark,
+            });
+        }
         for pad in &footprint.pads {
             let copper = copperweft_geom::Polygon::new(
                 pad.outline_in_board(placement, options.arc_tolerance),
@@ -467,7 +495,9 @@ pub fn package(board: &Board, options: &ExportOptions) -> Result<Package, String
                     &mut paste_bottom
                 };
                 let apertures = copperweft_geom::offset(
-                    &[copper],
+                    &[copperweft_geom::Polygon::new(
+                        pad.paste_outline(placement, options.arc_tolerance),
+                    )],
                     pad.paste_expansion.unwrap_or(Nm::ZERO),
                     copperweft_geom::JoinStyle::CLEARANCE,
                 );

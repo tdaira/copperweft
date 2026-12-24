@@ -60,7 +60,7 @@
 mod board;
 mod schematic;
 pub use board::{inspect_board, read_board, rejected_graphic_layer};
-pub use schematic::read_linked_sheet;
+pub use schematic::{read_hierarchy, read_linked_sheet};
 mod sexpr;
 mod write;
 
@@ -212,7 +212,7 @@ pub fn read_footprint(text: &str) -> Result<ReadFootprint, KicadError> {
     if !root.is("footprint") && !root.is("module") {
         return Err(KicadError::NotAFootprint);
     }
-    Ok(footprint_from_node(&root, false))
+    Ok(footprint_from_node(&root, false, false))
 }
 
 fn zone_connection(
@@ -236,7 +236,7 @@ fn zone_connection(
     }
 }
 
-fn footprint_from_node(root: &Node, two_layers: bool) -> ReadFootprint {
+fn footprint_from_node(root: &Node, two_layers: bool, board_import: bool) -> ReadFootprint {
     let name = root
         .items()
         .get(1)
@@ -258,6 +258,9 @@ fn footprint_from_node(root: &Node, two_layers: bool) -> ReadFootprint {
         });
     }
     for node in root.all("pad") {
+        if board_import && !has_copper(node) {
+            continue;
+        }
         if let Some(mut pad) = read_pad(node, &mut unsupported) {
             if board::removes_layers(node, two_layers) {
                 unsupported.push(Unsupported::PadAttribute {
@@ -392,6 +395,10 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         }
         return None;
     }
+    read_pad_geometry(node, unsupported)
+}
+
+fn read_pad_geometry(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
     let name = node.items().get(1).and_then(Node::word)?.to_string();
     let kind = node.items().get(2).and_then(Node::word)?;
     let shape = node.items().get(3).and_then(Node::word)?;
@@ -523,6 +530,12 @@ fn read_pad(node: &Node, unsupported: &mut Vec<Unsupported>) -> Option<Pad> {
         "thermal_bridge_width",
         "thermal_bridge_angle",
     ] {
+        // A solid connection has no thermal spokes to orient.
+        if key == "thermal_bridge_angle"
+            && pad.zone_connection == Some(copperweft_model::PadConnection::Solid)
+        {
+            continue;
+        }
         if let Some(found) = node.get(key) {
             unsupported.push(Unsupported::PadZoneConnection {
                 pad: name.clone(),

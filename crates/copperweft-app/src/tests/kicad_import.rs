@@ -488,7 +488,7 @@ fn kicad_board_rejects_lossy_geometry_and_broken_connectivity() {
         ("(segment", "(arc"),
         ("20241229", "20260101"),
         ("(pts", "(pts (arc (start 0 0) (mid 1 1) (end 2 0))"),
-        ("(property", "(solder_mask_margin 0.2) (property"),
+        ("(property", "(solder_mask_margin invalid) (property"),
         ("(size 1 2)", "(size 1 2) (clearance -0.15)"),
         ("(via", "(via (padstack (mode custom))"),
         ("(via", "(via (tenting front))"),
@@ -1261,4 +1261,122 @@ fn kicad_board_preflight_distinguishes_rejections_from_omissions() {
             "{report}"
         );
     }
+}
+
+#[test]
+fn kicad_10_footprint_layers_survive_save_and_gerber_export() {
+    use copperweft_fab::{
+        export::{ExportOptions, package},
+        gerber::{Primitive, read_layer},
+    };
+    let features = r#"
+        (solder_mask_margin 0.02)
+        (solder_paste_margin -0.01)
+        (solder_paste_margin_ratio -0.1)
+        (fp_rect (start 2 0) (end 3 1) (stroke (width 0)(type default))(fill yes)(layer "B.Mask"))
+        (fp_line (start -3 0) (end -2 1) (stroke (width 0.1)(type solid))(layer "F.Paste"))
+        (fp_poly (pts (xy -3 -3)(xy -2 -3)(xy -2 -2)) (stroke (width 0)(type solid))(fill yes)(layers "B.Cu" "B.Mask")(solder_mask_margin 0.05))
+        (pad "" smd rect (at -1 2 90) (size 1 2) (layers "B.Paste") (solder_paste_margin -0.13))
+        (property"#;
+    let text = pcb10()
+        .replace(r#"(layers "B.Cu")"#, r#"(layers "B.Cu" "B.Paste")"#)
+        .replacen("(property", features, 1)
+        .replacen(
+            "(at 2 3 135)",
+            "(at 2 3 135) (solder_mask_margin 0.04) (solder_paste_margin_ratio 0)",
+            1,
+        );
+    let dest = scratch("kicad-openings");
+    let input = dest.with_extension("kicad_pcb");
+    std::fs::write(&input, text).unwrap();
+    crate::kicad_board::import(&input, &dest).unwrap();
+    let board = copperweft_project::read(&dest).unwrap().board;
+    let fp = board.footprints.values().next().unwrap();
+    assert_eq!(fp.pads.len(), 4);
+    assert_eq!(fp.openings.len(), 4);
+    // Offset corners are polygonised with the geometry engine's arc tolerance.
+    assert!((fp.openings[2].polygon.aabb().width().as_nm() - 1_100_000).abs() <= 1000);
+    let module = copperweft_io_kicad::write_footprint(fp);
+    assert_eq!(module.matches("(fp_poly").count(), 5);
+    assert!(module.contains("B.Paste"));
+    assert_eq!(fp.pads[0].mask_expansion.unwrap().as_nm(), 40_000);
+    assert_eq!(fp.pads[1].mask_expansion.unwrap().as_nm(), 20_000);
+    assert_eq!(fp.pads[0].paste_ratio_ppm, None);
+    assert_eq!(fp.pads[1].paste_ratio_ppm, Some(-100_000));
+    assert_eq!(fp.openings[0].polygon.aabb().min().x.as_nm(), 2_000_000);
+    assert!(fp.pads[3].no_mask && fp.pads[3].no_paste);
+    assert_eq!(board.netlist.find_by_name("SIG").unwrap().1.pins.len(), 1);
+    let files = package(&board, &ExportOptions::default()).unwrap();
+    let regions = |key: &str| read_layer(&files[key]).unwrap().primitives;
+    let bottom = regions("solderpaste_bottom.gbr");
+    assert_eq!(bottom.len(), 4);
+    let Primitive::Region { polygon, .. } = &bottom[0] else {
+        panic!()
+    };
+    assert_eq!(polygon.aabb().width().as_nm(), 2_000_000);
+    assert_eq!(polygon.aabb().height().as_nm(), 1_000_000);
+    let Primitive::Region {
+        polygon: circle, ..
+    } = &bottom[3]
+    else {
+        panic!()
+    };
+    assert!((circle.aabb().width().as_nm() - 780_000).abs() <= 2000);
+    assert_eq!(regions("solderpaste_top.gbr").len(), 1);
+    assert_eq!(regions("soldermask_bottom.gbr").len(), 2);
+}
+
+#[test]
+fn kicad_10_reused_child_sheets_follow_instance_paths() {
+    let dest = scratch("hierarchy-instance");
+    let root = dest.with_extension("kicad_sch");
+    let child = dest.with_extension("child.kicad_sch");
+    let path = child.file_name().unwrap().to_str().unwrap();
+    let text = format!(
+        r#"(kicad_sch (version 20260306)(uuid "r")(lib_symbols)
+      (sheet (uuid "a")(property "Sheetfile" "{path}"))
+      (sheet (uuid "b")(property "Sheetfile" "{path}")))"#
+    );
+    let pcb = pcb10();
+    let fp = &pcb[pcb.find("(footprint").unwrap()..pcb.find("(segment").unwrap()];
+    std::fs::write(
+        root.with_extension("kicad_pcb"),
+        pcb.replace(
+            "(segment",
+            &format!(
+                "{}(segment",
+                fp.replace("U1", "U2").replace("10 10 90", "5 5 90")
+            ),
+        ),
+    )
+    .unwrap();
+    std::fs::write(&root, &text).unwrap();
+    std::fs::write(&child, &text).unwrap();
+    assert!(crate::kicad_board::import(&root, &dest).is_err());
+    let sub = r#"(kicad_sch (version 20260306)(lib_symbols (symbol "Demo:G" (symbol "G_1_1" (pin passive line (at 1 2 0) (length 1) (name "SIG_IN")(number "1")))))
+    (symbol (lib_id "Demo:G")(at 1 1 0)(property "Reference" "U?")
+    (instances(project "demo"(path "/r/a"(reference "U1")(unit 1))(path "/r/b"(reference "U2")(unit 1))))))"#;
+    std::fs::write(&child, sub).unwrap();
+    crate::kicad_board::command(&[
+        "--allow-loss".into(),
+        root.display().to_string(),
+        dest.display().to_string(),
+    ])
+    .unwrap();
+    let loaded = copperweft_project::read(&dest).unwrap();
+    assert_ne!(
+        loaded.schematic.get("U1").unwrap().at,
+        loaded.schematic.get("U2").unwrap().at
+    );
+    assert_eq!(
+        loaded
+            .board
+            .netlist
+            .find_by_name("SIG")
+            .unwrap()
+            .1
+            .pins
+            .len(),
+        2
+    );
 }

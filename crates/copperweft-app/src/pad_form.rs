@@ -49,9 +49,11 @@ impl Pads {
         if enabled
             && m < Nm::ZERO
             && copperweft_geom::offset(
-                &[copperweft_geom::Polygon::new(
-                    p.shape.outline(Nm::new(2000)),
-                )],
+                &[copperweft_geom::Polygon::new(if i == 1 {
+                    p.paste_outline(copperweft_geom::Transform::IDENTITY, Nm::new(2000))
+                } else {
+                    p.shape.outline(Nm::new(2000))
+                })],
                 m,
                 copperweft_geom::JoinStyle::CLEARANCE,
             )
@@ -117,7 +119,11 @@ impl Pads {
                 );
                 ui.end_row();
                 if smd {
-                    ui.checkbox(&mut self.paste, tr!("Paste opening"));
+                    let mut label = tr!("Paste opening").to_string();
+                    if let Some(ratio) = p.paste_ratio_ppm {
+                        label.push_str(&format!(" ({:+}%)", f64::from(ratio) / 10_000.0));
+                    }
+                    ui.checkbox(&mut self.paste, label);
                     ui.add_enabled(
                         self.paste,
                         egui::TextEdit::singleline(&mut self.mm[1])

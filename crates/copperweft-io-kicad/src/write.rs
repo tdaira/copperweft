@@ -68,6 +68,15 @@ fn is_plain_rectangle(contour: &Contour) -> bool {
         && *contour == Contour::from_aabb(bounds)
 }
 
+fn write_filled(out: &mut String, points: &[Point], side: Side, layer: &str) {
+    let face = if side == Side::Top { "F" } else { "B" };
+    out.push_str("  (fp_poly (pts");
+    for &point in points {
+        let _ = write!(out, " (xy {})", flipped(point));
+    }
+    let _ = writeln!(out, " ) (layer \"{face}.{layer}\") (width 0) (fill solid))");
+}
+
 /// Turns a footprint into the text of a `.kicad_mod`.
 ///
 /// Reading it back with [`read_footprint`](crate::read_footprint) gives the
@@ -167,7 +176,36 @@ pub fn write_footprint(footprint: &Footprint) -> String {
             write_drawing(&mut out, courtyard, "F.CrtYd", "0.05");
         }
     }
+    for opening in &footprint.openings {
+        let layer = if opening.paste { "Paste" } else { "Mask" };
+        if opening.polygon.holes().is_empty() {
+            write_filled(
+                &mut out,
+                opening.polygon.outer().points(),
+                opening.side,
+                layer,
+            );
+        } else {
+            for triangle in copperweft_geom::triangulate(&opening.polygon) {
+                write_filled(&mut out, &triangle, opening.side, layer);
+            }
+        }
+    }
     for pad in &footprint.pads {
+        if pad.name.is_empty()
+            && pad.no_mask
+            && pad.no_paste
+            && matches!(pad.kind, PadKind::Smd)
+            && let PadShape::Custom { outline } = &pad.shape
+        {
+            write_filled(
+                &mut out,
+                outline.transformed(pad.local_transform()).points(),
+                pad.side,
+                "Cu",
+            );
+            continue;
+        }
         write_pad(&mut out, pad);
     }
     for model in &footprint.models {
@@ -341,6 +379,13 @@ fn write_pad(out: &mut String, pad: &Pad) {
     }
     if let Some(margin) = pad.mask_expansion {
         let _ = write!(out, " (solder_mask_margin {})", mm_text(margin));
+    }
+    if let Some(ratio) = pad.paste_ratio_ppm {
+        let _ = write!(
+            out,
+            " (solder_paste_margin_ratio {})",
+            f64::from(ratio) / 1_000_000.0
+        );
     }
     if let Some(margin) = pad.paste_expansion {
         let _ = write!(out, " (solder_paste_margin {})", mm_text(margin));

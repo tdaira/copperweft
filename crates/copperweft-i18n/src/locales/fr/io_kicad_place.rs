@@ -84,8 +84,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
         "Feuilles hiérarchiques omises",
     ),
     (
-        "Hierarchical sheets require board-only import",
-        "Hiérarchie non prise en charge. Importez la carte seule.",
+        "Hierarchical sheets flattened into one sheet. Child drawings and wiring omitted",
+        "Les feuilles sont regroupées. Les dessins et tracés des sous-feuilles sont omis.",
     ),
     (
         "Power or schematic-only symbols omitted",
@@ -115,8 +115,8 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("Unrouted connections", "Connexions non routées"),
     (
-        "Select .kicad_sch to link a flat sheet to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
-        "Choisissez .kicad_sch pour lier une feuille sans hiérarchie à sa carte. Les connexions proviennent de la carte. Les règles de placement par feuille sont omises. Le projet fournit les dimensions des classes, les affectations exactes et certains minima. Les autres règles et les valeurs manquantes de l’empilage prennent les valeurs par défaut. Vérifiez les épaisseurs et la finition. Dessins, textes sur cuivre, gouttes, achats et exclusions de nomenclature et de placement omis. Les remplissages enregistrés suivent les règles KiCad. Vérifiez les espacements et connexions avant fabrication.",
+        "Select .kicad_sch to link a schematic to its matching PCB. Connections come from the PCB. Sheet placement rules are omitted. Project files import class dimensions, exact assignments and selected minima. Other rules and missing stackup values use defaults. Verify layer thicknesses and finish. Drawings, copper text, teardrops, sourcing and BOM/placement exclusions are omitted. Cached fills use KiCad rules. Check clearances and connectivity before fabrication.",
+        "Choisissez .kicad_sch pour lier un schéma à sa carte. Les connexions proviennent de la carte. Les règles de placement par feuille sont omises. Le projet fournit les dimensions des classes, les affectations exactes et certains minima. Les autres règles et les valeurs manquantes de l’empilage prennent les valeurs par défaut. Vérifiez les épaisseurs et la finition. Dessins, textes sur cuivre, gouttes, achats et exclusions de nomenclature et de placement omis. Les remplissages enregistrés suivent les règles KiCad. Vérifiez les espacements et connexions avant fabrication.",
     ),
     (
         "Import a KiCad board into a new project. Save changes first.",
