@@ -136,6 +136,12 @@ fab. Nothing is edited there.
 
 ## The schematic page
 
+Below 3 pixels per millimetre on sheets with at least 40 symbols, the
+overview prioritises highlighted nets, selected references and block titles.
+Zoom in to see pin details, values and overlapping labels. PNG captures
+keep full detail by default. Use `schematic png <out> --detail overview`
+to apply the same zoom-dependent filtering as the interactive viewer.
+
 ![The schematic page](docs/images/schematic.png)
 
 The circuit is edited here: which parts there are, and which pins are joined.
