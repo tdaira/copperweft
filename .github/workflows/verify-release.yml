@@ -1,45 +1,160 @@
 name: Verify release builds
 on:
   push:
-    branches: [test/release-061]
+    branches: [test/release-070]
 permissions:
   contents: read
-  actions: read
 jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    env:
+      V: v0.7.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config xvfb xauth xdotool imagemagick libxkbcommon-x11-0 libxcb-xkb1 libgl1-mesa-dri libegl1 libx11-xcb1 libxcb-shape0 libxcb-xfixes0 libxcb-render0 libxcb-randr0 libxcb-xinput0 libxcb-cursor0 libxcursor1 libxinerama1 libxrandr2 libxi6 fonts-noto-cjk
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release -p copperweft-app
+      - name: Command line
+        shell: bash
+        run: |
+          set -eu
+          cat >demo.kicad_pcb <<'PCB'
+          (kicad_pcb (version 20260206)
+          (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
+          (gr_rect (start 0 0) (end 10 10) (layer "Edge.Cuts"))
+          (gr_text "omitted" (layer "F.SilkS")))
+          PCB
+          target/release/copperweft-app --help
+          target/release/copperweft-app import-kicad --check demo.kicad_pcb
+          target/release/copperweft-app import-kicad --allow-loss demo.kicad_pcb checked.cwft
+          target/release/copperweft-app do checked.cwft status
+          test -s checked.cwft/kicad-import.json
+      - name: What Claude Code is started with (a stand-in for it)
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          mkdir -p home/.local/bin blocked "a b"; cp -R checked.cwft "a b/c d.cwft"
+          echo no > blocked/claude; chmod 644 blocked/claude
+          cat > home/.local/bin/claude <<'S'
+          #!/bin/sh
+          cat > "$LOG.brief"; printf '%s\n' "$@" > "$LOG.args"
+          while [ $# -gt 0 ]; do [ "$1" = --append-system-prompt-file ] && { cp "$2" "$LOG.guide"; echo "$2" > "$LOG.path"; }; shift; done
+          echo '{"type":"result","subtype":"success","is_error":false,"result":"stand-in reply"}'
+          S
+          chmod 755 home/.local/bin/claude
+          LOG="$PWD/log" HOME="$PWD/home" PATH="$PWD/blocked:/usr/bin:/bin" "$PWD/target/release/copperweft-app" do "a b/c d.cwft" ai "hello" | tee out.json
+          grep -q "stand-in reply" out.json
+          cmp log.guide docs/AI_DESIGN.md
+          test ! -e "$(cat log.path)"
+          grep -q "Bash(" log.args; echo "guide passed and removed: $(cat log.path)"
+      - name: Window (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ldd target/release/copperweft-app
+          COPPERWEFT_LANG=ja LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1440x900x24" bash -ec 'target/release/copperweft-app checked.cwft & p=$!; trap "kill $p" EXIT; timeout 30 xdotool search --sync --onlyvisible --pid $p --name Copperweft; sleep 3; import -window root window.png; kill -0 $p'
+      - name: Window (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process target/release/copperweft-app.exe -ArgumentList checked.cwft -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++){
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) {throw "Early exit"}
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding) {break}
+            }
+            Start-Sleep 3
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -eq 0 -or !$app.Responding) {throw "No responsive window"}
+            Add-Type -AssemblyName System.Drawing,System.Windows.Forms
+            $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height
+            [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$PWD/window.png")
+          } finally { if (!$app.HasExited) {$app.Kill()} }
+      - name: Package and window (macOS)
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          N=Copperweft-$V-macOS-arm64
+          gh release download v0.6.1 -R tdaira/copperweft -p '*macOS*'
+          ditto -x -k Copperweft-v0.6.1-macOS-arm64.zip old
+          OLD=old/Copperweft-v0.6.1-macOS-arm64
+          mkdir -p "$N"
+          cp LICENSE-* LICENSING.md README.md DESIGN.md "$N/"; cp -R docs examples "$N/"
+          cp $OLD/THIRD-PARTY-NOTICES.txt "$N/"
+          C="$N/Copperweft.app/Contents"; mkdir -p "$C/MacOS" "$C/Resources"
+          cp target/release/copperweft-app "$C/MacOS/"
+          cp LICENSE-* LICENSING.md "$N/THIRD-PARTY-NOTICES.txt" "$C/Resources/"
+          cp $OLD/Copperweft.app/Contents/Info.plist "$C/"
+          plutil -replace CFBundleShortVersionString -string "${V#v}" "$C/Info.plist"
+          plutil -replace CFBundleVersion -string 8 "$C/Info.plist"
+          codesign --force --sign - "$N/Copperweft.app"
+          codesign --verify --deep --strict --verbose=2 "$N/Copperweft.app"
+          codesign -dv "$OLD/Copperweft.app" 2>&1; codesign -dv "$N/Copperweft.app" 2>&1
+          for b in "$OLD/Copperweft.app" "$N/Copperweft.app"; do otool -l "$b/Contents/MacOS/copperweft-app" | grep -A3 LC_BUILD_VERSION; done
+          "$C/MacOS/copperweft-app" "$PWD/checked.cwft" & p=$!
+          sleep 8; screencapture -x window.png || true; kill -0 $p; kill $p
+          COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$N" "$N.zip"
+          unzip -l "$N.zip" | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}
+          path: |
+            target/release/copperweft-app
+            target/release/copperweft-app.exe
+            window.png
+            Copperweft-v0.7.0-*.zip
+          if-no-files-found: error
+          retention-days: 7
   package:
+    needs: build
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN: "51220832533"
-      BUILT: 8599f8578052e64af4f82d0ad7ed2d1077833d53
+      RUN: "${{ github.run_id }}"
+      BUILT: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8599f8578052e64af4f82d0ad7ed2d1077833d53
+          ref: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
           path: src
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with: { path: notes, persist-credentials: false }
       - run: |
           set -eu
           S=$PWD/src
           gh run download $RUN -D in; find in -type f | xargs ls -la
           mkdir old out pk
-          gh release download v0.6.0 -D old
+          gh release download v0.6.1 -D old
           unzip -q old/*Windows*.zip -d old/W; mkdir old/L; tar xzf old/*Linux*.tar.gz -C old/L
           pack() { mkdir -p "pk/$1"; cp $S/LICENSE-* $S/LICENSING.md $S/README.md $S/DESIGN.md "pk/$1/"; cp -R $S/docs $S/examples "pk/$1/"; cp "$2" "pk/$1/THIRD-PARTY-NOTICES.txt"; }
-          W=Copperweft-v0.6.1-Windows-x64; pack $W old/W/*/THIRD-PARTY-NOTICES.txt; cp "$(find in/release-windows-2022 -name copperweft-app.exe)" pk/$W/
-          L=Copperweft-v0.6.1-Linux-x86_64; pack $L old/L/*/THIRD-PARTY-NOTICES.txt; cp old/L/*/LINUX.md pk/$L/; install -m 755 "$(find in/release-ubuntu-24.04 -name copperweft-app)" pk/$L/copperweft-app
+          W=Copperweft-v0.7.0-Windows-x64; pack $W old/W/*/THIRD-PARTY-NOTICES.txt; cp "$(find in/release-windows-2022 -name copperweft-app.exe)" pk/$W/
+          L=Copperweft-v0.7.0-Linux-x86_64; pack $L old/L/*/THIRD-PARTY-NOTICES.txt; cp old/L/*/LINUX.md pk/$L/; install -m 755 "$(find in/release-ubuntu-24.04 -name copperweft-app)" pk/$L/copperweft-app
           (cd pk; zip -qr9 ../out/$W.zip $W; tar --owner=0 --group=0 --numeric-owner -czf ../out/$L.tar.gz $L)
-          cp "$(find in/release-macos-15 -name 'Copperweft-v0.6.1-macOS-arm64.zip')" out/
-          names() { sed 's/0\.6\.[01]/X/' | sort; }
+          cp "$(find in/release-macos-15 -name 'Copperweft-v0.7.0-macOS-arm64.zip')" out/
+          names() { sed 's/0\.[67]\.[01]/X/' | sort; }
           diff <(unzip -Z1 old/*Windows*.zip | names) <(unzip -Z1 out/$W.zip | names)
           diff <(unzip -Z1 old/*macOS*.zip | names) <(unzip -Z1 out/*macOS*.zip | names)
           diff <(tar tzf old/*Linux*.tar.gz | names) <(tar tzf out/$L.tar.gz | names)
           (cd out; sha256sum *Windows* *macOS* *Linux* > SHA256SUMS.txt; cat SHA256SUMS.txt; ls -la)
-          cp notes/notes.md out/
           t=$(mktemp -d); tar xzf out/$L.tar.gz -C $t; $t/$L/copperweft-app --help | head -3
       - uses: actions/upload-artifact@v4
-        with: { name: Copperweft-v0.6.1, path: out, if-no-files-found: error, retention-days: 14 }
+        with: { name: Copperweft-v0.7.0, path: out, if-no-files-found: error, retention-days: 14 }
