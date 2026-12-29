@@ -234,51 +234,54 @@ impl App {
         let mut manual = before.is_some();
         ui.checkbox(&mut manual, tr!("Silkscreen offset (mm)"));
         let offset = manual.then(|| {
-            let mut value = before.unwrap_or_else(|| {
-                let bounds = fp.pads.iter().fold(Aabb::EMPTY, |b, p| {
-                    b.union(p.bounds_in_board(part.transform()))
+            ui.push_id(id, |ui| {
+                let mut value = before.unwrap_or_else(|| {
+                    let bounds = fp.pads.iter().fold(Aabb::EMPTY, |b, p| {
+                        b.union(p.bounds_in_board(part.transform()))
+                    });
+                    if bounds == Aabb::EMPTY {
+                        return Vec2::default().into();
+                    }
+                    Vec2::new(
+                        (bounds.min().x + bounds.max().x) / 2 - part.at.x,
+                        bounds.max().y - part.at.y + Nm::new(800_000),
+                    )
+                    .into()
                 });
-                if bounds == Aabb::EMPTY {
-                    return Vec2::default().into();
-                }
-                Vec2::new(
-                    (bounds.min().x + bounds.max().x) / 2 - part.at.x,
-                    bounds.max().y - part.at.y + Nm::new(800_000),
-                )
-                .into()
-            });
-            ui.horizontal_wrapped(|ui| {
-                for (axis, v) in [("X ", &mut value.delta.x), ("Y ", &mut value.delta.y)] {
-                    // Keep the in-progress drag out of the undo stack.
-                    let key = ui.id().with(("silk", id, axis));
-                    let mut mm = ui
-                        .data(|d| d.get_temp::<f64>(key))
-                        .unwrap_or_else(|| v.to_f64(Unit::Mm));
-                    let response = ui.add(
-                        egui::DragValue::new(&mut mm)
-                            .prefix(axis)
-                            .speed(0.01)
-                            .fixed_decimals(3)
-                            .update_while_editing(false)
-                            .range(-1000.0..=1000.0),
-                    );
-                    if response.dragged() {
-                        ui.data_mut(|d| d.insert_temp(key, mm));
-                    } else {
-                        ui.data_mut(|d| d.remove::<f64>(key));
-                        if (response.changed() || response.drag_stopped())
-                            && let Ok(length) = copperweft_units::mm(&format!("{mm:.3}"))
-                        {
-                            *v = length;
+                ui.horizontal_wrapped(|ui| {
+                    for (axis, v) in [("X ", &mut value.delta.x), ("Y ", &mut value.delta.y)] {
+                        // Keep the in-progress drag out of the undo stack.
+                        let key = ui.id().with(("silk", id, axis));
+                        let mut mm = ui
+                            .data(|d| d.get_temp::<f64>(key))
+                            .unwrap_or_else(|| v.to_f64(Unit::Mm));
+                        let response = ui.add(
+                            egui::DragValue::new(&mut mm)
+                                .prefix(axis)
+                                .speed(0.01)
+                                .fixed_decimals(3)
+                                .update_while_editing(false)
+                                .range(-1000.0..=1000.0),
+                        );
+                        if response.dragged() {
+                            ui.data_mut(|d| d.insert_temp(key, mm));
+                        } else {
+                            ui.data_mut(|d| d.remove::<f64>(key));
+                            if (response.changed() || response.drag_stopped())
+                                && let Ok(length) = copperweft_units::mm(&format!("{mm:.3}"))
+                            {
+                                *v = length;
+                            }
                         }
                     }
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut value.compact, tr!("Compact (0.5 mm)"));
-                ui.checkbox(&mut value.vertical, tr!("Rotate 90°"));
-            });
-            value
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(&mut value.compact, tr!("Compact (0.5 mm)"));
+                    ui.checkbox(&mut value.vertical, tr!("Rotate 90°"));
+                });
+                value
+            })
+            .inner
         });
         if before != offset {
             let set = ChangeSet::new(tr!("Silkscreen offset (mm)"), Author::Human)

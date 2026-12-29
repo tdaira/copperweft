@@ -1222,6 +1222,17 @@ mod tests {
         board
     }
 
+    #[test]
+    fn manual_label_can_reach_inside_the_view_from_an_offscreen_part() {
+        let mut board = one_resistor();
+        let part = board.components.values_mut().next().unwrap();
+        part.at = p("9", "0");
+        part.silk_offset = Some(p("-4.8", "0").to_vec().into());
+        let scene = scene(&board, &RenderOptions::default());
+        assert!(scene.items.iter().any(|item| matches!(&item.shape,
+            Shape::Stroke { points,.. } if points.iter().any(|p| p.x < 800.0))));
+    }
+
     /// **A component has an outline and a reference designator.** With only pads
     /// lined up, there is no telling which ones make up one component, or what
     /// its designator is.

@@ -1449,6 +1449,12 @@ mod tests {
         assert_eq!(bounds.min().x, mmv("2.69"));
         assert_eq!(bounds.max().x, mmv("3.31"));
         assert!(bounds.height() > bounds.width());
+        let smaller = ExportOptions {
+            silk_height: mmv("0.4"),
+            ..Default::default()
+        };
+        let sheet = silkscreen(&board, copperweft_model::Side::Top, &smaller);
+        assert_eq!(sheet.bounds().width(), mmv("0.52"));
     }
 
     /// If the height is 0, no text is output. **It can be turned off in the settings.**
