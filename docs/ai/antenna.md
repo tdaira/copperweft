@@ -67,7 +67,15 @@ Add `"radiation_ghz":2.4,"loss_tangent":0.02` to a `board fdtd` request for a si
 
 Inspect `radiation` (null when disabled or power is insufficient). `radiation_efficiency` is far-field power divided by far-field power plus substrate loss. `total_efficiency` also accounts for reflected port power. Both are fractions. `directivity_dbi` uses peak intensity and integrated power. `relative_db[theta][phi]` is a 19 × 36 table normalized to the peak (floor −120 dB). In 10° steps theta goes from +Z to −Z, phi from +X toward +Y (0–350°). The GUI defaults to linear power. Use linear field or a 10, 20 or 30 dB range to compare weaker lobes. Add `"pattern_scale":"power"` (or `field`, `db10`, `db20`, `db30`) to return `radiation.radius` in [0,1] on the same grid. The dB table is unchanged.
 
-The solver integrates equivalent currents on a closed air surface. Check `radiation.provisional`, `power_balance_error` (radiation plus substrate loss compared with accepted power) and `flux_error` (surface flux compared with integrated radiation). Either error above 0.1 flags the radiation estimate. The solver also checks `radiation.power_drift` (ΔP(t) in 3D). It compares the accumulated accepted power, outward surface flux and dielectric loss just before the final one-third cosine taper with the final values. The largest absolute change divided by final accepted power above 0.02 also sets `radiation.provisional`. This heuristic can detect slow field decay even with a quiet port. A small value does not guarantee convergence. The top-level `provisional` flag still describes the port and grid checks. Check convergence with a finer grid, larger air gap and longer duration. These checks do not validate the physical model.
+Check `radiation.provisional` separately from the port flag. Radiation also gets flagged when any of these limits is exceeded.
+
+| Field | Measure | Limit |
+| --- | --- | --- |
+| `power_balance_error` | Radiation plus loss vs. accepted power | 10% |
+| `flux_error` | Outward flux vs. integrated radiation | 10% |
+| `power_drift` | Largest change in accepted power, outward flux or loss from the start of the final taper to the end, divided by final accepted power | 2% |
+
+These ratios are diagnostics. Verify convergence by varying duration, pitch and air gap.
 
 With `pattern_scale`, `radiation.overlay` provides the pattern origin on top copper (`centre_mm`). For the generated antenna this is the junction of the feed line and feed arm. A different user-selected port or a board without a generated feed uses the port itself. The excitation coordinate `feed_mm` does not change. The overlay also provides a display radius (`radius_mm`, 60% of the longer board side). Add each radial unit vector times the display radius times the corresponding `radius` fraction to the centre to reproduce the GUI overlay. It visualizes relative far-field strength in board coordinates. The radius has no propagation-distance meaning.
 
