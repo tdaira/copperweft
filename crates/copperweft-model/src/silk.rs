@@ -133,6 +133,10 @@ fn glyph(character: char) -> Glyph {
 /// `at` is the bottom left of the first character. `height` is the height of an upper-case letter.
 /// Returns a list of polylines in board coordinates.
 pub fn strokes(text: &str, at: Point, height: Nm) -> Vec<Vec<Point>> {
+    spaced(text, at, height, ADVANCE)
+}
+
+fn spaced(text: &str, at: Point, height: Nm, advance: i64) -> Vec<Vec<Point>> {
     let scale = |value: i64, span: i64| -> Nm { height * value / span.max(1) };
     let mut out = Vec::new();
     let mut cursor = at.x;
@@ -152,7 +156,7 @@ pub fn strokes(text: &str, at: Point, height: Nm) -> Vec<Vec<Point>> {
                     .collect(),
             );
         }
-        cursor += scale(ADVANCE, CELL_HEIGHT);
+        cursor += scale(advance, CELL_HEIGHT);
     }
     let _ = CELL_WIDTH;
     out
@@ -160,12 +164,61 @@ pub fn strokes(text: &str, at: Point, height: Nm) -> Vec<Vec<Point>> {
 
 /// The width of a string. Used for centring.
 pub fn width(text: &str, height: Nm) -> Nm {
+    span(text, height, ADVANCE)
+}
+
+fn span(text: &str, height: Nm, advance: i64) -> Nm {
     let count = i64::try_from(text.chars().count()).unwrap_or(0);
     if count == 0 {
         return Nm::ZERO;
     }
     // The last character ends with the glyph width, not the advance
-    height * (ADVANCE * (count - 1) + CELL_WIDTH) / CELL_HEIGHT
+    height * (advance * (count - 1) + CELL_WIDTH) / CELL_HEIGHT
+}
+
+/// Reference centre relative to the part, in board axes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SilkOffset {
+    #[serde(flatten)]
+    pub delta: copperweft_geom::Vec2,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compact: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vertical: bool,
+}
+
+impl From<copperweft_geom::Vec2> for SilkOffset {
+    fn from(delta: copperweft_geom::Vec2) -> Self {
+        Self {
+            delta,
+            ..Self::default()
+        }
+    }
+}
+
+impl SilkOffset {
+    pub const COMPACT_HEIGHT: Nm = Nm::new(500_000);
+    /// Leave space between glyphs even at 0.5 mm height with 0.12 mm ink.
+    pub fn lines(self, text: &str, at: Point, height: Nm) -> Vec<Vec<Point>> {
+        let advance = if self.compact && height <= Self::COMPACT_HEIGHT {
+            11
+        } else {
+            ADVANCE
+        };
+        let center = at + self.delta;
+        let start = Point::new(
+            center.x - span(text, height, advance) / 2,
+            center.y - height / 2,
+        );
+        let mut lines = spaced(text, start, height, advance);
+        if self.vertical {
+            for p in lines.iter_mut().flatten() {
+                let v = *p - center;
+                *p = Point::new(center.x - v.y, center.y + v.x);
+            }
+        }
+        lines
+    }
 }
 
 #[cfg(test)]

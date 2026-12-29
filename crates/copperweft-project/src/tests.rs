@@ -98,6 +98,11 @@ fn a_board() -> Board {
         )]));
 
     let mut c1 = Component::new("C1", chip, p("5", "5"));
+    c1.silk_offset = Some(copperweft_model::silk::SilkOffset {
+        delta: p("-1.25", "2").to_vec(),
+        compact: true,
+        vertical: true,
+    });
     c1.value = "0.3pF".into();
     c1.rotation = Angle::from_deg(90);
     c1.sourcing = Some(Sourcing {

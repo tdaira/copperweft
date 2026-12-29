@@ -231,6 +231,10 @@ pub struct Component {
     /// A component that is not populated (Do Not Populate). Excluded from the BOM and PnP.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dnp: bool,
+    /// Centre of the reference relative to the component origin, along board axes.
+    /// None keeps automatic positioning.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silk_offset: Option<crate::silk::SilkOffset>,
     #[serde(default)]
     pub provenance: Provenance,
 }
@@ -274,6 +278,7 @@ impl Component {
             side: Side::Top,
             sourcing: None,
             dnp: false,
+            silk_offset: None,
             provenance: Provenance::default(),
         }
     }

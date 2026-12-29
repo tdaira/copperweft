@@ -11,4 +11,4 @@ pub mod export;
 pub mod frame;
 pub mod job;
 mod publish;
-pub mod text;
+pub use copperweft_model::silk as text;

@@ -2186,3 +2186,29 @@ fn project_replacement_keeps_native_import_and_fits_once() {
     window.settle(&mut app);
     assert_eq!(app.camera, located);
 }
+
+#[test]
+fn silk_offset_can_be_enabled_reset_and_undone() {
+    let (mut window, mut app) = opened(1280.0, 1400.0);
+    let id = *app.board.components.iter().next().unwrap().0;
+    app.editor
+        .selection_mut()
+        .set(copperweft_edit::ObjectRef::Component(id));
+    press(&mut window, &mut app, "Selection");
+    let label = "Silkscreen offset (mm)";
+    press(&mut window, &mut app, label);
+    let offset = app.board.components.get(id).unwrap().silk_offset;
+    assert!(offset.is_some());
+    let x = window.find("0.000").unwrap();
+    let depth = app.editor.undo_depth();
+    window.drag(&mut app, x, x + egui::vec2(60., 0.));
+    assert_eq!(app.editor.undo_depth(), depth + 1);
+    assert_ne!(app.board.components.get(id).unwrap().silk_offset, offset);
+    app.undo_told();
+    assert_eq!(app.board.components.get(id).unwrap().silk_offset, offset);
+    window.settle(&mut app);
+    press(&mut window, &mut app, label);
+    assert!(app.board.components.get(id).unwrap().silk_offset.is_none());
+    app.undo_told();
+    assert_eq!(app.board.components.get(id).unwrap().silk_offset, offset);
+}

@@ -183,6 +183,10 @@ pub enum Change {
         no_paste: bool,
         local_openings: bool,
     },
+    SetSilkOffset {
+        id: ComponentId,
+        offset: Option<copperweft_model::silk::SilkOffset>,
+    },
     SetComponentInfo {
         id: ComponentId,
         value: String,
@@ -245,9 +249,9 @@ impl Change {
             Change::MoveComponent { id, .. } => Some(ObjectRef::Component(*id)),
             Change::SetLocked { object, .. } => Some(*object),
             Change::SetZoneNet { id, .. } => Some(ObjectRef::Zone(*id)),
-            Change::SetComponentInfo { id, .. } | Change::SetComponentSide { id, .. } => {
-                Some(ObjectRef::Component(*id))
-            }
+            Change::SetSilkOffset { id, .. }
+            | Change::SetComponentInfo { id, .. }
+            | Change::SetComponentSide { id, .. } => Some(ObjectRef::Component(*id)),
         }
     }
 
@@ -287,9 +291,9 @@ impl Change {
             Change::MoveComponent { id, .. } => Some(ObjectRef::Component(*id)),
             Change::SetLocked { object, .. } => Some(*object),
             Change::SetZoneNet { id, .. } => Some(ObjectRef::Zone(*id)),
-            Change::SetComponentInfo { id, .. } | Change::SetComponentSide { id, .. } => {
-                Some(ObjectRef::Component(*id))
-            }
+            Change::SetSilkOffset { id, .. }
+            | Change::SetComponentInfo { id, .. }
+            | Change::SetComponentSide { id, .. } => Some(ObjectRef::Component(*id)),
         }
     }
 }
@@ -812,6 +816,13 @@ fn apply_one(board: &mut Board, change: &Change) -> Change {
                 no_paste: std::mem::replace(&mut pad.no_paste, *no_paste),
             }
         }
+        Change::SetSilkOffset { id, offset } => {
+            let component = board.components.get_mut(*id).expect("already checked");
+            Change::SetSilkOffset {
+                id: *id,
+                offset: std::mem::replace(&mut component.silk_offset, *offset),
+            }
+        }
         Change::SetComponentInfo {
             id,
             value,
@@ -992,7 +1003,7 @@ pub fn diff(board: &Board, set: &ChangeSet) -> Diff {
                 }
             }
             Change::SetLocked { .. } => out.lock_changes += 1,
-            Change::SetComponentInfo { .. } => out.part_changes += 1,
+            Change::SetSilkOffset { .. } | Change::SetComponentInfo { .. } => out.part_changes += 1,
             Change::SetComponentSide { .. } => out.moved_components += 1,
             Change::SetOpenings { .. }
             | Change::SetOutline { .. }
@@ -1373,6 +1384,22 @@ mod tests {
         assert!(part.dnp);
         assert_eq!(part.sourcing.as_ref(), Some(&sourcing));
         undo.revert(&mut board).expect("undo");
+        assert_eq!(board, before);
+    }
+
+    #[test]
+    fn undo_manual_silk_restores_automatic_position() {
+        let mut board = Board::new();
+        let fp = board.footprints.insert(Footprint::new("QFN"));
+        let id = board
+            .components
+            .insert(copperweft_model::Component::new("U1", fp, p("0", "0")));
+        let before = board.clone();
+        let offset = Some(p("-2", "3").to_vec().into());
+        let set = ChangeSet::new("silk", Author::Human).with(Change::SetSilkOffset { id, offset });
+        let undo = apply(&mut board, &set).unwrap();
+        assert_eq!(board.components.get(id).unwrap().silk_offset, offset);
+        undo.revert(&mut board).unwrap();
         assert_eq!(board, before);
     }
 
