@@ -1072,6 +1072,12 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ("Close report", "Cerrar informe"),
     ("Locate", "Localizar"),
     ("Check interrupted", "Verificación interrumpida"),
+    (
+        "Silkscreen offset (mm)",
+        "Desplazamiento de serigrafía (mm)",
+    ),
+    ("Compact (0.5 mm)", "Compacta (0.5 mm)"),
+    ("Rotate 90°", "Girar 90°"),
     ("Pad openings", "Aberturas de pads"),
     ("Shared footprint", "Huella compartida"),
     ("Mask opening", "Abertura de máscara"),

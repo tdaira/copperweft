@@ -158,6 +158,8 @@ struct ComponentBody {
     sourcing: Option<copperweft_model::Sourcing>,
     #[serde(default, skip_serializing_if = "is_false")]
     dnp: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    silk_offset: Option<copperweft_model::silk::SilkOffset>,
     #[serde(default)]
     provenance: copperweft_model::Provenance,
 }
@@ -494,6 +496,7 @@ fn save(
                 side: component.side,
                 sourcing: component.sourcing.clone(),
                 dnp: component.dnp,
+                silk_offset: component.silk_offset,
                 provenance: component.provenance.clone(),
             },
         })
@@ -744,6 +747,7 @@ pub fn read(dir: &Path) -> Result<Loaded, ProjectError> {
                     side: placed.component.side,
                     sourcing: placed.component.sourcing.clone(),
                     dnp: placed.component.dnp,
+                    silk_offset: placed.component.silk_offset,
                     provenance: placed.component.provenance.clone(),
                 },
             )

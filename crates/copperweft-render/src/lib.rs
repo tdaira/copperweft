@@ -682,7 +682,7 @@ pub fn build(
         // lined up, there is no telling which ones make up one component, or
         // whether it is R1 or J1 (it really did look that way in use).
         let bounds = component.bounds_in_board(footprint);
-        if !on_screen(bounds, seen) {
+        if !on_screen(bounds, seen) && component.silk_offset.is_none() {
             continue;
         }
         let object = ObjectRef::Component(*id);
@@ -734,6 +734,35 @@ pub fn build(
                 color,
                 source: Some(object),
             });
+        }
+        if let Some(offset) = component.silk_offset {
+            let height = if offset.compact {
+                copperweft_model::silk::SilkOffset::COMPACT_HEIGHT
+            } else {
+                copperweft_units::Nm::new(800_000)
+            };
+            for line in offset.lines(&component.reference, component.at, height) {
+                let ink = line
+                    .iter()
+                    .fold(Aabb::EMPTY, |b, point| b.extended(*point))
+                    .inflated(copperweft_units::Nm::new(60_000));
+                if !on_screen(ink, seen) {
+                    continue;
+                }
+                items.push(Item {
+                    shape: Shape::Stroke {
+                        points: line.into_iter().map(to_screen).collect(),
+                        width_px: width_px(copperweft_units::Nm::new(120_000)),
+                    },
+                    color: if chosen {
+                        options.palette.selection
+                    } else {
+                        options.palette.reference
+                    },
+                    source: Some(object),
+                });
+            }
+            continue;
         }
         let (low, high) = screen_box(body, camera, view);
         if high.x - low.x >= 14.0 || high.y - low.y >= 14.0 {

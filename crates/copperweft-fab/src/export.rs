@@ -195,6 +195,7 @@ fn legend(
             }
         }
     }
+    let mut automatic = Vec::new();
     let mut outlines = Vec::new();
     for (_, component) in board.components.iter() {
         if component.side != side {
@@ -235,6 +236,29 @@ fn legend(
         let x = (over.min().x + over.max().x) / 2 - span / 2;
         let y = (over.min().y + over.max().y) / 2 - height / 2;
         let above = Point::new(x, over.max().y + height / 2);
+        if let Some(offset) = component.silk_offset {
+            let h = if offset.compact && !jlc {
+                height.min(crate::text::SilkOffset::COMPACT_HEIGHT)
+            } else {
+                height
+            };
+            let mut candidate = GerberLayer::new(sheet.function.clone());
+            for points in offset.lines(text, component.at, h) {
+                candidate.push(Primitive::Draw {
+                    aperture: Aperture::circle(width),
+                    points,
+                    polarity: Polarity::Dark,
+                });
+            }
+            let bounds = candidate.bounds();
+            if !jlc || (bounds != Aabb::EMPTY && fits(board, bounds, &obstacles)) {
+                if jlc {
+                    obstacles.push(bounds.inflated(gap));
+                }
+                sheet.primitives.extend(candidate.primitives);
+                continue;
+            }
+        }
         if !jlc {
             draw_label(&mut sheet, text, above, height, width);
             continue;
@@ -245,6 +269,10 @@ fn legend(
             Point::new(over.max().x + height / 2, y),
             Point::new(over.min().x - span - height / 2, y),
         ];
+        automatic.push((text, origins));
+    }
+    // Reserve every valid manual position before trying automatic candidates.
+    for (text, origins) in automatic {
         let mut placed = false;
         for origin in origins {
             let mut candidate = GerberLayer::new(sheet.function.clone());
@@ -796,6 +824,24 @@ mod tests {
                 .y
                 < Nm::ZERO
         );
+    }
+
+    #[test]
+    fn manual_position_wins_over_an_earlier_automatic_label() {
+        let mut board = a_board();
+        let mut second = board.components.values().next().unwrap().clone();
+        second.at = p("6", "0");
+        second.reference = "R2".into();
+        second.silk_offset = Some(p("-5.85", "1.7").to_vec().into());
+        board.components.insert(second);
+        let opts = ExportOptions {
+            jlc_assembly: Some(Default::default()),
+            ..Default::default()
+        };
+        let sheet = silkscreen(&board, copperweft_model::Side::Top, &opts);
+        // R2 occupies the requested spot above R1, so R1 goes below its pads.
+        assert!(sheet.bounds().min().y < Nm::ZERO);
+        assert!(sheet.bounds().max().x < mmv("2"));
     }
 
     #[test]
@@ -1361,6 +1407,48 @@ mod tests {
             (middle - want).abs() <= mmv("0.1"),
             "not centred: {middle:?} and {want:?}"
         );
+    }
+
+    #[test]
+    fn manual_silk_follows_the_part_and_leaves_the_pads_in_place() {
+        let mut board = a_board();
+        let part = board.components.values_mut().next().unwrap();
+        part.at = p("1", "2");
+        part.silk_offset = Some(p("2", "-5").to_vec().into());
+        let sheet = silkscreen(
+            &board,
+            copperweft_model::Side::Top,
+            &ExportOptions::default(),
+        );
+        // R1 has a 1.12 mm advance box. The last glyph has a narrower ink width.
+        let mut expected = GerberLayer::new(sheet.function.clone());
+        draw_label(
+            &mut expected,
+            "R1",
+            p("2.44", "-3.4"),
+            mmv("0.8"),
+            mmv("0.12"),
+        );
+        assert_eq!(sheet.primitives, expected.primitives);
+    }
+
+    #[test]
+    fn compact_vertical_silk_has_a_half_mm_stroke_span() {
+        let mut board = a_board();
+        board.components.values_mut().next().unwrap().silk_offset = Some(crate::text::SilkOffset {
+            delta: p("3", "2").to_vec(),
+            compact: true,
+            vertical: true,
+        });
+        let bounds = silkscreen(
+            &board,
+            copperweft_model::Side::Top,
+            &ExportOptions::default(),
+        )
+        .bounds();
+        assert_eq!(bounds.min().x, mmv("2.69"));
+        assert_eq!(bounds.max().x, mmv("3.31"));
+        assert!(bounds.height() > bounds.width());
     }
 
     /// If the height is 0, no text is output. **It can be turned off in the settings.**

@@ -78,6 +78,7 @@ mod provenance;
 mod role;
 mod routing;
 mod schematic;
+pub mod silk;
 mod stackup;
 mod symbol;
 mod zone;
