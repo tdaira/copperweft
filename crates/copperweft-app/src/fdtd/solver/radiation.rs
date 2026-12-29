@@ -48,6 +48,7 @@ pub(crate) struct Report {
     pub realized_gain_dbi: f64,
     pub power_balance_error: f64,
     pub flux_error: f64,
+    pub power_drift: f64,
     pub provisional: bool,
     pub relative_db: Vec<Vec<f64>>,
     pub theta_db: Vec<Vec<f64>>,
@@ -73,6 +74,27 @@ impl Report {
 fn gains(directivity_dbi: f64, radiation_efficiency: f64, total_efficiency: f64) -> [f64; 2] {
     [radiation_efficiency, total_efficiency].map(|eff| directivity_dbi + 10. * eff.log10())
 }
+
+// Common DFT normalization cancels in these power ratios.
+pub(super) struct Powers {
+    incident: f64,
+    accepted: f64,
+    flux: f64,
+    loss: f64,
+}
+
+impl Powers {
+    fn drift(&self, earlier: &Self) -> f64 {
+        (self.accepted - earlier.accepted)
+            .abs()
+            .max((self.flux - earlier.flux).abs())
+            .max((self.loss - earlier.loss).abs())
+            / self.accepted
+    }
+}
+
+// A sensitivity check, not a bound on the efficiency error.
+const POWER_DRIFT_LIMIT: f64 = 0.02;
 
 impl Monitor {
     pub(super) fn new(g: &Grid, inv: &[[f32; 3]], columns: &[usize], freq: f64) -> Self {
@@ -219,12 +241,7 @@ impl Monitor {
         }
         sum.map(|u| u * (k / (4. * PI)).powi(2) / Z)
     }
-    pub(super) fn finish(
-        &self,
-        g: &Grid,
-        waves: &[[f64; 2]],
-        progress: &AtomicUsize,
-    ) -> Result<Option<Report>, Error> {
+    pub(super) fn powers(&self, g: &Grid, waves: &[[f64; 2]]) -> Powers {
         let mut power = [0.; 2];
         for (q, p) in power.iter_mut().enumerate() {
             let mut sum = [0.; 2];
@@ -239,9 +256,6 @@ impl Monitor {
             *p = sum[0].hypot(sum[1]).powi(2) / (4. * g.cfg.resistance);
         }
         let accepted = power[0] - power[1];
-        if power[0] < 1e-16 || accepted < 1e-5 * power[0] {
-            return Ok(None);
-        }
         let k = TAU * self.freq / C;
         let flux = self
             .faces
@@ -276,6 +290,33 @@ impl Monitor {
             * g.cfg.pitch.powi(2)
             * g.dz
             / Z;
+        Powers {
+            incident: power[0],
+            accepted,
+            flux,
+            loss,
+        }
+    }
+
+    pub(super) fn finish(
+        &self,
+        g: &Grid,
+        waves: &[[f64; 2]],
+        before_taper: &Powers,
+        progress: &AtomicUsize,
+    ) -> Result<Option<Report>, Error> {
+        let final_power = self.powers(g, waves);
+        let Powers {
+            incident,
+            accepted,
+            flux,
+            loss,
+        } = final_power;
+        if incident < 1e-16 || accepted < 1e-5 * incident {
+            return Ok(None);
+        }
+        let power_drift = final_power.drift(before_taper);
+        let k = TAU * self.freq / C;
         let mut patterns = [Vec::new(), Vec::new(), Vec::new()];
         let mut peak = 0f64;
         let mut radiated = 0.;
@@ -310,7 +351,7 @@ impl Monitor {
         let flux_error = (flux / radiated - 1.).abs();
         let [relative_db, theta_db, phi_db] = patterns;
         let directivity_dbi = 10. * (4. * PI * peak / radiated).log10();
-        let total_efficiency = radiation_efficiency * accepted / power[0];
+        let total_efficiency = radiation_efficiency * accepted / incident;
         let [gain_dbi, realized_gain_dbi] =
             gains(directivity_dbi, radiation_efficiency, total_efficiency);
         if !gain_dbi.is_finite() || !realized_gain_dbi.is_finite() {
@@ -326,7 +367,10 @@ impl Monitor {
             realized_gain_dbi,
             power_balance_error,
             flux_error,
-            provisional: power_balance_error > 0.1 || flux_error > 0.1,
+            power_drift,
+            provisional: power_balance_error > 0.1
+                || flux_error > 0.1
+                || power_drift > POWER_DRIFT_LIMIT,
             relative_db,
             theta_db,
             phi_db,
@@ -338,6 +382,64 @@ impl Monitor {
 mod tests {
     use super::*;
     use crate::fdtd::Config;
+    #[test]
+    fn power_drift_detects_redistribution_even_when_both_snapshots_balance() {
+        let end = Powers {
+            incident: 200.,
+            accepted: 100.,
+            flux: 80.,
+            loss: 20.,
+        };
+        let early = Powers {
+            flux: 85.,
+            loss: 15.,
+            ..end
+        };
+        assert_eq!(end.drift(&end), 0.);
+        assert_eq!(end.drift(&early), 0.05);
+        assert!(end.drift(&early) > POWER_DRIFT_LIMIT);
+        for snapshot in [
+            Powers {
+                accepted: 97.,
+                ..end
+            },
+            Powers { flux: 77., ..end },
+            Powers { loss: 23., ..end },
+        ] {
+            assert_eq!(end.drift(&snapshot), 0.03);
+        }
+    }
+
+    #[test]
+    fn electric_current_element_has_dipole_pattern_and_radiation_resistance() {
+        // One equivalent z-directed electric current element on the +x face.
+        // With RMS current I=1 A its integrated power is Z (k dl)^2 / (6 pi).
+        let dl = 0.4;
+        let k = TAU * 2.441 / C;
+        let monitor = Monitor {
+            freq: 2.441,
+            tangent: 0.,
+            slab: vec![],
+            faces: vec![Face {
+                origin: 0,
+                normal: 0,
+                sign: 1.,
+                pos: [0.; 3],
+                area: 1.,
+                field: [[0., 0., Z * dl, 0.], [0.; 4]],
+            }],
+        };
+        let peak = monitor.intensity(PI / 2., 0., k)[0];
+        let expected = Z * (k * dl).powi(2) / (6. * PI);
+        assert!((peak * (8. * PI / 3.) / expected - 1.).abs() < 1e-12);
+        for i in 0..=18 {
+            let theta = f64::from(i) * PI / 18.;
+            let [t, p] = monitor.intensity(theta, 0.7, k);
+            assert!((t / peak - theta.sin().powi(2)).abs() < 1e-12);
+            assert!(p < 1e-12 * peak);
+        }
+    }
+
     #[test]
     fn gains_separate_material_loss_from_mismatch() {
         assert_eq!(gains(2., 1., 1.), [2., 2.]);
