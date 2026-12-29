@@ -1,7 +1,7 @@
 name: Verify release builds
 on:
   push:
-    branches: [test/release-070]
+    branches: [test/release-071]
 permissions:
   contents: read
 jobs:
@@ -13,11 +13,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     env:
-      V: v0.7.0
+      V: v0.7.1
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
+          ref: f139c28b9ceb93ea3c4b34afc299f1d829be8112
           persist-credentials: false
       - if: runner.os == 'Linux'
         run: |
@@ -90,9 +90,9 @@ jobs:
         run: |
           set -eu
           N=Copperweft-$V-macOS-arm64
-          gh release download v0.6.1 -R tdaira/copperweft -p '*macOS*'
-          ditto -x -k Copperweft-v0.6.1-macOS-arm64.zip old
-          OLD=old/Copperweft-v0.6.1-macOS-arm64
+          gh release download v0.7.0 -R tdaira/copperweft -p '*macOS*'
+          ditto -x -k Copperweft-v0.7.0-macOS-arm64.zip old
+          OLD=old/Copperweft-v0.7.0-macOS-arm64
           mkdir -p "$N"
           cp LICENSE-* LICENSING.md README.md DESIGN.md "$N/"; cp -R docs examples "$N/"
           cp $OLD/THIRD-PARTY-NOTICES.txt "$N/"
@@ -101,7 +101,7 @@ jobs:
           cp LICENSE-* LICENSING.md "$N/THIRD-PARTY-NOTICES.txt" "$C/Resources/"
           cp $OLD/Copperweft.app/Contents/Info.plist "$C/"
           plutil -replace CFBundleShortVersionString -string "${V#v}" "$C/Info.plist"
-          plutil -replace CFBundleVersion -string 8 "$C/Info.plist"
+          plutil -replace CFBundleVersion -string 9 "$C/Info.plist"
           codesign --force --sign - "$N/Copperweft.app"
           codesign --verify --deep --strict --verbose=2 "$N/Copperweft.app"
           codesign -dv "$OLD/Copperweft.app" 2>&1; codesign -dv "$N/Copperweft.app" 2>&1
@@ -117,7 +117,7 @@ jobs:
             target/release/copperweft-app
             target/release/copperweft-app.exe
             window.png
-            Copperweft-v0.7.0-*.zip
+            Copperweft-v0.7.1-*.zip
           if-no-files-found: error
           retention-days: 7
   package:
@@ -131,11 +131,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN: "${{ github.run_id }}"
-      BUILT: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
+      BUILT: f139c28b9ceb93ea3c4b34afc299f1d829be8112
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 727c9ff2b81d6dbe7451ef914bb7ba6eec6bf747
+          ref: f139c28b9ceb93ea3c4b34afc299f1d829be8112
           path: src
           persist-credentials: false
       - run: |
@@ -143,13 +143,13 @@ jobs:
           S=$PWD/src
           gh run download $RUN -D in; find in -type f | xargs ls -la
           mkdir old out pk
-          gh release download v0.6.1 -D old
+          gh release download v0.7.0 -D old
           unzip -q old/*Windows*.zip -d old/W; mkdir old/L; tar xzf old/*Linux*.tar.gz -C old/L
           pack() { mkdir -p "pk/$1"; cp $S/LICENSE-* $S/LICENSING.md $S/README.md $S/DESIGN.md "pk/$1/"; cp -R $S/docs $S/examples "pk/$1/"; cp "$2" "pk/$1/THIRD-PARTY-NOTICES.txt"; }
-          W=Copperweft-v0.7.0-Windows-x64; pack $W old/W/*/THIRD-PARTY-NOTICES.txt; cp "$(find in/release-windows-2022 -name copperweft-app.exe)" pk/$W/
-          L=Copperweft-v0.7.0-Linux-x86_64; pack $L old/L/*/THIRD-PARTY-NOTICES.txt; cp old/L/*/LINUX.md pk/$L/; install -m 755 "$(find in/release-ubuntu-24.04 -name copperweft-app)" pk/$L/copperweft-app
+          W=Copperweft-v0.7.1-Windows-x64; pack $W old/W/*/THIRD-PARTY-NOTICES.txt; cp "$(find in/release-windows-2022 -name copperweft-app.exe)" pk/$W/
+          L=Copperweft-v0.7.1-Linux-x86_64; pack $L old/L/*/THIRD-PARTY-NOTICES.txt; cp old/L/*/LINUX.md pk/$L/; install -m 755 "$(find in/release-ubuntu-24.04 -name copperweft-app)" pk/$L/copperweft-app
           (cd pk; zip -qr9 ../out/$W.zip $W; tar --owner=0 --group=0 --numeric-owner -czf ../out/$L.tar.gz $L)
-          cp "$(find in/release-macos-15 -name 'Copperweft-v0.7.0-macOS-arm64.zip')" out/
+          cp "$(find in/release-macos-15 -name 'Copperweft-v0.7.1-macOS-arm64.zip')" out/
           names() { sed 's/0\.[67]\.[01]/X/' | sort; }
           diff <(unzip -Z1 old/*Windows*.zip | names) <(unzip -Z1 out/$W.zip | names)
           diff <(unzip -Z1 old/*macOS*.zip | names) <(unzip -Z1 out/*macOS*.zip | names)
@@ -157,4 +157,4 @@ jobs:
           (cd out; sha256sum *Windows* *macOS* *Linux* > SHA256SUMS.txt; cat SHA256SUMS.txt; ls -la)
           t=$(mktemp -d); tar xzf out/$L.tar.gz -C $t; $t/$L/copperweft-app --help | head -3
       - uses: actions/upload-artifact@v4
-        with: { name: Copperweft-v0.7.0, path: out, if-no-files-found: error, retention-days: 14 }
+        with: { name: Copperweft-v0.7.1, path: out, if-no-files-found: error, retention-days: 14 }
