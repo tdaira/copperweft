@@ -666,6 +666,51 @@ mod tests {
             .clone()
     }
     #[test]
+    fn fdtd_power_snapshot() {
+        use crate::tests::{mmv, pt};
+        use copperweft_geom::{Aabb, Contour};
+        use copperweft_model::Zone;
+        let mut board = Board::default();
+        let rect = |lo, hi| Contour::from_aabb(Aabb::from_corners(pt(lo, lo), pt(hi, hi)));
+        board.outline.push(rect("-4", "4"));
+        for (layer, copper) in [
+            (board.stackup.top(), rect("-1", "1")),
+            (board.stackup.bottom(), rect("-3", "3")),
+        ] {
+            let mut zone = Zone::new(
+                board.outline[0].clone(),
+                vec![layer],
+                mmv("0.1"),
+                mmv("0.1"),
+            );
+            zone.filled = Some(vec![Polygon::new(copper)]);
+            board.add_zone(zone);
+        }
+        let mut g = Grid::new(
+            &board,
+            Config {
+                air_mm: Some(1.),
+                radiation_ghz: Some(2.4),
+                loss_tangent: 0.02,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        g.steps = 48;
+        g.tau = 5. * g.dt;
+        let result = solver::simulate(&board, g, &AtomicUsize::new(0), false).unwrap();
+        let r = result.radiation.unwrap();
+        // At the taper boundary both DFTs must contain samples 0..32.
+        // Including sample 32 in the fields alone shifts drift to ~0.026.
+        assert!(
+            (r.power_drift - 0.03102).abs() < 0.0005,
+            "{}",
+            r.power_drift
+        );
+        assert!(r.provisional);
+    }
+
+    #[test]
     fn fdtd_subcell_feed_and_overlapping_fills() {
         use crate::tests::{mmv, pt};
         use copperweft_geom::{Aabb, Contour};

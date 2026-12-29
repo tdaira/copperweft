@@ -67,13 +67,13 @@ Add `"radiation_ghz":2.4,"loss_tangent":0.02` to a `board fdtd` request for a si
 
 Inspect `radiation` (null when disabled or power is insufficient). `radiation_efficiency` is far-field power divided by far-field power plus substrate loss. `total_efficiency` also accounts for reflected port power. Both are fractions. `directivity_dbi` uses peak intensity and integrated power. `relative_db[theta][phi]` is a 19 × 36 table normalized to the peak (floor −120 dB). In 10° steps theta goes from +Z to −Z, phi from +X toward +Y (0–350°). The GUI defaults to linear power. Use linear field or a 10, 20 or 30 dB range to compare weaker lobes. Add `"pattern_scale":"power"` (or `field`, `db10`, `db20`, `db30`) to return `radiation.radius` in [0,1] on the same grid. The dB table is unchanged.
 
-Check `radiation.provisional` separately from the port flag. Radiation also gets flagged when any of these limits is exceeded.
+The port flag or any exceeded limit sets `radiation.provisional`.
 
 | Field | Measure | Limit |
 | --- | --- | --- |
-| `power_balance_error` | Radiation plus loss vs. accepted power | 10% |
-| `flux_error` | Outward flux vs. integrated radiation | 10% |
-| `power_drift` | Largest change in accepted power, outward flux or loss from the start of the final taper to the end, divided by final accepted power | 2% |
+| `power_balance_error` | ΔP, radiation plus loss vs. accepted power | 10% |
+| `flux_error` | ΔΦ, outward flux vs. integrated radiation | 10% |
+| `power_drift` | ΔP(t), largest change in accepted power, outward flux or loss from the start of the final taper to the end, divided by final accepted power | 2% |
 
 These ratios are diagnostics. Verify convergence by varying duration, pitch and air gap.
 

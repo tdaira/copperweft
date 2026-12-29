@@ -436,7 +436,7 @@ are stored on a reduced spatial grid, so fast oscillations can alias.
 
 Enable **Radiation pattern** and choose a frequency inside the sweep. Enter the substrate loss tangent at that frequency. Zero models a lossless board and gives 100% radiation efficiency. Total efficiency includes mismatch. Compare peak directivity, gain and realized gain in dBi. Drag the 3D pattern to rotate or select an XY, XZ or YZ cut. Select **Overlay pattern on board** to turn the pattern with the PCB. The cyan marker shows the antenna feed where the line meets the feed arm, or the selected port for a custom feed. Compare the combined pattern, Eθ and Eφ on a shared scale relative to the combined peak. Choose linear power (default), linear field or a 10, 20 or 30 dB range. See the [antenna guide](docs/ai/antenna.md) for assumptions and commands.
 
-The panel shows power balance error (ΔP) and power drift (ΔP(t)). For provisional results, rerun with a longer duration.
+For high power drift (ΔP(t)), increase the duration. For other provisional results, also check pitch and air gap.
 
 This is an exploratory estimate. Outer copper (including filled zones) and
 plated through connections are ideal conductors. The substrate uses a
