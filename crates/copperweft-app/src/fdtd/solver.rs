@@ -255,6 +255,7 @@ pub(super) fn simulate(
     };
     let every = sample_interval(g.steps);
     let tail = g.steps / 3;
+    let mut before_taper = None;
     let window = |i: usize| {
         if i < g.steps - tail {
             1.
@@ -281,6 +282,11 @@ pub(super) fn simulate(
             return Err(Error::Unstable);
         }
         if let Some(m) = &mut monitor {
+            // The port can look quiet while energy still moves inside the board.
+            // Snapshot three powers once, without duplicating any field arrays.
+            if step == g.steps - tail {
+                before_taper = Some(m.powers(&g, &waves));
+            }
             m.record(&g, &e, &h, t, window(step));
         }
         waves.push([vs, 2. * measured - vs]);
@@ -303,8 +309,8 @@ pub(super) fn simulate(
         *v = v.map(|x| x * window(i));
     }
     result.curve = spectrum(g.cfg.resistance, &waves, g.dt, g.cfg.band)?;
-    if let Some(m) = monitor
-        && let Some(mut report) = m.finish(&g, &waves, progress)?
+    if let (Some(m), Some(early)) = (monitor, before_taper)
+        && let Some(mut report) = m.finish(&g, &waves, &early, progress)?
     {
         report.provisional |= result.provisional();
         result.radiation = Some(report);

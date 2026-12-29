@@ -811,9 +811,11 @@ fn radiation_plot(ui: &mut Ui, r: &solver::radiation::Report, view: &mut Pattern
         100. * r.total_efficiency
     ));
     ui.small(format!(
-        "tan δ {:.3}  ·  ΔP {:.1}%",
+        "tan δ {:.3}  ·  ΔP {:.1}%  ·  ΔΦ {:.1}%  ·  ΔP(t) {:.1}%",
         r.loss_tangent,
-        100. * r.power_balance_error
+        100. * r.power_balance_error,
+        100. * r.flux_error,
+        100. * r.power_drift
     ));
     ui.label(format!("{} · dBi", tr!("Combined peaks")));
     egui::Grid::new("radiation gains")
