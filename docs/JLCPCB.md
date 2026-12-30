@@ -10,7 +10,9 @@ Use Rules → Manufacturing → JLCPCB limits or `board jlcpcb conservative|econ
 | dense | 4–32 | 0.09 | 0.15 | 0.075 | 0.20 |
 | hdi | 4–24 | 0.0762 | 0.15 | 0.075 | 0.24 |
 
-Economy also requires via lands ≥0.45 mm, even when a smaller land meets the ring limit. This targets the multilayer small-via surcharge for 0.20 and 0.25 mm drills. Enable **Set routing defaults on apply** for 0.20/0.45 mm drill/land defaults. Confirm the [quote](https://cart.jlcpcb.com/quote) separately for stackup, finish and other options.
+Economy also requires via lands ≥0.45 mm, even when a smaller land meets the ring limit. This targets the multilayer small-via surcharge for 0.20 and 0.25 mm drills. The check covers board vias and excludes component pads with plated holes. Confirm the [quote](https://cart.jlcpcb.com/quote) separately for stackup, finish and other options.
+
+Enable **Set routing defaults on apply** or use `board rules <file>` with `{"via_drill":"0.20mm","via_diameter":"0.45mm"}` after `board jlcpcb economy`. Check role overrides separately. Editing numeric limits keeps the land floor. Switching presets, selecting Custom process or setting `fab.name` removes it.
 
 Based on [JLCPCB capabilities](https://jlcpcb.com/capabilities/pcb-capabilities) and the [HDI FAQ](https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq). The conservative margins, preferred rings and uniform spacing for HDI are project choices. Dense and HDI assume filled and capped mechanical vias. Request that option when ordering. HDI suggests a 0.10 mm laser drill, 1:1 laser and 16:1 mechanical aspect limits. Check local pad and mask constraints, impedance, drill spans, material and actual process with CAM before release. A preset does not certify a board.
 

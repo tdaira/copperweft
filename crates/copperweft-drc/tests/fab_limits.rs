@@ -290,7 +290,13 @@ fn economy_via_floor_is_independent_of_ring_and_class() {
         via_at(4, "15", "0", mmv("0.45"), mmv("0.30")),
     ];
     for (preset, expected) in [(JlcDensity::Standard, 0), (JlcDensity::Economy, 2)] {
-        let rules = RuleSet::new().with_fab(preset.profile());
+        let mut rules = RuleSet::new().with_fab(preset.profile());
+        rules.net_classes.add(
+            NetClass::new(DEFAULT_CLASS)
+                .with_clearance(mmv("0.10"))
+                .with_track_width(mmv("0.10"))
+                .with_via(mmv("0.40"), mmv("0.20")),
+        );
         let report = check(&DrcInput::new(&items, &rules, 4));
         assert_eq!(
             report
