@@ -831,6 +831,7 @@ impl App {
             "min_clearance": fab.min_clearance.to_string(),
             "min_drill": fab.min_drill.to_string(),
             "min_annular_ring": fab.min_annular_ring.to_string(),
+            "min_via_land": fab.via_land_floor().map(|n| n.to_string()),
             "min_edge_clearance": fab.min_edge_clearance.to_string(),
             "min_hole_to_hole": fab.min_hole_to_hole.to_string(),
             "min_via_to_mask": fab.min_via_to_mask.to_string(),

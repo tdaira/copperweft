@@ -938,3 +938,30 @@ fn cli_rf_reports() {
     );
     assert_eq!(before, App::open(Some(p), false).board);
 }
+
+#[test]
+fn economy_cli_checks_stack_and_keeps_the_floor_until_leaving_the_preset() {
+    let project = scratch("economy-vias");
+    tool(&project, &["page", "go", "layout"]);
+    let economy = ["board", "jlcpcb", "economy"];
+    let fab = || tool(&project, &["board", "check"])["fab"].clone();
+    tool(&project, &["board", "layers", "2"]);
+    let previous = fab();
+    assert!(try_tool(&project, &economy).is_err());
+    assert_eq!(fab(), previous);
+    tool(&project, &["board", "layers", "4"]);
+    assert_eq!(tool(&project, &economy)["fab"]["jlc_density"], "economy");
+    assert_eq!(fab()["min_via_land"], "0.45mm");
+    let change = |value: Value| {
+        let path = written(&project, "rules.json", &json!({"fab":value}));
+        tool(&project, &["board", "rules", &path]);
+    };
+    change(json!({"min_clearance":"0.12mm"}));
+    assert_eq!(fab()["name"], "JLCPCB / economy +");
+    assert_eq!(fab()["min_via_land"], "0.45mm");
+    change(json!({"name":"custom"}));
+    assert!(fab()["min_via_land"].is_null());
+    tool(&project, &economy);
+    tool(&project, &["board", "jlcpcb", "standard"]);
+    assert!(fab()["min_via_land"].is_null());
+}

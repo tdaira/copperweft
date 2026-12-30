@@ -1404,6 +1404,7 @@ fn ui_walk_10_density() {
         ("High density", JlcDensity::Dense),
         ("HDI", JlcDensity::Hdi),
         ("Standard density", JlcDensity::Standard),
+        ("Economy (4+ layers)", JlcDensity::Economy),
         ("Conservative", JlcDensity::Conservative),
     ] {
         press(&mut w, &mut app, "Manufacturing");

@@ -81,6 +81,7 @@ impl Density {
         ui.horizontal_wrapped(|ui| {
             for (d, name) in JlcDensity::ALL.into_iter().zip([
                 tr!("Conservative"),
+                tr!("Economy (4+ layers)"),
                 tr!("Standard density"),
                 tr!("High density"),
                 "HDI",
@@ -101,6 +102,9 @@ impl Density {
             }
         });
         ui.separator();
+        if let Some(limit) = self.fab.via_land_floor() {
+            ui.label(format!("{} ≥ {limit}", tr!("Via diameter")));
+        }
         egui::Grid::new("dimensions").striped(true).show(ui, |ui| {
             for (label, value) in crate::inspector::limit_names()
                 .into_iter()
@@ -158,7 +162,7 @@ impl Density {
                 (tr!("Track width"), f.min_track_width),
                 (tr!("Clearance"), f.min_clearance),
                 (tr!("Drill diameter"), f.min_drill),
-                (tr!("Via diameter"), f.min_drill + f.min_annular_ring * 2),
+                (tr!("Via diameter"), f.mechanical_land(f.min_drill)),
             ] {
                 ui.label(label);
                 ui.label(n.to_string());
@@ -309,7 +313,7 @@ impl crate::Rules {
         self.set_clearance(f.min_clearance);
         let f = &self.fab;
         self.via_drill = f.min_drill;
-        self.via_diameter = self.via_drill + f.min_annular_ring * 2;
+        self.via_diameter = f.mechanical_land(self.via_drill);
         for p in &mut self.roles.profiles {
             for (value, min) in [
                 (&mut p.track_width, self.track_width),
@@ -320,7 +324,7 @@ impl crate::Rules {
                     *n = (*n).max(min);
                 }
             }
-            let min = p.via_drill.unwrap_or(self.via_drill) + f.min_annular_ring * 2;
+            let min = f.mechanical_land(p.via_drill.unwrap_or(self.via_drill));
             if p.via_diameter.is_some() || min > self.via_diameter {
                 p.via_diameter = Some(p.via_diameter.unwrap_or(self.via_diameter).max(min));
             }
@@ -395,4 +399,20 @@ fn routing_follows_fine_pitch_caps_but_keeps_manual_margins() {
         rules.roles.profiles[idx].clearance,
         old.profiles[idx].clearance
     );
+}
+
+#[test]
+fn economy_routing_respects_land_floor_and_larger_drills() {
+    let mut rules = crate::Rules::default();
+    assert!(!JlcDensity::Economy.supports(&Stackup::standard(2)));
+    assert!(JlcDensity::Economy.supports(&Stackup::standard(4)));
+    rules.fab = JlcDensity::Economy.profile();
+    let role = &mut rules.roles.profiles[0];
+    role.via_drill = Some(Nm::new(350_000));
+    role.via_diameter = Some(Nm::new(400_000));
+    rules.route_to_fab().unwrap();
+    assert_eq!(rules.via_drill, Nm::new(200_000));
+    assert_eq!(rules.via_diameter, Nm::new(450_000));
+    assert_eq!(rules.roles.profiles[0].via_diameter, Some(Nm::new(500_000)));
+    assert_eq!(crate::Rules::from_stored(&rules.stored()).fab, rules.fab);
 }
