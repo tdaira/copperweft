@@ -70,6 +70,15 @@ fn default_mask_gap() -> Nm {
 }
 
 impl FabProfile {
+    /// Additional land floor independent of the mechanical annular ring.
+    pub fn via_land_floor(&self) -> Option<Nm> {
+        (self.jlc_density == Some(JlcDensity::Economy)).then_some(Nm::new(450_000))
+    }
+
+    pub fn mechanical_land(&self, drill: Nm) -> Nm {
+        (drill + self.min_annular_ring * 2).max(self.via_land_floor().unwrap_or_default())
+    }
+
     /// One-based, ordered layer pair. Only an outer layer and its neighbour
     /// qualify. Two-layer boards, buried and through holes are excluded.
     pub fn blind_microvia_drill(&self, pair: [u8; 2], count: u8) -> Option<Nm> {
@@ -252,15 +261,23 @@ impl FabProfile {
 #[serde(rename_all = "snake_case")]
 pub enum JlcDensity {
     Conservative,
+    Economy,
     Standard,
     Dense,
     Hdi,
 }
 impl JlcDensity {
-    pub const ALL: [Self; 4] = [Self::Conservative, Self::Standard, Self::Dense, Self::Hdi];
+    pub const ALL: [Self; 5] = [
+        Self::Conservative,
+        Self::Economy,
+        Self::Standard,
+        Self::Dense,
+        Self::Hdi,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             Self::Conservative => "conservative",
+            Self::Economy => "economy",
             Self::Standard => "standard",
             Self::Dense => "dense",
             Self::Hdi => "hdi",
@@ -270,7 +287,7 @@ impl JlcDensity {
         let n = stack.copper_count();
         (if self == Self::Hdi {
             (4..=24).contains(&n)
-        } else if self == Self::Dense {
+        } else if matches!(self, Self::Dense | Self::Economy) {
             (4..=32).contains(&n)
         } else {
             (2..=32).contains(&n)
@@ -286,7 +303,7 @@ impl JlcDensity {
         f.name = format!("JLCPCB / {}", self.key());
         let w = match self {
             Self::Conservative => 127000,
-            Self::Standard => 100000,
+            Self::Standard | Self::Economy => 100000,
             Self::Dense => 90000,
             Self::Hdi => 76200,
         };

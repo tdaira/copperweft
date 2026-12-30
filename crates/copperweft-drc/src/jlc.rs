@@ -11,6 +11,23 @@ fn opening(a: &DrcItem) -> Vec<Polygon> {
 }
 pub(super) fn check(input: &DrcInput<'_>, index: &SpatialIndex, report: &mut DrcReport) {
     let items = input.items;
+    if let Some(limit) = input.rules.fab.via_land_floor() {
+        for a in items.iter().filter(|a| a.kind == ItemKind::Via) {
+            if let Some(width) = a.width
+                && width < limit
+            {
+                report.push(Violation {
+                    constraint: "fab_via_diameter",
+                    severity: Severity::Error,
+                    source: input.rules.fab.name.clone(),
+                    message: format!("{}: via diameter {width} < {limit}", a.reference),
+                    location: a.location(),
+                    layer: a.layers.first().copied(),
+                    items: vec![a.reference.clone()],
+                });
+            }
+        }
+    }
     let masks = items
         .iter()
         .map(|a| {

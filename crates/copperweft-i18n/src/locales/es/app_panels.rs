@@ -1177,6 +1177,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("JLCPCB limits", "Límites JLCPCB"),
     ("Conservative", "Conservador"),
+    ("Economy (4+ layers)", "Económico (4 capas o más)"),
     ("Standard density", "Densidad estándar"),
     ("High density", "Alta densidad"),
     ("Apply limits", "Aplicar límites"),

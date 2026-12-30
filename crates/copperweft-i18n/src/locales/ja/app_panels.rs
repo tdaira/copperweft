@@ -1126,6 +1126,7 @@ pub(super) const ENTRIES: crate::locales::Fragment = &[
     ),
     ("JLCPCB limits", "JLCPCB 製造条件"),
     ("Conservative", "余裕重視"),
+    ("Economy (4+ layers)", "低価格（4層以上）"),
     ("Standard density", "標準密度"),
     ("High density", "高密度"),
     ("Apply limits", "製造条件を適用"),

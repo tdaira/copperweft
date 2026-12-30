@@ -279,3 +279,26 @@ fn only_unassigned_segments_joined_at_the_drill_are_exempt() {
         assert!(fails(via.clone(), other));
     }
 }
+
+#[test]
+fn economy_via_floor_is_independent_of_ring_and_class() {
+    use copperweft_rules::JlcDensity;
+    let items = [
+        via_at(1, "0", "0", mmv("0.40"), mmv("0.20")),
+        via_at(2, "5", "0", mmv("0.449999"), mmv("0.25")),
+        via_at(3, "10", "0", mmv("0.45"), mmv("0.20")),
+        via_at(4, "15", "0", mmv("0.45"), mmv("0.30")),
+    ];
+    for (preset, expected) in [(JlcDensity::Standard, 0), (JlcDensity::Economy, 2)] {
+        let rules = RuleSet::new().with_fab(preset.profile());
+        let report = check(&DrcInput::new(&items, &rules, 4));
+        assert_eq!(
+            report
+                .violations
+                .iter()
+                .filter(|v| v.constraint == "fab_via_diameter" && v.severity == Severity::Error)
+                .count(),
+            expected
+        );
+    }
+}

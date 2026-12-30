@@ -650,7 +650,9 @@ fn board(project: &Path, words: &[&str]) -> Outcome {
             let d = copperweft_rules::JlcDensity::ALL
                 .into_iter()
                 .find(|d| d.key() == *key)
-                .ok_or_else(|| vec!["board jlcpcb conservative|standard|dense|hdi".to_owned()])?;
+                .ok_or_else(|| {
+                    vec!["board jlcpcb conservative|economy|standard|dense|hdi".to_owned()]
+                })?;
             app.apply_density(d)?;
             json!({"fab":app.rules.fab})
         }
